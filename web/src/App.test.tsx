@@ -8,20 +8,26 @@ afterEach(() => {
 
 describe('App', () => {
   it('renders the Hat title', () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ status: 'ok' }),
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'ok' }),
+      }),
+    )
 
     render(<App />)
     expect(screen.getByRole('heading', { name: 'Hat' })).toBeInTheDocument()
   })
 
   it('shows health status from the API', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ status: 'ok' }),
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'ok' }),
+      }),
+    )
 
     render(<App />)
     expect(await screen.findByTestId('health')).toHaveTextContent('Server: ok')

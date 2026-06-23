@@ -1,4 +1,4 @@
-.PHONY: dev dev-web dev-server build build-web test run clean
+.PHONY: dev dev-web dev-server build build-web test run clean fmt lint check
 
 WEB_DIR := web
 STATIC_DIR := server/static
@@ -29,3 +29,15 @@ clean:
 	rm -rf bin/
 	rm -rf $(WEB_DIR)/node_modules $(WEB_DIR)/dist
 	find $(STATIC_DIR) -mindepth 1 ! -name 'index.html' -delete 2>/dev/null || true
+
+fmt:
+	cd server && goimports -w .
+	cd $(WEB_DIR) && npm run format
+
+lint:
+	golangci-lint run ./server/...
+	cd $(WEB_DIR) && npm run lint && npm run typecheck
+
+check: lint
+	test -z "$$(cd server && goimports -l .)"
+	cd $(WEB_DIR) && npm run format:check

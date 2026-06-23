@@ -24,7 +24,7 @@ func newServer() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, "/index.html") {
 			if f, err := static.Open(strings.TrimPrefix(r.URL.Path, "/")); err == nil {
-				f.Close()
+				_ = f.Close()
 				fileServer.ServeHTTP(w, r)
 				return
 			}

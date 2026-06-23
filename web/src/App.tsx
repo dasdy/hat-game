@@ -15,9 +15,11 @@ export default function App() {
   }, [])
 
   return (
-    <main>
-      <h1>Hat</h1>
-      <p>A transient multiplayer party game.</p>
+    <main className="mx-auto max-w-lg p-8">
+      <h1 className="text-3xl font-bold">Hat</h1>
+      <p className="mt-2 text-neutral-600">
+        A transient multiplayer party game.
+      </p>
       {status && <p data-testid="health">Server: {status}</p>}
       {error && <p data-testid="health-error">{error}</p>}
     </main>
