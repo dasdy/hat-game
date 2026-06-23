@@ -31,7 +31,7 @@ clean:
 	find $(STATIC_DIR) -mindepth 1 ! -name 'index.html' -delete 2>/dev/null || true
 
 fmt:
-	cd server && goimports -w .
+	golangci-lint fmt ./server/...
 	cd $(WEB_DIR) && npm run format
 
 lint:
@@ -39,5 +39,5 @@ lint:
 	cd $(WEB_DIR) && npm run lint && npm run typecheck
 
 check: lint
-	test -z "$$(cd server && goimports -l .)"
+	golangci-lint fmt --diff ./server/...
 	cd $(WEB_DIR) && npm run format:check

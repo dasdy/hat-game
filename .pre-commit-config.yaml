@@ -7,15 +7,12 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
 
-  - repo: https://github.com/dnephin/pre-commit-golang
-    rev: v0.5.1
-    hooks:
-      - id: go-imports
-        files: ^server/.*\.go$
-
   - repo: https://github.com/golangci/golangci-lint
     rev: v2.1.6
     hooks:
+      - id: golangci-lint-fmt
+        entry: golangci-lint fmt ./server/...
+        files: ^server/.*\.go$
       - id: golangci-lint
         files: ^server/.*\.go$
 
