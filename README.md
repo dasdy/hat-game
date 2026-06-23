@@ -72,14 +72,30 @@ CONTEXT.md  Domain glossary (the ubiquitous language)
 
 ## Development
 
-Prerequisites: Go 1.26+, Node 22+, Make.
+Prerequisites: Go 1.26+, Node 22+, Make. Optional: [pre-commit](https://pre-commit.com/) for
+git hooks.
 
 ```bash
 make dev      # Vite on :5173 (HMR) + Go API on :8080 — open http://localhost:5173
 make test     # build frontend, run Vitest + go test
 make build    # produce bin/hat (embedded React app)
 make run      # build and start on :8080
+make fmt      # apply goimports + Prettier
+make lint     # golangci-lint, ESLint, and TypeScript typecheck
+make check    # lint + format check (CI gate)
 ```
+
+### Pre-commit hooks
+
+```bash
+pip install pre-commit   # or: brew install pre-commit
+pre-commit install
+cd web && npm ci         # required before first commit
+```
+
+Hooks run on every commit: `goimports`, `golangci-lint`, Prettier (with Tailwind class
+sorting), ESLint, and `tsc`. Formatters auto-fix; re-stage and commit again if they change
+files.
 
 ## Status
 
