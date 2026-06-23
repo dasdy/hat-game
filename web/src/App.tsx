@@ -1,0 +1,25 @@
+import { useEffect, useState } from 'react'
+import { fetchHealth } from './api'
+import './index.css'
+
+export default function App() {
+  const [status, setStatus] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchHealth()
+      .then(setStatus)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'unknown error')
+      })
+  }, [])
+
+  return (
+    <main>
+      <h1>Hat</h1>
+      <p>A transient multiplayer party game.</p>
+      {status && <p data-testid="health">Server: {status}</p>}
+      {error && <p data-testid="health-error">{error}</p>}
+    </main>
+  )
+}

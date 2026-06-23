@@ -27,6 +27,17 @@ go.work.sum
 # env file
 .env
 
+# Frontend
+web/node_modules/
+web/dist/
+
+# Build output
+bin/
+
+# Embedded static assets (keep placeholder index.html)
+server/static/*
+!server/static/index.html
+
 # Editor/IDE
 # .idea/
 # .vscode/
