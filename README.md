@@ -80,7 +80,7 @@ make dev      # Vite on :5173 (HMR) + Go API on :8080 — open http://localhost:
 make test     # build frontend, run Vitest + go test
 make build    # produce bin/hat (embedded React app)
 make run      # build and start on :8080
-make fmt      # apply goimports + Prettier
+make fmt      # apply golangci-lint fmt + Prettier
 make lint     # golangci-lint, ESLint, and TypeScript typecheck
 make check    # lint + format check (CI gate)
 ```
@@ -93,7 +93,7 @@ pre-commit install
 cd web && npm ci         # required before first commit
 ```
 
-Hooks run on every commit: `goimports`, `golangci-lint`, Prettier (with Tailwind class
+Hooks run on every commit: `golangci-lint fmt`, `golangci-lint`, Prettier (with Tailwind class
 sorting), ESLint, and `tsc`. Formatters auto-fix; re-stage and commit again if they change
 files.
 
