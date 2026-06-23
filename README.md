@@ -70,7 +70,20 @@ expected load is modest.
 CONTEXT.md  Domain glossary (the ubiquitous language)
 ```
 
+## Development
+
+Prerequisites: Go 1.26+, Node 22+, Make.
+
+```bash
+make dev      # Vite on :5173 (HMR) + Go API on :8080 — open http://localhost:5173
+make test     # build frontend, run Vitest + go test
+make build    # produce bin/hat (embedded React app)
+make run      # build and start on :8080
+```
+
 ## Status
 
-Pre-implementation. The design is captured in [`CONTEXT.md`](./CONTEXT.md) (domain
-language) and [`docs/adr/`](./docs/adr) (key decisions).
+Application scaffold is in place (`server/`, `web/`, CI). Game logic is not implemented
+yet — see [`docs/issues/`](./docs/issues/) for the implementation slices. Domain language
+and architecture decisions live in [`CONTEXT.md`](./CONTEXT.md) and
+[`docs/adr/`](./docs/adr).
