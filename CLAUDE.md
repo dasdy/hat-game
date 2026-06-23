@@ -17,6 +17,9 @@ guidance for working in the repo; it does not duplicate the docs below — read 
   no persistence** (ADR 0001). A server restart drops in-flight games; that's accepted.
 - **Frontend:** React + TypeScript + Vite, built to static assets and embedded in the Go
   binary via `go:embed`. One process serves static assets + `/ws`. Single binary, no CORS.
+  All user-facing UI strings go through **i18next** (`web/src/i18n/`); keys align with
+  `CONTEXT.md` domain terms. Supported locales: English and Ukrainian (ADR 0004). The
+  server sends stable error **codes**, not localized prose — the client translates them.
 - **Sync:** server is source of truth; it validates every client command against the
   current stage and emits **per-recipient-scoped domain events**; clients fold them into
   local state. (Re)connecting clients get a scoped full snapshot, then the live stream;
@@ -71,5 +74,8 @@ Team count: 2–6 (default 2). The 3-cycle structure is fixed.
 
 ## Status
 
-Pre-implementation — no code yet. When scaffolding, follow the planned layout in
-`README.md` (`/server`, `/web`) and keep this file and `CONTEXT.md` current as the code lands.
+Application scaffold is in place (`server/`, `web/`, CI). Frontend i18n infrastructure
+supports English and Ukrainian (ADR 0004). Game logic is not implemented yet — see
+[`docs/issues/`](./docs/issues/) for the implementation slices. Domain language
+and architecture decisions live in [`CONTEXT.md`](./CONTEXT.md) and
+[`docs/adr/`](./docs/adr).
