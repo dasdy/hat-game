@@ -1,0 +1,4 @@
+{
+  "unknown": "unknown error",
+  "healthCheckFailed": "health check failed: {{status}}"
+}

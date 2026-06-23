@@ -6,6 +6,10 @@ entries drawn from a shared pool, across three cycles with escalating constraint
 
 ## Language
 
+**Domain glossary (this section):** canonical English definitions for code and architecture.
+Player-facing UI strings live in `web/src/locales/` and are translated per locale (see ADR
+0004); translation keys should mirror the terms below.
+
 **Game**:
 A single transient play session, identified by a join code, living entirely in server
 memory. Progresses through stages: **Configuration** (lobby: join, nicknames, teams,
