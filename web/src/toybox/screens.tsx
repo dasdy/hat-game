@@ -68,8 +68,8 @@ export function SplashScreen() {
         <ModeCard
           n="3"
           color="bg-toy-purple"
-          name={t('toybox.mode.scribble')}
-          hint={t('toybox.mode.scribbleHint')}
+          name={t('toybox.mode.oneWordAlias')}
+          hint={t('toybox.mode.oneWordAliasHint')}
         />
       </div>
     </section>
@@ -932,17 +932,17 @@ export function ScribbleScreen() {
   )
 }
 
-// --------------------------------------------------------------------------- Cycle score
+// --------------------------------------------------------------------------- Round score
 
-export function CycleScoreScreen() {
+export function RoundScoreScreen() {
   const { t } = useTranslation()
   return (
     <section className="flex min-h-full flex-col items-center justify-center gap-6 p-10 text-center">
       <div>
         <div className="text-[17px] font-semibold opacity-50">
-          {t('toybox.cycle.complete')}
+          {t('toybox.round.complete')}
         </div>
-        <h2 className="text-[42px] font-bold">{t('toybox.cycle.heading')}</h2>
+        <h2 className="text-[42px] font-bold">{t('toybox.round.heading')}</h2>
       </div>
       <div className="flex items-end gap-[22px]">
         <ScoreColumn
@@ -961,10 +961,10 @@ export function CycleScoreScreen() {
         />
       </div>
       <div className="border-ink bg-cream rounded-2xl border-4 px-6 py-2.5 text-base font-semibold">
-        {t('toybox.cycle.allBack')}
+        {t('toybox.round.allBack')}
       </div>
       <ChunkyButton variant="yellow" className="px-11 py-4 text-2xl">
-        {t('toybox.cycle.startCharades')}
+        {t('toybox.round.startCharades')}
       </ChunkyButton>
     </section>
   )

@@ -30,6 +30,13 @@ Player** govern author-private and Describer-private views. Persisted in client 
 resume until **Finished** or abandon.
 _Avoid_: offline game, solo mode, single-player
 
+**Join code**:
+A short, human-shareable code (5 characters, ambiguity-free alphabet) that identifies an
+**Online game** so a second Player can join by typing it or following a link that embeds it.
+Distinct from the Game's opaque internal id used on the wire (`?game=<id>`). A **Local game**
+has none.
+_Avoid_: room code, PIN, game id
+
 **Stage**:
 A lifecycle phase of a Game: Configuration → Submission → Play → Finished. Distinct from
 **Round** (one Hat pass within Play) and **Turn** (one team's timed window within a Round).

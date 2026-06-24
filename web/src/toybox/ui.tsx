@@ -56,7 +56,7 @@ interface PillProps {
   className?: string
 }
 
-/** A rounded chip/badge used for cycle banners and role tags. */
+/** A rounded chip/badge used for round banners and role tags. */
 export function Pill({ children, className = '' }: PillProps) {
   return (
     <span

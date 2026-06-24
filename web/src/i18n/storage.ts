@@ -1,14 +1,8 @@
+import { hasLocalStorage } from '../safeStorage'
+
 export const LOCALE_STORAGE_KEY = 'hat.locale'
 
 export type SupportedLocale = 'en' | 'uk'
-
-function hasLocalStorage(): boolean {
-  try {
-    return typeof localStorage !== 'undefined'
-  } catch {
-    return false
-  }
-}
 
 export function readStoredLocale(): SupportedLocale | null {
   if (!hasLocalStorage()) {

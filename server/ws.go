@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"sync"
@@ -28,22 +30,50 @@ const (
 	sendBuffer = 16
 )
 
+// Server→client message types. The first three are per-recipient and carry the current
+// sequence value without advancing it (resync markers); the rest are broadcast deltas that
+// advance the per-Game sequence.
+const (
+	eventSnapshot     = "snapshot"
+	eventWelcome      = "welcome"
+	eventError        = "error"
+	eventPlayerJoined = "playerJoined"
+	eventPlayerLeft   = "playerLeft"
+	eventGameEnded    = "gameEnded"
+)
+
 // envelope is the wire format for every server→client message. Seq is the per-Game
 // monotonic sequence number clients use for gap detection (ADR 0002); on a detected gap a
-// client re-requests a snapshot (that request path lands with issue 01).
+// client re-requests a snapshot via the "requestSnapshot" command.
 type envelope struct {
 	Seq     uint64 `json:"seq"`
-	Type    string `json:"type"` // "snapshot" | "gameEnded"
+	Type    string `json:"type"`
 	Payload any    `json:"payload,omitempty"`
 }
 
-// snapshotPayload is the minimal scoped view sent on connect. It will grow into the full
-// per-recipient game state (roster, teams, turn, and—only for the Describer—the secret
-// Entry) as the domain is built; see snapshotFor for the scoping seam.
+// snapshotPayload is the scoped view sent on connect (and on a resnapshot request). It carries
+// the lobby roster today and will grow with teams, turn, and—only for the Describer—the secret
+// Entry as the domain is built; Registry.RosterSnapshot is the per-recipient scoping seam.
 type snapshotPayload struct {
-	ID       string `json:"id"`
-	JoinCode string `json:"joinCode"`
-	Stage    string `json:"stage"`
+	ID       string         `json:"id"`
+	JoinCode string         `json:"joinCode"`
+	Stage    string         `json:"stage"`
+	Players  []rosterPlayer `json:"players"`
+}
+
+// command is the wire format for every client→server message. Type selects the handler;
+// Payload is the type-specific body, decoded per command. Each command is validated against
+// the Game's current stage before it takes effect (ADR 0002).
+type command struct {
+	Type    string          `json:"type"`
+	Payload json.RawMessage `json:"payload"`
+}
+
+// joinCmd is the body of a "join" command. RejoinToken is accepted and stored now but not yet
+// honored for seat reclaim — that lands in issue 02.
+type joinCmd struct {
+	Nickname    string `json:"nickname"`
+	RejoinToken string `json:"rejoinToken"`
 }
 
 // upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
@@ -55,10 +85,15 @@ var upgrader = websocket.Upgrader{
 
 // wsConn is a single client connection: the underlying socket plus a buffered outbound
 // queue drained by one writer goroutine (gorilla allows only one concurrent writer).
+// seatedPlayerIDs and activePlayerID support shared-device multi-seat (issue 10); until
+// addPlayer lands, join seats exactly one Player via seatPlayer.
 type wsConn struct {
-	ws        *websocket.Conn
-	send      chan envelope
-	closeOnce sync.Once
+	ws              *websocket.Conn
+	send            chan envelope
+	playerID        string
+	seatedPlayerIDs []string
+	activePlayerID  string
+	closeOnce       sync.Once
 }
 
 // close shuts the outbound queue exactly once; the writer goroutine then closes the socket.
@@ -85,7 +120,7 @@ func NewHub() *Hub {
 // GameEnded tells every client watching g that the Game is gone, then closes their
 // connections. It is wired to Reaper.OnReap so reaping a Game pushes the terminal event.
 func (h *Hub) GameEnded(game Game) {
-	h.broadcast(game.ID, "gameEnded", nil)
+	h.broadcast(game.ID, eventGameEnded, nil)
 	h.mu.Lock()
 	set := h.conns[game.ID]
 	conns := make([]*wsConn, 0, len(set))
@@ -103,25 +138,31 @@ func (h *Hub) GameEnded(game Game) {
 func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
-		game := registry.Get(gameID)
-		if game == nil {
+		if registry.Get(gameID) == nil {
 			http.Error(writer, "unknown game", http.StatusNotFound)
 			return
 		}
 
-		ws, err := upgrader.Upgrade(writer, request, nil)
+		socket, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			return // Upgrade already wrote the error response.
 		}
 
-		conn := &wsConn{ws: ws, send: make(chan envelope, sendBuffer)}
+		conn := &wsConn{ws: socket, send: make(chan envelope, sendBuffer)}
 		h.register(gameID, conn)
 
-		// Snapshot first so the connection has a baseline before any live event arrives.
-		conn.send <- envelope{Seq: 0, Type: "snapshot", Payload: snapshotFor(*game)}
+		// Register before snapshotting so a join landing right now is queued as a delta rather
+		// than lost. sendSnapshot then reads the roster and the sequence cursor under a single
+		// hub-lock hold, so the snapshot's roster and seq can never disagree — a client joining
+		// mid-stream gets a consistent baseline and folds subsequent events without a false gap.
+		if !h.sendSnapshot(registry, gameID, conn) {
+			h.unregister(gameID, conn)
+			_ = socket.Close()
+			return
+		}
 
 		go h.writePump(conn)
-		go h.readPump(gameID, conn)
+		go h.readPump(registry, gameID, conn)
 	}
 }
 
@@ -150,12 +191,16 @@ func (h *Hub) unregister(gameID string, conn *wsConn) {
 }
 
 // broadcast stamps the next per-Game sequence number onto an event and queues it for every
-// connection watching that Game.
-//
-// Scoping seam (ADR 0002 invariant): today every recipient gets an identical payload. When
-// secret state exists this is where a per-recipient payload must be built so the Describer's
-// Entry never reaches Guessers/watchers — scoping belongs to the protocol, not an edge filter.
+// connection watching that Game with identical payloads. Prefer scopedBroadcast when secret
+// state requires per-recipient views (ADR 0002).
 func (h *Hub) broadcast(gameID, eventType string, payload any) {
+	h.scopedBroadcast(gameID, eventType, nil, func(RecipientView) any { return payload })
+}
+
+// scopedBroadcast builds a per-connection payload from each recipient's Active Player and
+// perspective before fan-out (ADR 0002). Pass game when scoping depends on turn/submission
+// state; nil is safe for roster-only events.
+func (h *Hub) scopedBroadcast(gameID, eventType string, game *Game, build func(RecipientView) any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	set := h.conns[gameID]
@@ -163,21 +208,78 @@ func (h *Hub) broadcast(gameID, eventType string, payload any) {
 		return
 	}
 	h.seq[gameID]++
-	msg := envelope{Seq: h.seq[gameID], Type: eventType, Payload: payload}
+	seq := h.seq[gameID]
 	for conn := range set {
-		select {
-		case conn.send <- msg:
-		default:
-			// Peer is too far behind; drop it. It will reconnect and re-snapshot.
-			conn.close()
+		view := recipientView(conn, game)
+		payload := build(view)
+		if game != nil {
+			payload = scopeEventPayload(payload, game, view)
 		}
+		conn.enqueue(envelope{Seq: seq, Type: eventType, Payload: payload})
 	}
 }
 
-// readPump drains inbound frames until the peer goes away. There are no client commands in
-// the skeleton, so frames are discarded; the loop exists to service pongs and detect close.
-func (h *Hub) readPump(gameID string, conn *wsConn) {
-	defer h.unregister(gameID, conn)
+// seat records a Player on a connection under the hub lock, so the seat fields a concurrent
+// scopedBroadcast/sendSnapshot reads (via recipientView) are never written without that lock.
+func (h *Hub) seat(conn *wsConn, playerID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	conn.seatPlayer(playerID)
+}
+
+// enqueue queues a single message to one connection, dropping the peer if its buffer is full.
+func (c *wsConn) enqueue(msg envelope) {
+	select {
+	case c.send <- msg:
+	default:
+		c.close()
+	}
+}
+
+// sendSnapshot delivers a full scoped snapshot to one connection stamped with the Game's
+// current sequence high-water mark. Unlike broadcast it does not advance the counter: a
+// snapshot is a resync baseline, not a new ordered event. It is used on connect and to answer
+// a client's resnapshot request after a detected gap (ADR 0002). It reports false when the
+// Game no longer exists (reaped between the existence check and here).
+//
+// The roster and the sequence cursor are read under one hub-lock hold so no broadcast can
+// interleave between them: the stamped seq always reflects the captured roster. (A roster that
+// races slightly ahead of the seq is reconciled by the client's per-id fold; a roster behind
+// the seq would silently drop a player, so the two must be captured together.)
+func (h *Hub) sendSnapshot(registry *Registry, gameID string, conn *wsConn) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	base, ok := registry.RosterSnapshot(gameID)
+	if !ok {
+		return false
+	}
+	scoped := scopeSnapshot(base, registry.Get(gameID), conn.recipientPlayerID())
+	conn.enqueue(envelope{Seq: h.seq[gameID], Type: eventSnapshot, Payload: scoped})
+	return true
+}
+
+// sendDirect delivers a per-recipient message (e.g. the private welcome ack or an error) to a
+// single connection. Like a snapshot it carries the current sequence value without advancing
+// it, so it never shifts the ordered event stream the client folds.
+func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	conn.enqueue(envelope{Seq: h.seq[gameID], Type: eventType, Payload: payload})
+}
+
+// readPump reads inbound commands until the peer goes away, dispatching each one. On exit it
+// removes the connection's roster seat (if it had joined) and broadcasts the departure, then
+// unregisters — so a dropped client leaves the lobby (connection-bound players, issue 02 adds
+// the grace window).
+func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
+	defer func() {
+		if conn.playerID != "" {
+			if hostID, ok := registry.Leave(gameID, conn.playerID); ok {
+				h.broadcast(gameID, eventPlayerLeft, map[string]string{"playerId": conn.playerID, "hostId": hostID})
+			}
+		}
+		h.unregister(gameID, conn)
+	}()
 	if err := conn.ws.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
 		return
 	}
@@ -185,10 +287,65 @@ func (h *Hub) readPump(gameID string, conn *wsConn) {
 		return conn.ws.SetReadDeadline(time.Now().Add(pongWait))
 	})
 	for {
-		if _, _, err := conn.ws.ReadMessage(); err != nil {
+		_, data, err := conn.ws.ReadMessage()
+		if err != nil {
 			return
 		}
+		h.handleCommand(registry, gameID, conn, data)
 	}
+}
+
+// handleCommand validates and dispatches one inbound command. Unparseable frames and unknown
+// types are answered with a stable error code rather than dropping the connection.
+func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, data []byte) {
+	var cmd command
+	if err := json.Unmarshal(data, &cmd); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	switch cmd.Type {
+	case "join":
+		h.handleJoin(registry, gameID, conn, cmd.Payload)
+	case "requestSnapshot":
+		h.sendSnapshot(registry, gameID, conn)
+	default:
+		h.sendError(gameID, conn, "UNKNOWN_COMMAND")
+	}
+}
+
+// sendError delivers a per-recipient error carrying a stable wire code (ADR 0004).
+func (h *Hub) sendError(gameID string, conn *wsConn, code string) {
+	h.sendDirect(gameID, conn, eventError, map[string]string{"code": code})
+}
+
+// handleJoin seats the connection's Player, privately relays its identity + rejoin token, and
+// broadcasts the roster addition. A connection may join only once; a domain rejection comes
+// back as a stable error code.
+func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if conn.playerID != "" {
+		h.sendError(gameID, conn, "ALREADY_JOINED")
+		return
+	}
+	var body joinCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	result, err := registry.Join(gameID, body.Nickname)
+	if err != nil {
+		var cmdErr commandError
+		if errors.As(err, &cmdErr) {
+			h.sendError(gameID, conn, cmdErr.Code)
+			return
+		}
+		h.sendError(gameID, conn, "JOIN_FAILED")
+		return
+	}
+	h.seat(conn, result.Player.ID)
+	// The welcome carries the secret rejoin token, so it goes only to this connection — never
+	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
+	h.sendDirect(gameID, conn, eventWelcome, map[string]string{"playerId": result.Player.ID, "rejoinToken": result.Token})
+	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
 }
 
 // writePump is the sole writer for a connection: it serializes queued envelopes and sends
@@ -223,10 +380,4 @@ func (h *Hub) writePump(conn *wsConn) {
 			}
 		}
 	}
-}
-
-// snapshotFor builds the scoped initial view for a connection. Like broadcast, this is a
-// per-recipient scoping seam: it currently returns the same minimal view to everyone.
-func snapshotFor(game Game) snapshotPayload {
-	return snapshotPayload{ID: game.ID, JoinCode: game.JoinCode, Stage: game.Stage.String()}
 }

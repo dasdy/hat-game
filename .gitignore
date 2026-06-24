@@ -33,6 +33,7 @@ web/dist/
 
 # Build output
 bin/
+server/server
 
 # Embedded static assets (keep placeholder index.html)
 server/static/*

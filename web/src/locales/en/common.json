@@ -2,6 +2,39 @@
   "appTitle": "Hat",
   "tagline": "A transient multiplayer party game.",
   "healthServer": "Server: {{status}}",
+  "flow": {
+    "splash": {
+      "title": "The Hat",
+      "tagline": "Toss words in. Guess them out.",
+      "createGame": "+ Create game",
+      "creating": "Creating…",
+      "codeLabel": "Join with a code",
+      "codePlaceholder": "HATX7",
+      "joinGame": "Join game"
+    },
+    "nickname": {
+      "title": "What's your name?",
+      "subtitle": "Joining game {{code}}",
+      "label": "Your nickname",
+      "placeholder": "your nickname",
+      "confirm": "Enter lobby ▶",
+      "back": "← Back"
+    },
+    "lobby": {
+      "title": "Lobby",
+      "code": "Code",
+      "copyLink": "Copy invite link",
+      "linkCopied": "Link copied!",
+      "players": "{{count}} in the lobby",
+      "host": "HOST 👑",
+      "you": "(you)",
+      "empty": "No players yet",
+      "waiting": "Waiting for the host to start…",
+      "disconnected": "Disconnected — trying to recover…",
+      "ended": "This game has ended.",
+      "leave": "Leave"
+    }
+  },
   "toybox": {
     "brand": "HAT",
     "flowLabel": "Flow 1 · Toybox",
@@ -15,7 +48,7 @@
       "guess": "Guesser",
       "recap": "Turn recap",
       "scribble": "Scribble",
-      "cycle": "Cycle score",
+      "round": "Round score",
       "final": "Final",
       "reconnect": "Reconnect"
     },
@@ -34,7 +67,9 @@
       "charades": "Charades",
       "charadesHint": "act it out",
       "scribble": "Scribble",
-      "scribbleHint": "draw it"
+      "scribbleHint": "draw it",
+      "oneWordAlias": "One-word Alias",
+      "oneWordAliasHint": "one word only"
     },
     "splash": {
       "title": "The Hat",
@@ -71,7 +106,7 @@
       "waitingOn": "Waiting on {{name}}…"
     },
     "handoff": {
-      "banner": "CYCLE 1 · ALIAS · TURN 3",
+      "banner": "ROUND 1 · ALIAS · TURN 3",
       "passTo": "Pass the device to",
       "youreUp": "{{name}} — you're up",
       "describingFor": "Describing for",
@@ -92,7 +127,7 @@
       "penalty": "⚑ Penalty −1"
     },
     "guess": {
-      "banner": "CYCLE 1 · ALIAS",
+      "banner": "ROUND 1 · ALIAS",
       "describing": "{{name}} is describing — shout your guesses!",
       "guessingFor": "You're guessing for {{team}} · only {{name}} sees the word",
       "vs": "vs"
@@ -108,14 +143,14 @@
       "backInHat": "back in hat",
       "missed": "missed",
       "secretTitle": "The words stay secret",
-      "secretBody": "Only {{name}} saw what came out of the hat. Everyone else just sees the score — so the same entries can return next round.",
+      "secretBody": "Only {{name}} saw what came out of the hat. Everyone else just sees the score — so the same entries can come back out of the hat later.",
       "teamScored": "{{team}} scored {{score}}",
       "runningScore": "RUNNING SCORE",
       "wordsBack": "{{count}} words go back in the hat",
       "nextTurn": "Next: {{name}}'s turn ▶"
     },
     "scribble": {
-      "banner": "CYCLE 3 · SCRIBBLE",
+      "banner": "ROUND 2 · SCRIBBLE",
       "drawIt": "Draw it — no words!",
       "canvasPlaceholder": "[ scribble canvas — placeholder ]",
       "youDraw": "YOU DRAW",
@@ -123,8 +158,8 @@
       "undo": "↶ Undo",
       "gotIt": "✓ Got it!"
     },
-    "cycle": {
-      "complete": "Cycle 1 of 3 complete",
+    "round": {
+      "complete": "Round 1 of 3 complete",
       "heading": "Alias done — Charades next 🤹",
       "allBack": "All 35 entries go back in the hat · Blue describes first",
       "startCharades": "Start Charades ▶"
