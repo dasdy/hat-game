@@ -43,6 +43,7 @@ func run() error {
 	hub := NewHub()
 	reaper := NewReaper(registry)
 	reaper.OnReap(hub.GameEnded)
+	reaper.OnHostChanged(hub.HostChanged)
 	go reaper.Run(ctx)
 
 	server := &http.Server{

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { translateErrorCode } from '../i18n/translateApiError'
-import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
+import { ChunkyButton, Sticker } from '../toybox/ui'
+import { lobbyStartBlockReason } from './connection'
+import type { RosterPlayer, TeamWire } from './protocol'
 import { useGame } from './useGame'
 
 interface LobbyViewProps {
@@ -12,8 +14,17 @@ interface LobbyViewProps {
   onLeave: () => void
 }
 
+const TEAM_COLORS = [
+  '#3d8bff',
+  '#ff5a5f',
+  '#2ec27e',
+  '#9b6dff',
+  '#ff9f43',
+  '#00b8d4',
+]
+
 /**
- * The live lobby: a flat roster that updates as Players come and go (teams arrive in issue 03).
+ * The live lobby: team columns that update as Players pick teams and the Host reassigns.
  * The connection is owned by this view via useGame, so leaving the lobby tears it down.
  */
 export default function LobbyView({
@@ -24,8 +35,13 @@ export default function LobbyView({
   onLeave,
 }: LobbyViewProps) {
   const { t } = useTranslation()
-  const { status, view, errorCode } = useGame(gameId, nickname)
+  const { status, view, errorCode, actions } = useGame(gameId, nickname)
   const [copied, setCopied] = useState(false)
+  const [picked, setPicked] = useState<{
+    teamId: string
+    playerId: string
+  } | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
 
   async function copyLink() {
     try {
@@ -63,17 +79,77 @@ export default function LobbyView({
     )
   }
 
+  if (view?.stage === 'submission') {
+    return (
+      <Centered>
+        <p className="text-2xl font-bold">{t('flow.lobby.rosterLocked')}</p>
+        <p className="max-w-md text-base font-medium opacity-60">
+          {t('flow.lobby.submissionPlaceholder')}
+        </p>
+        <ChunkyButton className="py-3" onClick={onLeave}>
+          {t('flow.lobby.leave')}
+        </ChunkyButton>
+      </Centered>
+    )
+  }
+
   const players = view?.players ?? []
+  const teams = view?.teams ?? []
+  const isHost = view?.youId === view?.hostId
+  const startBlock = view
+    ? lobbyStartBlockReason(view)
+    : { key: 'flow.lobby.startBlockedWaiting' }
+  const canStart = isHost && view && !startBlock
+
+  const unassigned = players.filter((player) => player.teamId === '')
+  const pickedPlayer = picked
+    ? players.find((player) => player.id === picked.playerId)
+    : null
+
+  function playersOnTeam(teamId: string): RosterPlayer[] {
+    return players.filter((player) => player.teamId === teamId)
+  }
+
+  function canPickPlayer(player: RosterPlayer): boolean {
+    return isHost || player.id === view?.youId
+  }
+
+  function pickPlayer(teamId: string, playerId: string) {
+    const player = players.find((p) => p.id === playerId)
+    if (!player || !canPickPlayer(player)) {
+      return
+    }
+    setPicked((current) =>
+      current?.teamId === teamId && current.playerId === playerId
+        ? null
+        : { teamId, playerId },
+    )
+  }
+
+  function dropOn(teamId: string) {
+    if (!picked) {
+      return
+    }
+    const { playerId } = picked
+    if (isHost && playerId !== view?.youId) {
+      actions.assignTeam(playerId, teamId)
+    } else {
+      actions.pickTeam(teamId)
+    }
+    setPicked(null)
+  }
 
   return (
     <section className="min-h-full px-11 py-9">
-      <div className="mb-6 flex items-start justify-between gap-4">
+      <div className="mb-5 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-4xl font-bold">{t('flow.lobby.title')}</h1>
           <p className="mt-1 text-base font-medium opacity-60">
             {status === 'closed'
               ? t('flow.lobby.disconnected')
-              : t('flow.lobby.players', { count: players.length })}
+              : pickedPlayer
+                ? t('flow.lobby.hintMoving', { name: pickedPlayer.nickname })
+                : t('flow.lobby.hintIdle')}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -88,44 +164,115 @@ export default function LobbyView({
           >
             {copied ? t('flow.lobby.linkCopied') : t('flow.lobby.copyLink')}
           </ChunkyButton>
+          <div className="text-sm font-semibold opacity-55">
+            {t('flow.lobby.players', { count: players.length })}
+          </div>
         </div>
       </div>
 
-      <Sticker className="p-5">
-        {players.length === 0 ? (
-          <p className="py-6 text-center text-lg font-medium opacity-50">
-            {t('flow.lobby.empty')}
+      {unassigned.length > 0 && (
+        <Sticker className="mb-5 p-4">
+          <p className="mb-2 text-sm font-semibold opacity-60">
+            {t('flow.lobby.unassigned')}
           </p>
-        ) : (
-          <ul className="flex flex-col gap-2.5">
-            {players.map((player) => (
-              <li
+          <div className="flex flex-wrap gap-2">
+            {unassigned.map((player) => (
+              <PlayerChip
                 key={player.id}
-                className="border-ink bg-cream flex items-center justify-between rounded-xl border-[3px] px-4 py-3"
-              >
-                <span className="text-lg font-bold">
-                  {player.nickname}
-                  {player.id === view?.youId && (
-                    <span className="ml-2 text-sm font-semibold opacity-55">
-                      {t('flow.lobby.you')}
-                    </span>
-                  )}
-                </span>
-                {player.isHost && (
-                  <Pill className="border-ink bg-toy-yellow text-ink px-3 py-1 text-xs">
-                    {t('flow.lobby.host')}
-                  </Pill>
-                )}
-              </li>
+                player={player}
+                youId={view?.youId}
+                isPicked={picked?.playerId === player.id}
+                canPick={canPickPlayer(player)}
+                onPick={() => {
+                  pickPlayer('', player.id)
+                }}
+              />
             ))}
-          </ul>
-        )}
-      </Sticker>
+          </div>
+        </Sticker>
+      )}
 
-      <div className="mt-6 flex items-center justify-between">
-        <p className="text-base font-medium opacity-55">
-          {t('flow.lobby.waiting')}
-        </p>
+      <div className="flex items-start gap-5">
+        <div className="flex flex-1 flex-wrap content-start gap-[18px]">
+          {teams.map((team, index) => (
+            <TeamColumn
+              key={team.id}
+              team={team}
+              color={TEAM_COLORS[index % TEAM_COLORS.length]}
+              players={playersOnTeam(team.id)}
+              youId={view?.youId}
+              isHost={isHost}
+              picked={picked}
+              pickedPlayerName={pickedPlayer?.nickname ?? ''}
+              editing={editing}
+              canRemove={
+                isHost &&
+                teams.length > 2 &&
+                playersOnTeam(team.id).length === 0
+              }
+              onPickPlayer={pickPlayer}
+              onDrop={() => {
+                dropOn(team.id)
+              }}
+              onStartRename={() => {
+                setEditing(team.id)
+              }}
+              onRename={(name) => {
+                actions.renameTeam(team.id, name)
+              }}
+              onEndRename={() => {
+                setEditing(null)
+              }}
+              onRemove={() => {
+                actions.removeTeam(team.id)
+              }}
+            />
+          ))}
+          {isHost && (
+            <button
+              type="button"
+              onClick={() => {
+                actions.addTeam()
+              }}
+              className="text-ink flex min-h-[232px] min-w-[240px] flex-[1_1_240px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border-[5px] border-dashed border-[#b9b09a] bg-white/40"
+              style={{ maxWidth: 360 }}
+            >
+              <span className="text-[34px] leading-none">＋</span>
+              <span className="text-[17px] font-bold">
+                {t('flow.lobby.addTeam')}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <Sticker className="flex w-[290px] flex-none flex-col gap-4 p-[18px]">
+          <div className="text-xl font-bold">{t('flow.lobby.settings')}</div>
+          {isHost ? (
+            <>
+              {startBlock && (
+                <p className="text-sm font-medium opacity-60">
+                  {t(startBlock.key, startBlock.params)}
+                </p>
+              )}
+              <ChunkyButton
+                className="mt-0.5 rounded-2xl border-4 py-3.5 text-xl"
+                disabled={!canStart}
+                onClick={() => {
+                  actions.lockRoster()
+                }}
+              >
+                {t('flow.lobby.lockStart')}
+              </ChunkyButton>
+            </>
+          ) : (
+            <p className="text-sm font-medium opacity-60">
+              {t('flow.lobby.waiting')}
+            </p>
+          )}
+        </Sticker>
+      </div>
+
+      <div className="mt-6 flex justify-end">
         <button
           type="button"
           onClick={onLeave}
@@ -135,6 +282,187 @@ export default function LobbyView({
         </button>
       </div>
     </section>
+  )
+}
+
+function TeamColumn({
+  team,
+  color,
+  players,
+  youId,
+  isHost,
+  picked,
+  pickedPlayerName,
+  editing,
+  canRemove,
+  onPickPlayer,
+  onDrop,
+  onStartRename,
+  onRename,
+  onEndRename,
+  onRemove,
+}: {
+  team: TeamWire
+  color: string
+  players: RosterPlayer[]
+  youId: string | null | undefined
+  isHost: boolean
+  picked: { teamId: string; playerId: string } | null
+  pickedPlayerName: string
+  editing: string | null
+  canRemove: boolean
+  onPickPlayer: (teamId: string, playerId: string) => void
+  onDrop: () => void
+  onStartRename: () => void
+  onRename: (name: string) => void
+  onEndRename: () => void
+  onRemove: () => void
+}) {
+  const { t } = useTranslation()
+  const [draftName, setDraftName] = useState(team.name)
+
+  function startRename() {
+    setDraftName(team.name)
+    onStartRename()
+  }
+
+  function commitRename() {
+    const trimmed = draftName.trim()
+    if (trimmed && trimmed !== team.name) {
+      onRename(trimmed)
+    } else {
+      setDraftName(team.name)
+    }
+    onEndRename()
+  }
+
+  return (
+    <div
+      className="border-ink min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e]"
+      style={{ background: color, maxWidth: 360 }}
+    >
+      <div className="mb-3.5 flex items-center justify-between gap-2 text-white">
+        {editing === team.id ? (
+          <input
+            value={draftName}
+            // Focus is user-initiated (they just clicked to rename this team),
+            // not an on-load focus grab, so the a11y concern doesn't apply here.
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus
+            onChange={(e) => {
+              setDraftName(e.target.value)
+            }}
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commitRename()
+              }
+            }}
+            className="border-ink text-ink min-w-0 flex-1 rounded-[10px] border-[3px] bg-white px-2.5 py-1 text-xl font-bold"
+          />
+        ) : isHost ? (
+          <button
+            type="button"
+            onClick={startRename}
+            className="flex cursor-pointer items-center gap-2 text-[22px] font-bold text-white"
+          >
+            {team.name} <span className="text-sm opacity-60">✎</span>
+          </button>
+        ) : (
+          <span className="text-[22px] font-bold text-white">{team.name}</span>
+        )}
+        <div className="flex items-center gap-1.5">
+          {canRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={t('flow.lobby.removeTeam')}
+              className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/20 text-lg font-bold text-white"
+            >
+              ×
+            </button>
+          )}
+          <span className="rounded-full bg-white/25 px-3 py-px text-lg font-bold">
+            {players.length}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {players.map((player) => (
+          <PlayerChip
+            key={player.id}
+            player={player}
+            youId={youId}
+            isPicked={picked?.playerId === player.id}
+            canPick={isHost || player.id === youId}
+            onPick={() => {
+              onPickPlayer(team.id, player.id)
+            }}
+          />
+        ))}
+        {picked && picked.teamId !== team.id && (
+          <button
+            type="button"
+            onClick={onDrop}
+            className="cursor-pointer rounded-[14px] border-[3px] border-dashed border-white bg-white/20 px-3.5 py-2.5 text-left text-base font-bold text-white"
+          >
+            {t('flow.lobby.moveHere', { name: pickedPlayerName || 'player' })}
+          </button>
+        )}
+        {players.length === 0 && (
+          <div className="px-0.5 py-1 text-sm font-medium text-white/70">
+            {t('flow.lobby.noPlayers')}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function PlayerChip({
+  player,
+  youId,
+  isPicked,
+  canPick,
+  onPick,
+}: {
+  player: RosterPlayer
+  youId: string | null | undefined
+  isPicked: boolean
+  canPick: boolean
+  onPick: () => void
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <button
+      type="button"
+      disabled={!canPick}
+      onClick={onPick}
+      className={`flex w-full items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-lg ${player.id === youId ? 'font-bold' : 'font-semibold'} ${isPicked ? 'border-ink bg-cream border-[3px] border-dashed' : 'border-ink border-[3px] bg-white'} ${canPick ? 'cursor-pointer' : 'cursor-default'} ${player.connected ? '' : 'opacity-45'}`}
+    >
+      <span className="flex-1 text-left">
+        {player.nickname}
+        {!player.connected && (
+          <span className="ml-2 text-xs font-semibold opacity-55">
+            {t('flow.lobby.offline')}
+          </span>
+        )}
+      </span>
+      {isPicked ? (
+        <span className="bg-ink rounded-lg px-2 py-0.5 text-xs font-bold text-white">
+          {t('flow.lobby.moving')}
+        </span>
+      ) : player.isHost ? (
+        <span className="border-ink bg-toy-yellow rounded-lg border-2 px-2 py-px text-[13px] font-semibold">
+          {t('flow.lobby.host')}
+        </span>
+      ) : player.id === youId ? (
+        <span className="text-[13px] font-semibold opacity-55">
+          {t('flow.lobby.you')}
+        </span>
+      ) : null}
+    </button>
   )
 }
 
