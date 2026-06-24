@@ -4,6 +4,8 @@ import type {
   AssignTeamPayload,
   Command,
   Envelope,
+  EntrySubmittedPayload,
+  EntryWire,
   ErrorPayload,
   HostChangedPayload,
   JoinPayload,
@@ -17,6 +19,8 @@ import type {
   Snapshot,
   Stage,
   StageChangedPayload,
+  SubmissionProgress,
+  SubmitEntryPayload,
   TeamAddedPayload,
   TeamRemovedPayload,
   TeamRenamedPayload,
@@ -32,6 +36,10 @@ export interface GameView {
   players: RosterPlayer[]
   hostId: string
   youId: string | null
+  entriesPerPlayer: number
+  myEntries: EntryWire[]
+  submissionProgress: SubmissionProgress | null
+  hatSize: number
 }
 
 export interface LobbyStartBlockReason {
@@ -53,6 +61,10 @@ const emptyView: GameView = {
   players: [],
   hostId: '',
   youId: null,
+  entriesPerPlayer: 0,
+  myEntries: [],
+  submissionProgress: null,
+  hatSize: 0,
 }
 
 // Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
@@ -165,6 +177,17 @@ export class GameConnection {
     this.send({ type: 'lockRoster' })
   }
 
+  submitEntry(text: string): void {
+    this.send({
+      type: 'submitEntry',
+      payload: { text } satisfies SubmitEntryPayload,
+    })
+  }
+
+  startPlay(): void {
+    this.send({ type: 'startPlay' })
+  }
+
   private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
@@ -231,6 +254,7 @@ export class GameConnection {
       case 'teamRenamed':
       case 'playerTeamChanged':
       case 'stageChanged':
+      case 'entrySubmitted':
         this.applyDelta(env)
         break
       case 'gameEnded':
@@ -253,6 +277,10 @@ export class GameConnection {
       teams: snapshot.teams,
       players: snapshot.players,
       hostId: snapshot.hostId,
+      entriesPerPlayer: snapshot.entriesPerPlayer ?? 0,
+      myEntries: snapshot.myEntries ?? [],
+      submissionProgress: snapshot.submissionProgress ?? null,
+      hatSize: snapshot.hatSize ?? 0,
     }
     this.reconcileHost()
     this.emit()
@@ -310,11 +338,28 @@ export class GameConnection {
       case 'playerTeamChanged':
         this.applyPlayerTeamChanged(env.payload as PlayerTeamChangedPayload)
         break
-      case 'stageChanged':
+      case 'stageChanged': {
+        const payload = env.payload as StageChangedPayload
         this.view = {
           ...this.view,
-          stage: (env.payload as StageChangedPayload).stage,
+          stage: payload.stage,
+          hatSize: payload.hatSize ?? this.view.hatSize,
+          submissionProgress:
+            payload.stage === 'submission'
+              ? this.view.submissionProgress
+              : null,
+          myEntries: payload.stage === 'play' ? [] : this.view.myEntries,
         }
+        if (payload.stage === 'submission' && !this.view.submissionProgress) {
+          if (!this.snapshotRequested) {
+            this.snapshotRequested = true
+            this.send({ type: 'requestSnapshot' })
+          }
+        }
+        break
+      }
+      case 'entrySubmitted':
+        this.applyEntrySubmitted(env.payload as EntrySubmittedPayload)
         break
     }
     this.reconcileHost()
@@ -382,6 +427,35 @@ export class GameConnection {
           ? { ...player, teamId: payload.teamId }
           : player,
       ),
+    }
+  }
+
+  private applyEntrySubmitted(payload: EntrySubmittedPayload): void {
+    if (payload.entry && payload.playerId === this.view.youId) {
+      const entry = payload.entry
+      const exists = this.view.myEntries.some(
+        (existing) => existing.id === entry.id,
+      )
+      const myEntries = exists
+        ? this.view.myEntries
+        : [...this.view.myEntries, entry]
+      this.view = { ...this.view, myEntries }
+    }
+    if (this.view.submissionProgress) {
+      const players = this.view.submissionProgress.players.map((player) =>
+        player.playerId === payload.playerId
+          ? { ...player, count: payload.count, done: payload.done }
+          : player,
+      )
+      const doneCount = players.filter((player) => player.done).length
+      this.view = {
+        ...this.view,
+        submissionProgress: {
+          ...this.view.submissionProgress,
+          players,
+          doneCount,
+        },
+      }
     }
   }
 

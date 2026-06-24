@@ -4,6 +4,7 @@ import { translateErrorCode } from '../i18n/translateApiError'
 import { ChunkyButton, Sticker } from '../toybox/ui'
 import { lobbyStartBlockReason } from './connection'
 import type { RosterPlayer, TeamWire } from './protocol'
+import SubmissionView from './SubmissionView'
 import { useGame } from './useGame'
 
 interface LobbyViewProps {
@@ -79,18 +80,8 @@ export default function LobbyView({
     )
   }
 
-  if (view?.stage === 'submission') {
-    return (
-      <Centered>
-        <p className="text-2xl font-bold">{t('flow.lobby.rosterLocked')}</p>
-        <p className="max-w-md text-base font-medium opacity-60">
-          {t('flow.lobby.submissionPlaceholder')}
-        </p>
-        <ChunkyButton className="py-3" onClick={onLeave}>
-          {t('flow.lobby.leave')}
-        </ChunkyButton>
-      </Centered>
-    )
+  if (view?.stage === 'submission' || view?.stage === 'play') {
+    return <SubmissionView view={view} actions={actions} onLeave={onLeave} />
   }
 
   const players = view?.players ?? []

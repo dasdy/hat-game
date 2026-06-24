@@ -21,6 +21,8 @@ const errorKeys: Record<string, string> = {
   NAME_INVALID: 'errors:nameInvalid',
   PLAYER_NOT_FOUND: 'errors:playerNotFound',
   COMMAND_FAILED: 'errors:commandFailed',
+  ENTRY_INVALID: 'errors:entryInvalid',
+  ENTRY_LIMIT: 'errors:entryLimit',
 }
 
 /** translateErrorCode localizes a bare server error code, falling back to a generic message. */

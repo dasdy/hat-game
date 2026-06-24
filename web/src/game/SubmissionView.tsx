@@ -1,0 +1,187 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ChunkyButton, Sticker } from '../toybox/ui'
+import type { GameView } from './connection'
+import type { GameActions } from './useGame'
+
+interface SubmissionViewProps {
+  view: GameView
+  actions: GameActions
+  onLeave: () => void
+}
+
+export default function SubmissionView({
+  view,
+  actions,
+  onLeave,
+}: SubmissionViewProps) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState('')
+  const isHost = view.youId === view.hostId
+  const limit = view.entriesPerPlayer
+  const myCount = view.myEntries.length
+  const canAddMore = myCount < limit
+  const progress = view.submissionProgress
+  const progressPct =
+    progress && progress.totalPlayers > 0
+      ? Math.round((progress.doneCount / progress.totalPlayers) * 100)
+      : 0
+
+  const waitingOn = progress?.players.find(
+    (player) => !player.done && player.playerId !== view.youId,
+  )
+  const waitingName =
+    waitingOn &&
+    view.players.find((player) => player.id === waitingOn.playerId)?.nickname
+
+  function submitDraft() {
+    const text = draft.trim()
+    if (!text || !canAddMore) {
+      return
+    }
+    actions.submitEntry(text)
+    setDraft('')
+  }
+
+  if (view.stage === 'play') {
+    return (
+      <section className="flex min-h-full flex-col items-center justify-center gap-5 p-14 text-center">
+        <h1 className="text-3xl font-bold">
+          {t('flow.submission.playStarted')}
+        </h1>
+        <p className="max-w-md text-base font-medium opacity-60">
+          {t('flow.submission.playPlaceholder', { count: view.hatSize })}
+        </p>
+        <ChunkyButton className="py-3" onClick={onLeave}>
+          {t('flow.lobby.leave')}
+        </ChunkyButton>
+      </section>
+    )
+  }
+
+  return (
+    <section className="min-h-full px-11 py-9">
+      <div className="mb-5 text-center">
+        <h1 className="text-4xl font-bold">
+          {t('flow.submission.title', { count: limit })}
+        </h1>
+        <p className="mt-1 text-base font-medium opacity-60">
+          {t('flow.submission.subtitle')}
+        </p>
+      </div>
+
+      <div className="mx-auto flex w-full max-w-[900px] items-start gap-9">
+        <div className="flex flex-1 flex-col gap-3">
+          {view.myEntries.map((entry, index) => (
+            <div
+              key={entry.id}
+              className="border-ink flex items-center gap-3 rounded-2xl border-4 bg-white px-4 py-3 shadow-[4px_4px_0_#2ec27e]"
+            >
+              <span className="border-ink bg-toy-green flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm text-white">
+                ✓
+              </span>
+              <span className="flex-1 text-lg font-semibold">{entry.text}</span>
+              <span className="text-sm opacity-40">
+                {t('flow.submission.chars', { count: entry.text.length })}
+              </span>
+              <span className="text-sm font-bold opacity-40">{index + 1}</span>
+            </div>
+          ))}
+
+          {canAddMore && (
+            <div className="border-ink bg-cream flex items-center gap-3 rounded-2xl border-4 px-4 py-3 shadow-[4px_4px_0_#ffd23f]">
+              <span className="border-ink flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-bold">
+                {myCount + 1}
+              </span>
+              <input
+                value={draft}
+                onChange={(event) => {
+                  setDraft(event.target.value)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    submitDraft()
+                  }
+                }}
+                placeholder={t('flow.submission.placeholder', {
+                  n: myCount + 1,
+                })}
+                className="text-ink flex-1 bg-transparent text-lg font-semibold outline-none"
+              />
+              <ChunkyButton
+                variant="yellow"
+                className="px-3 py-1 text-sm"
+                onClick={submitDraft}
+                disabled={!draft.trim()}
+              >
+                {t('flow.submission.save')}
+              </ChunkyButton>
+            </div>
+          )}
+
+          {!canAddMore && (
+            <p className="text-center text-base font-medium opacity-55">
+              {t('flow.submission.allDone')}
+            </p>
+          )}
+        </div>
+
+        <div className="flex w-60 flex-none flex-col gap-3.5">
+          <Sticker className="p-4 text-center">
+            <div className="text-3xl font-bold">
+              {myCount} / {limit}
+            </div>
+            <div className="text-sm font-medium opacity-70">
+              {t('flow.submission.yourEntriesIn')}
+            </div>
+          </Sticker>
+
+          {progress && (
+            <Sticker className="p-4">
+              <div className="mb-2 text-sm font-bold opacity-55">
+                {t('flow.submission.playersDone')}
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="border-ink bg-cream h-2.5 flex-1 overflow-hidden rounded-full border-2">
+                  <div
+                    className="bg-toy-green h-full"
+                    style={{ width: `${String(progressPct)}%` }}
+                  />
+                </div>
+                <span className="text-base font-bold">
+                  {progress.doneCount}/{progress.totalPlayers}
+                </span>
+              </div>
+              {waitingName && (
+                <p className="mt-2 text-sm font-medium opacity-55">
+                  {t('flow.submission.waitingOn', { name: waitingName })}
+                </p>
+              )}
+            </Sticker>
+          )}
+
+          {isHost && (
+            <ChunkyButton
+              className="rounded-2xl border-4 py-3.5 text-xl"
+              onClick={() => {
+                actions.startPlay()
+              }}
+            >
+              {t('flow.submission.startPlay')}
+            </ChunkyButton>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-6 flex justify-end">
+        <button
+          type="button"
+          onClick={onLeave}
+          className="text-base font-semibold underline opacity-60"
+        >
+          {t('flow.lobby.leave')}
+        </button>
+      </div>
+    </section>
+  )
+}

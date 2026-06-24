@@ -60,6 +60,46 @@ type Game struct {
 	// LastProgressAt drives the in-play no-progress reaper (5 minutes). It is set at
 	// creation and bumped by every progress event via Registry.RecordProgress.
 	LastProgressAt time.Time
+
+	// EntriesPerPlayer is how many Entries each Player may author during Submission (issue 08
+	// makes this Host-configurable; default 5 here).
+	EntriesPerPlayer int
+	// Submissions holds author-private Entry drafts keyed by Player ID during Submission.
+	Submissions map[string][]entryDraft
+	// Hat is the sealed, anonymized pool of Entries built when Play starts (partial seal).
+	Hat []hatEntry
+}
+
+// entryDraft is an author-private Entry before the Hat is sealed.
+type entryDraft struct {
+	ID   string
+	Text string
+}
+
+// hatEntry is an anonymized Entry in the Hat — authorship is never exposed on the wire.
+type hatEntry struct {
+	ID   string
+	Text string
+}
+
+// entryWire is the JSON view of an author-private Entry sent only to its author.
+type entryWire struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// submissionPlayerWire reports one Player's submission progress without leaking Entry text.
+type submissionPlayerWire struct {
+	PlayerID string `json:"playerId"`
+	Count    int    `json:"count"`
+	Done     bool   `json:"done"`
+}
+
+// submissionProgressWire is the roster-wide submission progress view (no Entry text).
+type submissionProgressWire struct {
+	DoneCount    int                    `json:"doneCount"`
+	TotalPlayers int                    `json:"totalPlayers"`
+	Players      []submissionPlayerWire `json:"players"`
 }
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
@@ -243,11 +283,13 @@ func (r *Registry) GetByJoinCode(code string) (string, bool) {
 }
 
 const (
-	maxNicknameLen    = 24
-	maxTeamNameLen    = 24
-	minTeams          = 2
-	maxTeams          = 6
-	minPlayersPerTeam = 2
+	maxNicknameLen          = 24
+	maxTeamNameLen          = 24
+	minTeams                = 2
+	maxTeams                = 6
+	minPlayersPerTeam       = 2
+	defaultEntriesPerPlayer = 5
+	maxEntryLen             = 100
 )
 
 func defaultTeams() []Team {
@@ -413,8 +455,105 @@ func (r *Registry) LockRoster(gameID string) (string, error) {
 		return "", commandError{Code: "ROSTER_NOT_READY"}
 	}
 	game.Stage = StageSubmission
+	game.EntriesPerPlayer = defaultEntriesPerPlayer
+	if game.Submissions == nil {
+		game.Submissions = make(map[string][]entryDraft)
+	}
 	game.LastProgressAt = r.now()
 	return game.Stage.String(), nil
+}
+
+// submitEntryResult is returned after a successful SubmitEntry.
+type submitEntryResult struct {
+	EntryID string
+	Count   int
+	Done    bool
+}
+
+// SubmitEntry appends one author-private Entry during Submission.
+func (r *Registry) SubmitEntry(gameID, playerID, text string) (submitEntryResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return submitEntryResult{}, commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if game.Stage != StageSubmission {
+		return submitEntryResult{}, commandError{Code: "WRONG_STAGE"}
+	}
+	if game.playerByID(playerID) == nil {
+		return submitEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
+	}
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" || len([]rune(trimmed)) > maxEntryLen {
+		return submitEntryResult{}, commandError{Code: "ENTRY_INVALID"}
+	}
+	drafts := game.Submissions[playerID]
+	if len(drafts) >= game.EntriesPerPlayer {
+		return submitEntryResult{}, commandError{Code: "ENTRY_LIMIT"}
+	}
+	entry := entryDraft{ID: newEntryID(), Text: trimmed}
+	game.Submissions[playerID] = append(drafts, entry)
+	count := len(game.Submissions[playerID])
+	return submitEntryResult{
+		EntryID: entry.ID,
+		Count:   count,
+		Done:    count >= game.EntriesPerPlayer,
+	}, nil
+}
+
+// StartPlay seals the Hat with whatever Entries exist (partial seal) and advances to Play.
+func (r *Registry) StartPlay(gameID string) (string, int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return "", 0, commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if game.Stage != StageSubmission {
+		return "", 0, commandError{Code: "WRONG_STAGE"}
+	}
+	hat := make([]hatEntry, 0)
+	for _, player := range game.Players {
+		for _, draft := range game.Submissions[player.ID] {
+			hat = append(hat, hatEntry{ID: newEntryID(), Text: draft.Text})
+		}
+	}
+	game.Hat = hat
+	game.Stage = StagePlay
+	game.LastProgressAt = r.now()
+	return game.Stage.String(), len(hat), nil
+}
+
+func (g *Game) submissionProgressWire() submissionProgressWire {
+	players := make([]submissionPlayerWire, 0, len(g.Players))
+	doneCount := 0
+	for _, player := range g.Players {
+		count := len(g.Submissions[player.ID])
+		done := count >= g.EntriesPerPlayer
+		if done {
+			doneCount++
+		}
+		players = append(players, submissionPlayerWire{
+			PlayerID: player.ID,
+			Count:    count,
+			Done:     done,
+		})
+	}
+	return submissionProgressWire{
+		DoneCount:    doneCount,
+		TotalPlayers: len(g.Players),
+		Players:      players,
+	}
+}
+
+func (g *Game) myEntriesWire(playerID string) []entryWire {
+	drafts := g.Submissions[playerID]
+	out := make([]entryWire, 0, len(drafts))
+	for _, draft := range drafts {
+		out = append(out, entryWire(draft))
+	}
+	return out
 }
 
 // joinResult is everything a successful Join produces: the Player's roster view (to broadcast),
@@ -544,13 +683,31 @@ func (r *Registry) RosterSnapshot(gameID string) (snapshotPayload, bool) {
 		players = append(players, game.rosterView(player))
 	}
 	return snapshotPayload{
-		ID:       game.ID,
-		JoinCode: game.JoinCode,
-		Stage:    game.Stage.String(),
-		HostID:   game.HostID,
-		Teams:    game.teamsWire(),
-		Players:  players,
+		ID:                 game.ID,
+		JoinCode:           game.JoinCode,
+		Stage:              game.Stage.String(),
+		HostID:             game.HostID,
+		Teams:              game.teamsWire(),
+		Players:            players,
+		EntriesPerPlayer:   game.entriesPerPlayerForSnapshot(),
+		SubmissionProgress: game.submissionProgressForSnapshot(),
+		HatSize:            len(game.Hat),
 	}, true
+}
+
+func (g *Game) entriesPerPlayerForSnapshot() int {
+	if g.Stage == StageConfiguration {
+		return 0
+	}
+	return g.EntriesPerPlayer
+}
+
+func (g *Game) submissionProgressForSnapshot() *submissionProgressWire {
+	if g.Stage != StageSubmission {
+		return nil
+	}
+	progress := g.submissionProgressWire()
+	return &progress
 }
 
 // RecordProgress bumps a Game's no-progress clock to now. Gameplay calls this on every
@@ -637,6 +794,11 @@ func newPlayerID() string {
 
 // newTeamID returns an opaque identifier for a Team within a Game.
 func newTeamID() string {
+	return newID()
+}
+
+// newEntryID returns an opaque identifier for an Entry within a Game.
+func newEntryID() string {
 	return newID()
 }
 

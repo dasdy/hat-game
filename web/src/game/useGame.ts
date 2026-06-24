@@ -10,6 +10,8 @@ export interface GameActions {
   addTeam: (name?: string) => void
   removeTeam: (teamId: string) => void
   lockRoster: () => void
+  submitEntry: (text: string) => void
+  startPlay: () => void
 }
 
 export interface UseGameResult {
@@ -78,6 +80,12 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       },
       lockRoster: () => {
         connectionRef.current?.lockRoster()
+      },
+      submitEntry: (text) => {
+        connectionRef.current?.submitEntry(text)
+      },
+      startPlay: () => {
+        connectionRef.current?.startPlay()
       },
     }),
     [],

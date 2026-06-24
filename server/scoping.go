@@ -101,28 +101,41 @@ func recipientView(conn *wsConn, game *Game) RecipientView {
 }
 
 // perspectiveFor classifies how recipientPlayerID relates to the current Game state.
-// Until Play and Submission exist every recipient is a watcher; issues 04/05 fill this in.
-func perspectiveFor(game *Game, recipientPlayerID string) PlayerPerspective { //nolint:unparam // stub until issue 05
+func perspectiveFor(game *Game, recipientPlayerID string) PlayerPerspective {
 	if game == nil || recipientPlayerID == "" {
 		return PerspectiveWatcher
 	}
-	// TODO(issue 04): return PerspectiveAuthor when recipient is writing their Entries.
+	if game.Stage == StageSubmission {
+		return PerspectiveAuthor
+	}
 	// TODO(issue 05): return PerspectiveDescriber / Guesser / Watcher from turn state.
 	return PerspectiveWatcher
 }
 
 // scopeSnapshot applies per-recipient filtering to a connect/resnapshot payload (ADR 0002).
-// The lobby roster is identical for every recipient today; secret Entry text is omitted
-// unless the recipient is the Describer once Play exists.
 func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) snapshotPayload {
-	_ = game
-	_ = recipientPlayerID
+	if game == nil || recipientPlayerID == "" || game.Stage != StageSubmission {
+		return base
+	}
+	base.MyEntries = game.myEntriesWire(recipientPlayerID)
 	return base
 }
 
 // scopeEventPayload applies per-recipient filtering to a sequenced domain event payload.
 func scopeEventPayload(payload any, game *Game, view RecipientView) any {
-	_ = game
-	_ = view
-	return payload
+	if game == nil {
+		return payload
+	}
+	object, ok := payload.(map[string]any)
+	if !ok {
+		return payload
+	}
+	if view.RecipientPlayerID != "" {
+		if authorID, ok := object["playerId"].(string); ok && authorID != view.RecipientPlayerID {
+			delete(object, "entry")
+		}
+	} else {
+		delete(object, "entry")
+	}
+	return object
 }

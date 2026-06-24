@@ -379,6 +379,64 @@ describe('GameConnection', () => {
     expect(latest?.stage).toBe('submission')
   })
 
+  it('folds submission snapshot fields and entrySubmitted deltas', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'submission',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+        ],
+        entriesPerPlayer: 5,
+        myEntries: [{ id: 'e1', text: 'Marie Curie' }],
+        submissionProgress: {
+          doneCount: 0,
+          totalPlayers: 1,
+          players: [{ playerId: 'p1', count: 1, done: false }],
+        },
+      },
+    })
+    socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok' },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'entrySubmitted',
+      payload: {
+        playerId: 'p1',
+        count: 2,
+        done: false,
+        entry: { id: 'e2', text: 'Rubber duck' },
+      },
+    })
+
+    const latest = states.at(-1)
+    expect(latest?.entriesPerPlayer).toBe(5)
+    expect(latest?.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+      { id: 'e2', text: 'Rubber duck' },
+    ])
+    expect(latest?.submissionProgress?.players[0]).toMatchObject({
+      count: 2,
+      done: false,
+    })
+  })
+
   it('sends team commands', () => {
     const { connection, socket } = connect()
     socket.open()
@@ -388,10 +446,17 @@ describe('GameConnection', () => {
     connection.addTeam()
     connection.removeTeam('t3')
     connection.lockRoster()
+    connection.submitEntry('hello')
+    connection.startPlay()
     expect(socket.sent).toContainEqual({
       type: 'pickTeam',
       payload: { teamId: 't1' },
     })
+    expect(socket.sent).toContainEqual({
+      type: 'submitEntry',
+      payload: { text: 'hello' },
+    })
+    expect(socket.sent).toContainEqual({ type: 'startPlay' })
     expect(socket.sent).toContainEqual({
       type: 'lockRoster',
     })
@@ -408,6 +473,10 @@ describe('lobbyStartBlockReason', () => {
       { id: 't1', name: 'Team 1' },
       { id: 't2', name: 'Team 2' },
     ],
+    entriesPerPlayer: 0,
+    myEntries: [],
+    submissionProgress: null,
+    hatSize: 0,
     players: [
       {
         id: 'p1',

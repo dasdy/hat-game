@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -46,6 +47,7 @@ const (
 	eventTeamRenamed        = "teamRenamed"
 	eventPlayerTeamChanged  = "playerTeamChanged"
 	eventStageChanged       = "stageChanged"
+	eventEntrySubmitted     = "entrySubmitted"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -61,12 +63,16 @@ type envelope struct {
 // the lobby roster today and will grow with teams, turn, and—only for the Describer—the secret
 // Entry as the domain is built; Registry.RosterSnapshot is the per-recipient scoping seam.
 type snapshotPayload struct {
-	ID       string         `json:"id"`
-	JoinCode string         `json:"joinCode"`
-	Stage    string         `json:"stage"`
-	HostID   string         `json:"hostId"`
-	Teams    []teamWire     `json:"teams"`
-	Players  []rosterPlayer `json:"players"`
+	ID                 string                  `json:"id"`
+	JoinCode           string                  `json:"joinCode"`
+	Stage              string                  `json:"stage"`
+	HostID             string                  `json:"hostId"`
+	Teams              []teamWire              `json:"teams"`
+	Players            []rosterPlayer          `json:"players"`
+	EntriesPerPlayer   int                     `json:"entriesPerPlayer,omitempty"`
+	MyEntries          []entryWire             `json:"myEntries,omitempty"`
+	SubmissionProgress *submissionProgressWire `json:"submissionProgress,omitempty"`
+	HatSize            int                     `json:"hatSize,omitempty"`
 }
 
 // command is the wire format for every client→server message. Type selects the handler;
@@ -104,6 +110,10 @@ type addTeamCmd struct {
 
 type removeTeamCmd struct {
 	TeamID string `json:"teamId"`
+}
+
+type submitEntryCmd struct {
+	Text string `json:"text"`
 }
 
 // upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
@@ -383,6 +393,10 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleRemoveTeam(registry, gameID, conn, cmd.Payload)
 	case "lockRoster":
 		h.handleLockRoster(registry, gameID, conn)
+	case "submitEntry":
+		h.handleSubmitEntry(registry, gameID, conn, cmd.Payload)
+	case "startPlay":
+		h.handleStartPlay(registry, gameID, conn)
 	default:
 		h.sendError(gameID, conn, "UNKNOWN_COMMAND")
 	}
@@ -556,6 +570,49 @@ func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) 
 		return
 	}
 	h.broadcast(gameID, eventStageChanged, map[string]string{"stage": stage})
+}
+
+func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	if !mayExecuteAsPlayer(conn, playerID) {
+		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
+		return
+	}
+	var body submitEntryCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	result, err := registry.SubmitEntry(gameID, playerID, body.Text)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	game := registry.Get(gameID)
+	h.scopedBroadcast(gameID, eventEntrySubmitted, game, func(view RecipientView) any {
+		payload := map[string]any{
+			"playerId": playerID,
+			"count":    result.Count,
+			"done":     result.Done,
+		}
+		if view.RecipientPlayerID == playerID {
+			payload["entry"] = entryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)}
+		}
+		return payload
+	})
+}
+
+func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	stage, hatSize, err := registry.StartPlay(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventStageChanged, map[string]any{"stage": stage, "hatSize": hatSize})
 }
 
 // writePump is the sole writer for a connection: it serializes queued envelopes and sends

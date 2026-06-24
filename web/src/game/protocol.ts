@@ -23,6 +23,24 @@ export interface RosterPlayer {
   connected: boolean
 }
 
+/** An author-private Entry during Submission (scoped to the author only). */
+export interface EntryWire {
+  id: string
+  text: string
+}
+
+export interface SubmissionPlayerProgress {
+  playerId: string
+  count: number
+  done: boolean
+}
+
+export interface SubmissionProgress {
+  doneCount: number
+  totalPlayers: number
+  players: SubmissionPlayerProgress[]
+}
+
 /** The scoped full state sent on connect and on a resnapshot request. */
 export interface Snapshot {
   id: string
@@ -31,6 +49,10 @@ export interface Snapshot {
   hostId: string
   teams: TeamWire[]
   players: RosterPlayer[]
+  entriesPerPlayer?: number
+  myEntries?: EntryWire[]
+  submissionProgress?: SubmissionProgress
+  hatSize?: number
 }
 
 /** Every server→client message. `seq` is the per-Game monotonic sequence for gap detection. */
@@ -53,6 +75,7 @@ export type ServerEventType =
   | 'teamRenamed'
   | 'playerTeamChanged'
   | 'stageChanged'
+  | 'entrySubmitted'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -96,6 +119,14 @@ export interface PlayerTeamChangedPayload {
 
 export interface StageChangedPayload {
   stage: Stage
+  hatSize?: number
+}
+
+export interface EntrySubmittedPayload {
+  playerId: string
+  count: number
+  done: boolean
+  entry?: EntryWire
 }
 
 export interface ErrorPayload {
@@ -117,6 +148,8 @@ export type ClientCommandType =
   | 'addTeam'
   | 'removeTeam'
   | 'lockRoster'
+  | 'submitEntry'
+  | 'startPlay'
 
 export interface JoinPayload {
   nickname: string
@@ -143,4 +176,8 @@ export interface AddTeamPayload {
 
 export interface RemoveTeamPayload {
   teamId: string
+}
+
+export interface SubmitEntryPayload {
+  text: string
 }
