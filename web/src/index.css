@@ -1,1 +1,46 @@
+/* Toybox theme — playful "sticker" look (see docs design export, Toybox flow). */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Toybox palette */
+  --color-ink: #1a1a2e;
+  --color-cream: #fff6e0;
+  --color-toy-red: #ff5a5f;
+  --color-toy-blue: #3d8bff;
+  --color-toy-yellow: #ffd23f;
+  --color-toy-green: #2ec27e;
+  --color-toy-purple: #9b6dff;
+}
+
+@keyframes tbspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tbbob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes tbpulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+}
