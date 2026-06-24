@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -14,6 +17,7 @@ const (
 	readTimeout       = 10 * time.Second
 	writeTimeout      = 10 * time.Second
 	idleTimeout       = 60 * time.Second
+	shutdownTimeout   = 10 * time.Second
 )
 
 func main() {
@@ -29,24 +33,48 @@ func run() error {
 	}
 
 	// All game state is in-memory and process-local (ADR 0001). The reaper is the only
-	// guard against memory leaks, so it runs for the lifetime of the process.
+	// guard against memory leaks, so it runs for the lifetime of the process. The hub fans
+	// server→client events out over /ws; wiring OnReap to it is what turns a reaped Game
+	// into a "game ended" push to connected clients.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	registry := NewRegistry()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go NewReaper(registry).Run(ctx)
+	hub := NewHub()
+	reaper := NewReaper(registry)
+	reaper.OnReap(hub.GameEnded)
+	go reaper.Run(ctx)
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(),
+		Handler:           newServer(registry, hub),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
 
-	log.Printf("listening on %s", addr)
-	if err := server.ListenAndServe(); err != nil {
-		return fmt.Errorf("http server: %w", err)
+	serverErr := make(chan error, 1)
+	go func() {
+		log.Printf("listening on %s", addr)
+		serverErr <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serverErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("http server: %w", err)
+		}
+		return nil
+	case <-ctx.Done():
+		// Signal received: stop accepting connections and drain in flight requests. The
+		// reaper goroutine observes the same cancelled ctx and returns.
+		log.Print("shutting down")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("server shutdown: %w", err)
+		}
+		return nil
 	}
-	return nil
 }

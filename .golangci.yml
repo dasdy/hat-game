@@ -17,6 +17,14 @@ linters:
     # Duplicate-code detection — noisy in table-driven tests
     - dupl
   settings:
+    depguard:
+      rules:
+        Main:
+          allow:
+            - $gostd
+            - github.com/dasdy/hat-game
+            # WebSocket transport for the /ws event stream (ADR 0001/0002).
+            - github.com/gorilla/websocket
     govet:
       enable-all: true
       disable:

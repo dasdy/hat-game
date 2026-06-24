@@ -6,7 +6,7 @@ guidance for working in the repo; it does not duplicate the docs below — read 
 - **`CONTEXT.md`** — the domain glossary / ubiquitous language. Use these exact terms
   (Game, Host, Player, Team, Entry, Hat, Cycle, Turn, Describer, Score) in code and UI.
   When you sharpen or add a domain term, update `CONTEXT.md` in the same change.
-- **`docs/adr/`** — the load-bearing decisions and *why*. Read before changing
+- **`docs/adr/`** — the load-bearing decisions and _why_. Read before changing
   architecture; add a new ADR (next sequential number) when you make another hard-to-
   reverse, surprising, real-trade-off decision.
 - **`README.md`** — player-facing rules and tech overview.
@@ -44,7 +44,7 @@ guidance for working in the repo; it does not duplicate the docs below — read 
 - **Partial seal:** the Hat seals with whatever Entries exist when the Host starts Play. A
   player may have submitted fewer than N, or zero, and still plays. Do not force-drop
   stragglers or block on incomplete submissions.
-- **Cycles auto-advance** after a short scoreboard intermission — the Host does *not* gate
+- **Cycles auto-advance** after a short scoreboard intermission — the Host does _not_ gate
   pacing. Host authority is config/lobby/team assignment only.
 - **No skip; no steal.** A turn has no skip button. On timeout the in-hand Entry returns
   to the Hat — there is no last-word steal.
@@ -62,7 +62,7 @@ guidance for working in the repo; it does not duplicate the docs below — read 
 ## Lifecycle / memory caps
 
 - Pre-play: a Game must reach Play within **15 minutes** of creation (covers Configuration
-  + Submission) or it is reaped.
+  - Submission) or it is reaped.
 - During Play: a **5-minute** no-progress clock, reset by any progress event (turn started,
   Entry guessed, turn ended, cycle advanced). Fires only on a held or empty game. Reaping
   frees memory and pushes "game ended" to connected clients.
@@ -75,7 +75,16 @@ Team count: 2–6 (default 2). The 3-cycle structure is fixed.
 ## Status
 
 Application scaffold is in place (`server/`, `web/`, CI). Frontend i18n infrastructure
-supports English and Ukrainian (ADR 0004). Game logic is not implemented yet — see
+supports English and Ukrainian (ADR 0004). The in-memory registry, both lifecycle reapers,
+and a `/ws` transport **skeleton** exist: connecting to `/ws?game=<id>` yields a scoped
+snapshot then a live event stream with per-Game sequence numbers, and reaping a Game pushes
+a `gameEnded` event (`Reaper.OnReap` → `Hub.GameEnded`). The domain commands themselves
+(create/join/roster, gameplay) are **not** built yet — a provisional `POST /api/games`
+stands in for ws-based create until issue 01. Game logic is otherwise not implemented — see
 [`docs/issues/`](./docs/issues/) for the implementation slices. Domain language
 and architecture decisions live in [`CONTEXT.md`](./CONTEXT.md) and
 [`docs/adr/`](./docs/adr).
+
+## Git
+
+- **Never** put a `Co-Authored-By` / "Co-authored" trailer (or any similar co-author attribution) in commit messages. It must never appear in this repository.
