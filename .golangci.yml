@@ -5,13 +5,28 @@ run:
   tests: true
 
 linters:
-  enable:
-    - errcheck
-    - govet
-    - ineffassign
-    - misspell
-    - staticcheck
-    - unused
+  default: all
+  disable:
+    # Conflicts with //go:embed package-level vars (server/static)
+    - gochecknoglobals
+    # Forces every struct field at construction — too noisy for HTTP/JSON DTOs
+    - exhaustruct
+    # Whitespace/formatting opinion — gofmt/goimports already enforce style
+    - wsl
+    - nlreturn
+    # Duplicate-code detection — noisy in table-driven tests
+    - dupl
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # micro-optimization, not correctness
+    staticcheck:
+      checks: ['all', '-ST1000'] # skip package-comment requirement for main
+    revive:
+      rules:
+        - name: exported
+          disabled: true # skip mandatory doc comments on every export (for now)
 
 formatters:
   enable:

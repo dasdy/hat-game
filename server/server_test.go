@@ -9,6 +9,7 @@ import (
 )
 
 func TestHealthEndpoint(t *testing.T) {
+	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	rec := httptest.NewRecorder()
 	newServer().ServeHTTP(rec, req)
@@ -27,6 +28,7 @@ func TestHealthEndpoint(t *testing.T) {
 }
 
 func TestIndexServed(t *testing.T) {
+	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	newServer().ServeHTTP(rec, req)
@@ -40,6 +42,7 @@ func TestIndexServed(t *testing.T) {
 }
 
 func TestSPAFallback(t *testing.T) {
+	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/some/client/route", nil)
 	rec := httptest.NewRecorder()
 	newServer().ServeHTTP(rec, req)

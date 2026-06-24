@@ -1,22 +1,64 @@
 import js from '@eslint/js'
+import eslintConfigPrettier from 'eslint-config-prettier'
 import globals from 'globals'
+import jsxA11y from 'eslint-plugin-jsx-a11y'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+const typeChecked = [
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+  reactHooks.configs.flat.recommended,
+]
+
+const parserOptions = {
+  projectService: true,
+  tsconfigRootDir: import.meta.dirname,
+}
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.{test,spec}.{ts,tsx}', 'src/test-setup.ts'],
     extends: [
-      js.configs.recommended,
-      tseslint.configs.recommended,
-      reactHooks.configs.flat.recommended,
+      ...typeChecked,
       reactRefresh.configs.vite,
+      jsxA11y.flatConfigs.recommended,
+      eslintConfigPrettier,
     ],
     languageOptions: {
       globals: globals.browser,
+      parserOptions,
+    },
+  },
+  {
+    files: ['vite.config.ts', 'vitest.config.ts'],
+    extends: [...typeChecked, eslintConfigPrettier],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions,
+    },
+  },
+  {
+    files: ['eslint.config.js'],
+    extends: [js.configs.recommended, eslintConfigPrettier],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
+    files: ['**/*.{test,spec}.{ts,tsx}', 'src/test-setup.ts'],
+    extends: [...typeChecked, reactRefresh.configs.vite, eslintConfigPrettier],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.vitest,
+      },
+      parserOptions,
     },
   },
 ])

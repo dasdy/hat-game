@@ -21,22 +21,27 @@ func newServer() http.Handler {
 	}
 	fileServer := http.FileServer(http.FS(static))
 
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, "/index.html") {
-			if f, err := static.Open(strings.TrimPrefix(r.URL.Path, "/")); err == nil {
-				_ = f.Close()
-				fileServer.ServeHTTP(w, r)
+	mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/" && !strings.HasPrefix(request.URL.Path, "/index.html") {
+			if f, err := static.Open(strings.TrimPrefix(request.URL.Path, "/")); err == nil {
+				if closeErr := f.Close(); closeErr != nil {
+					http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+					return
+				}
+				fileServer.ServeHTTP(writer, request)
 				return
 			}
 		}
-		r.URL.Path = "/"
-		fileServer.ServeHTTP(w, r)
+		request.URL.Path = "/"
+		fileServer.ServeHTTP(writer, request)
 	})
 
 	return mux
 }
 
-func handleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+func handleHealth(writer http.ResponseWriter, _ *http.Request) {
+	writer.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(writer).Encode(map[string]string{"status": "ok"}); err != nil {
+		http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+	}
 }
