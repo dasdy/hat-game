@@ -15,5 +15,8 @@ not an omission to be "fixed".
 
 - No audio/gesture/stroke validation will be added while voice stays out-of-app; the rule
   text is the entire enforcement surface.
-- Round 2 mode (Charades vs Drawing) is Host-configurable in the lobby (default Charades);
-  canvas sync is recorded in ADR 0005.
+- Round 2 mode (Charades vs Drawing) is Host-configurable in the lobby (default Charades)
+  for **Online games**; canvas sync is recorded in ADR 0005.
+- **Local games** (ADR 0006) ship Round 2 as Charades-only in v1 — no Drawing mode and no
+  canvas sync. A single shared screen makes Drawing redundant; revisit if local play later
+  supports a separate viewer display.

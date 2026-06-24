@@ -27,7 +27,9 @@ breakdown.
 - [ ] Emptying the Hat ends the current Turn immediately (leftover time discarded) and completes the Round
 - [ ] The next Round auto-advances after a timed intermission scoreboard, with no Host action required
 - [ ] On Round start the Hat is refilled with the same Entries and play resumes at the next Team in rotation, carrying Team + Describer pointers forward
-- [ ] Round 2 (Charades or drawing) and Round 3 (one-word Alias) display their rule to the Describer; no rule is mechanically enforced
+- [ ] Round 2 displays the active rule to the Describer (Charades path only at this slice —
+  Drawing UI and canvas land in issue 11); Round 3 (one-word Alias) displays its rule; no
+  rule is mechanically enforced
 - [ ] Score is cumulative across Rounds; after Round 3 the Game is Finished
 - [ ] The Finished scoreboard shows the cumulative winner (co-winners on a tie) and per-Round subtotals per Team
 - [ ] Tests cover Hat-empty round transition, pointer carry-over, auto-advance through all three Rounds, and cumulative/per-Round scoring

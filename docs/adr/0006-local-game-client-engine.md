@@ -18,6 +18,8 @@ TypeScript.
 
 - Two rule implementations must stay aligned when domain behavior changes; update both and
   their tests in the same change.
+- Extend `web/src/game/protocol.ts` while landing online issues 01–06, then treat it as the
+  stable contract before substantial local-engine work (issues 14–15).
 - The wire event protocol (ADR 0002) doubles as the local engine's internal UI API — a
   deliberate coupling that keeps one reducer path but surprises readers who expect the
   protocol to be transport-only.
@@ -26,3 +28,5 @@ TypeScript.
 - Online concerns (rejoin tokens, grace windows, host transfer, server reapers) do not apply
   to **Local games**; orphaned in-progress local state is bounded by client-side idle
   timeouts and explicit abandon.
+- Round 2 is Charades-only in v1 (ADR 0003); no `round2Mode` setting or canvas in the local
+  engine until product scope expands.

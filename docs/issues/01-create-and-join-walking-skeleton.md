@@ -37,8 +37,9 @@ lifecycle layer). It delivers the rail, not the domain, so most criteria above r
 - Done: single process serves static assets + `/ws`; `/ws?game=<id>` sends a snapshot on
   connect then a live event stream with a per-Game monotonic sequence number (`server/ws.go`);
   registry unit tests and a WS connect→snapshot integration test exist (`server/ws_test.go`).
-- Partial: the snapshot/events are not yet *per-recipient scoped* (only a seam exists), and
-  there is no gap-detection → resnapshot request path yet.
+- Partial: the snapshot/events are not yet *per-recipient scoped* (only a seam exists in
+  `Hub.broadcast` / `sendSnapshot`). Client gap detection and `requestSnapshot` on a
+  sequence gap are implemented (`web/src/game/connection.ts`).
 - Not started: create returns no shareable link and no Host; join/nickname/roster; inbound
   command + stage validation; rejoin token. A **provisional** `POST /api/games` stands in
   for ws-based create and must be replaced by this slice.
