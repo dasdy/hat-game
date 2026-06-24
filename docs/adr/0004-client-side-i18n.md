@@ -9,7 +9,7 @@ title is localized per locale ("Hat" / "Шляпа"). Locale preference is detec
 
 ## Consequences
 
-- Translation keys for domain terms align with `CONTEXT.md` (Game, Entry, Hat, Cycle, etc.)
+- Translation keys for domain terms align with `CONTEXT.md` (Game, Entry, Hat, Round, etc.)
   so future UI slices stay consistent across languages.
 - Adding a locale means new JSON catalogs under `web/src/locales/`; both `en` and `uk`
   should be updated in the same change when new UI ships.

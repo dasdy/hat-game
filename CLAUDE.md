@@ -4,7 +4,7 @@ Project memory for Hat (Шляпа) — a transient, in-memory multiplayer web g
 guidance for working in the repo; it does not duplicate the docs below — read them.
 
 - **`CONTEXT.md`** — the domain glossary / ubiquitous language. Use these exact terms
-  (Game, Host, Player, Team, Entry, Hat, Cycle, Turn, Describer, Score) in code and UI.
+  (Game, Host, Player, Team, Entry, Hat, Round, Turn, Describer, Score) in code and UI.
   When you sharpen or add a domain term, update `CONTEXT.md` in the same change.
 - **`docs/adr/`** — the load-bearing decisions and _why_. Read before changing
   architecture; add a new ADR (next sequential number) when you make another hard-to-
@@ -36,41 +36,41 @@ guidance for working in the repo; it does not duplicate the docs below — read 
   Entry omitted. This is enforced at the protocol level, not filtered at the edge (ADR 0002).
 - **Server owns the clock and all stage transitions.** Clients send intents, never assert
   state or timer outcomes.
-- **Stages are strict:** Configuration → Submission → Play (3 Cycles) → Finished. Validate
-  every command against the current stage.
+- **Stages are strict:** Configuration → Submission → Play (3 Rounds) → Finished. Validate
+  every command against the current stage. **Stage** (lifecycle) ≠ **Round** (Hat pass within Play).
 
 ## Non-obvious rules (easy to get wrong)
 
 - **Partial seal:** the Hat seals with whatever Entries exist when the Host starts Play. A
   player may have submitted fewer than N, or zero, and still plays. Do not force-drop
   stragglers or block on incomplete submissions.
-- **Cycles auto-advance** after a short scoreboard intermission — the Host does _not_ gate
+- **Rounds auto-advance** after a short scoreboard intermission — the Host does _not_ gate
   pacing. Host authority is config/lobby/team assignment only.
 - **No skip; no steal.** A turn has no skip button. On timeout the in-hand Entry returns
   to the Hat — there is no last-word steal.
-- **Cycle boundary:** when the Hat empties mid-turn the turn ends immediately (leftover
-  time discarded). The next Cycle refills the Hat and resumes with the **next** team in
-  rotation, carrying team + describer pointers forward (fairness evens out over 3 Cycles).
+- **Round boundary:** when the Hat empties mid-turn the turn ends immediately (leftover
+  time discarded). The next Round refills the Hat and resumes with the **next** team in
+  rotation, carrying team + describer pointers forward (fairness evens out over 3 Rounds).
 - **Held turns:** if the active team has no available describer (disconnected past grace,
   or present but never taps Start), the turn simply waits. The 5-min no-progress reaper is
   the only backstop. (If this proves painful, the agreed fallback is an auto-skip on the
   turn-start idle window — but that is not currently the design.)
-- **Rules are honor-system.** The app shows the active Cycle's rule but enforces nothing
-  about speech or gesture (voice is out-of-app). Cycle 2 is Charades only; skribbl-style
-  drawing is deferred, not missing (ADR 0003).
+- **Rules are honor-system.** The app shows the active Round's rule but enforces nothing
+  about speech or gesture (voice is out-of-app). The three Rounds are Alias → Charades or
+  drawing → one-word Alias (ADR 0003).
 
 ## Lifecycle / memory caps
 
 - Pre-play: a Game must reach Play within **15 minutes** of creation (covers Configuration
   - Submission) or it is reaped.
 - During Play: a **5-minute** no-progress clock, reset by any progress event (turn started,
-  Entry guessed, turn ended, cycle advanced). Fires only on a held or empty game. Reaping
+  Entry guessed, turn ended, round advanced). Fires only on a held or empty game. Reaping
   frees memory and pushes "game ended" to connected clients.
 
 ## Settings (host-configurable, lobby)
 
 Entries per player N: 3–10 (default 5) · Turn length: 30–120s in 15s steps (default 60) ·
-Team count: 2–6 (default 2). The 3-cycle structure is fixed.
+Team count: 2–6 (default 2). The 3-round structure is fixed.
 
 ## Status
 

@@ -8,7 +8,7 @@ Two reapers:
 - **Pre-play cap:** a Game must reach the Play stage within 15 minutes of creation (covering
   Configuration + Submission). Otherwise it is reaped.
 - **Play no-progress cap:** during Play, a 5-minute clock is reset by any progress event —
-  Turn started, Entry guessed, Turn ended, Cycle advanced. If it elapses with no progress
+  Turn started, Entry guessed, Turn ended, Round advanced. If it elapses with no progress
   the Game is reaped. Normal play never trips it; a held Turn nobody starts, or a fully
   empty Game, does.
 
@@ -26,7 +26,7 @@ stall a Turn during Play for 5 minutes, and the Game is reaped with connected cl
 ## Acceptance criteria
 
 - [ ] A Game that has not reached Play within 15 minutes of creation is reaped
-- [ ] During Play, a 5-minute no-progress clock is reset by turn-start, correct-guess, turn-end, and cycle-advance events
+- [ ] During Play, a 5-minute no-progress clock is reset by turn-start, correct-guess, turn-end, and round-advance events
 - [ ] A Game with no progress for 5 minutes during Play is reaped
 - [ ] A held Turn (no available Describer) waits rather than auto-skipping; only the reaper ends it
 - [ ] Reaping frees the Game from memory and pushes "game ended" to connected clients, which render an ended state
@@ -34,4 +34,4 @@ stall a Turn during Play for 5 minutes, and the Game is reaped with connected cl
 
 ## Blocked by
 
-- 05 — Single-turn play loop (Cycle 1, Alias)
+- 05 — Single-turn play loop (Round 1, Alias)
