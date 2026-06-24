@@ -7,11 +7,20 @@
 
 export type Stage = 'configuration' | 'submission' | 'play' | 'finished'
 
+/** A Team as seen in the lobby snapshot and team deltas. */
+export interface TeamWire {
+  id: string
+  name: string
+}
+
 /** A Player as seen in the roster. The secret rejoin token is never part of this view. */
 export interface RosterPlayer {
   id: string
   nickname: string
+  teamId: string
   isHost: boolean
+  /** False while the seat is held without a live socket (dropped, awaiting reconnect). */
+  connected: boolean
 }
 
 /** The scoped full state sent on connect and on a resnapshot request. */
@@ -19,6 +28,8 @@ export interface Snapshot {
   id: string
   joinCode: string
   stage: Stage
+  hostId: string
+  teams: TeamWire[]
   players: RosterPlayer[]
 }
 
@@ -34,8 +45,14 @@ export type ServerEventType =
   | 'welcome'
   | 'error'
   | 'playerJoined'
-  | 'playerLeft'
+  | 'playerDisconnected'
+  | 'hostChanged'
   | 'gameEnded'
+  | 'teamAdded'
+  | 'teamRemoved'
+  | 'teamRenamed'
+  | 'playerTeamChanged'
+  | 'stageChanged'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -43,14 +60,42 @@ export interface WelcomePayload {
   rejoinToken: string
 }
 
+/** A new seat, or a held seat reclaimed by its rejoin token (folded as an in-place upsert). */
 export interface PlayerJoinedPayload {
   player: RosterPlayer
   hostId: string
 }
 
-export interface PlayerLeftPayload {
+/** A seat whose socket dropped; held in the roster, marked disconnected. Host is unaffected. */
+export interface PlayerDisconnectedPayload {
   playerId: string
+}
+
+/** The Host role moved to another connected Player after the dropped Host's grace window. */
+export interface HostChangedPayload {
   hostId: string
+}
+
+export interface TeamAddedPayload {
+  team: TeamWire
+}
+
+export interface TeamRemovedPayload {
+  teamId: string
+}
+
+export interface TeamRenamedPayload {
+  teamId: string
+  name: string
+}
+
+export interface PlayerTeamChangedPayload {
+  playerId: string
+  teamId: string
+}
+
+export interface StageChangedPayload {
+  stage: Stage
 }
 
 export interface ErrorPayload {
@@ -63,9 +108,39 @@ export interface Command {
   payload?: unknown
 }
 
-export type ClientCommandType = 'join' | 'requestSnapshot'
+export type ClientCommandType =
+  | 'join'
+  | 'requestSnapshot'
+  | 'pickTeam'
+  | 'assignTeam'
+  | 'renameTeam'
+  | 'addTeam'
+  | 'removeTeam'
+  | 'lockRoster'
 
 export interface JoinPayload {
   nickname: string
   rejoinToken?: string
+}
+
+export interface PickTeamPayload {
+  teamId: string
+}
+
+export interface AssignTeamPayload {
+  playerId: string
+  teamId: string
+}
+
+export interface RenameTeamPayload {
+  teamId: string
+  name: string
+}
+
+export interface AddTeamPayload {
+  name?: string
+}
+
+export interface RemoveTeamPayload {
+  teamId: string
 }

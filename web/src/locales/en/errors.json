@@ -5,5 +5,15 @@
   "gameNotFound": "no game found for that code",
   "nicknameInvalid": "please enter a nickname",
   "wrongStage": "this game has already started",
-  "joinFailed": "couldn't join the game — please try again"
+  "joinFailed": "couldn't join the game — please try again",
+  "notHost": "only the host can do that",
+  "notYourPlayer": "you can only move yourself",
+  "notJoined": "join the game first",
+  "teamNotFound": "team not found",
+  "teamBounds": "team count must stay between 2 and 6",
+  "teamNotEmpty": "remove players from the team first",
+  "rosterNotReady": "every team needs at least 2 players before starting",
+  "nameInvalid": "please enter a valid name",
+  "playerNotFound": "player not found",
+  "commandFailed": "that action failed — please try again"
 }

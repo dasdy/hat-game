@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -35,20 +36,23 @@ func (s Stage) String() string {
 }
 
 // Game is the in-memory, process-local state for a single game. There is no persistence
-// (ADR 0001): a server restart drops every Game. Team/turn logic is intentionally absent in
-// this slice — only the lobby roster and the fields the reapers read are present.
+// (ADR 0001): a server restart drops every Game.
 type Game struct {
 	ID       string
 	JoinCode string
 	Stage    Stage
 
-	// Players is the lobby roster, in join order. A Player is connection-bound in this
-	// slice: it exists while a client is connected and is removed on disconnect (the rejoin
-	// token + grace window that survive a drop arrive in issue 02).
+	// Players is the lobby roster, in join order. A seat survives a dropped WebSocket: the
+	// Player stays in the roster marked disconnected (identity, team, score held) and is
+	// reclaimed by its rejoin token, or — for the Host — handed off once the grace window
+	// expires (Disconnect, Join reclaim, SweepGrace).
 	Players []*Player
+	// Teams are the named groups Players join during Configuration. Frozen when the roster
+	// locks (LockRoster).
+	Teams []Team
 	// HostID is the ID of the Host Player (the creator, or the first to join), or "" when
 	// no Player is present. The Host has lobby authority; the role passes to the next
-	// remaining Player when the Host leaves.
+	// connected Player only after the Host's grace window expires (SweepGrace).
 	HostID string
 
 	// CreatedAt drives the pre-play reaper (must reach Play within 15 minutes).
@@ -58,20 +62,114 @@ type Game struct {
 	LastProgressAt time.Time
 }
 
-// Player is a connected participant identified by a nickname (CONTEXT.md). RejoinToken is
-// issued on join and stored client-side; honoring it across a reconnect is issue 02.
+// Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
+type Team struct {
+	ID   string
+	Name string
+}
+
+// Player is a participant identified by a nickname (CONTEXT.md). RejoinToken is issued on join,
+// stored client-side, and presented to reclaim the seat after a drop. Connected is false while
+// the seat is held without a live WebSocket; DisconnectedAt timestamps the drop and is only
+// meaningful while !Connected (it drives the Host grace window in SweepGrace).
 type Player struct {
-	ID          string
-	Nickname    string
-	RejoinToken string
+	ID             string
+	Nickname       string
+	RejoinToken    string
+	TeamID         string // "" until the Player picks or is assigned a Team
+	Connected      bool
+	DisconnectedAt time.Time
 }
 
 // rosterPlayer is the JSON view of a Player sent to clients. The secret RejoinToken is never
 // part of the roster — it is relayed once, privately, in the welcome ack (see ws.go).
 type rosterPlayer struct {
-	ID       string `json:"id"`
-	Nickname string `json:"nickname"`
-	IsHost   bool   `json:"isHost"`
+	ID        string `json:"id"`
+	Nickname  string `json:"nickname"`
+	TeamID    string `json:"teamId"`
+	IsHost    bool   `json:"isHost"`
+	Connected bool   `json:"connected"`
+}
+
+// teamWire is the JSON view of a Team sent to clients.
+type teamWire struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// rosterView builds the wire view of a Player against a Game's current Host.
+func (g *Game) rosterView(player *Player) rosterPlayer {
+	return rosterPlayer{
+		ID:        player.ID,
+		Nickname:  player.Nickname,
+		TeamID:    player.TeamID,
+		IsHost:    g.HostID == player.ID,
+		Connected: player.Connected,
+	}
+}
+
+func (g *Game) teamWire(t Team) teamWire {
+	return teamWire(t)
+}
+
+func (g *Game) teamsWire() []teamWire {
+	out := make([]teamWire, 0, len(g.Teams))
+	for _, team := range g.Teams {
+		out = append(out, g.teamWire(team))
+	}
+	return out
+}
+
+// teamByID returns the Team with the given ID, or nil.
+func (g *Game) teamByID(id string) *Team {
+	for i := range g.Teams {
+		if g.Teams[i].ID == id {
+			return &g.Teams[i]
+		}
+	}
+	return nil
+}
+
+// teamPlayerCount returns how many roster seats belong to teamID.
+func (g *Game) teamPlayerCount(teamID string) int {
+	count := 0
+	for _, player := range g.Players {
+		if player.TeamID == teamID {
+			count++
+		}
+	}
+	return count
+}
+
+// playerByID returns the Player with the given ID, or nil.
+func (g *Game) playerByID(id string) *Player {
+	for _, p := range g.Players {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// playerByToken returns the Player holding the given rejoin token, or nil.
+func (g *Game) playerByToken(token string) *Player {
+	for _, p := range g.Players {
+		if p.RejoinToken == token {
+			return p
+		}
+	}
+	return nil
+}
+
+// firstConnectedPlayer returns the earliest-joined Player with a live connection, or nil when
+// every seat is currently held-but-disconnected.
+func (g *Game) firstConnectedPlayer() *Player {
+	for _, p := range g.Players {
+		if p.Connected {
+			return p
+		}
+	}
+	return nil
 }
 
 // commandError is a domain rejection carrying a stable, language-neutral wire code (ADR 0004).
@@ -108,6 +206,7 @@ func (r *Registry) Create() *Game {
 	game := &Game{
 		ID:             newID(),
 		Stage:          StageConfiguration,
+		Teams:          defaultTeams(),
 		CreatedAt:      now,
 		LastProgressAt: now,
 	}
@@ -143,76 +242,292 @@ func (r *Registry) GetByJoinCode(code string) (string, bool) {
 	return "", false
 }
 
-const maxNicknameLen = 24
+const (
+	maxNicknameLen    = 24
+	maxTeamNameLen    = 24
+	minTeams          = 2
+	maxTeams          = 6
+	minPlayersPerTeam = 2
+)
 
-// joinResult is everything a successful Join produces: the new Player's roster view (to
-// broadcast), the freshly issued rejoin token (to relay privately), and the Game's current
-// Host ID (which the join may have set).
-type joinResult struct {
-	Player rosterPlayer
-	Token  string
-	HostID string
+func defaultTeams() []Team {
+	return []Team{
+		{ID: newTeamID(), Name: "Team 1"},
+		{ID: newTeamID(), Name: "Team 2"},
+	}
 }
 
-// Join adds a Player with the given nickname to a Game's lobby. The first Player to join
-// becomes the Host. Joining is only valid in the Configuration stage; every rejection is a
-// stable commandError code the client can translate (ADR 0004).
-func (r *Registry) Join(gameID, nickname string) (joinResult, error) {
-	name := strings.TrimSpace(nickname)
-	if name == "" || len([]rune(name)) > maxNicknameLen {
-		return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
+func (g *Game) requireTeam(teamID string) error {
+	if g.teamByID(teamID) == nil {
+		return commandError{Code: "TEAM_NOT_FOUND"}
 	}
+	return nil
+}
 
+func validateTeamName(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || len([]rune(trimmed)) > maxTeamNameLen {
+		return "", commandError{Code: "NAME_INVALID"}
+	}
+	return trimmed, nil
+}
+
+// canLockRoster reports whether every Player is assigned and every Team has at least two.
+func (g *Game) canLockRoster() bool {
+	if len(g.Teams) < minTeams {
+		return false
+	}
+	for _, p := range g.Players {
+		if p.TeamID == "" || g.teamByID(p.TeamID) == nil {
+			return false
+		}
+	}
+	for _, team := range g.Teams {
+		if g.teamPlayerCount(team.ID) < minPlayersPerTeam {
+			return false
+		}
+	}
+	return true
+}
+
+// PickTeam moves a Player onto a Team during Configuration (self-pick).
+func (r *Registry) PickTeam(gameID, playerID, teamID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return err
+	}
+	if game.playerByID(playerID) == nil {
+		return commandError{Code: "PLAYER_NOT_FOUND"}
+	}
+	if err := game.requireTeam(teamID); err != nil {
+		return err
+	}
+	game.playerByID(playerID).TeamID = teamID
+	return nil
+}
+
+// AssignTeam moves any Player onto a Team during Configuration (Host override).
+func (r *Registry) AssignTeam(gameID, playerID, teamID string) error {
+	return r.PickTeam(gameID, playerID, teamID)
+}
+
+// RenameTeam changes a Team's display name during Configuration.
+func (r *Registry) RenameTeam(gameID, teamID, name string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return "", commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return "", err
+	}
+	team := game.teamByID(teamID)
+	if team == nil {
+		return "", commandError{Code: "TEAM_NOT_FOUND"}
+	}
+	validName, err := validateTeamName(name)
+	if err != nil {
+		return "", err
+	}
+	team.Name = validName
+	return validName, nil
+}
+
+// AddTeam appends an empty Team during Configuration.
+func (r *Registry) AddTeam(gameID, name string) (teamWire, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return teamWire{}, commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return teamWire{}, err
+	}
+	if len(game.Teams) >= maxTeams {
+		return teamWire{}, commandError{Code: "TEAM_BOUNDS"}
+	}
+	teamName := strings.TrimSpace(name)
+	if teamName == "" {
+		teamName = fmt.Sprintf("Team %d", len(game.Teams)+1)
+	} else {
+		validName, err := validateTeamName(name)
+		if err != nil {
+			return teamWire{}, err
+		}
+		teamName = validName
+	}
+	team := Team{ID: newTeamID(), Name: teamName}
+	game.Teams = append(game.Teams, team)
+	return game.teamWire(team), nil
+}
+
+// RemoveTeam deletes an empty Team during Configuration.
+func (r *Registry) RemoveTeam(gameID, teamID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return err
+	}
+	if len(game.Teams) <= minTeams {
+		return commandError{Code: "TEAM_BOUNDS"}
+	}
+	if game.teamByID(teamID) == nil {
+		return commandError{Code: "TEAM_NOT_FOUND"}
+	}
+	if game.teamPlayerCount(teamID) > 0 {
+		return commandError{Code: "TEAM_NOT_EMPTY"}
+	}
+	filtered := game.Teams[:0]
+	for _, team := range game.Teams {
+		if team.ID != teamID {
+			filtered = append(filtered, team)
+		}
+	}
+	game.Teams = filtered
+	return nil
+}
+
+// LockRoster advances a Game from Configuration to Submission when every Team is ready.
+func (r *Registry) LockRoster(gameID string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return "", commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return "", err
+	}
+	if !game.canLockRoster() {
+		return "", commandError{Code: "ROSTER_NOT_READY"}
+	}
+	game.Stage = StageSubmission
+	game.LastProgressAt = r.now()
+	return game.Stage.String(), nil
+}
+
+// joinResult is everything a successful Join produces: the Player's roster view (to broadcast),
+// the rejoin token (to relay privately), and the Game's current Host ID. Reconnected is true
+// when the join reclaimed a held seat rather than creating a new one.
+type joinResult struct {
+	Player      rosterPlayer
+	Token       string
+	HostID      string
+	Reconnected bool
+}
+
+// Join seats a client in a Game's lobby. A rejoinToken that matches a held seat reclaims it —
+// in any stage, since reconnect is the same snapshot-then-stream path as first connect
+// (ADR 0002), not a special case — preserving identity, team, and score. Otherwise it is a
+// fresh seat: the first Player to join becomes the Host, and new seats are only valid in the
+// Configuration stage. Every rejection is a stable commandError code the client translates
+// (ADR 0004).
+func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
 	if !exists {
 		return joinResult{}, commandError{Code: "GAME_NOT_FOUND"}
 	}
+
+	// Reclaim path: a matching token restores the existing seat. Only the disconnected mark is
+	// cleared; the Host title is not restored here — a Host who returns after the grace window
+	// has already lost it to SweepGrace, and comes back as an ordinary connected Player.
+	if rejoinToken != "" {
+		if player := game.playerByToken(rejoinToken); player != nil {
+			player.Connected = true
+			player.DisconnectedAt = time.Time{}
+			return joinResult{
+				Player:      game.rosterView(player),
+				Token:       player.RejoinToken,
+				HostID:      game.HostID,
+				Reconnected: true,
+			}, nil
+		}
+	}
+
+	name := strings.TrimSpace(nickname)
+	if name == "" || len([]rune(name)) > maxNicknameLen {
+		return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
+	}
 	if game.Stage != StageConfiguration {
 		return joinResult{}, commandError{Code: "WRONG_STAGE"}
 	}
 
-	player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken()}
+	player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
 	game.Players = append(game.Players, player)
 	if game.HostID == "" {
 		game.HostID = player.ID
 	}
 	return joinResult{
-		Player: rosterPlayer{ID: player.ID, Nickname: player.Nickname, IsHost: game.HostID == player.ID},
+		Player: game.rosterView(player),
 		Token:  player.RejoinToken,
 		HostID: game.HostID,
 	}, nil
 }
 
-// Leave removes a Player from a Game's lobby. If the departing Player was the Host, the role
-// passes to the next remaining Player (or "" when the lobby is now empty). It returns the new
-// Host ID and whether the Player was actually present, so the caller can broadcast the change.
-func (r *Registry) Leave(gameID, playerID string) (string, bool) {
+// Disconnect marks a Player's seat as held-but-disconnected without removing it: identity,
+// team, and score are preserved, and the seat is reclaimed by Join or — for the Host — handed
+// off by SweepGrace once the grace window lapses. The Host title is left untouched here so a
+// quick reconnect retains it. It reports whether a connected seat was actually marked, so the
+// caller only broadcasts a real state change. A second Disconnect of the same seat is a no-op.
+func (r *Registry) Disconnect(gameID, playerID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
 	if !exists {
-		return "", false
+		return false
 	}
-	idx := -1
-	for i, player := range game.Players {
-		if player.ID == playerID {
-			idx = i
-			break
+	player := game.playerByID(playerID)
+	if player == nil || !player.Connected {
+		return false
+	}
+	player.Connected = false
+	player.DisconnectedAt = r.now()
+	return true
+}
+
+// hostChange records that a Game's Host role moved to a new connected Player. SweepGrace
+// returns these so the caller (the reaper) can broadcast the transfer.
+type hostChange struct {
+	GameID string
+	HostID string
+}
+
+// SweepGrace hands off any Host whose grace window has lapsed to the earliest-joined connected
+// Player. A Host still within grace, or one with no connected successor to take the role, is
+// left in place. It returns one hostChange per Game whose Host actually moved.
+func (r *Registry) SweepGrace(now time.Time) []hostChange {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var changes = make([]hostChange, 0, len(r.games))
+	for _, game := range r.games {
+		host := game.playerByID(game.HostID)
+		if host == nil || host.Connected {
+			continue
 		}
-	}
-	if idx == -1 {
-		return game.HostID, false
-	}
-	game.Players = append(game.Players[:idx], game.Players[idx+1:]...)
-	if game.HostID == playerID {
-		game.HostID = ""
-		if len(game.Players) > 0 {
-			game.HostID = game.Players[0].ID
+		if now.Sub(host.DisconnectedAt) <= graceWindow {
+			continue // still within grace — the Host may yet reconnect and keep the role
 		}
+		successor := game.firstConnectedPlayer()
+		if successor == nil {
+			continue // nobody connected to take over; leave the role with the absent Host
+		}
+		game.HostID = successor.ID
+		changes = append(changes, hostChange{GameID: game.ID, HostID: game.HostID})
 	}
-	return game.HostID, true
+	return changes
 }
 
 // RosterSnapshot builds the base connect/resnapshot view for a Game (ADR 0002). Per-recipient
@@ -226,9 +541,16 @@ func (r *Registry) RosterSnapshot(gameID string) (snapshotPayload, bool) {
 	}
 	players := make([]rosterPlayer, 0, len(game.Players))
 	for _, player := range game.Players {
-		players = append(players, rosterPlayer{ID: player.ID, Nickname: player.Nickname, IsHost: game.HostID == player.ID})
+		players = append(players, game.rosterView(player))
 	}
-	return snapshotPayload{ID: game.ID, JoinCode: game.JoinCode, Stage: game.Stage.String(), Players: players}, true
+	return snapshotPayload{
+		ID:       game.ID,
+		JoinCode: game.JoinCode,
+		Stage:    game.Stage.String(),
+		HostID:   game.HostID,
+		Teams:    game.teamsWire(),
+		Players:  players,
+	}, true
 }
 
 // RecordProgress bumps a Game's no-progress clock to now. Gameplay calls this on every
@@ -273,6 +595,13 @@ func (r *Registry) Snapshot() []Game {
 	return out
 }
 
+func (r *Registry) requireConfiguration(game *Game) error {
+	if game.Stage != StageConfiguration {
+		return commandError{Code: "WRONG_STAGE"}
+	}
+	return nil
+}
+
 func (r *Registry) joinCodeTakenLocked(code string) bool {
 	for _, g := range r.games {
 		if g.JoinCode == code {
@@ -303,6 +632,11 @@ func newID() string {
 // newPlayerID returns an opaque identifier for a Player within a Game. It shares the game-ID
 // generator so the two never drift in entropy or alphabet.
 func newPlayerID() string {
+	return newID()
+}
+
+// newTeamID returns an opaque identifier for a Team within a Game.
+func newTeamID() string {
 	return newID()
 }
 

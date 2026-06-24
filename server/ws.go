@@ -34,12 +34,18 @@ const (
 // sequence value without advancing it (resync markers); the rest are broadcast deltas that
 // advance the per-Game sequence.
 const (
-	eventSnapshot     = "snapshot"
-	eventWelcome      = "welcome"
-	eventError        = "error"
-	eventPlayerJoined = "playerJoined"
-	eventPlayerLeft   = "playerLeft"
-	eventGameEnded    = "gameEnded"
+	eventSnapshot           = "snapshot"
+	eventWelcome            = "welcome"
+	eventError              = "error"
+	eventPlayerJoined       = "playerJoined"
+	eventPlayerDisconnected = "playerDisconnected"
+	eventHostChanged        = "hostChanged"
+	eventGameEnded          = "gameEnded"
+	eventTeamAdded          = "teamAdded"
+	eventTeamRemoved        = "teamRemoved"
+	eventTeamRenamed        = "teamRenamed"
+	eventPlayerTeamChanged  = "playerTeamChanged"
+	eventStageChanged       = "stageChanged"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -58,6 +64,8 @@ type snapshotPayload struct {
 	ID       string         `json:"id"`
 	JoinCode string         `json:"joinCode"`
 	Stage    string         `json:"stage"`
+	HostID   string         `json:"hostId"`
+	Teams    []teamWire     `json:"teams"`
 	Players  []rosterPlayer `json:"players"`
 }
 
@@ -69,16 +77,38 @@ type command struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-// joinCmd is the body of a "join" command. RejoinToken is accepted and stored now but not yet
-// honored for seat reclaim — that lands in issue 02.
+// joinCmd is the body of a "join" command. A RejoinToken that matches a held seat reclaims it
+// (Registry.Join); otherwise it is ignored and the join creates a fresh seat.
 type joinCmd struct {
 	Nickname    string `json:"nickname"`
 	RejoinToken string `json:"rejoinToken"`
 }
 
+type teamIDCmd struct {
+	TeamID string `json:"teamId"`
+}
+
+type assignTeamCmd struct {
+	PlayerID string `json:"playerId"`
+	TeamID   string `json:"teamId"`
+}
+
+type renameTeamCmd struct {
+	TeamID string `json:"teamId"`
+	Name   string `json:"name"`
+}
+
+type addTeamCmd struct {
+	Name string `json:"name"`
+}
+
+type removeTeamCmd struct {
+	TeamID string `json:"teamId"`
+}
+
 // upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
 // frontend is served from the same origin as this binary (ADR 0001, single process, no
-// CORS); origin hardening is revisited with the auth/reconnect work in issue 02.
+// CORS); origin hardening is deferred until the game is exposed beyond a trusted network.
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(*http.Request) bool { return true },
 }
@@ -107,13 +137,19 @@ type Hub struct {
 	mu    sync.Mutex
 	conns map[string]map[*wsConn]struct{}
 	seq   map[string]uint64
+	// seatOwner maps a Player ID to the connection currently holding its seat. It guards the
+	// reconnect race: when a client drops and auto-reconnects, a fresher connection reclaims
+	// the seat here, so the stale connection's cleanup knows it was superseded and must not
+	// mark the (now reconnected) seat disconnected. Player IDs are globally unique.
+	seatOwner map[string]*wsConn
 }
 
 // NewHub returns an empty Hub.
 func NewHub() *Hub {
 	return &Hub{
-		conns: make(map[string]map[*wsConn]struct{}),
-		seq:   make(map[string]uint64),
+		conns:     make(map[string]map[*wsConn]struct{}),
+		seq:       make(map[string]uint64),
+		seatOwner: make(map[string]*wsConn),
 	}
 }
 
@@ -131,6 +167,12 @@ func (h *Hub) GameEnded(game Game) {
 	for _, conn := range conns {
 		conn.close()
 	}
+}
+
+// HostChanged broadcasts a finalized Host hand-off (the grace window lapsed) to everyone
+// watching the Game. It is wired to Reaper.OnHostChanged.
+func (h *Hub) HostChanged(change hostChange) {
+	h.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
 }
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
@@ -221,10 +263,13 @@ func (h *Hub) scopedBroadcast(gameID, eventType string, game *Game, build func(R
 
 // seat records a Player on a connection under the hub lock, so the seat fields a concurrent
 // scopedBroadcast/sendSnapshot reads (via recipientView) are never written without that lock.
+// It also makes this connection the seat's current owner, superseding any prior connection so
+// a stale drop can't disconnect a seat this client has just reclaimed.
 func (h *Hub) seat(conn *wsConn, playerID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	conn.seatPlayer(playerID)
+	h.seatOwner[playerID] = conn
 }
 
 // enqueue queues a single message to one connection, dropping the peer if its buffer is full.
@@ -268,15 +313,12 @@ func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload 
 }
 
 // readPump reads inbound commands until the peer goes away, dispatching each one. On exit it
-// removes the connection's roster seat (if it had joined) and broadcasts the departure, then
-// unregisters — so a dropped client leaves the lobby (connection-bound players, issue 02 adds
-// the grace window).
+// releases the connection's seat — holding it disconnected rather than removing it — and then
+// unregisters the connection (ADR 0002: a dropped seat survives and is reclaimed by its token).
 func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 	defer func() {
 		if conn.playerID != "" {
-			if hostID, ok := registry.Leave(gameID, conn.playerID); ok {
-				h.broadcast(gameID, eventPlayerLeft, map[string]string{"playerId": conn.playerID, "hostId": hostID})
-			}
+			h.releaseSeat(registry, gameID, conn)
 		}
 		h.unregister(gameID, conn)
 	}()
@@ -295,8 +337,29 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 	}
 }
 
+// releaseSeat holds this connection's seat disconnected when the connection drops, unless a
+// fresher connection has already reclaimed it (the auto-reconnect race). The supersession check
+// and seatOwner cleanup happen under the hub lock so they can't interleave with a concurrent
+// reclaim; the disconnect broadcast then runs outside the lock.
+func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
+	h.mu.Lock()
+	superseded := h.seatOwner[conn.playerID] != conn
+	if !superseded {
+		delete(h.seatOwner, conn.playerID)
+	}
+	h.mu.Unlock()
+	if superseded {
+		return // a newer connection owns this seat now; leave it connected
+	}
+	if registry.Disconnect(gameID, conn.playerID) {
+		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": conn.playerID})
+	}
+}
+
 // handleCommand validates and dispatches one inbound command. Unparseable frames and unknown
 // types are answered with a stable error code rather than dropping the connection.
+//
+//nolint:cyclop // wire-command router dispatches one handler per command type
 func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, data []byte) {
 	var cmd command
 	if err := json.Unmarshal(data, &cmd); err != nil {
@@ -308,6 +371,18 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleJoin(registry, gameID, conn, cmd.Payload)
 	case "requestSnapshot":
 		h.sendSnapshot(registry, gameID, conn)
+	case "pickTeam":
+		h.handlePickTeam(registry, gameID, conn, cmd.Payload)
+	case "assignTeam":
+		h.handleAssignTeam(registry, gameID, conn, cmd.Payload)
+	case "renameTeam":
+		h.handleRenameTeam(registry, gameID, conn, cmd.Payload)
+	case "addTeam":
+		h.handleAddTeam(registry, gameID, conn, cmd.Payload)
+	case "removeTeam":
+		h.handleRemoveTeam(registry, gameID, conn, cmd.Payload)
+	case "lockRoster":
+		h.handleLockRoster(registry, gameID, conn)
 	default:
 		h.sendError(gameID, conn, "UNKNOWN_COMMAND")
 	}
@@ -331,7 +406,7 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	result, err := registry.Join(gameID, body.Nickname)
+	result, err := registry.Join(gameID, body.Nickname, body.RejoinToken)
 	if err != nil {
 		var cmdErr commandError
 		if errors.As(err, &cmdErr) {
@@ -346,6 +421,141 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
 	h.sendDirect(gameID, conn, eventWelcome, map[string]string{"playerId": result.Player.ID, "rejoinToken": result.Token})
 	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+}
+
+func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
+	if conn.playerID == "" {
+		h.sendError(gameID, conn, "NOT_JOINED")
+		return false
+	}
+	return true
+}
+
+func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) (*Game, bool) {
+	if !h.requireJoined(gameID, conn) {
+		return nil, false
+	}
+	game := registry.Get(gameID)
+	if game == nil {
+		h.sendError(gameID, conn, "GAME_NOT_FOUND")
+		return nil, false
+	}
+	if !mayExecuteHostCommand(conn, game.HostID) {
+		h.sendError(gameID, conn, "NOT_HOST")
+		return nil, false
+	}
+	return game, true
+}
+
+func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
+	if err == nil {
+		return true
+	}
+	var cmdErr commandError
+	if errors.As(err, &cmdErr) {
+		h.sendError(gameID, conn, cmdErr.Code)
+		return false
+	}
+	h.sendError(gameID, conn, "COMMAND_FAILED")
+	return false
+}
+
+func (h *Hub) handlePickTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	if !mayExecuteAsPlayer(conn, playerID) {
+		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
+		return
+	}
+	var body teamIDCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if !h.handleDomainError(gameID, conn, registry.PickTeam(gameID, playerID, body.TeamID)) {
+		return
+	}
+	h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": playerID, "teamId": body.TeamID})
+}
+
+func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	game, ok := h.requireHost(registry, gameID, conn)
+	if !ok {
+		return
+	}
+	var body assignTeamCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if game.playerByID(body.PlayerID) == nil {
+		h.sendError(gameID, conn, "PLAYER_NOT_FOUND")
+		return
+	}
+	if !h.handleDomainError(gameID, conn, registry.AssignTeam(gameID, body.PlayerID, body.TeamID)) {
+		return
+	}
+	h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": body.PlayerID, "teamId": body.TeamID})
+}
+
+func (h *Hub) handleRenameTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	var body renameTeamCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	name, err := registry.RenameTeam(gameID, body.TeamID, body.Name)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventTeamRenamed, map[string]string{"teamId": body.TeamID, "name": name})
+}
+
+func (h *Hub) handleAddTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	var body addTeamCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	team, err := registry.AddTeam(gameID, body.Name)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventTeamAdded, map[string]any{"team": team})
+}
+
+func (h *Hub) handleRemoveTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	var body removeTeamCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if !h.handleDomainError(gameID, conn, registry.RemoveTeam(gameID, body.TeamID)) {
+		return
+	}
+	h.broadcast(gameID, eventTeamRemoved, map[string]string{"teamId": body.TeamID})
+}
+
+func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	stage, err := registry.LockRoster(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventStageChanged, map[string]string{"stage": stage})
 }
 
 // writePump is the sole writer for a connection: it serializes queued envelopes and sends
