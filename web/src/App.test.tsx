@@ -18,7 +18,7 @@ describe('App', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ status: 'ok' }),
+        json: () => Promise.resolve({ status: 'ok' }),
       }),
     )
 
@@ -31,7 +31,7 @@ describe('App', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ status: 'ok' }),
+        json: () => Promise.resolve({ status: 'ok' }),
       }),
     )
 
@@ -44,7 +44,7 @@ describe('App', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ status: 'ok' }),
+        json: () => Promise.resolve({ status: 'ok' }),
       }),
     )
 
@@ -58,7 +58,7 @@ describe('App', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ status: 'ok' }),
+        json: () => Promise.resolve({ status: 'ok' }),
       }),
     )
 

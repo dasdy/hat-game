@@ -13,9 +13,8 @@ import {
 export const supportedLocales: SupportedLocale[] = ['en', 'uk']
 
 function localeFromNavigator(): SupportedLocale | null {
-  const languages = navigator.languages?.length
-    ? navigator.languages
-    : [navigator.language]
+  const languages =
+    navigator.languages.length > 0 ? navigator.languages : [navigator.language]
 
   for (const language of languages) {
     const normalized = language.toLowerCase()
