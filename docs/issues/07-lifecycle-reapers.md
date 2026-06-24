@@ -32,6 +32,18 @@ stall a Turn during Play for 5 minutes, and the Game is reaped with connected cl
 - [ ] Reaping frees the Game from memory and pushes "game ended" to connected clients, which render an ended state
 - [ ] Tests cover both caps (including the progress-event clock reset) and the reaped-game "game ended" push
 
+## Progress
+
+Most of this slice landed early with the ADR 0001 lifecycle layer (`server/reaper.go`,
+`Registry.RecordProgress`, `Hub.GameEnded`). What remains is wiring `RecordProgress` from
+gameplay progress events (issue 05 onward), held-turn documentation in tests, and acceptance
+verification once Play exists.
+
+- Done: pre-play 15-minute cap; play no-progress 5-minute cap skeleton; reaping removes the
+  Game and pushes `gameEnded` to connected clients; `RecordProgress` API on the registry.
+- Remaining: gameplay calls `RecordProgress` on turn-start, correct-guess, turn-end, and
+  round-advance; tests for progress-event clock reset and held-turn behavior during Play.
+
 ## Blocked by
 
 - 05 — Single-turn play loop (Round 1, Alias)

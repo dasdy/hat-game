@@ -1,89 +1,48 @@
 # CLAUDE.md
 
-Project memory for Hat (Шляпа) — a transient, in-memory multiplayer web game. This file is
-guidance for working in the repo; it does not duplicate the docs below — read them.
+Project memory for Hat (Шляпа) — transient, in-memory multiplayer web game. Read the
+canonical docs; this file captures agent-critical constraints only.
 
-- **`CONTEXT.md`** — the domain glossary / ubiquitous language. Use these exact terms
-  (Game, Host, Player, Team, Entry, Hat, Round, Turn, Describer, Score) in code and UI.
-  When you sharpen or add a domain term, update `CONTEXT.md` in the same change.
-- **`docs/adr/`** — the load-bearing decisions and _why_. Read before changing
-  architecture; add a new ADR (next sequential number) when you make another hard-to-
-  reverse, surprising, real-trade-off decision.
+- **`CONTEXT.md`** — domain glossary; use exact terms in code and UI. Update when
+  sharpening terminology.
+- **`docs/adr/`** — load-bearing decisions; read before architectural changes. New ADR
+  for hard-to-reverse trade-offs.
 - **`README.md`** — player-facing rules and tech overview.
+- **`docs/issues/`** — implementation slices and current progress.
 
-## Architecture (see ADRs for rationale)
+## Stack (details in ADRs)
 
-- **Backend:** Go. All game state is in-memory, process-local, transient — **no database,
-  no persistence** (ADR 0001). A server restart drops in-flight games; that's accepted.
-- **Frontend:** React + TypeScript + Vite, built to static assets and embedded in the Go
-  binary via `go:embed`. One process serves static assets + `/ws`. Single binary, no CORS.
-  All user-facing UI strings go through **i18next** (`web/src/i18n/`); keys align with
-  `CONTEXT.md` domain terms. Supported locales: English and Ukrainian (ADR 0004). The
-  server sends stable error **codes**, not localized prose — the client translates them.
-- **Sync:** server is source of truth; it validates every client command against the
-  current stage and emits **per-recipient-scoped domain events**; clients fold them into
-  local state. (Re)connecting clients get a scoped full snapshot, then the live stream;
-  per-game monotonic sequence numbers drive gap detection (ADR 0002).
-- **Timer:** server-authoritative. Server holds the deadline timestamp; clients only
-  render the countdown. Correctness is judged by the server clock.
-- **Reconnection:** rejoin token in `localStorage`; dropped seat held through a ~30s grace
-  window. Host role auto-transfers only after grace expires.
+Go backend, React/TS/Vite frontend embedded via `go:embed` — single binary, `/ws` sync.
+No DB; server restart drops games (ADR 0001). i18n via `web/src/i18n/`; server sends
+error **codes**, client translates (ADR 0004). **Online games:** server-owned clock and
+per-recipient-scoped event sync (ADR 0002). **Local games:** client-owned timer (ADR
+0006). Rejoin token in `localStorage`; ~30s disconnect grace before host transfer.
 
 ## Invariants — do not break
 
-- **Secret entry text never broadcasts.** The current Entry exists only in the Describer's
-  snapshot and in Describer-targeted events. Guessers/watchers receive events with the
-  Entry omitted. This is enforced at the protocol level, not filtered at the edge (ADR 0002).
-- **Server owns the clock and all stage transitions.** Clients send intents, never assert
-  state or timer outcomes.
-- **Stages are strict:** Configuration → Submission → Play (3 Rounds) → Finished. Validate
-  every command against the current stage. **Stage** (lifecycle) ≠ **Round** (Hat pass within Play).
+- **Secret Entry text never broadcasts** — only in Describer snapshot/events;
+  protocol-enforced (ADR 0002).
+- **Server owns clock and stage transitions** — clients send intents only.
+- **Strict stages:** Configuration → Submission → Play (3 Rounds) → Finished. **Stage**
+  ≠ **Round**.
 
-## Non-obvious rules (easy to get wrong)
+## Non-obvious rules
 
-- **Partial seal:** the Hat seals with whatever Entries exist when the Host starts Play. A
-  player may have submitted fewer than N, or zero, and still plays. Do not force-drop
-  stragglers or block on incomplete submissions.
-- **Rounds auto-advance** after a short scoreboard intermission — the Host does _not_ gate
-  pacing. Host authority is config/lobby/team assignment only.
-- **No skip; no steal.** A turn has no skip button. On timeout the in-hand Entry returns
-  to the Hat — there is no last-word steal.
-- **Round boundary:** when the Hat empties mid-turn the turn ends immediately (leftover
-  time discarded). The next Round refills the Hat and resumes with the **next** team in
-  rotation, carrying team + describer pointers forward (fairness evens out over 3 Rounds).
-- **Held turns:** if the active team has no available describer (disconnected past grace,
-  or present but never taps Start), the turn simply waits. The 5-min no-progress reaper is
-  the only backstop. (If this proves painful, the agreed fallback is an auto-skip on the
-  turn-start idle window — but that is not currently the design.)
-- **Rules are honor-system.** The app shows the active Round's rule but enforces nothing
-  about speech or gesture (voice is out-of-app). The three Rounds are Alias → Charades or
-  drawing → one-word Alias (ADR 0003).
+- **Partial seal:** Hat seals on Start with whatever Entries exist; don't block or drop
+  stragglers.
+- **Host gates config/lobby only** — rounds auto-advance after scoreboard intermission.
+- **No skip; no steal** — timeout returns Entry to Hat.
+- **Round boundary:** empty Hat mid-turn ends turn immediately; next Round refills Hat,
+  resumes with next team in rotation (pointers carry forward).
+- **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop
+  (auto-skip on idle is not current design).
+- **Honor-system rules** — app displays Round rule but doesn't enforce speech/gesture
+  (ADR 0003). Rounds: Alias → Charades/drawing → one-word Alias.
 
-## Lifecycle / memory caps
+## Lifecycle
 
-- Pre-play: a Game must reach Play within **15 minutes** of creation (covers Configuration
-  - Submission) or it is reaped.
-- During Play: a **5-minute** no-progress clock, reset by any progress event (turn started,
-  Entry guessed, turn ended, round advanced). Fires only on a held or empty game. Reaping
-  frees memory and pushes "game ended" to connected clients.
-
-## Settings (host-configurable, lobby)
-
-Entries per player N: 3–10 (default 5) · Turn length: 30–120s in 15s steps (default 60) ·
-Team count: 2–6 (default 2). The 3-round structure is fixed.
-
-## Status
-
-Application scaffold is in place (`server/`, `web/`, CI). Frontend i18n infrastructure
-supports English and Ukrainian (ADR 0004). The in-memory registry, both lifecycle reapers,
-and a `/ws` transport **skeleton** exist: connecting to `/ws?game=<id>` yields a scoped
-snapshot then a live event stream with per-Game sequence numbers, and reaping a Game pushes
-a `gameEnded` event (`Reaper.OnReap` → `Hub.GameEnded`). The domain commands themselves
-(create/join/roster, gameplay) are **not** built yet — a provisional `POST /api/games`
-stands in for ws-based create until issue 01. Game logic is otherwise not implemented — see
-[`docs/issues/`](./docs/issues/) for the implementation slices. Domain language
-and architecture decisions live in [`CONTEXT.md`](./CONTEXT.md) and
-[`docs/adr/`](./docs/adr).
+Pre-play: reach Play within **15 min** or reaped. During Play: **5 min** no-progress
+clock (reset by turn/round progress); reaping frees memory and emits `gameEnded`.
 
 ## Git
 

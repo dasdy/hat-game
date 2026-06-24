@@ -7,8 +7,8 @@ to Submission: no new joins, Teams and settings frozen. Each Player writes their
 (default 5; configurability lands in issue 08), and all clients see a live progress
 indicator (e.g. "3/4 players done").
 
-The Host starts Play at any time. Sealing the Hat uses **partial seal** (see ADR 0001 /
-CONTEXT): the Hat is sealed with whatever Entries exist at that moment — a Player may have
+The Host starts Play at any time. Sealing the Hat uses **partial seal** (see
+`CONTEXT.md`): the Hat is sealed with whatever Entries exist at that moment — a Player may have
 submitted fewer than N, or zero, and still plays. No straggler is dropped and no incomplete
 submission blocks the start.
 

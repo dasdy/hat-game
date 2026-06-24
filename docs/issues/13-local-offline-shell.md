@@ -54,3 +54,5 @@ abandon, and idle discard. Full **Configuration** → **Submission** lands in is
   for v1; can follow as polish if needed.
 - **Online game** rejoin tokens and `localStorage` keys from issue 02 are separate from
   **Local game** persistence — do not mix.
+- The stub local engine here must not grow a parallel event vocabulary; defer domain events
+  until `web/src/game/protocol.ts` is extended through online issue 06 (ADR 0006).

@@ -81,7 +81,10 @@ splash tap — while a third Player on their own phone sees a normal roster.
 ## Notes
 
 - Refines issue 03's "only the Host can perform Host-only actions" for shared devices:
-  Host authority follows the client when the Host seat is on it.
+  Host authority follows the client when the Host seat is on it (ADR 0007).
+- **Handoff UX sequencing:** land `addPlayer`, `activatePlayer`, and `reclaimSeats` wire
+  protocol here, but **do not** build Handoff screens in this slice — reuse the ready splash
+  introduced in issue 05 (Play) and issue 04 (Submission). Building Handoff UI here risks
+  duplicate screens that 05/15 consolidate later.
 - Play Handoff UI depends on the ready splash from issue 05; Submission Handoff depends
   on issue 04. Core multi-seat wire protocol and lobby flow can land before those slices.
-- Consider a short ADR if the hybrid Host scoping surprises future readers.

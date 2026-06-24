@@ -37,7 +37,7 @@ storage is empty.
 - [ ] **Got it** scores +1 and draws next **Entry**; no skip control
 - [ ] **Hat** empty mid-**Turn** ends **Turn** immediately; next **Round** refills **Hat** and continues rotation
 - [ ] After round scoreboard intermission, next **Round** auto-advances (Host does not gate)
-- [ ] Round 2 follows ADR 0003 (Charades); Round 3 is one-word Alias
+- [ ] Round 2 follows ADR 0003 (Charades-only for **Local games** in v1); Round 3 is one-word Alias
 
 ### Handoff
 
@@ -68,5 +68,7 @@ storage is empty.
 
 - Drawing-round canvas sync (ADR 0005) does not apply — single device, Charades-only per
   ADR 0003 for v1.
+- **Protocol freeze:** event types and payloads must match `web/src/game/protocol.ts` as
+  stabilized by online issues 01–06; do not add local-only wire shapes.
 - Online **Shared device** Play Handoff UI (issue 10, ready splash from issue 05) should
   reuse the same screens; only the transport differs.

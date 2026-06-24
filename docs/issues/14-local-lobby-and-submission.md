@@ -63,6 +63,11 @@ progress climb, starts **Play** early — engine state survives a tab refresh mi
 
 ## Notes
 
+- **Protocol freeze:** complete online issues 01–06 (or at minimum 01–05) before substantial
+  `LocalEngineTransport` / reducer work here. `web/src/game/protocol.ts` is the shared event
+  vocabulary (ADR 0006); evolving it in parallel with a growing local engine risks rework.
+  A stub engine in issue 13 is fine; full Configuration/Submission events land once the
+  online protocol through Play is defined.
 - Issue 10 defines **Handoff** and **Active Player** semantics for online **Shared device**
   play; this issue mirrors those semantics locally without `addPlayer`, `reclaimSeats`, or
   multi-seat WebSocket binding.
