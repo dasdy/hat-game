@@ -49,6 +49,20 @@
       "startBlockedWaiting": "Waiting for players to join…",
       "rosterLocked": "Roster locked",
       "submissionPlaceholder": "Entry writing arrives in the next update. You can leave and rejoin with your link."
+    },
+    "submission": {
+      "title": "Toss in your {{count}} entries",
+      "subtitle": "Anything goes — names, characters, phrases. Only you see yours until play starts.",
+      "placeholder": "Entry {{n}}…",
+      "save": "Save",
+      "chars": "{{count}} chars",
+      "yourEntriesIn": "your entries in the hat",
+      "playersDone": "Players done",
+      "waitingOn": "Waiting on {{name}}…",
+      "allDone": "All your entries are in — hang tight or nudge the host.",
+      "startPlay": "Seal hat & start ▶",
+      "playStarted": "Play is starting",
+      "playPlaceholder": "The hat is sealed with {{count}} entries. The turn loop arrives next."
     }
   },
   "toybox": {

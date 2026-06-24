@@ -15,5 +15,7 @@
   "rosterNotReady": "every team needs at least 2 players before starting",
   "nameInvalid": "please enter a valid name",
   "playerNotFound": "player not found",
-  "commandFailed": "that action failed — please try again"
+  "commandFailed": "that action failed — please try again",
+  "entryInvalid": "please enter a valid entry",
+  "entryLimit": "you've reached the entry limit"
 }

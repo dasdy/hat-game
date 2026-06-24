@@ -460,6 +460,80 @@ func TestRemoveNonemptyTeamRejected(t *testing.T) {
 	}
 }
 
+func TestStartPlaySealsHatAnonymized(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	_, _ = reg.LockRoster(game.ID)
+
+	_, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie")
+	if err != nil {
+		t.Fatalf("SubmitEntry: %v", err)
+	}
+	_, err = reg.SubmitEntry(game.ID, players[1].Player.ID, "Rubber duck")
+	if err != nil {
+		t.Fatalf("SubmitEntry: %v", err)
+	}
+
+	stage, hatSize, err := reg.StartPlay(game.ID)
+	if err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	if stage != "play" || hatSize != 2 {
+		t.Fatalf("StartPlay = (%q, %d), want (play, 2)", stage, hatSize)
+	}
+	stored := reg.Get(game.ID)
+	if len(stored.Hat) != 2 {
+		t.Fatalf("hat len = %d, want 2", len(stored.Hat))
+	}
+	for _, entry := range stored.Hat {
+		if entry.ID == "" || entry.Text == "" {
+			t.Fatalf("hat entry missing id/text: %+v", entry)
+		}
+	}
+}
+
+func TestSubmitEntryRejectsOverLimit(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	_, _ = reg.LockRoster(game.ID)
+
+	for range defaultEntriesPerPlayer {
+		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "word"); err != nil {
+			t.Fatalf("SubmitEntry: %v", err)
+		}
+	}
+	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "one more"); err == nil {
+		t.Fatal("SubmitEntry past limit should fail")
+	}
+}
+
+func TestStartPlayPartialSeal(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	_, _ = reg.LockRoster(game.ID)
+
+	_, err := reg.SubmitEntry(game.ID, players[2].Player.ID, "only one")
+	if err != nil {
+		t.Fatalf("SubmitEntry: %v", err)
+	}
+	_, hatSize, err := reg.StartPlay(game.ID)
+	if err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	if hatSize != 1 {
+		t.Fatalf("hat size = %d, want 1 (partial seal)", hatSize)
+	}
+}
+
 func TestRenameTeam(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
