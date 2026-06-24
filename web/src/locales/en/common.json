@@ -1,5 +1,147 @@
 {
   "appTitle": "Hat",
   "tagline": "A transient multiplayer party game.",
-  "healthServer": "Server: {{status}}"
+  "healthServer": "Server: {{status}}",
+  "toybox": {
+    "brand": "HAT",
+    "flowLabel": "Flow 1 · Toybox",
+    "tagNew": "NEW",
+    "nav": {
+      "splash": "Splash",
+      "lobby": "Lobby",
+      "entry": "Entries",
+      "handoff": "Handoff",
+      "describe": "Describer",
+      "guess": "Guesser",
+      "recap": "Turn recap",
+      "scribble": "Scribble",
+      "cycle": "Cycle score",
+      "final": "Final",
+      "reconnect": "Reconnect"
+    },
+    "team": {
+      "blue": "Team Blue",
+      "red": "Team Red",
+      "green": "Team Green",
+      "purple": "Team Purple",
+      "orange": "Team Orange",
+      "teal": "Team Teal",
+      "pink": "Team Pink"
+    },
+    "mode": {
+      "alias": "Alias",
+      "aliasHint": "describe it",
+      "charades": "Charades",
+      "charadesHint": "act it out",
+      "scribble": "Scribble",
+      "scribbleHint": "draw it"
+    },
+    "splash": {
+      "title": "The Hat",
+      "tagline": "Toss words in. Guess them out. Three rounds, one hat.",
+      "createGame": "+ Create game",
+      "enterCode": "Enter a code to join"
+    },
+    "lobby": {
+      "title": "Lobby",
+      "code": "Code",
+      "playersIn": "{{count}} players in · waiting on host to start",
+      "hintIdle": "Tap a player, then tap another team to move them · rename a team with ✎ · need 2+ per team",
+      "hintMoving": "Moving {{name}} — tap a team's “move here”, or tap the chip again to cancel",
+      "moveHere": "⬇ move {{name}} here",
+      "noPlayers": "No players yet",
+      "addTeam": "Add a team",
+      "removeTeam": "Remove team",
+      "settings": "Settings",
+      "entriesEach": "Entries each",
+      "turnLength": "Turn length",
+      "lockStart": "Lock & start ▶",
+      "host": "HOST 👑",
+      "you": "you",
+      "moving": "moving…"
+    },
+    "entry": {
+      "title": "Toss in your {{count}} entries",
+      "subtitle": "Any name, character, or phrase — nobody sees who wrote what",
+      "chars": "{{count}} chars",
+      "save": "↵ save",
+      "placeholder": "type entry #{{n}}…",
+      "yourEntriesIn": "your entries in",
+      "playersDone": "PLAYERS DONE",
+      "waitingOn": "Waiting on {{name}}…"
+    },
+    "handoff": {
+      "banner": "CYCLE 1 · ALIAS · TURN 3",
+      "passTo": "Pass the device to",
+      "youreUp": "{{name}} — you're up",
+      "describingFor": "Describing for",
+      "eyesUp": "· everyone else, eyes up & guess",
+      "wordsLeft": "words left in hat",
+      "onClock": "on the clock",
+      "leads": "{{team}} leads",
+      "startTurn": "I'm {{name}} — start my turn ▶",
+      "tapWhenHolding": "Tap only when {{name}} is holding the device"
+    },
+    "describe": {
+      "youDescribe": "YOU DESCRIBE",
+      "gotThisTurn": "Got {{count}} this turn",
+      "penaltyBadge": "⚑ {{count}} penalty",
+      "describeThis": "DESCRIBE THIS",
+      "rule": "Use words, never say the entry. Penalty sends the word back to the hat and costs your team a point — for rule-breaks.",
+      "gotIt": "✓ Got it!",
+      "penalty": "⚑ Penalty −1"
+    },
+    "guess": {
+      "banner": "CYCLE 1 · ALIAS",
+      "describing": "{{name}} is describing — shout your guesses!",
+      "guessingFor": "You're guessing for {{team}} · only {{name}} sees the word",
+      "vs": "vs"
+    },
+    "recap": {
+      "turnOf": "{{name}}'s turn · {{team}}",
+      "time": "Time! {{score}} this turn",
+      "tabDescriber": "Describer (you)",
+      "tabEveryone": "Everyone else",
+      "yourWords": "YOUR WORDS · TAP ⚑ TO PENALIZE A RULE-BREAK",
+      "penalty": "⚑ Penalty",
+      "undo": "Undo",
+      "backInHat": "back in hat",
+      "missed": "missed",
+      "secretTitle": "The words stay secret",
+      "secretBody": "Only {{name}} saw what came out of the hat. Everyone else just sees the score — so the same entries can return next round.",
+      "teamScored": "{{team}} scored {{score}}",
+      "runningScore": "RUNNING SCORE",
+      "wordsBack": "{{count}} words go back in the hat",
+      "nextTurn": "Next: {{name}}'s turn ▶"
+    },
+    "scribble": {
+      "banner": "CYCLE 3 · SCRIBBLE",
+      "drawIt": "Draw it — no words!",
+      "canvasPlaceholder": "[ scribble canvas — placeholder ]",
+      "youDraw": "YOU DRAW",
+      "brush": "BRUSH",
+      "undo": "↶ Undo",
+      "gotIt": "✓ Got it!"
+    },
+    "cycle": {
+      "complete": "Cycle 1 of 3 complete",
+      "heading": "Alias done — Charades next 🤹",
+      "allBack": "All 35 entries go back in the hat · Blue describes first",
+      "startCharades": "Start Charades ▶"
+    },
+    "final": {
+      "wins": "{{team}} wins!",
+      "mvpLabel": "TURN MVP",
+      "mvp": "{{name}} — {{count}} words across the game",
+      "playAgain": "Play again",
+      "home": "Home"
+    },
+    "reconnect": {
+      "title": "Reconnecting…",
+      "body": "Lost the thread for a sec — grabbing your seat back.",
+      "seatHeldPre": "Your seat in",
+      "seatHeldPost": "is held · {{team}}",
+      "noPoints": "No points lost — the game pauses for everyone."
+    }
+  }
 }

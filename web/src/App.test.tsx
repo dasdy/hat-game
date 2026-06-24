@@ -1,71 +1,37 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 import i18n from './i18n'
 
 afterEach(() => {
   cleanup()
-  vi.restoreAllMocks()
 })
 
 beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-describe('App', () => {
-  it('renders the Hat title', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ status: 'ok' }),
-      }),
-    )
-
+describe('App / Toybox shell', () => {
+  it('renders the splash screen by default', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Hat' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
   })
 
-  it('shows health status from the API', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ status: 'ok' }),
-      }),
-    )
-
+  it('switches screens when a nav item is clicked', () => {
     render(<App />)
-    expect(await screen.findByTestId('health')).toHaveTextContent('Server: ok')
+    expect(
+      screen.queryByRole('heading', { name: 'Lobby' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Lobby/ }))
+    expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument()
   })
 
-  it('renders the Ukrainian title when locale is uk', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ status: 'ok' }),
-      }),
-    )
-
-    await i18n.changeLanguage('uk')
+  it('translates the nav rail when the locale switches', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Шляпа' })).toBeInTheDocument()
-  })
-
-  it('switches locale via the language switcher', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ status: 'ok' }),
-      }),
-    )
-
-    render(<App />)
-    expect(screen.getByRole('heading', { name: 'Hat' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lobby/ })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'UA' }))
-    expect(screen.getByRole('heading', { name: 'Шляпа' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Лобі/ })).toBeInTheDocument()
   })
 })
