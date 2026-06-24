@@ -86,6 +86,31 @@ func TestStageString(t *testing.T) {
 	}
 }
 
+func TestRecordProgressBumpsClock(t *testing.T) {
+	t.Parallel()
+	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(created)
+	game := reg.Create()
+
+	// Advance the clock, then record progress and confirm the no-progress clock moved.
+	later := created.Add(3 * time.Minute)
+	reg.now = func() time.Time { return later }
+	if !reg.RecordProgress(game.ID) {
+		t.Fatalf("RecordProgress reported a missing game")
+	}
+	if got := reg.Get(game.ID).LastProgressAt; !got.Equal(later) {
+		t.Fatalf("LastProgressAt = %v, want %v", got, later)
+	}
+}
+
+func TestRecordProgressUnknownGame(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	if reg.RecordProgress("does-not-exist") {
+		t.Fatalf("RecordProgress on unknown game returned true")
+	}
+}
+
 // withClock returns a registry whose creation timestamps use a fixed clock, so tests can
 // place games at a precise point in time.
 func withClock(now time.Time) *Registry {

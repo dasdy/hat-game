@@ -43,8 +43,8 @@ type Game struct {
 
 	// CreatedAt drives the pre-play reaper (must reach Play within 15 minutes).
 	CreatedAt time.Time
-	// LastProgressAt drives the in-play no-progress reaper (5 minutes). It is bumped by
-	// progress events once gameplay exists; for now it is set at creation.
+	// LastProgressAt drives the in-play no-progress reaper (5 minutes). It is set at
+	// creation and bumped by every progress event via Registry.RecordProgress.
 	LastProgressAt time.Time
 }
 
@@ -93,6 +93,22 @@ func (r *Registry) Get(id string) *Game {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.games[id]
+}
+
+// RecordProgress bumps a Game's no-progress clock to now. Gameplay calls this on every
+// progress event (turn started, Entry guessed, turn ended, Cycle advanced — see CLAUDE.md)
+// so the in-play reaper only fires on a genuinely stalled Game. It is a no-op for an unknown
+// Game and reports whether the Game existed. The bump is unconditional across stages; the
+// reaper only consults LastProgressAt in StagePlay, so bumping earlier is harmless.
+func (r *Registry) RecordProgress(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	g, ok := r.games[id]
+	if !ok {
+		return false
+	}
+	g.LastProgressAt = r.now()
+	return true
 }
 
 // Delete removes the Game with the given ID. It is a no-op if the Game is already gone.

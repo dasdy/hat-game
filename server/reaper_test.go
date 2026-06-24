@@ -68,6 +68,24 @@ func TestReaperReapsInPlayNoProgress(t *testing.T) {
 	}
 }
 
+func TestReaperOnReapFiresForReapedGame(t *testing.T) {
+	t.Parallel()
+	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(created)
+	game := reg.Create() // stays in Configuration, will trip the pre-play cap
+
+	var reaped []string
+	rp := newReaperAt(reg, created.Add(preplayTTL+time.Second))
+	rp.OnReap(func(g Game) { reaped = append(reaped, g.ID) })
+
+	if n := rp.sweep(); n != 1 {
+		t.Fatalf("reaped %d, want 1", n)
+	}
+	if len(reaped) != 1 || reaped[0] != game.ID {
+		t.Fatalf("onReap got %v, want [%s]", reaped, game.ID)
+	}
+}
+
 func TestReaperLeavesFinishedAndFreshGames(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)

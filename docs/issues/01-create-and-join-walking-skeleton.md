@@ -25,9 +25,23 @@ even though only Configuration is exercised here.
 - [ ] A second client joins via code or link, sets a nickname (prefilled from `localStorage`), and both clients see the live roster
 - [ ] Client receives a scoped full snapshot on connect, then live events with a monotonic per-Game sequence number; a detected gap triggers a fresh snapshot request
 - [ ] Server validates every inbound command against the Game's current stage and rejects out-of-stage commands
-- [ ] The built React app is embedded in and served by the Go binary (single process serves static assets + `/ws`)
+- [x] The built React app is embedded in and served by the Go binary (single process serves static assets + `/ws`)
 - [ ] A rejoin token is issued on first join and stored in `localStorage`
 - [ ] Server unit tests for the Game registry and join; an integration test for WS connect → snapshot → roster event
+
+## Progress
+
+A WebSocket **transport skeleton** landed ahead of this slice (while finishing ADR 0001's
+lifecycle layer). It delivers the rail, not the domain, so most criteria above remain open:
+
+- Done: single process serves static assets + `/ws`; `/ws?game=<id>` sends a snapshot on
+  connect then a live event stream with a per-Game monotonic sequence number (`server/ws.go`);
+  registry unit tests and a WS connect→snapshot integration test exist (`server/ws_test.go`).
+- Partial: the snapshot/events are not yet *per-recipient scoped* (only a seam exists), and
+  there is no gap-detection → resnapshot request path yet.
+- Not started: create returns no shareable link and no Host; join/nickname/roster; inbound
+  command + stage validation; rejoin token. A **provisional** `POST /api/games` stands in
+  for ws-based create and must be replaced by this slice.
 
 ## Blocked by
 
