@@ -1,14 +1,26 @@
 import { readRejoinToken, writeRejoinToken } from '../storage'
 import type {
+  AddTeamPayload,
+  AssignTeamPayload,
   Command,
   Envelope,
   ErrorPayload,
+  HostChangedPayload,
   JoinPayload,
+  PickTeamPayload,
+  PlayerDisconnectedPayload,
   PlayerJoinedPayload,
-  PlayerLeftPayload,
+  PlayerTeamChangedPayload,
+  RemoveTeamPayload,
+  RenameTeamPayload,
   RosterPlayer,
   Snapshot,
   Stage,
+  StageChangedPayload,
+  TeamAddedPayload,
+  TeamRemovedPayload,
+  TeamRenamedPayload,
+  TeamWire,
   WelcomePayload,
 } from './protocol'
 
@@ -16,9 +28,15 @@ import type {
 export interface GameView {
   joinCode: string
   stage: Stage
+  teams: TeamWire[]
   players: RosterPlayer[]
   hostId: string
   youId: string | null
+}
+
+export interface LobbyStartBlockReason {
+  key: string
+  params?: Record<string, string | number>
 }
 
 export interface ConnectionHandlers {
@@ -31,9 +49,43 @@ export interface ConnectionHandlers {
 const emptyView: GameView = {
   joinCode: '',
   stage: 'configuration',
+  teams: [],
   players: [],
   hostId: '',
   youId: null,
+}
+
+// Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
+// the server's grace window (and the rejoin token) restore the seat without a manual refresh.
+const minReconnectDelayMs = 500
+const maxReconnectDelayMs = 5000
+
+/** Returns an i18n key when the roster cannot be locked yet, or null when start is allowed. */
+export function lobbyStartBlockReason(
+  view: GameView,
+): LobbyStartBlockReason | null {
+  if (view.stage !== 'configuration') {
+    return null
+  }
+  const unassigned = view.players.filter((player) => player.teamId === '')
+  if (unassigned.length > 0) {
+    return {
+      key: 'flow.lobby.startBlockedUnassigned',
+      params: { count: unassigned.length },
+    }
+  }
+  for (const team of view.teams) {
+    const count = view.players.filter(
+      (player) => player.teamId === team.id,
+    ).length
+    if (count < 2) {
+      return {
+        key: 'flow.lobby.startBlockedTeam',
+        params: { team: team.name, count },
+      }
+    }
+  }
+  return null
 }
 
 /**
@@ -47,6 +99,11 @@ export class GameConnection {
   private lastSeq = 0
   private snapshotRequested = false
   private view: GameView = emptyView
+  // stopped is set once the connection is finished for good (deliberate close or game ended) so
+  // a closing socket does not trigger another reconnect attempt.
+  private stopped = false
+  private reconnectAttempts = 0
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private readonly gameId: string
   private readonly nickname: string
   private readonly handlers: ConnectionHandlers
@@ -58,6 +115,57 @@ export class GameConnection {
   }
 
   connect(): void {
+    this.stopped = false
+    this.openSocket()
+  }
+
+  close(): void {
+    this.stopped = true
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.socket?.close()
+    this.socket = null
+  }
+
+  pickTeam(teamId: string): void {
+    this.send({
+      type: 'pickTeam',
+      payload: { teamId } satisfies PickTeamPayload,
+    })
+  }
+
+  assignTeam(playerId: string, teamId: string): void {
+    this.send({
+      type: 'assignTeam',
+      payload: { playerId, teamId } satisfies AssignTeamPayload,
+    })
+  }
+
+  renameTeam(teamId: string, name: string): void {
+    this.send({
+      type: 'renameTeam',
+      payload: { teamId, name } satisfies RenameTeamPayload,
+    })
+  }
+
+  addTeam(name?: string): void {
+    this.send({ type: 'addTeam', payload: { name } satisfies AddTeamPayload })
+  }
+
+  removeTeam(teamId: string): void {
+    this.send({
+      type: 'removeTeam',
+      payload: { teamId } satisfies RemoveTeamPayload,
+    })
+  }
+
+  lockRoster(): void {
+    this.send({ type: 'lockRoster' })
+  }
+
+  private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
     const socket = new WebSocket(url)
@@ -76,12 +184,27 @@ export class GameConnection {
     })
     socket.addEventListener('close', () => {
       this.handlers.onClosed()
+      if (!this.stopped) {
+        this.scheduleReconnect()
+      }
     })
   }
 
-  close(): void {
-    this.socket?.close()
-    this.socket = null
+  // scheduleReconnect re-opens the socket after a full-jitter backoff. The seat is restored on
+  // reconnect by replaying the same join (with the stored rejoin token); the server answers with
+  // a fresh snapshot, so the sequence cursor resyncs and folding resumes.
+  private scheduleReconnect(): void {
+    const ceiling = Math.min(
+      maxReconnectDelayMs,
+      minReconnectDelayMs * 2 ** this.reconnectAttempts,
+    )
+    this.reconnectAttempts++
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      if (!this.stopped) {
+        this.openSocket()
+      }
+    }, Math.random() * ceiling)
   }
 
   private send(command: Command): void {
@@ -101,10 +224,18 @@ export class GameConnection {
         this.handlers.onError((env.payload as ErrorPayload).code)
         break
       case 'playerJoined':
-      case 'playerLeft':
+      case 'playerDisconnected':
+      case 'hostChanged':
+      case 'teamAdded':
+      case 'teamRemoved':
+      case 'teamRenamed':
+      case 'playerTeamChanged':
+      case 'stageChanged':
         this.applyDelta(env)
         break
       case 'gameEnded':
+        // The game is gone; stop so the imminent socket close does not trigger a reconnect.
+        this.stopped = true
         this.handlers.onEnded()
         break
     }
@@ -119,17 +250,19 @@ export class GameConnection {
       ...this.view,
       joinCode: snapshot.joinCode,
       stage: snapshot.stage,
+      teams: snapshot.teams,
       players: snapshot.players,
-      hostId: snapshot.players.find((player) => player.isHost)?.id ?? '',
+      hostId: snapshot.hostId,
     }
     this.reconcileHost()
     this.emit()
   }
 
-  // The welcome ack is private to this connection; persist the rejoin token (used in issue 02)
-  // and record our own player id so the lobby can mark "you". It carries the current seq and
-  // does not advance the cursor.
+  // The welcome ack is private to this connection; persist the rejoin token (presented to
+  // reclaim this seat on reconnect) and record our own player id so the lobby can mark "you". A
+  // successful seat also means the connection is healthy again, so reset the reconnect backoff.
   private applyWelcome(payload: WelcomePayload): void {
+    this.reconnectAttempts = 0
     writeRejoinToken(this.gameId, payload.rejoinToken)
     this.view = { ...this.view, youId: payload.playerId }
     this.emit()
@@ -152,28 +285,104 @@ export class GameConnection {
       return
     }
     this.lastSeq = env.seq
-    if (env.type === 'playerJoined') {
-      const payload = env.payload as PlayerJoinedPayload
-      const others = this.view.players.filter(
-        (player) => player.id !== payload.player.id,
-      )
-      this.view = {
-        ...this.view,
-        players: [...others, payload.player],
-        hostId: payload.hostId,
-      }
-    } else {
-      const payload = env.payload as PlayerLeftPayload
-      this.view = {
-        ...this.view,
-        players: this.view.players.filter(
-          (player) => player.id !== payload.playerId,
-        ),
-        hostId: payload.hostId,
-      }
+    switch (env.type) {
+      case 'playerJoined':
+        this.applyPlayerJoined(env.payload as PlayerJoinedPayload)
+        break
+      case 'playerDisconnected':
+        this.applyPlayerDisconnected(env.payload as PlayerDisconnectedPayload)
+        break
+      case 'hostChanged':
+        this.view = {
+          ...this.view,
+          hostId: (env.payload as HostChangedPayload).hostId,
+        }
+        break
+      case 'teamAdded':
+        this.applyTeamAdded(env.payload as TeamAddedPayload)
+        break
+      case 'teamRemoved':
+        this.applyTeamRemoved(env.payload as TeamRemovedPayload)
+        break
+      case 'teamRenamed':
+        this.applyTeamRenamed(env.payload as TeamRenamedPayload)
+        break
+      case 'playerTeamChanged':
+        this.applyPlayerTeamChanged(env.payload as PlayerTeamChangedPayload)
+        break
+      case 'stageChanged':
+        this.view = {
+          ...this.view,
+          stage: (env.payload as StageChangedPayload).stage,
+        }
+        break
     }
     this.reconcileHost()
     this.emit()
+  }
+
+  // A join is an upsert keyed by id: a reconnecting seat replaces its entry in place (preserving
+  // roster order and flipping it back to connected), while a genuinely new seat is appended.
+  private applyPlayerJoined(payload: PlayerJoinedPayload): void {
+    const exists = this.view.players.some(
+      (player) => player.id === payload.player.id,
+    )
+    const players = exists
+      ? this.view.players.map((player) =>
+          player.id === payload.player.id ? payload.player : player,
+        )
+      : [...this.view.players, payload.player]
+    this.view = { ...this.view, players, hostId: payload.hostId }
+  }
+
+  // A disconnect holds the seat: mark it not-connected in place. The host is untouched — a
+  // dropped host keeps the role until its grace window expires (a later hostChanged).
+  private applyPlayerDisconnected(payload: PlayerDisconnectedPayload): void {
+    this.view = {
+      ...this.view,
+      players: this.view.players.map((player) =>
+        player.id === payload.playerId
+          ? { ...player, connected: false }
+          : player,
+      ),
+    }
+  }
+
+  private applyTeamAdded(payload: TeamAddedPayload): void {
+    if (this.view.teams.some((team) => team.id === payload.team.id)) {
+      return
+    }
+    this.view = { ...this.view, teams: [...this.view.teams, payload.team] }
+  }
+
+  private applyTeamRemoved(payload: TeamRemovedPayload): void {
+    this.view = {
+      ...this.view,
+      teams: this.view.teams.filter((team) => team.id !== payload.teamId),
+      players: this.view.players.map((player) =>
+        player.teamId === payload.teamId ? { ...player, teamId: '' } : player,
+      ),
+    }
+  }
+
+  private applyTeamRenamed(payload: TeamRenamedPayload): void {
+    this.view = {
+      ...this.view,
+      teams: this.view.teams.map((team) =>
+        team.id === payload.teamId ? { ...team, name: payload.name } : team,
+      ),
+    }
+  }
+
+  private applyPlayerTeamChanged(payload: PlayerTeamChangedPayload): void {
+    this.view = {
+      ...this.view,
+      players: this.view.players.map((player) =>
+        player.id === payload.playerId
+          ? { ...player, teamId: payload.teamId }
+          : player,
+      ),
+    }
   }
 
   // Keep each player's isHost flag consistent with the authoritative hostId, since deltas carry

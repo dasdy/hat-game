@@ -28,11 +28,27 @@
       "players": "{{count}} in the lobby",
       "host": "HOST 👑",
       "you": "(you)",
+      "offline": "(offline)",
       "empty": "No players yet",
       "waiting": "Waiting for the host to start…",
       "disconnected": "Disconnected — trying to recover…",
       "ended": "This game has ended.",
-      "leave": "Leave"
+      "leave": "Leave",
+      "unassigned": "Pick a team",
+      "hintIdle": "Tap a player, then tap another team to move them · need 2+ per team",
+      "hintMoving": "Moving {{name}} — tap a team's “move here”, or tap the chip again to cancel",
+      "moveHere": "⬇ move {{name}} here",
+      "noPlayers": "No players yet",
+      "addTeam": "Add a team",
+      "removeTeam": "Remove team",
+      "settings": "Settings",
+      "lockStart": "Lock & start ▶",
+      "moving": "moving…",
+      "startBlockedUnassigned": "{{count}} player(s) still need a team",
+      "startBlockedTeam": "{{team}} needs at least 2 players (has {{count}})",
+      "startBlockedWaiting": "Waiting for players to join…",
+      "rosterLocked": "Roster locked",
+      "submissionPlaceholder": "Entry writing arrives in the next update. You can leave and rejoin with your link."
     }
   },
   "toybox": {

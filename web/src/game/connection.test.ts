@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GameConnection, type GameView } from './connection'
+import {
+  GameConnection,
+  lobbyStartBlockReason,
+  type GameView,
+} from './connection'
 import type { Command } from './protocol'
 
 // A minimal WebSocket stand-in: it records sent frames and lets the test drive open/message
@@ -106,6 +110,11 @@ describe('GameConnection', () => {
         id: 'game-1',
         joinCode: 'HATX7',
         stage: 'configuration',
+        hostId: '',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
         players: [],
       },
     })
@@ -118,7 +127,13 @@ describe('GameConnection', () => {
       seq: 1,
       type: 'playerJoined',
       payload: {
-        player: { id: 'p1', nickname: 'Mara', isHost: true },
+        player: {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
         hostId: 'p1',
       },
     })
@@ -126,11 +141,122 @@ describe('GameConnection', () => {
     const latest = states.at(-1)
     expect(latest?.youId).toBe('p1')
     expect(latest?.players).toEqual([
-      { id: 'p1', nickname: 'Mara', isHost: true },
+      {
+        id: 'p1',
+        nickname: 'Mara',
+        teamId: '',
+        isHost: true,
+        connected: true,
+      },
     ])
     expect(latest?.hostId).toBe('p1')
-    // The rejoin token is persisted for issue 02's reconnect.
+    // The rejoin token is persisted so a reconnect can reclaim this seat.
     expect(localStorage.getItem('hat.rejoin.game-1')).toBe('tok')
+  })
+
+  it('holds a disconnected seat in place and transfers host on hostChanged', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: '',
+            isHost: true,
+            connected: true,
+          },
+          {
+            id: 'p2',
+            nickname: 'Theo',
+            teamId: '',
+            isHost: false,
+            connected: true,
+          },
+        ],
+      },
+    })
+    // The host's seat drops: held in place (same order), marked offline, still host.
+    socket.receive({
+      seq: 1,
+      type: 'playerDisconnected',
+      payload: { playerId: 'p1' },
+    })
+    let latest = states.at(-1)
+    expect(latest?.players.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(latest?.players[0]).toMatchObject({ id: 'p1', connected: false })
+    expect(latest?.hostId).toBe('p1')
+
+    // After the grace window the role transfers to the connected guest.
+    socket.receive({ seq: 2, type: 'hostChanged', payload: { hostId: 'p2' } })
+    latest = states.at(-1)
+    expect(latest?.hostId).toBe('p2')
+    expect(latest?.players.find((p) => p.id === 'p2')?.isHost).toBe(true)
+    expect(latest?.players.find((p) => p.id === 'p1')?.isHost).toBe(false)
+  })
+
+  it('upserts a reconnecting seat in place rather than re-appending it', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: false,
+          },
+          {
+            id: 'p2',
+            nickname: 'Theo',
+            teamId: 't2',
+            isHost: false,
+            connected: true,
+          },
+        ],
+      },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'playerJoined',
+      payload: {
+        player: {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        hostId: 'p1',
+      },
+    })
+    const latest = states.at(-1)
+    // Order is preserved (no jump to the end) and the seat is connected again.
+    expect(latest?.players.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(latest?.players[0]).toMatchObject({ id: 'p1', connected: true })
   })
 
   it('requests a fresh snapshot when a sequence gap is detected', () => {
@@ -144,6 +270,11 @@ describe('GameConnection', () => {
         id: 'game-1',
         joinCode: 'HATX7',
         stage: 'configuration',
+        hostId: '',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
         players: [],
       },
     })
@@ -152,11 +283,184 @@ describe('GameConnection', () => {
       seq: 2,
       type: 'playerJoined',
       payload: {
-        player: { id: 'p2', nickname: 'Theo', isHost: false },
+        player: {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
         hostId: 'p1',
       },
     })
 
     expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
+  })
+
+  it('reopens the socket after an unexpected close and stops once closed deliberately', () => {
+    vi.useFakeTimers()
+    try {
+      const { connection, socket } = connect()
+      socket.open()
+
+      // An unexpected drop schedules a reconnect that re-sends the join (with the stored token).
+      socket.close()
+      expect(FakeWebSocket.instances).toHaveLength(1)
+      vi.advanceTimersByTime(6000)
+      expect(FakeWebSocket.instances).toHaveLength(2)
+
+      const reopened = FakeWebSocket.instances[1]
+      reopened.open()
+      expect(reopened.sent).toContainEqual({
+        type: 'join',
+        payload: { nickname: 'Mara', rejoinToken: undefined },
+      })
+
+      // A deliberate close halts the reconnect loop: no new socket appears.
+      connection.close()
+      vi.advanceTimersByTime(6000)
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('folds team and stage deltas', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: '',
+            isHost: true,
+            connected: true,
+          },
+        ],
+      },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'playerTeamChanged',
+      payload: { playerId: 'p1', teamId: 't1' },
+    })
+    socket.receive({
+      seq: 2,
+      type: 'teamRenamed',
+      payload: { teamId: 't1', name: 'Blues' },
+    })
+    socket.receive({
+      seq: 3,
+      type: 'teamAdded',
+      payload: { team: { id: 't3', name: 'Team 3' } },
+    })
+    socket.receive({
+      seq: 4,
+      type: 'stageChanged',
+      payload: { stage: 'submission' },
+    })
+
+    const latest = states.at(-1)
+    expect(latest?.players[0]?.teamId).toBe('t1')
+    expect(latest?.teams.find((team) => team.id === 't1')?.name).toBe('Blues')
+    expect(latest?.teams).toHaveLength(3)
+    expect(latest?.stage).toBe('submission')
+  })
+
+  it('sends team commands', () => {
+    const { connection, socket } = connect()
+    socket.open()
+    connection.pickTeam('t1')
+    connection.assignTeam('p2', 't2')
+    connection.renameTeam('t1', 'Blues')
+    connection.addTeam()
+    connection.removeTeam('t3')
+    connection.lockRoster()
+    expect(socket.sent).toContainEqual({
+      type: 'pickTeam',
+      payload: { teamId: 't1' },
+    })
+    expect(socket.sent).toContainEqual({
+      type: 'lockRoster',
+    })
+  })
+})
+
+describe('lobbyStartBlockReason', () => {
+  const baseView: GameView = {
+    joinCode: 'HATX7',
+    stage: 'configuration',
+    hostId: 'p1',
+    youId: 'p1',
+    teams: [
+      { id: 't1', name: 'Team 1' },
+      { id: 't2', name: 'Team 2' },
+    ],
+    players: [
+      {
+        id: 'p1',
+        nickname: 'Mara',
+        teamId: 't1',
+        isHost: true,
+        connected: true,
+      },
+      {
+        id: 'p2',
+        nickname: 'Theo',
+        teamId: 't1',
+        isHost: false,
+        connected: true,
+      },
+      {
+        id: 'p3',
+        nickname: 'Iris',
+        teamId: '',
+        isHost: false,
+        connected: true,
+      },
+      {
+        id: 'p4',
+        nickname: 'Jonas',
+        teamId: 't2',
+        isHost: false,
+        connected: true,
+      },
+    ],
+  }
+
+  it('blocks when players are unassigned', () => {
+    expect(lobbyStartBlockReason(baseView)?.key).toBe(
+      'flow.lobby.startBlockedUnassigned',
+    )
+  })
+
+  it('blocks when a team is under two players', () => {
+    const view: GameView = {
+      ...baseView,
+      players: baseView.players.filter((player) => player.id !== 'p3'),
+    }
+    expect(lobbyStartBlockReason(view)?.key).toBe('flow.lobby.startBlockedTeam')
+  })
+
+  it('allows start when every team has two or more', () => {
+    const ready: GameView = {
+      ...baseView,
+      players: baseView.players.map((player) =>
+        player.id === 'p3' ? { ...player, teamId: 't2' } : player,
+      ),
+    }
+    expect(lobbyStartBlockReason(ready)).toBeNull()
   })
 })

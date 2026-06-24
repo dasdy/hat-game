@@ -1,12 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameConnection, type GameView } from './connection'
 
 export type GameStatus = 'connecting' | 'joined' | 'error' | 'ended' | 'closed'
+
+export interface GameActions {
+  pickTeam: (teamId: string) => void
+  assignTeam: (playerId: string, teamId: string) => void
+  renameTeam: (teamId: string, name: string) => void
+  addTeam: (name?: string) => void
+  removeTeam: (teamId: string) => void
+  lockRoster: () => void
+}
 
 export interface UseGameResult {
   status: GameStatus
   view: GameView | null
   errorCode: string | null
+  actions: GameActions
 }
 
 /**
@@ -18,6 +28,7 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   const [view, setView] = useState<GameView | null>(null)
   const [status, setStatus] = useState<GameStatus>('connecting')
   const [errorCode, setErrorCode] = useState<string | null>(null)
+  const connectionRef = useRef<GameConnection | null>(null)
 
   useEffect(() => {
     const connection = new GameConnection(gameId, nickname, {
@@ -40,11 +51,37 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
         )
       },
     })
+    connectionRef.current = connection
     connection.connect()
     return () => {
       connection.close()
+      connectionRef.current = null
     }
   }, [gameId, nickname])
 
-  return { status, view, errorCode }
+  const actions = useMemo<GameActions>(
+    () => ({
+      pickTeam: (teamId) => {
+        connectionRef.current?.pickTeam(teamId)
+      },
+      assignTeam: (playerId, teamId) => {
+        connectionRef.current?.assignTeam(playerId, teamId)
+      },
+      renameTeam: (teamId, name) => {
+        connectionRef.current?.renameTeam(teamId, name)
+      },
+      addTeam: (name) => {
+        connectionRef.current?.addTeam(name)
+      },
+      removeTeam: (teamId) => {
+        connectionRef.current?.removeTeam(teamId)
+      },
+      lockRoster: () => {
+        connectionRef.current?.lockRoster()
+      },
+    }),
+    [],
+  )
+
+  return { status, view, errorCode, actions }
 }
