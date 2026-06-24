@@ -12,8 +12,9 @@ locks (issue 04).
 | Turn length         | 30–120s (15s steps)  | 60      |
 | Team count          | 2–6                  | 2       |
 
-The 3-Cycle structure is fixed and not configurable. Settings changes propagate to all
-clients as scoped events and are validated server-side against the bounds. Submission
+The 3-Round structure is fixed and not configurable. **Round 2 mode** (Charades vs
+Drawing) is added in issue 11. Settings changes propagate to all clients as scoped events
+and are validated server-side against the bounds. Submission
 (issue 04) reads N, and the play loop (issue 05) reads the Turn length, picking up the
 configured values instead of defaults.
 

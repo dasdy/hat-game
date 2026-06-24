@@ -1,8 +1,8 @@
 # Hat (Шляпа)
 
 A transient, in-memory multiplayer web game. Teams take turns guessing player-authored
-entries drawn from a shared pool, across three cycles with escalating constraints
-(Alias → Charades → one-word).
+entries drawn from a shared pool, across three rounds with escalating constraints
+(Alias → Charades or drawing → one-word Alias).
 
 ## Language
 
@@ -12,10 +12,15 @@ Player-facing UI strings live in `web/src/locales/` and are translated per local
 
 **Game**:
 A single transient play session, identified by a join code, living entirely in server
-memory. Progresses through stages: **Configuration** (lobby: join, nicknames, teams,
+memory. Progresses through **Stages**: **Configuration** (lobby: join, nicknames, teams,
 settings) → **Submission** (roster locked, every Player writes their entries) →
-**Play** (the cycles) → **Finished**.
+**Play** (three Rounds) → **Finished**.
 _Avoid_: room, session, match
+
+**Stage**:
+A lifecycle phase of a Game: Configuration → Submission → Play → Finished. Distinct from
+**Round** (one Hat pass within Play) and **Turn** (one team's timed window within a Round).
+_Avoid_: phase (when meaning lifecycle)
 
 **Entry**:
 A single item authored by a Player during Submission (a name, character, or phrase —
@@ -26,41 +31,66 @@ _Avoid_: word, card, name, character
 The shared, anonymized pool of all Entries, drawn from during Play. Sealed when the Host
 starts Play, containing whatever Entries exist at that moment (a Player may contribute
 fewer than N, or zero, if the Host starts early). Refilled with the same Entries at the
-start of each new cycle.
+start of each new Round.
 _Avoid_: bag, pool, deck
 
-**Cycle**:
-One full pass through the Hat under a single rule set. A Game has three Cycles over the
-same Entries: 1) Alias (describe with many words), 2) Charades (act it out), 3) one word
-only. A Cycle ends when the Hat is empty.
-_Avoid_: round, phase, stage
+**Round**:
+One full pass through the Hat under a single rule set. A Game has three Rounds over the
+same Entries: 1) Alias (describe with words, not the Entry itself), 2) Charades (act it
+out) or drawing (skribbl-style shared canvas), 3) one-word Alias (alias mode, a single
+word only). A Round ends when the Hat is empty. Rounds occur only during the Play Stage.
+_Avoid_: cycle, phase
 
 **Turn**:
 A single team's timed window (default 60s, configurable) to guess as many Entries as
 possible. Teams take Turns in round-robin order. When the timer expires, the in-hand
 Entry returns to the Hat (no steal) and the Turn passes to the next team.
-_Avoid_: round, go
+_Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round**)
 
 **Describer**:
 The one Player on the active team who conveys Entries to teammates during a Turn,
-following the current Cycle's rule. The role rotates through the team across Turns.
+following the current Round's rule. The role rotates through the team across Turns.
 The active team's other members are the guessers; other teams watch.
 _Avoid_: clue-giver, actor
 
 **Score**:
 A Team's running count of correctly guessed Entries (1 point each), accumulated across
-all three Cycles. The winner is the Team with the highest cumulative Score; the final
-scoreboard also shows each Team's per-Cycle subtotals.
+all three Rounds. The winner is the Team with the highest cumulative Score; the final
+scoreboard also shows each Team's per-Round subtotals.
 _Avoid_: points, tally
 
 **Host**:
-The player who created the Game. The sole authority to change settings, assign teams,
-and start/advance play. If the Host leaves, the role passes automatically to another player.
+The Player who created the Game. The sole authority to change settings, assign teams,
+and start/advance play. If the Host leaves, the role passes automatically to another
+Player. On a **Shared device**, Host authority is exercised at the client level when
+the Host seat is on that client — Host commands are accepted regardless of which seated
+Player is Active.
 _Avoid_: admin, owner, moderator
 
 **Player**:
-A connected participant in a Game, identified by a nickname. Belongs to one Team.
-_Avoid_: user, client
+A participant seat in a Game, identified by a nickname. Belongs to one Team. May be
+absent (disconnected) or present via a client; several Players may share one client
+(see **Handoff**).
+_Avoid_: user, client, connection
+
+**Handoff**:
+On a shared device, the switch from one seated Player to another as the physical device
+is passed. Happens only at neutral screens (e.g. the ready splash before a Turn), never
+mid-Turn.
+_Avoid_: pass, swap
+
+**Active Player**:
+The one Player a shared device is currently acting as. Only the Active Player's scoped
+view and commands apply until the next Handoff.
+_Avoid_: current user, selected player
+
+**Shared device**:
+One client acting for multiple seated Players via Handoff. New seats are added only
+during Configuration; after roster lock the device only switches among Players already
+seated on it. A Player may be bound to at most one client at a time. Host authority
+(see **Host**) is client-scoped when the Host seat is on that client; all other
+commands are scoped to the **Active Player**.
+_Avoid_: kiosk, hot seat, pass-around mode
 
 **Team**:
 A named group of at least two Players that takes turns and accumulates a score.

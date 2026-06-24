@@ -1,8 +1,8 @@
-# 05 — Single-turn play loop (Cycle 1, Alias)
+# 05 — Single-turn play loop (Round 1, Alias)
 
 ## What to build
 
-The core gameplay loop, for one Cycle (Cycle 1, Alias — describe with words). On entering
+The core gameplay loop, for one Round (Round 1, Alias — describe with words). On entering
 Play, Teams take Turns in round-robin order; within the active Team the Describer role
 rotates across Turns. The active Team's other members guess; other Teams watch.
 
@@ -20,7 +20,7 @@ ever receives the Entry text.
 
 ## Acceptance criteria
 
-- [ ] Starting Play moves the Game to the Play stage in Cycle 1 (Alias); the active rule is shown to the Describer
+- [ ] Starting Play moves the Game to the Play stage in Round 1 (Alias); the active rule is shown to the Describer
 - [ ] Teams take Turns in round-robin order; the Describer rotates within the Team across Turns
 - [ ] The Describer must tap Start to begin; the Entry is hidden until Start
 - [ ] The server is the timer authority (holds the deadline; clients render only); the countdown is consistent across clients

@@ -1,7 +1,7 @@
 # Hat (Шляпа)
 
 A transient, real-time multiplayer party game for the web. Teams take turns guessing
-player-authored entries drawn from a shared "hat", across three cycles with escalating
+player-authored entries drawn from a shared "hat", across three rounds with escalating
 constraints. Think skribbl.io-style ephemeral rooms, but for the tabletop game *Hat / Шляпа*.
 
 Voice/video happen elsewhere (any call app you like) — Hat just provides the shared game
@@ -17,19 +17,20 @@ state and the timer.
    blocked until every team has at least 2 players.
 3. **Submission.** The host locks the roster, and every player writes their N entries
    (any names, characters, or phrases). A live progress indicator shows who's done.
-4. **Play — three cycles over the same entries:**
-   - **Cycle 1 — Alias:** describe the entry with words (but not the entry itself).
-   - **Cycle 2 — Charades:** act it out, no talking.
-   - **Cycle 3 — One word:** a single word only.
+4. **Play — three rounds over the same entries:**
+   - **Round 1 — Alias:** describe the entry with words (but not the entry itself).
+   - **Round 2 — Charades or drawing:** act it out with no talking, or draw it on a
+     shared canvas with no words.
+   - **Round 3 — One-word Alias:** alias mode again, but only a single word per clue.
 5. **Turns.** Teams take turns in round-robin order. Each turn, one **describer** (the
    role rotates within the team) taps **Start** to begin the timer, then **Got it** for
    each entry the team guesses — each is worth 1 point. There is **no skip**: when the
    timer runs out, the in-hand entry goes back to the hat (no last-word steal).
-6. **Cycle end.** When the hat empties, the turn ends immediately (leftover time is lost)
-   and the next cycle auto-starts after a short scoreboard, refilling the hat and resuming
+6. **Round end.** When the hat empties, the turn ends immediately (leftover time is lost)
+   and the next round auto-starts after a short scoreboard, refilling the hat and resuming
    with the next team in rotation.
-7. **Finish.** After cycle 3, the team with the highest cumulative score wins; the final
-   scoreboard also shows per-cycle subtotals.
+7. **Finish.** After round 3, the team with the highest cumulative score wins; the final
+   scoreboard also shows per-round subtotals.
 
 ## Settings (host-configurable, in the lobby)
 
@@ -39,7 +40,7 @@ state and the timer.
 | Turn length       | 30–120s (15s steps) | 60s |
 | Team count        | 2–6        | 2       |
 
-The 3-cycle structure is fixed. Hat size = N × number of players.
+The 3-round structure is fixed. Hat size = N × number of players.
 
 ## Tech overview
 
