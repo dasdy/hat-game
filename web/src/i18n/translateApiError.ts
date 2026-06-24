@@ -11,6 +11,16 @@ const errorKeys: Record<string, string> = {
   NICKNAME_INVALID: 'errors:nicknameInvalid',
   WRONG_STAGE: 'errors:wrongStage',
   JOIN_FAILED: 'errors:joinFailed',
+  NOT_HOST: 'errors:notHost',
+  NOT_YOUR_PLAYER: 'errors:notYourPlayer',
+  NOT_JOINED: 'errors:notJoined',
+  TEAM_NOT_FOUND: 'errors:teamNotFound',
+  TEAM_BOUNDS: 'errors:teamBounds',
+  TEAM_NOT_EMPTY: 'errors:teamNotEmpty',
+  ROSTER_NOT_READY: 'errors:rosterNotReady',
+  NAME_INVALID: 'errors:nameInvalid',
+  PLAYER_NOT_FOUND: 'errors:playerNotFound',
+  COMMAND_FAILED: 'errors:commandFailed',
 }
 
 /** translateErrorCode localizes a bare server error code, falling back to a generic message. */
