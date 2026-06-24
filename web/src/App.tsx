@@ -1,6 +1,6 @@
-import ToyboxApp from './toybox/ToyboxApp'
+import GameApp from './game/GameApp'
 import './index.css'
 
 export default function App() {
-  return <ToyboxApp />
+  return <GameApp />
 }

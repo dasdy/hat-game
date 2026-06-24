@@ -11,27 +11,23 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-describe('App / Toybox shell', () => {
-  it('renders the splash screen by default', () => {
+describe('App / create-join flow', () => {
+  it('renders the splash screen with create and join actions', () => {
     render(<App />)
     expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
-  })
-
-  it('switches screens when a nav item is clicked', () => {
-    render(<App />)
     expect(
-      screen.queryByRole('heading', { name: 'Lobby' }),
-    ).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Lobby/ }))
-    expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument()
+      screen.getByRole('button', { name: '+ Create game' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Join game' }),
+    ).toBeInTheDocument()
   })
 
-  it('translates the nav rail when the locale switches', () => {
+  it('translates the splash when the locale switches', () => {
     render(<App />)
-    expect(screen.getByRole('button', { name: /Lobby/ })).toBeInTheDocument()
-
     fireEvent.click(screen.getByRole('button', { name: 'UA' }))
-    expect(screen.getByRole('button', { name: /Лобі/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '+ Створити гру' }),
+    ).toBeInTheDocument()
   })
 })

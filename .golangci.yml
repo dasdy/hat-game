@@ -16,6 +16,9 @@ linters:
     - nlreturn
     # Duplicate-code detection — noisy in table-driven tests
     - dupl
+    # Flags TODO/FIXME comments; we use TODO(issue NN) markers as deliberate
+    # forward-references to planned slices (see CLAUDE.md issue-driven workflow)
+    - godox
   settings:
     depguard:
       rules:

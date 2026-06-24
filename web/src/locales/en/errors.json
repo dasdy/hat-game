@@ -1,4 +1,9 @@
 {
   "unknown": "unknown error",
-  "healthCheckFailed": "health check failed: {{status}}"
+  "healthCheckFailed": "health check failed: {{status}}",
+  "createFailed": "couldn't create a game — please try again",
+  "gameNotFound": "no game found for that code",
+  "nicknameInvalid": "please enter a nickname",
+  "wrongStage": "this game has already started",
+  "joinFailed": "couldn't join the game — please try again"
 }

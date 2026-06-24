@@ -66,8 +66,47 @@ func TestCreateGameEndpoint(t *testing.T) {
 	if body["id"] == "" || body["joinCode"] == "" {
 		t.Fatalf("expected non-empty id and joinCode, got %v", body)
 	}
+	if !strings.Contains(body["link"], body["joinCode"]) {
+		t.Fatalf("share link %q does not embed join code %q", body["link"], body["joinCode"])
+	}
 	if registry.Len() != 1 {
 		t.Fatalf("registry has %d games, want 1", registry.Len())
+	}
+}
+
+func TestResolveCodeEndpoint(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	handler := newServer(registry, NewHub())
+	game := registry.Create()
+
+	// A known code (lowercased here to confirm case-insensitive lookup) resolves to its id.
+	req := httptest.NewRequest(http.MethodGet, "/api/games?code="+strings.ToLower(game.JoinCode), nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	var body map[string]string
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body["id"] != game.ID {
+		t.Fatalf("resolved id = %q, want %q", body["id"], game.ID)
+	}
+
+	// An unknown code is a 404 with a stable error code.
+	req = httptest.NewRequest(http.MethodGet, "/api/games?code=ZZZZZ", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body["code"] != "GAME_NOT_FOUND" {
+		t.Fatalf("error code = %q, want GAME_NOT_FOUND", body["code"])
 	}
 }
 

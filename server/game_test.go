@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -108,6 +110,100 @@ func TestRecordProgressUnknownGame(t *testing.T) {
 	reg := NewRegistry()
 	if reg.RecordProgress("does-not-exist") {
 		t.Fatalf("RecordProgress on unknown game returned true")
+	}
+}
+
+func TestGetByJoinCode(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+
+	// Lookup is case-insensitive and trims surrounding whitespace.
+	if id, ok := reg.GetByJoinCode("  " + strings.ToLower(game.JoinCode) + " "); !ok || id != game.ID {
+		t.Fatalf("GetByJoinCode = (%q, %v), want (%q, true)", id, ok, game.ID)
+	}
+	if id, ok := reg.GetByJoinCode("ZZZZZ"); ok || id != "" {
+		t.Fatalf("GetByJoinCode(unknown) = (%q, %v), want (\"\", false)", id, ok)
+	}
+}
+
+func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+
+	first, err := reg.Join(game.ID, "Mara")
+	if err != nil {
+		t.Fatalf("first join: %v", err)
+	}
+	if !first.Player.IsHost || first.HostID != first.Player.ID {
+		t.Fatalf("first player isHost=%v hostID=%q, want host = %q", first.Player.IsHost, first.HostID, first.Player.ID)
+	}
+	if first.Token == "" {
+		t.Fatalf("first join issued an empty rejoin token")
+	}
+
+	second, err := reg.Join(game.ID, "Theo")
+	if err != nil {
+		t.Fatalf("second join: %v", err)
+	}
+	if second.Player.IsHost {
+		t.Fatalf("second player should not be host")
+	}
+	if second.HostID != first.Player.ID {
+		t.Fatalf("host changed to %q on second join, want %q", second.HostID, first.Player.ID)
+	}
+}
+
+func TestJoinRejections(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	playing := reg.Create()
+	reg.Get(playing.ID).Stage = StagePlay
+	lobby := reg.Create()
+
+	cases := []struct {
+		name     string
+		gameID   string
+		nickname string
+		wantCode string
+	}{
+		{"out of stage", playing.ID, "Mara", "WRONG_STAGE"},
+		{"blank nickname", lobby.ID, "   ", "NICKNAME_INVALID"},
+		{"unknown game", "nope", "Mara", "GAME_NOT_FOUND"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := reg.Join(testCase.gameID, testCase.nickname)
+			var cmdErr commandError
+			if !errors.As(err, &cmdErr) || cmdErr.Code != testCase.wantCode {
+				t.Fatalf("join error = %v, want %s", err, testCase.wantCode)
+			}
+		})
+	}
+}
+
+func TestLeaveReassignsHostThenEmpties(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	host, _ := reg.Join(game.ID, "Mara")
+	second, _ := reg.Join(game.ID, "Theo")
+
+	// The Host leaving passes the role to the next remaining player.
+	hostID, left := reg.Leave(game.ID, host.Player.ID)
+	if !left || hostID != second.Player.ID {
+		t.Fatalf("after host left: hostID=%q ok=%v, want %q", hostID, left, second.Player.ID)
+	}
+	// The last player leaving empties the host.
+	hostID, left = reg.Leave(game.ID, second.Player.ID)
+	if !left || hostID != "" {
+		t.Fatalf("after last left: hostID=%q ok=%v, want empty", hostID, left)
+	}
+	// Leaving an absent player reports not-found without changing the host.
+	if _, left := reg.Leave(game.ID, "ghost"); left {
+		t.Fatalf("Leave(absent player) reported ok=true")
 	}
 }
 

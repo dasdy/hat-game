@@ -2,7 +2,7 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import {
-  CycleScoreScreen,
+  RoundScoreScreen,
   DescriberScreen,
   EntryScreen,
   FinalScreen,
@@ -31,7 +31,7 @@ type ScreenId =
   | 'guess'
   | 'recap'
   | 'scribble'
-  | 'cycle'
+  | 'round'
   | 'final'
   | 'reconnect'
 
@@ -49,7 +49,7 @@ const SCREENS: {
   { id: 'guess', num: '06', render: () => <GuesserScreen /> },
   { id: 'recap', num: '07', isNew: true, render: () => <RecapScreen /> },
   { id: 'scribble', num: '08', render: () => <ScribbleScreen /> },
-  { id: 'cycle', num: '09', render: () => <CycleScoreScreen /> },
+  { id: 'round', num: '09', render: () => <RoundScoreScreen /> },
   { id: 'final', num: '10', render: () => <FinalScreen /> },
   { id: 'reconnect', num: '11', render: () => <ReconnectScreen /> },
 ]

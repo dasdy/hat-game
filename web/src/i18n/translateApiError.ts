@@ -1,14 +1,31 @@
-import { ApiError, type ApiErrorCode } from '../api'
+import { ApiError } from '../api'
 import i18n from './index'
 
-const apiErrorKeys: Record<ApiErrorCode, string> = {
+// errorKeys maps every stable, server-issued error code (ADR 0004) — from both HTTP responses
+// and /ws error events — to its localized message key. Codes without an entry fall back to a
+// generic message, so the UI degrades gracefully if the server adds a new one.
+const errorKeys: Record<string, string> = {
   HEALTH_CHECK_FAILED: 'errors:healthCheckFailed',
+  CREATE_FAILED: 'errors:createFailed',
+  GAME_NOT_FOUND: 'errors:gameNotFound',
+  NICKNAME_INVALID: 'errors:nicknameInvalid',
+  WRONG_STAGE: 'errors:wrongStage',
+  JOIN_FAILED: 'errors:joinFailed',
 }
 
+/** translateErrorCode localizes a bare server error code, falling back to a generic message. */
+export function translateErrorCode(
+  code: string,
+  params?: Record<string, string | number>,
+): string {
+  const key = errorKeys[code] ?? 'errors:unknown'
+  return i18n.t(key, params)
+}
+
+/** translateApiError localizes a thrown error, mapping ApiError codes through translateErrorCode. */
 export function translateApiError(err: unknown): string {
   if (err instanceof ApiError) {
-    const key = apiErrorKeys[err.code]
-    return i18n.t(key, err.params)
+    return translateErrorCode(err.code, err.params)
   }
   if (err instanceof Error) {
     return err.message

@@ -1,0 +1,90 @@
+import { useState, type SyntheticEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ChunkyButton, Sticker } from '../toybox/ui'
+
+interface SplashViewProps {
+  initialCode?: string
+  busy: boolean
+  error: string | null
+  onCreate: () => void
+  onJoin: (code: string) => void
+}
+
+/**
+ * The entry screen: create a new Game (become Host) or join an existing one by its join code.
+ * A code prefilled from a shared link lands here ready to submit.
+ */
+export default function SplashView({
+  initialCode = '',
+  busy,
+  error,
+  onCreate,
+  onJoin,
+}: SplashViewProps) {
+  const { t } = useTranslation()
+  const [code, setCode] = useState(initialCode)
+
+  function submitJoin(event: SyntheticEvent) {
+    event.preventDefault()
+    const trimmed = code.trim()
+    if (trimmed) {
+      onJoin(trimmed)
+    }
+  }
+
+  return (
+    <section className="flex min-h-full flex-col items-center justify-center gap-8 p-14 text-center">
+      <div>
+        <h1 className="text-6xl leading-none font-bold">
+          {t('flow.splash.title')}
+        </h1>
+        <p className="mt-2 text-xl font-medium opacity-60">
+          {t('flow.splash.tagline')}
+        </p>
+      </div>
+
+      <ChunkyButton
+        className="px-9 py-6 text-2xl"
+        disabled={busy}
+        onClick={onCreate}
+      >
+        {busy ? t('flow.splash.creating') : t('flow.splash.createGame')}
+      </ChunkyButton>
+
+      <Sticker className="w-[320px] p-5">
+        <form onSubmit={submitJoin} className="flex flex-col gap-3">
+          <label
+            htmlFor="join-code"
+            className="text-left text-sm font-semibold opacity-60"
+          >
+            {t('flow.splash.codeLabel')}
+          </label>
+          <input
+            id="join-code"
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.toUpperCase())
+            }}
+            placeholder={t('flow.splash.codePlaceholder')}
+            autoComplete="off"
+            className="border-ink bg-cream rounded-xl border-[3px] px-4 py-3 text-center text-2xl font-bold tracking-[0.3em] uppercase"
+          />
+          <ChunkyButton
+            type="submit"
+            variant="yellow"
+            className="py-3 text-lg"
+            disabled={busy || code.trim() === ''}
+          >
+            {t('flow.splash.joinGame')}
+          </ChunkyButton>
+        </form>
+      </Sticker>
+
+      {error && (
+        <p role="alert" className="text-toy-red text-base font-semibold">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
