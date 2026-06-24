@@ -1,8 +1,9 @@
 # Hat (Шляпа)
 
-A transient, in-memory multiplayer web game. Teams take turns guessing player-authored
-entries drawn from a shared pool, across three rounds with escalating constraints
-(Alias → Charades or drawing → one-word Alias).
+A transient party game. Teams take turns guessing player-authored entries drawn from a
+shared pool, across three rounds with escalating constraints (Alias → Charades or drawing →
+one-word Alias). A Game may run as an **Online game** (server-hosted, multiplayer) or a
+**Local game** (client-hosted, single device).
 
 ## Language
 
@@ -11,11 +12,23 @@ Player-facing UI strings live in `web/src/locales/` and are translated per local
 0004); translation keys should mirror the terms below.
 
 **Game**:
-A single transient play session, identified by a join code, living entirely in server
-memory. Progresses through **Stages**: **Configuration** (lobby: join, nicknames, teams,
-settings) → **Submission** (roster locked, every Player writes their entries) →
-**Play** (three Rounds) → **Finished**.
+A single transient play session progressing through **Stages**: **Configuration** (lobby:
+join, nicknames, teams, settings) → **Submission** (roster locked, every Player writes
+their entries) → **Play** (three Rounds) → **Finished**. The same domain either way; see
+**Online game** and **Local game** for where state lives.
 _Avoid_: room, session, match
+
+**Online game**:
+A Game whose state lives in server memory, identified by a join code, synced to clients
+over WebSocket. Supports remote Players and reconnection.
+_Avoid_: multiplayer game, networked game
+
+**Local game**:
+A Game whose state lives entirely on one client. No join code, no server registry, no
+remote Players. All Players are local seats on that device; **Handoff** and **Active
+Player** govern author-private and Describer-private views. Persisted in client storage for
+resume until **Finished** or abandon.
+_Avoid_: offline game, solo mode, single-player
 
 **Stage**:
 A lifecycle phase of a Game: Configuration → Submission → Play → Finished. Distinct from
@@ -61,10 +74,10 @@ _Avoid_: points, tally
 
 **Host**:
 The Player who created the Game. The sole authority to change settings, assign teams,
-and start/advance play. If the Host leaves, the role passes automatically to another
-Player. On a **Shared device**, Host authority is exercised at the client level when
-the Host seat is on that client — Host commands are accepted regardless of which seated
-Player is Active.
+and start/advance play. In an **Online game**, if the Host disconnects past the grace
+window, the role passes automatically to another Player. On a **Shared device** or in a
+**Local game**, Host authority is exercised at the client level — Host commands are
+accepted regardless of which seated Player is Active.
 _Avoid_: admin, owner, moderator
 
 **Player**:
@@ -74,14 +87,16 @@ absent (disconnected) or present via a client; several Players may share one cli
 _Avoid_: user, client, connection
 
 **Handoff**:
-On a shared device, the switch from one seated Player to another as the physical device
-is passed. Happens only at neutral screens (e.g. the ready splash before a Turn), never
-mid-Turn.
+The switch from one seated Player to another as the physical device is passed. Required in
+a **Local game** and on a **Shared device** whenever author-private or Describer-private
+data exists. Happens only at neutral screens (e.g. the ready splash before a Turn), never
+mid-Turn. Not used during **Configuration** of a **Local game** — the Host sets up the
+full roster from one screen.
 _Avoid_: pass, swap
 
 **Active Player**:
-The one Player a shared device is currently acting as. Only the Active Player's scoped
-view and commands apply until the next Handoff.
+The one Player a device is currently acting as during a **Handoff** sequence. Only the
+Active Player's scoped view and commands apply until the next Handoff.
 _Avoid_: current user, selected player
 
 **Shared device**:
