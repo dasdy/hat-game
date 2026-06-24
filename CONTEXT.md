@@ -62,21 +62,37 @@ word only). A Round ends when the Hat is empty. Rounds occur only during the Pla
 _Avoid_: cycle, phase
 
 **Turn**:
-A single team's timed window (default 60s, configurable) to guess as many Entries as
-possible. Teams take Turns in round-robin order. When the timer expires, the in-hand
-Entry returns to the Hat (no steal) and the Turn passes to the next team.
+A timed window (default 60s, configurable) to guess as many Entries as possible. In the
+**Teams** Play format, each Turn belongs to one Team; Teams take Turns in round-robin
+order. In **Free-for-all**, each Turn belongs to one Player as Describer; Players take
+Turns in round-robin order. When the timer expires, the in-hand Entry returns to the Hat
+(no steal) and the Turn passes to the next Team or Player in rotation.
 _Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round**)
 
 **Describer**:
-The one Player on the active team who conveys Entries to teammates during a Turn,
-following the current Round's rule. The role rotates through the team across Turns.
-The active team's other members are the guessers; other teams watch.
+The one Player who conveys Entries during a Turn, following the current Round's rule.
+In the **Teams** Play format, the Describer is on the active Team; the role rotates
+through that Team across Turns; the active Team's other members guess and other Teams
+watch. In **Free-for-all**, the active Player is the Describer; every other Player
+guesses. On **Got it**, the Describer credits one Guesser who guessed correctly (not
+required in **Teams**, where the whole active Team scores).
 _Avoid_: clue-giver, actor
 
+**Guesser**:
+A Player who tries to identify the current Entry during a Turn. In **Teams**, only
+non-Describer members of the active Team are Guessers; other Teams watch. In
+**Free-for-all**, every non-Describer is a Guesser. In **Free-for-all** only, the
+Describer credits one Guesser on **Got it** for +1 Score.
+_Avoid_: watcher (in Free-for-all there are no watchers)
+
 **Score**:
-A Team's running count of correctly guessed Entries (1 point each), accumulated across
-all three Rounds. The winner is the Team with the highest cumulative Score; the final
-scoreboard also shows each Team's per-Round subtotals.
+The running count of correctly guessed Entries, accumulated across all three Rounds. In
+the **Teams** Play format, each **Team** has a Score (+1 per guessed Entry to the
+active Team); the winner is the Team with the highest cumulative Score, with per-Round
+subtotals per Team. In **Free-for-all**, each **Player** has a Score; on **Got it** the
+active **Describer** names which **Guesser** was correct — both receive +1 (two points
+awarded per Entry). The winner is the Player with the highest cumulative Score, with
+per-Round subtotals per Player. Ties are shown as co-winners.
 _Avoid_: points, tally
 
 **Host**:
@@ -88,9 +104,9 @@ accepted regardless of which seated Player is Active.
 _Avoid_: admin, owner, moderator
 
 **Player**:
-A participant seat in a Game, identified by a nickname. Belongs to one Team. May be
-absent (disconnected) or present via a client; several Players may share one client
-(see **Handoff**).
+A participant seat in a Game, identified by a nickname. In the **Teams** Play format,
+belongs to one **Team**. In **Free-for-all**, has no Team. May be absent (disconnected)
+or present via a client; several Players may share one client (see **Handoff**).
 _Avoid_: user, client, connection
 
 **Handoff**:
@@ -114,7 +130,24 @@ seated on it. A Player may be bound to at most one client at a time. Host author
 commands are scoped to the **Active Player**.
 _Avoid_: kiosk, hot seat, pass-around mode
 
+**Play format**:
+How Players are grouped and scored during Play. The Host picks during Configuration
+(**Online game** or **Local game**); frozen when the roster locks. The Host may switch
+freely until lock — with confirmation when the change would discard incompatible state
+(e.g. team assignments). **Teams** (default): Players belong to Teams of at least two;
+only the active Team's non-Describer members guess; other Teams watch. **Free-for-all**:
+each Player competes individually; every non-Describer guesses during a Turn.
+_Avoid_: game mode, ruleset
+
 **Team**:
 A named group of at least two Players that takes turns and accumulates a score.
-A Game has two or more Teams. Players self-pick their Team; the Host may reassign anyone.
+Applies only in the **Teams** Play format. A Game has two or more Teams. Players
+self-pick their Team; the Host may reassign anyone.
 _Avoid_: group, side
+
+**Free-for-all**:
+A **Play format** where each Player competes individually — no Team assignment in the
+lobby. Turns still rotate one Describer at a time; every other Player is a guesser
+(including during Drawing Rounds — all non-Describers shout verbal guesses at the shared
+canvas). A Game may start with as few as two Players.
+_Avoid_: solo mode, every-player-for-themselves, battle royale
