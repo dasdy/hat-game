@@ -1,106 +1,82 @@
 # Hat (Шляпа)
 
-A transient, real-time multiplayer party game for the web. Teams take turns guessing
-player-authored entries drawn from a shared "hat", across three rounds with escalating
-constraints. Think skribbl.io-style ephemeral rooms, but for the tabletop game *Hat / Шляпа*.
+Transient real-time party game for the web. Teams guess player-authored entries from a
+shared hat across three rounds with escalating rules — ephemeral online rooms for the
+tabletop game *Hat / Шляпа*.
 
-Voice/video happen elsewhere (any call app you like) — Hat just provides the shared game
-state and the timer.
+Voice and video happen elsewhere; Hat provides shared state and the timer.
 
-## How a game plays out
+## How it plays
 
-1. **Create & join.** The first player creates a game and becomes the **host**. Others
-   join via a short code (e.g. `HATX7`) or a shareable link. Nicknames are remembered in
-   the browser.
-2. **Lobby (Configuration).** Players self-pick teams from the host-defined columns; the
-   host can reassign anyone, rename/add/remove teams, and set the game options. Start is
-   blocked until every team has at least 2 players.
-3. **Submission.** The host locks the roster, and every player writes their N entries
-   (any names, characters, or phrases). A live progress indicator shows who's done.
+1. **Create & join.** The host creates a game; others join via short code or link
+  (e.g. `HATX7`). Nicknames are remembered in the browser.
+2. **Configuration (lobby).** Players self-pick teams; the host sets options and can
+  reassign anyone. Start is blocked until every team has at least 2 players.
+3. **Submission.** The host locks the roster; each player writes N entries (names,
+  characters, phrases). A live progress indicator shows who's done.
 4. **Play — three rounds over the same entries:**
-   - **Round 1 — Alias:** describe the entry with words (but not the entry itself).
-   - **Round 2 — Charades or drawing:** act it out with no talking, or draw it on a
-     shared canvas with no words.
-   - **Round 3 — One-word Alias:** alias mode again, but only a single word per clue.
-5. **Turns.** Teams take turns in round-robin order. Each turn, one **describer** (the
-   role rotates within the team) taps **Start** to begin the timer, then **Got it** for
-   each entry the team guesses — each is worth 1 point. There is **no skip**: when the
-   timer runs out, the in-hand entry goes back to the hat (no last-word steal).
-6. **Round end.** When the hat empties, the turn ends immediately (leftover time is lost)
-   and the next round auto-starts after a short scoreboard, refilling the hat and resuming
-   with the next team in rotation.
-7. **Finish.** After round 3, the team with the highest cumulative score wins; the final
-   scoreboard also shows per-round subtotals.
+  - **Round 1 — Alias:** describe with words, not the entry itself.
+  - **Round 2 — Charades or drawing:** act silently, or draw on a shared canvas.
+  - **Round 3 — One-word Alias:** alias mode with a single word per clue.
+5. **Turns.** Teams take turns in round-robin order. One **describer** per turn (role
+  rotates within the team) taps **Start**, then **Got it** for each correct guess (+1
+   point). **No skip, no steal** — on timeout the in-hand entry returns to the hat.
+6. **Round end.** When the hat empties, the turn ends immediately; the next round
+  auto-starts after a short scoreboard, refilling the hat and resuming with the next
+   team in rotation.
+7. **Finish.** Highest cumulative score wins; the final scoreboard shows per-round
+  subtotals.
 
-## Settings (host-configurable, in the lobby)
+**Online games** (current focus): server sync and timer. **Local / shared-device** play
+uses client-side timing and handoff between seated players — see
+`[docs/issues/](./docs/issues/)` and ADR 0006.
 
-| Setting           | Range      | Default |
-| ----------------- | ---------- | ------- |
-| Entries per player (N) | 3–10  | 5       |
-| Turn length       | 30–120s (15s steps) | 60s |
-| Team count        | 2–6        | 2       |
+## Settings (lobby)
 
-The 3-round structure is fixed. Hat size = N × number of players.
 
-## Tech overview
+| Setting                | Range               | Default |
+| ---------------------- | ------------------- | ------- |
+| Entries per player (N) | 3–10                | 5       |
+| Turn length            | 30–120s (15s steps) | 60s     |
+| Team count             | 2–6                 | 2       |
 
-- **Backend:** Go. Game state lives entirely in server memory (no database). Clients talk
-  to the server over a single WebSocket.
-- **Frontend:** React + TypeScript, built with Vite and embedded into the Go binary
-  (`go:embed`). One process serves both the static assets and `/ws` — a single deployable
-  binary, no separate web server or CORS.
-- **State sync:** the server is the source of truth and streams per-recipient-scoped
-  domain events to clients, with a full snapshot on (re)connect. The current entry is only
-  ever sent to the describer.
-- **Timer:** server-authoritative — the server holds the deadline; clients just render the
-  countdown.
-- **Reconnection:** a rejoin token (stored in `localStorage`) lets a dropped player
-  reclaim their seat within a short grace window.
-- **Lifecycle / memory caps:** a game must reach Play within 15 minutes of creation or it
-  is reaped; during Play, a game with no progress for 5 minutes is reaped.
 
-Scaling is explicitly a non-goal for now — games are short-lived and disposable, and the
-expected load is modest.
+The 3-round structure is fixed.
 
-## Project layout (planned)
+## Tech
+
+Go backend, React/TypeScript frontend (Vite), embedded in one binary via `go:embed` — static
+assets and `/ws` in a single process. In-memory state only (no database); server-side timer
+for online games. Rejoin via token in `localStorage` with a short grace window. Games are
+reaped after 15 minutes pre-play or 5 minutes without progress during play.
+
+Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md](./CONTEXT.md)`.
 
 ```
-/server   Go: WebSocket hub, game state machine, embedded frontend
-/web      Vite + React + TypeScript frontend
+/server   Go — WebSocket hub, game state, embedded frontend
+/web      Vite + React + TypeScript
 /docs/adr Architecture decision records
-CONTEXT.md  Domain glossary (the ubiquitous language)
 ```
 
 ## Development
 
-Prerequisites: Go 1.26+, Node 22+, Make. Optional: [pre-commit](https://pre-commit.com/) for
-git hooks.
+Prerequisites: Go 1.24+, Node 22+, Make. Optional: [pre-commit](https://pre-commit.com/).
 
 ```bash
-make dev      # Vite on :5173 (HMR) + Go API on :8080 — open http://localhost:5173
+make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173
 make test     # build frontend, run Vitest + go test
-make build    # produce bin/hat (embedded React app)
+make build    # produce bin/hat
 make run      # build and start on :8080
-make fmt      # apply golangci-lint fmt + Prettier
-make lint     # golangci-lint, ESLint, and TypeScript typecheck
+make fmt      # golangci-lint fmt + Prettier
+make lint     # golangci-lint, ESLint, TypeScript
 make check    # lint + format check (CI gate)
 ```
 
-### Pre-commit hooks
-
-```bash
-pip install pre-commit   # or: brew install pre-commit
-pre-commit install
-cd web && npm ci         # required before first commit
-```
-
-Hooks run on every commit: `golangci-lint fmt`, `golangci-lint`, Prettier (with Tailwind class
-sorting), ESLint, and `tsc`. Formatters auto-fix; re-stage and commit again if they change
-files.
+Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
+the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.
 
 ## Status
 
-Application scaffold is in place (`server/`, `web/`, CI). Game logic is not implemented
-yet — see [`docs/issues/`](./docs/issues/) for the implementation slices. Domain language
-and architecture decisions live in [`CONTEXT.md`](./CONTEXT.md) and
-[`docs/adr/`](./docs/adr).
+Scaffold in place (`server/`, `web/`, CI, lifecycle reapers, WebSocket transport). Create,
+join, and lobby work is in progress; gameplay slices are tracked in
+`[docs/issues/](./docs/issues/)`.
