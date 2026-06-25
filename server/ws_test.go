@@ -25,6 +25,23 @@ func dialGame(t *testing.T, srv *httptest.Server, gameID string) *websocket.Conn
 	return conn
 }
 
+// joinPlayer dials a new connection, joins with nick, and drains the playerJoined
+// broadcast on the new connection plus every already-connected observer.
+func joinPlayer(
+	t *testing.T, srv *httptest.Server, gameID, nick string, observers ...*websocket.Conn,
+) (*websocket.Conn, string) {
+	t.Helper()
+	conn := dialGame(t, srv, gameID)
+	expect(t, conn, eventSnapshot)
+	sendCommand(t, conn, "join", joinCmd{Nickname: nick})
+	id := asString(t, payloadMap(t, expect(t, conn, eventWelcome))["playerId"])
+	expect(t, conn, eventPlayerJoined)
+	for _, obs := range observers {
+		expect(t, obs, eventPlayerJoined)
+	}
+	return conn, id
+}
+
 // readEnvelope reads one server message within a deadline.
 func readEnvelope(t *testing.T, conn *websocket.Conn) envelope {
 	t.Helper()
@@ -479,34 +496,10 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
-	host := dialGame(t, srv, game.ID)
-	expect(t, host, eventSnapshot)
-	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
-	hostID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
-	expect(t, host, eventPlayerJoined)
-
-	guest := dialGame(t, srv, game.ID)
-	expect(t, guest, eventSnapshot)
-	sendCommand(t, guest, "join", joinCmd{Nickname: "Theo"})
-	guestID := asString(t, payloadMap(t, expect(t, guest, eventWelcome))["playerId"])
-	expect(t, guest, eventPlayerJoined)
-	expect(t, host, eventPlayerJoined)
-
-	third := dialGame(t, srv, game.ID)
-	expect(t, third, eventSnapshot)
-	sendCommand(t, third, "join", joinCmd{Nickname: "Iris"})
-	thirdID := asString(t, payloadMap(t, expect(t, third, eventWelcome))["playerId"])
-	expect(t, third, eventPlayerJoined)
-	expect(t, host, eventPlayerJoined)
-	expect(t, guest, eventPlayerJoined)
-
-	fourth := dialGame(t, srv, game.ID)
-	expect(t, fourth, eventSnapshot)
-	sendCommand(t, fourth, "join", joinCmd{Nickname: "Jonas"})
-	fourthID := asString(t, payloadMap(t, expect(t, fourth, eventWelcome))["playerId"])
-	expect(t, fourth, eventPlayerJoined)
-	expect(t, host, eventPlayerJoined)
-	expect(t, guest, eventPlayerJoined)
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	_, thirdID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest)
 
 	stored := registry.Get(game.ID)
 	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
