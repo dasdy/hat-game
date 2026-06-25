@@ -34,12 +34,13 @@ const (
 // sequence value without advancing it (resync markers); the rest are broadcast deltas that
 // advance the per-Game sequence.
 const (
-	eventSnapshot     = "snapshot"
-	eventWelcome      = "welcome"
-	eventError        = "error"
-	eventPlayerJoined = "playerJoined"
-	eventPlayerLeft   = "playerLeft"
-	eventGameEnded    = "gameEnded"
+	eventSnapshot           = "snapshot"
+	eventWelcome            = "welcome"
+	eventError              = "error"
+	eventPlayerJoined       = "playerJoined"
+	eventPlayerDisconnected = "playerDisconnected"
+	eventHostChanged        = "hostChanged"
+	eventGameEnded          = "gameEnded"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -69,8 +70,8 @@ type command struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-// joinCmd is the body of a "join" command. RejoinToken is accepted and stored now but not yet
-// honored for seat reclaim — that lands in issue 02.
+// joinCmd is the body of a "join" command. A RejoinToken that matches a held seat reclaims it
+// (Registry.Join); otherwise it is ignored and the join creates a fresh seat.
 type joinCmd struct {
 	Nickname    string `json:"nickname"`
 	RejoinToken string `json:"rejoinToken"`
@@ -78,7 +79,7 @@ type joinCmd struct {
 
 // upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
 // frontend is served from the same origin as this binary (ADR 0001, single process, no
-// CORS); origin hardening is revisited with the auth/reconnect work in issue 02.
+// CORS); origin hardening is deferred until the game is exposed beyond a trusted network.
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(*http.Request) bool { return true },
 }
@@ -107,13 +108,19 @@ type Hub struct {
 	mu    sync.Mutex
 	conns map[string]map[*wsConn]struct{}
 	seq   map[string]uint64
+	// seatOwner maps a Player ID to the connection currently holding its seat. It guards the
+	// reconnect race: when a client drops and auto-reconnects, a fresher connection reclaims
+	// the seat here, so the stale connection's cleanup knows it was superseded and must not
+	// mark the (now reconnected) seat disconnected. Player IDs are globally unique.
+	seatOwner map[string]*wsConn
 }
 
 // NewHub returns an empty Hub.
 func NewHub() *Hub {
 	return &Hub{
-		conns: make(map[string]map[*wsConn]struct{}),
-		seq:   make(map[string]uint64),
+		conns:     make(map[string]map[*wsConn]struct{}),
+		seq:       make(map[string]uint64),
+		seatOwner: make(map[string]*wsConn),
 	}
 }
 
@@ -131,6 +138,12 @@ func (h *Hub) GameEnded(game Game) {
 	for _, conn := range conns {
 		conn.close()
 	}
+}
+
+// HostChanged broadcasts a finalized Host hand-off (the grace window lapsed) to everyone
+// watching the Game. It is wired to Reaper.OnHostChanged.
+func (h *Hub) HostChanged(change hostChange) {
+	h.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
 }
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
@@ -221,10 +234,13 @@ func (h *Hub) scopedBroadcast(gameID, eventType string, game *Game, build func(R
 
 // seat records a Player on a connection under the hub lock, so the seat fields a concurrent
 // scopedBroadcast/sendSnapshot reads (via recipientView) are never written without that lock.
+// It also makes this connection the seat's current owner, superseding any prior connection so
+// a stale drop can't disconnect a seat this client has just reclaimed.
 func (h *Hub) seat(conn *wsConn, playerID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	conn.seatPlayer(playerID)
+	h.seatOwner[playerID] = conn
 }
 
 // enqueue queues a single message to one connection, dropping the peer if its buffer is full.
@@ -268,15 +284,12 @@ func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload 
 }
 
 // readPump reads inbound commands until the peer goes away, dispatching each one. On exit it
-// removes the connection's roster seat (if it had joined) and broadcasts the departure, then
-// unregisters — so a dropped client leaves the lobby (connection-bound players, issue 02 adds
-// the grace window).
+// releases the connection's seat — holding it disconnected rather than removing it — and then
+// unregisters the connection (ADR 0002: a dropped seat survives and is reclaimed by its token).
 func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 	defer func() {
 		if conn.playerID != "" {
-			if hostID, ok := registry.Leave(gameID, conn.playerID); ok {
-				h.broadcast(gameID, eventPlayerLeft, map[string]string{"playerId": conn.playerID, "hostId": hostID})
-			}
+			h.releaseSeat(registry, gameID, conn)
 		}
 		h.unregister(gameID, conn)
 	}()
@@ -292,6 +305,25 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 			return
 		}
 		h.handleCommand(registry, gameID, conn, data)
+	}
+}
+
+// releaseSeat holds this connection's seat disconnected when the connection drops, unless a
+// fresher connection has already reclaimed it (the auto-reconnect race). The supersession check
+// and seatOwner cleanup happen under the hub lock so they can't interleave with a concurrent
+// reclaim; the disconnect broadcast then runs outside the lock.
+func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
+	h.mu.Lock()
+	superseded := h.seatOwner[conn.playerID] != conn
+	if !superseded {
+		delete(h.seatOwner, conn.playerID)
+	}
+	h.mu.Unlock()
+	if superseded {
+		return // a newer connection owns this seat now; leave it connected
+	}
+	if registry.Disconnect(gameID, conn.playerID) {
+		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": conn.playerID})
 	}
 }
 
@@ -331,7 +363,7 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	result, err := registry.Join(gameID, body.Nickname)
+	result, err := registry.Join(gameID, body.Nickname, body.RejoinToken)
 	if err != nil {
 		var cmdErr commandError
 		if errors.As(err, &cmdErr) {

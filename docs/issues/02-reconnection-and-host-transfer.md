@@ -16,11 +16,20 @@ close the Host's tab and, after the grace window, another Player becomes Host.
 
 ## Acceptance criteria
 
-- [ ] A dropped WebSocket marks the seat disconnected and holds it (identity, team, score preserved); other clients see the disconnected state
-- [ ] Reconnecting with the rejoin token within the grace window restores the same seat
-- [ ] When the Host disconnects, the Host role transfers to another connected Player only after the grace window expires
-- [ ] If the disconnected Host reconnects within grace, they retain the Host role
-- [ ] Tests cover: reconnect-restores-seat, host-transfer-after-grace, and host-retained-on-fast-reconnect
+- [x] A dropped WebSocket marks the seat disconnected and holds it (identity, team, score preserved); other clients see the disconnected state
+- [x] Reconnecting with the rejoin token within the grace window restores the same seat
+- [x] When the Host disconnects, the Host role transfers to another connected Player only after the grace window expires
+- [x] If the disconnected Host reconnects within grace, they retain the Host role
+- [x] Tests cover: reconnect-restores-seat, host-transfer-after-grace, and host-retained-on-fast-reconnect
+
+## Notes
+
+- Grace finalization (Host hand-off) is folded into the existing reaper sweep, so a transfer
+  lands within one sweep interval (~30s) of the grace window lapsing (`SweepGrace`).
+- The client auto-reconnects in-session with full-jitter backoff (0.5–5s); a stale
+  connection's drop can't clobber a fresher reconnect (hub `seatOwner` guard).
+- A disconnected seat is held indefinitely (never removed) until reclaimed or the whole game
+  is reaped; explicit leave/kick is out of scope for this slice.
 
 ## Blocked by
 
