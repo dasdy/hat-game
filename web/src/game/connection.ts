@@ -344,6 +344,8 @@ export class GameConnection {
           ...this.view,
           stage: payload.stage,
           hatSize: payload.hatSize ?? this.view.hatSize,
+          entriesPerPlayer:
+            payload.entriesPerPlayer ?? this.view.entriesPerPlayer,
           submissionProgress:
             payload.stage === 'submission'
               ? this.view.submissionProgress

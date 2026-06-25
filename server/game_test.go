@@ -376,6 +376,13 @@ func assignAllToTeams(t *testing.T, reg *Registry, gameID string, teamA, teamB s
 	}
 }
 
+func lockRosterOK(t *testing.T, reg *Registry, gameID string) {
+	t.Helper()
+	if _, _, err := reg.LockRoster(gameID); err != nil {
+		t.Fatalf("LockRoster: %v", err)
+	}
+}
+
 func TestPickTeamUpdatesPlayer(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -396,7 +403,7 @@ func TestLockRosterRejectedWhenNotReady(t *testing.T) {
 	game := reg.Create()
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
 
-	_, err := reg.LockRoster(game.ID)
+	_, _, err := reg.LockRoster(game.ID)
 	var cmdErr commandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "ROSTER_NOT_READY" {
 		t.Fatalf("LockRoster error = %v, want ROSTER_NOT_READY", err)
@@ -410,12 +417,15 @@ func TestLockRosterAdvancesToSubmission(t *testing.T) {
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 
-	stage, err := reg.LockRoster(game.ID)
+	stage, entriesPerPlayer, err := reg.LockRoster(game.ID)
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
 	if stage != "submission" {
 		t.Fatalf("stage = %q, want submission", stage)
+	}
+	if entriesPerPlayer != defaultEntriesPerPlayer {
+		t.Fatalf("entriesPerPlayer = %d, want %d", entriesPerPlayer, defaultEntriesPerPlayer)
 	}
 	if reg.Get(game.ID).Stage != StageSubmission {
 		t.Fatalf("stored stage = %v, want submission", reg.Get(game.ID).Stage)
@@ -466,7 +476,7 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 	game := reg.Create()
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	_, _ = reg.LockRoster(game.ID)
+	lockRosterOK(t, reg, game.ID)
 
 	_, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie")
 	if err != nil {
@@ -501,7 +511,7 @@ func TestSubmitEntryRejectsOverLimit(t *testing.T) {
 	game := reg.Create()
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	_, _ = reg.LockRoster(game.ID)
+	lockRosterOK(t, reg, game.ID)
 
 	for range defaultEntriesPerPlayer {
 		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "word"); err != nil {
@@ -519,7 +529,7 @@ func TestStartPlayPartialSeal(t *testing.T) {
 	game := reg.Create()
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	_, _ = reg.LockRoster(game.ID)
+	lockRosterOK(t, reg, game.ID)
 
 	_, err := reg.SubmitEntry(game.ID, players[2].Player.ID, "only one")
 	if err != nil {

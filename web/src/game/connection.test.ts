@@ -369,7 +369,7 @@ describe('GameConnection', () => {
     socket.receive({
       seq: 4,
       type: 'stageChanged',
-      payload: { stage: 'submission' },
+      payload: { stage: 'submission', entriesPerPlayer: 5 },
     })
 
     const latest = states.at(-1)
@@ -377,6 +377,8 @@ describe('GameConnection', () => {
     expect(latest?.teams.find((team) => team.id === 't1')?.name).toBe('Blues')
     expect(latest?.teams).toHaveLength(3)
     expect(latest?.stage).toBe('submission')
+    // The quota rides the stage delta, so the writer view never flashes a 0 limit pre-snapshot.
+    expect(latest?.entriesPerPlayer).toBe(5)
   })
 
   it('folds submission snapshot fields and entrySubmitted deltas', () => {

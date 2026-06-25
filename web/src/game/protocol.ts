@@ -120,6 +120,8 @@ export interface PlayerTeamChangedPayload {
 export interface StageChangedPayload {
   stage: Stage
   hatSize?: number
+  /** The per-player Entry quota, sent on the lock into Submission so the writer UI never flashes a 0 limit. */
+  entriesPerPlayer?: number
 }
 
 export interface EntrySubmittedPayload {
