@@ -522,8 +522,14 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 	}
 
 	sendCommand(t, host, "lockRoster", struct{}{})
-	if changed := payloadMap(t, expect(t, host, eventStageChanged)); changed["stage"] != StageSubmission.String() {
+	changed := payloadMap(t, expect(t, host, eventStageChanged))
+	if changed["stage"] != StageSubmission.String() {
 		t.Fatalf("stageChanged = %v, want %s", changed, StageSubmission)
+	}
+	// The Entry quota rides the stage delta so clients never flash a 0-entry writer view while
+	// they wait for the follow-up snapshot.
+	if quota, ok := changed["entriesPerPlayer"].(float64); !ok || int(quota) != defaultEntriesPerPlayer {
+		t.Fatalf("stageChanged entriesPerPlayer = %v, want %d", changed["entriesPerPlayer"], defaultEntriesPerPlayer)
 	}
 	expect(t, guest, eventStageChanged)
 }

@@ -61,7 +61,7 @@ type envelope struct {
 
 // snapshotPayload is the scoped view sent on connect (and on a resnapshot request). It carries
 // the lobby roster today and will grow with teams, turn, and—only for the Describer—the secret
-// Entry as the domain is built; Registry.RosterSnapshot is the per-recipient scoping seam.
+// Entry as the domain is built; Registry.ScopedSnapshot is the per-recipient scoping seam.
 type snapshotPayload struct {
 	ID                 string                  `json:"id"`
 	JoinCode           string                  `json:"joinCode"`
@@ -250,9 +250,10 @@ func (h *Hub) broadcast(gameID, eventType string, payload any) {
 }
 
 // scopedBroadcast builds a per-connection payload from each recipient's Active Player and
-// perspective before fan-out (ADR 0002). Pass game when scoping depends on turn/submission
-// state; nil is safe for roster-only events.
-func (h *Hub) scopedBroadcast(gameID, eventType string, game *Game, build func(RecipientView) any) {
+// perspective before fan-out (ADR 0002). Pass a scope (captured under the registry lock via
+// Registry.ScopeOf) when scoping depends on turn/submission state; nil is safe for roster-only
+// events. The scope is an immutable copy so this fan-out never reads the live Game.
+func (h *Hub) scopedBroadcast(gameID, eventType string, scope *gameScope, build func(RecipientView) any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	set := h.conns[gameID]
@@ -262,22 +263,21 @@ func (h *Hub) scopedBroadcast(gameID, eventType string, game *Game, build func(R
 	h.seq[gameID]++
 	seq := h.seq[gameID]
 	for conn := range set {
-		view := recipientView(conn, game)
+		view := recipientView(conn, scope)
 		payload := build(view)
-		if game != nil {
-			payload = scopeEventPayload(payload, game, view)
+		if scope != nil {
+			payload = scopeEventPayload(payload, scope, view)
 		}
 		conn.enqueue(envelope{Seq: seq, Type: eventType, Payload: payload})
 	}
 }
 
-// seat records a Player on a connection under the hub lock, so the seat fields a concurrent
-// scopedBroadcast/sendSnapshot reads (via recipientView) are never written without that lock.
-// It also makes this connection the seat's current owner, superseding any prior connection so
-// a stale drop can't disconnect a seat this client has just reclaimed.
-func (h *Hub) seat(conn *wsConn, playerID string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+// seatLocked records a Player on a connection and makes this connection the seat's current owner,
+// superseding any prior connection so a stale drop can't disconnect a seat this client has just
+// reclaimed. The caller must hold the hub lock so the reclaim that produced playerID and this
+// ownership claim are atomic against a concurrent releaseSeat, and so the seat fields a fan-out
+// reads (via recipientView) are never written without that lock.
+func (h *Hub) seatLocked(conn *wsConn, playerID string) {
 	conn.seatPlayer(playerID)
 	h.seatOwner[playerID] = conn
 }
@@ -304,11 +304,10 @@ func (c *wsConn) enqueue(msg envelope) {
 func (h *Hub) sendSnapshot(registry *Registry, gameID string, conn *wsConn) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	base, ok := registry.RosterSnapshot(gameID)
+	scoped, ok := registry.ScopedSnapshot(gameID, conn.recipientPlayerID())
 	if !ok {
 		return false
 	}
-	scoped := scopeSnapshot(base, registry.Get(gameID), conn.recipientPlayerID())
 	conn.enqueue(envelope{Seq: h.seq[gameID], Type: eventSnapshot, Payload: scoped})
 	return true
 }
@@ -349,19 +348,20 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 
 // releaseSeat holds this connection's seat disconnected when the connection drops, unless a
 // fresher connection has already reclaimed it (the auto-reconnect race). The supersession check
-// and seatOwner cleanup happen under the hub lock so they can't interleave with a concurrent
-// reclaim; the disconnect broadcast then runs outside the lock.
+// AND the Disconnect run under one hub-lock hold, so they cannot interleave with a concurrent
+// reclaim (handleJoin claims ownership and reconnects the seat under the same lock): the seat is
+// only marked disconnected when this connection is still its owner. Lock order is hub→registry,
+// matching sendSnapshot; the broadcast runs after the lock to avoid re-entering it.
 func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
 	h.mu.Lock()
-	superseded := h.seatOwner[conn.playerID] != conn
-	if !superseded {
-		delete(h.seatOwner, conn.playerID)
-	}
-	h.mu.Unlock()
-	if superseded {
+	if h.seatOwner[conn.playerID] != conn {
+		h.mu.Unlock()
 		return // a newer connection owns this seat now; leave it connected
 	}
-	if registry.Disconnect(gameID, conn.playerID) {
+	delete(h.seatOwner, conn.playerID)
+	dropped := registry.Disconnect(gameID, conn.playerID)
+	h.mu.Unlock()
+	if dropped {
 		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": conn.playerID})
 	}
 }
@@ -420,7 +420,16 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
+	// The reclaim (which may flip a held seat back to connected) and the seatOwner ownership
+	// claim run under one hub-lock hold so a stale connection's releaseSeat can never observe the
+	// old owner *after* this connection has reconnected the seat — which would otherwise mark the
+	// live seat disconnected. Lock order is hub→registry, matching sendSnapshot.
+	h.mu.Lock()
 	result, err := registry.Join(gameID, body.Nickname, body.RejoinToken)
+	if err == nil {
+		h.seatLocked(conn, result.Player.ID)
+	}
+	h.mu.Unlock()
 	if err != nil {
 		var cmdErr commandError
 		if errors.As(err, &cmdErr) {
@@ -430,7 +439,6 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 		h.sendError(gameID, conn, "JOIN_FAILED")
 		return
 	}
-	h.seat(conn, result.Player.ID)
 	// The welcome carries the secret rejoin token, so it goes only to this connection — never
 	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
 	h.sendDirect(gameID, conn, eventWelcome, map[string]string{"playerId": result.Player.ID, "rejoinToken": result.Token})
@@ -565,11 +573,11 @@ func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) 
 	if _, ok := h.requireHost(registry, gameID, conn); !ok {
 		return
 	}
-	stage, err := registry.LockRoster(gameID)
+	stage, entriesPerPlayer, err := registry.LockRoster(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventStageChanged, map[string]string{"stage": stage})
+	h.broadcast(gameID, eventStageChanged, map[string]any{"stage": stage, "entriesPerPlayer": entriesPerPlayer})
 }
 
 func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -590,8 +598,11 @@ func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn,
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	game := registry.Get(gameID)
-	h.scopedBroadcast(gameID, eventEntrySubmitted, game, func(view RecipientView) any {
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return // Game reaped between the submit and the broadcast; nothing to fan out.
+	}
+	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(view RecipientView) any {
 		payload := map[string]any{
 			"playerId": playerID,
 			"count":    result.Count,

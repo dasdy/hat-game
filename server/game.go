@@ -440,19 +440,21 @@ func (r *Registry) RemoveTeam(gameID, teamID string) error {
 	return nil
 }
 
-// LockRoster advances a Game from Configuration to Submission when every Team is ready.
-func (r *Registry) LockRoster(gameID string) (string, error) {
+// LockRoster advances a Game from Configuration to Submission when every Team is ready. It
+// returns the new stage and the per-player Entry quota so the stageChanged broadcast can carry
+// the quota immediately, sparing clients a transient "0 entries" view until the next snapshot.
+func (r *Registry) LockRoster(gameID string) (string, int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
 	if !exists {
-		return "", commandError{Code: "GAME_NOT_FOUND"}
+		return "", 0, commandError{Code: "GAME_NOT_FOUND"}
 	}
 	if err := r.requireConfiguration(game); err != nil {
-		return "", err
+		return "", 0, err
 	}
 	if !game.canLockRoster() {
-		return "", commandError{Code: "ROSTER_NOT_READY"}
+		return "", 0, commandError{Code: "ROSTER_NOT_READY"}
 	}
 	game.Stage = StageSubmission
 	game.EntriesPerPlayer = defaultEntriesPerPlayer
@@ -460,7 +462,7 @@ func (r *Registry) LockRoster(gameID string) (string, error) {
 		game.Submissions = make(map[string][]entryDraft)
 	}
 	game.LastProgressAt = r.now()
-	return game.Stage.String(), nil
+	return game.Stage.String(), game.EntriesPerPlayer, nil
 }
 
 // submitEntryResult is returned after a successful SubmitEntry.
@@ -669,30 +671,50 @@ func (r *Registry) SweepGrace(now time.Time) []hostChange {
 	return changes
 }
 
-// RosterSnapshot builds the base connect/resnapshot view for a Game (ADR 0002). Per-recipient
-// filtering (secret Entry, author-private submissions) is applied in scopeSnapshot (scoping.go).
-func (r *Registry) RosterSnapshot(gameID string) (snapshotPayload, bool) {
+// ScopedSnapshot builds the per-recipient connect/resnapshot view under the registry lock, so the
+// live Game (Stage, Submissions) is never read while another command mutates it. Building the base
+// roster (buildSnapshot) and applying the per-recipient overlay (scopeSnapshot) must share one
+// lock hold; doing them separately reintroduces the race a hub-side scopeSnapshot would create.
+func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (snapshotPayload, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
 	if !exists {
 		return snapshotPayload{}, false
 	}
-	players := make([]rosterPlayer, 0, len(game.Players))
-	for _, player := range game.Players {
-		players = append(players, game.rosterView(player))
+	return scopeSnapshot(game.buildSnapshot(), game, recipientPlayerID), true
+}
+
+// ScopeOf captures the immutable scoping state an event fan-out needs, under the registry lock,
+// so the hub never reads the live Game during a broadcast (ADR 0002). It returns false for an
+// unknown Game.
+func (r *Registry) ScopeOf(gameID string) (gameScope, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return gameScope{}, false
+	}
+	return gameScope{stage: game.Stage}, true
+}
+
+// buildSnapshot assembles the base roster view. The caller must hold the registry lock.
+func (g *Game) buildSnapshot() snapshotPayload {
+	players := make([]rosterPlayer, 0, len(g.Players))
+	for _, player := range g.Players {
+		players = append(players, g.rosterView(player))
 	}
 	return snapshotPayload{
-		ID:                 game.ID,
-		JoinCode:           game.JoinCode,
-		Stage:              game.Stage.String(),
-		HostID:             game.HostID,
-		Teams:              game.teamsWire(),
+		ID:                 g.ID,
+		JoinCode:           g.JoinCode,
+		Stage:              g.Stage.String(),
+		HostID:             g.HostID,
+		Teams:              g.teamsWire(),
 		Players:            players,
-		EntriesPerPlayer:   game.entriesPerPlayerForSnapshot(),
-		SubmissionProgress: game.submissionProgressForSnapshot(),
-		HatSize:            len(game.Hat),
-	}, true
+		EntriesPerPlayer:   g.entriesPerPlayerForSnapshot(),
+		SubmissionProgress: g.submissionProgressForSnapshot(),
+		HatSize:            len(g.Hat),
+	}
 }
 
 func (g *Game) entriesPerPlayerForSnapshot() int {

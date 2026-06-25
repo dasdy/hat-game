@@ -87,8 +87,16 @@ func mayExecuteAsPlayer(conn *wsConn, playerID string) bool {
 	return conn.recipientPlayerID() == playerID
 }
 
+// gameScope is an immutable snapshot of the Game fields event scoping needs, captured under the
+// registry lock (Registry.ScopeOf) so a broadcast fan-out never reads the live Game while another
+// command mutates it. Snapshot scoping also needs author-private Entries, so it runs entirely
+// inside the registry lock (Registry.ScopedSnapshot) rather than through this value.
+type gameScope struct {
+	stage Stage
+}
+
 // recipientView builds the scoping context for one connection watching a Game.
-func recipientView(conn *wsConn, game *Game) RecipientView {
+func recipientView(conn *wsConn, scope *gameScope) RecipientView {
 	recipientID := ""
 	if conn != nil {
 		recipientID = conn.recipientPlayerID()
@@ -96,16 +104,16 @@ func recipientView(conn *wsConn, game *Game) RecipientView {
 	return RecipientView{
 		Conn:              conn,
 		RecipientPlayerID: recipientID,
-		Perspective:       perspectiveFor(game, recipientID),
+		Perspective:       perspectiveFor(scope, recipientID),
 	}
 }
 
 // perspectiveFor classifies how recipientPlayerID relates to the current Game state.
-func perspectiveFor(game *Game, recipientPlayerID string) PlayerPerspective {
-	if game == nil || recipientPlayerID == "" {
+func perspectiveFor(scope *gameScope, recipientPlayerID string) PlayerPerspective {
+	if scope == nil || recipientPlayerID == "" {
 		return PerspectiveWatcher
 	}
-	if game.Stage == StageSubmission {
+	if scope.stage == StageSubmission {
 		return PerspectiveAuthor
 	}
 	// TODO(issue 05): return PerspectiveDescriber / Guesser / Watcher from turn state.
@@ -113,6 +121,8 @@ func perspectiveFor(game *Game, recipientPlayerID string) PlayerPerspective {
 }
 
 // scopeSnapshot applies per-recipient filtering to a connect/resnapshot payload (ADR 0002).
+// It reads live Game fields (Stage, Submissions), so it must be called under the registry lock
+// (Registry.ScopedSnapshot), never against a Game fetched and read outside that lock.
 func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) snapshotPayload {
 	if game == nil || recipientPlayerID == "" || game.Stage != StageSubmission {
 		return base
@@ -122,8 +132,8 @@ func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) s
 }
 
 // scopeEventPayload applies per-recipient filtering to a sequenced domain event payload.
-func scopeEventPayload(payload any, game *Game, view RecipientView) any {
-	if game == nil {
+func scopeEventPayload(payload any, scope *gameScope, view RecipientView) any {
+	if scope == nil {
 		return payload
 	}
 	object, ok := payload.(map[string]any)
