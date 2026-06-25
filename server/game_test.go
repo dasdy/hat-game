@@ -222,7 +222,6 @@ func TestDisconnectHoldsSeat(t *testing.T) {
 	}
 }
 
-//nolint:cyclop // reclaim path covers stage, token, and roster invariants together
 func TestJoinReclaimsSeatByToken(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -253,10 +252,20 @@ func TestJoinReclaimsSeatByToken(t *testing.T) {
 	if len(reg.Get(game.ID).Players) != 1 {
 		t.Fatalf("reclaim created a duplicate seat: roster = %d", len(reg.Get(game.ID).Players))
 	}
+}
 
-	// An unknown token in Play falls through to the new-seat path and is rejected by stage.
-	if _, err := reg.Join(game.ID, "Theo", "stale-token"); err == nil {
-		t.Fatalf("stale token mid-Play should fall through to a rejected new join")
+func TestJoinStaleTokenFallsThroughToNewSeat(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	reg.Get(game.ID).Stage = StagePlay
+
+	// An unknown token finds no held seat, so the join falls through to the new-seat path —
+	// which is gated to Configuration, so mid-Play it is rejected by stage.
+	_, err := reg.Join(game.ID, "Theo", "stale-token")
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "WRONG_STAGE" {
+		t.Fatalf("stale token mid-Play = %v, want WRONG_STAGE", err)
 	}
 }
 
