@@ -299,6 +299,21 @@ func defaultTeams() []Team {
 	}
 }
 
+// nextDefaultTeamName returns the lowest "Team N" (N ≥ 1) not already taken, so an auto-named
+// Team never collides with an existing one after earlier Teams have been removed (len()+1 would).
+func (g *Game) nextDefaultTeamName() string {
+	taken := make(map[string]struct{}, len(g.Teams))
+	for _, team := range g.Teams {
+		taken[team.Name] = struct{}{}
+	}
+	for n := 1; ; n++ {
+		name := fmt.Sprintf("Team %d", n)
+		if _, used := taken[name]; !used {
+			return name
+		}
+	}
+}
+
 func (g *Game) requireTeam(teamID string) error {
 	if g.teamByID(teamID) == nil {
 		return commandError{Code: "TEAM_NOT_FOUND"}
@@ -397,7 +412,7 @@ func (r *Registry) AddTeam(gameID, name string) (teamWire, error) {
 	}
 	teamName := strings.TrimSpace(name)
 	if teamName == "" {
-		teamName = fmt.Sprintf("Team %d", len(game.Teams)+1)
+		teamName = game.nextDefaultTeamName()
 	} else {
 		validName, err := validateTeamName(name)
 		if err != nil {
