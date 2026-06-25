@@ -431,20 +431,24 @@ func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
 	return true
 }
 
-func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) (*Game, bool) {
+// requireHost authorizes a Host-only command. It reads the authoritative Host ID through the
+// registry lock (never off a bare *Game) so the check can't race a concurrent Join or a
+// SweepGrace host hand-off. The domain mutation that follows re-locks and revalidates, so this
+// is an early reject, not a transactional guarantee.
+func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) bool {
 	if !h.requireJoined(gameID, conn) {
-		return nil, false
+		return false
 	}
-	game := registry.Get(gameID)
-	if game == nil {
+	hostID, exists := registry.HostID(gameID)
+	if !exists {
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
-		return nil, false
+		return false
 	}
-	if !mayExecuteHostCommand(conn, game.HostID) {
+	if !mayExecuteHostCommand(conn, hostID) {
 		h.sendError(gameID, conn, "NOT_HOST")
-		return nil, false
+		return false
 	}
-	return game, true
+	return true
 }
 
 func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
@@ -481,8 +485,7 @@ func (h *Hub) handlePickTeam(registry *Registry, gameID string, conn *wsConn, pa
 }
 
 func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	game, ok := h.requireHost(registry, gameID, conn)
-	if !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	var body assignTeamCmd
@@ -490,10 +493,8 @@ func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, 
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	if game.playerByID(body.PlayerID) == nil {
-		h.sendError(gameID, conn, "PLAYER_NOT_FOUND")
-		return
-	}
+	// AssignTeam revalidates the target Player under the registry lock and returns
+	// PLAYER_NOT_FOUND itself, so there is no unlocked roster read here.
 	if !h.handleDomainError(gameID, conn, registry.AssignTeam(gameID, body.PlayerID, body.TeamID)) {
 		return
 	}
@@ -501,7 +502,7 @@ func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, 
 }
 
 func (h *Hub) handleRenameTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	var body renameTeamCmd
@@ -517,7 +518,7 @@ func (h *Hub) handleRenameTeam(registry *Registry, gameID string, conn *wsConn, 
 }
 
 func (h *Hub) handleAddTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	var body addTeamCmd
@@ -533,7 +534,7 @@ func (h *Hub) handleAddTeam(registry *Registry, gameID string, conn *wsConn, pay
 }
 
 func (h *Hub) handleRemoveTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	var body removeTeamCmd
@@ -548,7 +549,7 @@ func (h *Hub) handleRemoveTeam(registry *Registry, gameID string, conn *wsConn, 
 }
 
 func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) {
-	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	stage, err := registry.LockRoster(gameID)

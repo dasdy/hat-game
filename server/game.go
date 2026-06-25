@@ -228,6 +228,20 @@ func (r *Registry) Get(id string) *Game {
 	return r.games[id]
 }
 
+// HostID returns the current Host ID of a Game under the registry lock, so callers (the WS
+// hub's host-authorization check) never read the mutable field off a bare *Game while another
+// goroutine — a Join, or SweepGrace handing off the role — writes it. The bool is false when no
+// Game exists for the ID.
+func (r *Registry) HostID(id string) (string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[id]
+	if !exists {
+		return "", false
+	}
+	return game.HostID, true
+}
+
 // GetByJoinCode resolves a human-entered join code to its Game ID. The lookup is
 // case-insensitive (codes are uppercase); it returns "" and false when no live Game matches.
 func (r *Registry) GetByJoinCode(code string) (string, bool) {
@@ -254,6 +268,21 @@ func defaultTeams() []Team {
 	return []Team{
 		{ID: newTeamID(), Name: "Team 1"},
 		{ID: newTeamID(), Name: "Team 2"},
+	}
+}
+
+// nextDefaultTeamName returns the lowest "Team N" (N ≥ 1) not already taken, so an auto-named
+// Team never collides with an existing one after earlier Teams have been removed (len()+1 would).
+func (g *Game) nextDefaultTeamName() string {
+	taken := make(map[string]struct{}, len(g.Teams))
+	for _, team := range g.Teams {
+		taken[team.Name] = struct{}{}
+	}
+	for n := 1; ; n++ {
+		name := fmt.Sprintf("Team %d", n)
+		if _, used := taken[name]; !used {
+			return name
+		}
 	}
 }
 
@@ -355,7 +384,7 @@ func (r *Registry) AddTeam(gameID, name string) (teamWire, error) {
 	}
 	teamName := strings.TrimSpace(name)
 	if teamName == "" {
-		teamName = fmt.Sprintf("Team %d", len(game.Teams)+1)
+		teamName = game.nextDefaultTeamName()
 	} else {
 		validName, err := validateTeamName(name)
 		if err != nil {

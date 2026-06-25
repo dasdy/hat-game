@@ -475,3 +475,34 @@ func TestRenameTeam(t *testing.T) {
 		t.Fatalf("stored name = %q, want Blues", reg.Get(game.ID).Teams[0].Name)
 	}
 }
+
+func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create() // defaults: "Team 1", "Team 2"
+
+	// Grow to three so a removal is allowed, drop "Team 1", then auto-add: the freed name is
+	// reused rather than producing a second "Team 3" (which a naive len()+1 default would).
+	if _, err := reg.AddTeam(game.ID, ""); err != nil {
+		t.Fatalf("AddTeam grow: %v", err)
+	}
+	if err := reg.RemoveTeam(game.ID, game.Teams[0].ID); err != nil {
+		t.Fatalf("RemoveTeam: %v", err)
+	}
+	added, err := reg.AddTeam(game.ID, "")
+	if err != nil {
+		t.Fatalf("AddTeam: %v", err)
+	}
+	if added.Name != "Team 1" {
+		t.Fatalf("default name = %q, want Team 1", added.Name)
+	}
+	names := map[string]int{}
+	for _, team := range reg.Get(game.ID).Teams {
+		names[team.Name]++
+	}
+	for name, count := range names {
+		if count > 1 {
+			t.Fatalf("duplicate default team name %q (x%d)", name, count)
+		}
+	}
+}
