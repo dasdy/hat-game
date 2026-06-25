@@ -118,7 +118,7 @@ describe('GameConnection', () => {
       seq: 1,
       type: 'playerJoined',
       payload: {
-        player: { id: 'p1', nickname: 'Mara', isHost: true },
+        player: { id: 'p1', nickname: 'Mara', isHost: true, connected: true },
         hostId: 'p1',
       },
     })
@@ -126,11 +126,76 @@ describe('GameConnection', () => {
     const latest = states.at(-1)
     expect(latest?.youId).toBe('p1')
     expect(latest?.players).toEqual([
-      { id: 'p1', nickname: 'Mara', isHost: true },
+      { id: 'p1', nickname: 'Mara', isHost: true, connected: true },
     ])
     expect(latest?.hostId).toBe('p1')
-    // The rejoin token is persisted for issue 02's reconnect.
+    // The rejoin token is persisted so a reconnect can reclaim this seat.
     expect(localStorage.getItem('hat.rejoin.game-1')).toBe('tok')
+  })
+
+  it('holds a disconnected seat in place and transfers host on hostChanged', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        players: [
+          { id: 'p1', nickname: 'Mara', isHost: true, connected: true },
+          { id: 'p2', nickname: 'Theo', isHost: false, connected: true },
+        ],
+      },
+    })
+    // The host's seat drops: held in place (same order), marked offline, still host.
+    socket.receive({
+      seq: 1,
+      type: 'playerDisconnected',
+      payload: { playerId: 'p1' },
+    })
+    let latest = states.at(-1)
+    expect(latest?.players.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(latest?.players[0]).toMatchObject({ id: 'p1', connected: false })
+    expect(latest?.hostId).toBe('p1')
+
+    // After the grace window the role transfers to the connected guest.
+    socket.receive({ seq: 2, type: 'hostChanged', payload: { hostId: 'p2' } })
+    latest = states.at(-1)
+    expect(latest?.hostId).toBe('p2')
+    expect(latest?.players.find((p) => p.id === 'p2')?.isHost).toBe(true)
+    expect(latest?.players.find((p) => p.id === 'p1')?.isHost).toBe(false)
+  })
+
+  it('upserts a reconnecting seat in place rather than re-appending it', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        players: [
+          { id: 'p1', nickname: 'Mara', isHost: true, connected: false },
+          { id: 'p2', nickname: 'Theo', isHost: false, connected: true },
+        ],
+      },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'playerJoined',
+      payload: {
+        player: { id: 'p1', nickname: 'Mara', isHost: true, connected: true },
+        hostId: 'p1',
+      },
+    })
+    const latest = states.at(-1)
+    // Order is preserved (no jump to the end) and the seat is connected again.
+    expect(latest?.players.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(latest?.players[0]).toMatchObject({ id: 'p1', connected: true })
   })
 
   it('requests a fresh snapshot when a sequence gap is detected', () => {
@@ -158,5 +223,33 @@ describe('GameConnection', () => {
     })
 
     expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
+  })
+
+  it('reopens the socket after an unexpected close and stops once closed deliberately', () => {
+    vi.useFakeTimers()
+    try {
+      const { connection, socket } = connect()
+      socket.open()
+
+      // An unexpected drop schedules a reconnect that re-sends the join (with the stored token).
+      socket.close()
+      expect(FakeWebSocket.instances).toHaveLength(1)
+      vi.advanceTimersByTime(6000)
+      expect(FakeWebSocket.instances).toHaveLength(2)
+
+      const reopened = FakeWebSocket.instances[1]
+      reopened.open()
+      expect(reopened.sent).toContainEqual({
+        type: 'join',
+        payload: { nickname: 'Mara', rejoinToken: undefined },
+      })
+
+      // A deliberate close halts the reconnect loop: no new socket appears.
+      connection.close()
+      vi.advanceTimersByTime(6000)
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

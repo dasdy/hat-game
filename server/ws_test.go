@@ -98,6 +98,16 @@ func payloadMap(t *testing.T, env envelope) map[string]any {
 	return asObject(t, env.Payload)
 }
 
+// asString asserts a decoded JSON value is a string and returns it.
+func asString(t *testing.T, value any) string {
+	t.Helper()
+	str, isString := value.(string)
+	if !isString {
+		t.Fatalf("value = %T, want string", value)
+	}
+	return str
+}
+
 func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
@@ -132,7 +142,7 @@ func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 	}
 }
 
-func TestWSPlayerLeftOnDisconnect(t *testing.T) {
+func TestWSDisconnectHoldsSeat(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
 	srv := httptest.NewServer(newServer(registry, NewHub()))
@@ -152,12 +162,147 @@ func TestWSPlayerLeftOnDisconnect(t *testing.T) {
 	guestID := payloadMap(t, expect(t, guest, eventWelcome))["playerId"]
 	expect(t, host, eventPlayerJoined) // guest's playerJoined
 
-	// The guest drops; the host must see a playerLeft naming the departed player.
+	// The guest drops; the host sees a playerDisconnected naming the held seat, and the seat
+	// stays in the roster (held, not removed).
 	if err := guest.Close(); err != nil {
 		t.Fatalf("close guest: %v", err)
 	}
-	if left := payloadMap(t, expect(t, host, eventPlayerLeft)); left["playerId"] != guestID {
-		t.Fatalf("playerLeft id = %v, want %v", left["playerId"], guestID)
+	if gone := payloadMap(t, expect(t, host, eventPlayerDisconnected)); gone["playerId"] != guestID {
+		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], guestID)
+	}
+	stored := registry.Get(game.ID)
+	if p := stored.playerByID(asString(t, guestID)); p == nil || p.Connected {
+		t.Fatalf("guest seat = %+v, want a held disconnected seat", p)
+	}
+}
+
+func TestWSReconnectRestoresSeat(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+
+	host := dialGame(t, srv, game.ID)
+	expect(t, host, eventSnapshot)
+	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
+	welcome := payloadMap(t, expect(t, host, eventWelcome))
+	hostID, token := asString(t, welcome["playerId"]), asString(t, welcome["rejoinToken"])
+	expect(t, host, eventPlayerJoined)
+
+	// A watcher stays connected so it can observe the host's drop and return.
+	watcher := dialGame(t, srv, game.ID)
+	expect(t, watcher, eventSnapshot)
+	sendCommand(t, watcher, "join", joinCmd{Nickname: "Theo"})
+	expect(t, watcher, eventWelcome)
+	expect(t, watcher, eventPlayerJoined) // own join
+	expect(t, host, eventPlayerJoined)    // watcher's join
+
+	// Host drops; the watcher sees the held seat go disconnected.
+	if err := host.Close(); err != nil {
+		t.Fatalf("close host: %v", err)
+	}
+	expect(t, watcher, eventPlayerDisconnected)
+
+	// Host reconnects on a fresh socket presenting the rejoin token: same id, still Host, and
+	// the watcher sees it come back via a playerJoined upsert carrying connected=true.
+	rejoined := dialGame(t, srv, game.ID)
+	expect(t, rejoined, eventSnapshot)
+	sendCommand(t, rejoined, "join", joinCmd{Nickname: "Mara", RejoinToken: token})
+	back := payloadMap(t, expect(t, rejoined, eventWelcome))
+	if back["playerId"] != hostID {
+		t.Fatalf("reconnect playerId = %v, want the held seat %v", back["playerId"], hostID)
+	}
+	reAdded := asObject(t, payloadMap(t, expect(t, watcher, eventPlayerJoined))["player"])
+	if reAdded["id"] != hostID || reAdded["connected"] != true || reAdded["isHost"] != true {
+		t.Fatalf("reconnected roster entry = %v, want connected host %v", reAdded, hostID)
+	}
+}
+
+func TestWSHostTransfersAfterGrace(t *testing.T) {
+	t.Parallel()
+	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(dropped)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+
+	host := dialGame(t, srv, game.ID)
+	expect(t, host, eventSnapshot)
+	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	guest := dialGame(t, srv, game.ID)
+	expect(t, guest, eventSnapshot)
+	sendCommand(t, guest, "join", joinCmd{Nickname: "Theo"})
+	guestID := payloadMap(t, expect(t, guest, eventWelcome))["playerId"]
+	expect(t, guest, eventPlayerJoined) // own join
+	expect(t, host, eventPlayerJoined)  // guest's join
+
+	// Host drops; the guest sees the disconnect (and this synchronizes the Disconnect stamp at
+	// the registry's pinned clock before we sweep).
+	if err := host.Close(); err != nil {
+		t.Fatalf("close host: %v", err)
+	}
+	expect(t, guest, eventPlayerDisconnected)
+
+	// A reaper sweep past the grace window, wired exactly as main.go does, finalizes the
+	// hand-off and pushes hostChanged to the remaining client.
+	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
+	reaper.OnHostChanged(hub.HostChanged)
+	reaper.sweep()
+	if changed := payloadMap(t, expect(t, guest, eventHostChanged)); changed["hostId"] != guestID {
+		t.Fatalf("hostChanged hostId = %v, want %v", changed["hostId"], guestID)
+	}
+}
+
+func TestWSHostRetainedOnFastReconnect(t *testing.T) {
+	t.Parallel()
+	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(dropped)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+
+	host := dialGame(t, srv, game.ID)
+	expect(t, host, eventSnapshot)
+	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
+	welcome := payloadMap(t, expect(t, host, eventWelcome))
+	hostID, token := asString(t, welcome["playerId"]), asString(t, welcome["rejoinToken"])
+	expect(t, host, eventPlayerJoined)
+
+	guest := dialGame(t, srv, game.ID)
+	expect(t, guest, eventSnapshot)
+	sendCommand(t, guest, "join", joinCmd{Nickname: "Theo"})
+	expect(t, guest, eventWelcome)
+	expect(t, guest, eventPlayerJoined) // own join
+	expect(t, host, eventPlayerJoined)  // guest's join
+
+	// Host drops, then reconnects with its token before any sweep.
+	if err := host.Close(); err != nil {
+		t.Fatalf("close host: %v", err)
+	}
+	expect(t, guest, eventPlayerDisconnected)
+
+	rejoined := dialGame(t, srv, game.ID)
+	expect(t, rejoined, eventSnapshot)
+	sendCommand(t, rejoined, "join", joinCmd{Nickname: "Mara", RejoinToken: token})
+	expect(t, rejoined, eventWelcome)
+	expect(t, rejoined, eventPlayerJoined)
+	expect(t, guest, eventPlayerJoined) // host's return, observed by guest
+
+	// Now a sweep past the grace window finds the Host connected again — no transfer.
+	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
+	reaper.OnHostChanged(hub.HostChanged)
+	reaper.sweep()
+	if registry.Get(game.ID).HostID != hostID {
+		t.Fatalf("host = %q after fast reconnect, want retained %q", registry.Get(game.ID).HostID, hostID)
 	}
 }
 

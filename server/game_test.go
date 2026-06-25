@@ -132,18 +132,21 @@ func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
 	reg := NewRegistry()
 	game := reg.Create()
 
-	first, err := reg.Join(game.ID, "Mara")
+	first, err := reg.Join(game.ID, "Mara", "")
 	if err != nil {
 		t.Fatalf("first join: %v", err)
 	}
 	if !first.Player.IsHost || first.HostID != first.Player.ID {
 		t.Fatalf("first player isHost=%v hostID=%q, want host = %q", first.Player.IsHost, first.HostID, first.Player.ID)
 	}
+	if !first.Player.Connected {
+		t.Fatalf("first player should join connected")
+	}
 	if first.Token == "" {
 		t.Fatalf("first join issued an empty rejoin token")
 	}
 
-	second, err := reg.Join(game.ID, "Theo")
+	second, err := reg.Join(game.ID, "Theo", "")
 	if err != nil {
 		t.Fatalf("second join: %v", err)
 	}
@@ -175,7 +178,7 @@ func TestJoinRejections(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := reg.Join(testCase.gameID, testCase.nickname)
+			_, err := reg.Join(testCase.gameID, testCase.nickname, "")
 			var cmdErr commandError
 			if !errors.As(err, &cmdErr) || cmdErr.Code != testCase.wantCode {
 				t.Fatalf("join error = %v, want %s", err, testCase.wantCode)
@@ -184,26 +187,155 @@ func TestJoinRejections(t *testing.T) {
 	}
 }
 
-func TestLeaveReassignsHostThenEmpties(t *testing.T) {
+func TestDisconnectHoldsSeat(t *testing.T) {
+	t.Parallel()
+	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(created)
+	game := reg.Create()
+	host, _ := reg.Join(game.ID, "Mara", "")
+
+	// Disconnect marks the seat held, not removed: the Player stays in the roster, the Host
+	// title is untouched, and the drop is timestamped.
+	if !reg.Disconnect(game.ID, host.Player.ID) {
+		t.Fatalf("Disconnect reported no change for a connected seat")
+	}
+	stored := reg.Get(game.ID)
+	player := stored.playerByID(host.Player.ID)
+	if player == nil {
+		t.Fatalf("disconnected seat was removed from the roster")
+	}
+	if player.Connected {
+		t.Fatalf("disconnected seat still marked connected")
+	}
+	if !player.DisconnectedAt.Equal(created) {
+		t.Fatalf("DisconnectedAt = %v, want %v", player.DisconnectedAt, created)
+	}
+	if stored.HostID != host.Player.ID {
+		t.Fatalf("Host title moved on a bare disconnect: hostID=%q", stored.HostID)
+	}
+	// A second disconnect of the same seat is a no-op; an unknown seat reports no change.
+	if reg.Disconnect(game.ID, host.Player.ID) {
+		t.Fatalf("second Disconnect of a held seat reported a change")
+	}
+	if reg.Disconnect(game.ID, "ghost") {
+		t.Fatalf("Disconnect of an absent seat reported a change")
+	}
+}
+
+func TestJoinReclaimsSeatByToken(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara")
-	second, _ := reg.Join(game.ID, "Theo")
+	host, _ := reg.Join(game.ID, "Mara", "")
+	reg.Get(game.ID).Stage = StagePlay // reclaim must work in any stage, not just Configuration
+	reg.Disconnect(game.ID, host.Player.ID)
 
-	// The Host leaving passes the role to the next remaining player.
-	hostID, left := reg.Leave(game.ID, host.Player.ID)
-	if !left || hostID != second.Player.ID {
-		t.Fatalf("after host left: hostID=%q ok=%v, want %q", hostID, left, second.Player.ID)
+	again, err := reg.Join(game.ID, "Mara", host.Token)
+	if err != nil {
+		t.Fatalf("reclaim join: %v", err)
 	}
-	// The last player leaving empties the host.
-	hostID, left = reg.Leave(game.ID, second.Player.ID)
-	if !left || hostID != "" {
-		t.Fatalf("after last left: hostID=%q ok=%v, want empty", hostID, left)
+	if !again.Reconnected {
+		t.Fatalf("reclaim did not report Reconnected")
 	}
-	// Leaving an absent player reports not-found without changing the host.
-	if _, left := reg.Leave(game.ID, "ghost"); left {
-		t.Fatalf("Leave(absent player) reported ok=true")
+	if again.Player.ID != host.Player.ID {
+		t.Fatalf("reclaim issued a new id %q, want the held seat %q", again.Player.ID, host.Player.ID)
+	}
+	if again.Token != host.Token {
+		t.Fatalf("reclaim rotated the rejoin token")
+	}
+	if !again.Player.Connected || !again.Player.IsHost {
+		t.Fatalf("reclaimed seat = %+v, want connected host", again.Player)
+	}
+	if p := reg.Get(game.ID).playerByID(host.Player.ID); p == nil || !p.Connected {
+		t.Fatalf("reclaim did not clear the disconnected mark")
+	}
+	if len(reg.Get(game.ID).Players) != 1 {
+		t.Fatalf("reclaim created a duplicate seat: roster = %d", len(reg.Get(game.ID).Players))
+	}
+}
+
+func TestJoinStaleTokenFallsThroughToNewSeat(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	reg.Get(game.ID).Stage = StagePlay
+
+	// An unknown token finds no held seat, so the join falls through to the new-seat path —
+	// which is gated to Configuration, so mid-Play it is rejected by stage.
+	_, err := reg.Join(game.ID, "Theo", "stale-token")
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "WRONG_STAGE" {
+		t.Fatalf("stale token mid-Play = %v, want WRONG_STAGE", err)
+	}
+}
+
+func TestSweepGraceTransfersHostAfterWindow(t *testing.T) {
+	t.Parallel()
+	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(dropped)
+	game := reg.Create()
+	host, _ := reg.Join(game.ID, "Mara", "")
+	guest, _ := reg.Join(game.ID, "Theo", "")
+	reg.Disconnect(game.ID, host.Player.ID)
+
+	// Within the grace window the Host is retained.
+	if changes := reg.SweepGrace(dropped.Add(graceWindow)); len(changes) != 0 {
+		t.Fatalf("host transferred within grace: %v", changes)
+	}
+	if reg.Get(game.ID).HostID != host.Player.ID {
+		t.Fatalf("host changed within grace")
+	}
+
+	// Past the grace window the role hands off to the connected guest.
+	changes := reg.SweepGrace(dropped.Add(graceWindow + time.Second))
+	if len(changes) != 1 || changes[0].GameID != game.ID || changes[0].HostID != guest.Player.ID {
+		t.Fatalf("grace sweep = %v, want host -> %q", changes, guest.Player.ID)
+	}
+	if reg.Get(game.ID).HostID != guest.Player.ID {
+		t.Fatalf("host = %q after grace, want %q", reg.Get(game.ID).HostID, guest.Player.ID)
+	}
+	// Idempotent: the new Host is connected, so a later sweep finds nothing to do.
+	if changes := reg.SweepGrace(dropped.Add(time.Hour)); len(changes) != 0 {
+		t.Fatalf("grace sweep repeated a settled transfer: %v", changes)
+	}
+}
+
+func TestSweepGraceKeepsHostWhenNoConnectedSuccessor(t *testing.T) {
+	t.Parallel()
+	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(dropped)
+	game := reg.Create()
+	host, _ := reg.Join(game.ID, "Mara", "")
+	guest, _ := reg.Join(game.ID, "Theo", "")
+	reg.Disconnect(game.ID, host.Player.ID)
+	reg.Disconnect(game.ID, guest.Player.ID)
+
+	// Both seats are held: with nobody connected to take over, the role stays put.
+	if changes := reg.SweepGrace(dropped.Add(graceWindow + time.Second)); len(changes) != 0 {
+		t.Fatalf("host transferred with no connected successor: %v", changes)
+	}
+	if reg.Get(game.ID).HostID != host.Player.ID {
+		t.Fatalf("host moved with no connected successor")
+	}
+}
+
+func TestJoinReclaimAfterTransferReturnsAsPlainPlayer(t *testing.T) {
+	t.Parallel()
+	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(dropped)
+	game := reg.Create()
+	host, _ := reg.Join(game.ID, "Mara", "")
+	guest, _ := reg.Join(game.ID, "Theo", "")
+	reg.Disconnect(game.ID, host.Player.ID)
+	reg.SweepGrace(dropped.Add(graceWindow + time.Second)) // guest is Host now
+
+	// The original Host returns after losing the role: reclaim restores the seat but not the title.
+	again, err := reg.Join(game.ID, "Mara", host.Token)
+	if err != nil {
+		t.Fatalf("reclaim after transfer: %v", err)
+	}
+	if again.Player.IsHost || again.HostID != guest.Player.ID {
+		t.Fatalf("returning Host reclaimed the title: isHost=%v hostID=%q", again.Player.IsHost, again.HostID)
 	}
 }
 

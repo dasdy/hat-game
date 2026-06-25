@@ -101,13 +101,20 @@ export default function LobbyView({
             {players.map((player) => (
               <li
                 key={player.id}
-                className="border-ink bg-cream flex items-center justify-between rounded-xl border-[3px] px-4 py-3"
+                className={`border-ink bg-cream flex items-center justify-between rounded-xl border-[3px] px-4 py-3 ${
+                  player.connected ? '' : 'opacity-45'
+                }`}
               >
                 <span className="text-lg font-bold">
                   {player.nickname}
                   {player.id === view?.youId && (
                     <span className="ml-2 text-sm font-semibold opacity-55">
                       {t('flow.lobby.you')}
+                    </span>
+                  )}
+                  {!player.connected && (
+                    <span className="ml-2 text-sm font-semibold opacity-55">
+                      {t('flow.lobby.offline')}
                     </span>
                   )}
                 </span>

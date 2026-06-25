@@ -12,6 +12,8 @@ export interface RosterPlayer {
   id: string
   nickname: string
   isHost: boolean
+  /** False while the seat is held without a live socket (dropped, awaiting reconnect). */
+  connected: boolean
 }
 
 /** The scoped full state sent on connect and on a resnapshot request. */
@@ -34,7 +36,8 @@ export type ServerEventType =
   | 'welcome'
   | 'error'
   | 'playerJoined'
-  | 'playerLeft'
+  | 'playerDisconnected'
+  | 'hostChanged'
   | 'gameEnded'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
@@ -43,13 +46,19 @@ export interface WelcomePayload {
   rejoinToken: string
 }
 
+/** A new seat, or a held seat reclaimed by its rejoin token (folded as an in-place upsert). */
 export interface PlayerJoinedPayload {
   player: RosterPlayer
   hostId: string
 }
 
-export interface PlayerLeftPayload {
+/** A seat whose socket dropped; held in the roster, marked disconnected. Host is unaffected. */
+export interface PlayerDisconnectedPayload {
   playerId: string
+}
+
+/** The Host role moved to another connected Player after the dropped Host's grace window. */
+export interface HostChangedPayload {
   hostId: string
 }
 

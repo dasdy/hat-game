@@ -28,6 +28,7 @@
       "players": "{{count}} in the lobby",
       "host": "HOST 👑",
       "you": "(you)",
+      "offline": "(offline)",
       "empty": "No players yet",
       "waiting": "Waiting for the host to start…",
       "disconnected": "Disconnected — trying to recover…",

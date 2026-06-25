@@ -14,6 +14,10 @@ const (
 	// noProgressTTL is how long an in-Play Game may sit with no progress before it is
 	// reaped. Progress events bump Game.LastProgressAt (once gameplay exists).
 	noProgressTTL = 5 * time.Minute
+	// graceWindow is how long a disconnected seat is held before it affects the game: a
+	// dropped Host keeps the role this long, so a quick refresh retains it, and only then is
+	// the role handed to a connected Player. Finalized on the reaper's sweep (SweepGrace).
+	graceWindow = 30 * time.Second
 	// defaultReapInterval is how often the reaper sweeps the registry.
 	defaultReapInterval = 30 * time.Second
 )
@@ -27,6 +31,9 @@ type Reaper struct {
 	// onReap, if set, is called with each Game after it has been removed from the registry.
 	// It is the hook the WebSocket hub uses to push "game ended" to connected clients.
 	onReap func(Game)
+	// onHostChanged, if set, is called for each Host hand-off a sweep finalizes (grace window
+	// lapsed). It is the hook the hub uses to broadcast the new Host to connected clients.
+	onHostChanged func(hostChange)
 }
 
 // NewReaper returns a Reaper for the given Registry using the wall clock and the default
@@ -43,6 +50,12 @@ func NewReaper(registry *Registry) *Reaper {
 // clears it. The reaper itself stays unaware of the transport; the hub wires GameEnded here.
 func (rp *Reaper) OnReap(fn func(Game)) {
 	rp.onReap = fn
+}
+
+// OnHostChanged registers a callback invoked for each Host hand-off a sweep finalizes. Passing
+// nil clears it. The hub wires HostChanged here so the transfer reaches connected clients.
+func (rp *Reaper) OnHostChanged(fn func(hostChange)) {
+	rp.onHostChanged = fn
 }
 
 // Run sweeps on a ticker until ctx is cancelled. It is meant to run in its own goroutine
@@ -65,6 +78,14 @@ func (rp *Reaper) Run(ctx context.Context) {
 // memory it notifies onReap (if set), which is how connected clients are told the game ended.
 func (rp *Reaper) sweep() int {
 	now := rp.now()
+	// Finalize lapsed grace windows first: a Host who never returned hands off to a connected
+	// Player rather than the game silently waiting out its TTL. This mutates live Games (unlike
+	// the reap pass below, which reads a snapshot) so it goes through the registry's lock.
+	for _, change := range rp.registry.SweepGrace(now) {
+		if rp.onHostChanged != nil {
+			rp.onHostChanged(change)
+		}
+	}
 	reaped := 0
 	for _, g := range rp.registry.Snapshot() {
 		if rp.expired(g, now) {
