@@ -59,6 +59,11 @@ const emptyView: GameView = {
 // the server's grace window (and the rejoin token) restore the seat without a manual refresh.
 const minReconnectDelayMs = 500
 const maxReconnectDelayMs = 5000
+// Consecutive reconnect attempts that fail to re-seat (no welcome) before giving up. Games are
+// process-local (ADR 0001): once one is reaped or the server restarts it is gone for good, so a
+// reconnect that never succeeds within this window — at the backoff ceiling, well past the 30s
+// grace window — is futile and would otherwise loop forever. The counter resets on each welcome.
+const maxReconnectAttempts = 8
 
 /** Returns an i18n key when the roster cannot be locked yet, or null when start is allowed. */
 export function lobbyStartBlockReason(
@@ -194,6 +199,14 @@ export class GameConnection {
   // reconnect by replaying the same join (with the stored rejoin token); the server answers with
   // a fresh snapshot, so the sequence cursor resyncs and folding resumes.
   private scheduleReconnect(): void {
+    // Give up once reconnects have failed to re-seat for long enough that the Game is gone
+    // rather than briefly unreachable: stop the loop and surface a terminal "ended" state so the
+    // UI stops claiming it is still recovering.
+    if (this.reconnectAttempts >= maxReconnectAttempts) {
+      this.stopped = true
+      this.handlers.onEnded()
+      return
+    }
     const ceiling = Math.min(
       maxReconnectDelayMs,
       minReconnectDelayMs * 2 ** this.reconnectAttempts,

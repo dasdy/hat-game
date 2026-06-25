@@ -325,6 +325,39 @@ describe('GameConnection', () => {
     }
   })
 
+  it('gives up reconnecting and ends after repeated failures', () => {
+    vi.useFakeTimers()
+    try {
+      const onEnded = vi.fn()
+      const connection = new GameConnection('game-1', 'Mara', {
+        onState: vi.fn(),
+        onError: vi.fn(),
+        onEnded,
+        onClosed: vi.fn(),
+      })
+      connection.connect()
+
+      // Each reconnect attempt fails to re-seat (the socket closes before any welcome). After a
+      // bounded number of consecutive failures the loop stops instead of retrying forever.
+      for (let i = 0; i < 20; i++) {
+        const socket = FakeWebSocket.instances.at(-1)
+        if (socket === undefined) {
+          break
+        }
+        socket.close()
+        vi.advanceTimersByTime(6000)
+      }
+
+      expect(onEnded).toHaveBeenCalledTimes(1)
+      const settled = FakeWebSocket.instances.length
+      // No further sockets are opened once it has given up.
+      vi.advanceTimersByTime(60000)
+      expect(FakeWebSocket.instances).toHaveLength(settled)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('folds team and stage deltas', () => {
     const { socket, states } = connect()
     socket.open()
