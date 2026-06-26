@@ -17,12 +17,12 @@ starts early, and the Hat is sealed containing exactly the Entries submitted so 
 
 ## Acceptance criteria
 
-- [ ] Host locks the roster → Game enters Submission; new joins are refused and Teams/settings are frozen
-- [ ] Each Player can write up to N Entries; entries are private to their author until sealed
-- [ ] A live progress indicator shows how many Players have completed submission
-- [ ] Host can start Play at any time; the Hat seals with whatever Entries exist (partial seal — players with fewer than N, or zero, remain in the game)
-- [ ] Sealed Entries are anonymized in the Hat (no authorship leaked during Play)
-- [ ] Tests cover the roster lock, partial-seal sealing, and Hat contents matching submitted Entries
+- [x] Host locks the roster → Game enters Submission; new joins are refused and Teams/settings are frozen
+- [x] Each Player can write up to N Entries; entries are private to their author until sealed
+- [x] A live progress indicator shows how many Players have completed submission
+- [x] Host can start Play at any time; the Hat seals with whatever Entries exist (partial seal — players with fewer than N, or zero, remain in the game)
+- [x] Sealed Entries are anonymized in the Hat (no authorship leaked during Play)
+- [x] Tests cover the roster lock, partial-seal sealing, and Hat contents matching submitted Entries
 
 ## Blocked by
 
