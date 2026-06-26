@@ -51,7 +51,9 @@ _Avoid_: word, card, name, character
 The shared, anonymized pool of all Entries, drawn from during Play. Sealed when the Host
 starts Play, containing whatever Entries exist at that moment (a Player may contribute
 fewer than N, or zero, if the Host starts early). Refilled with the same Entries at the
-start of each new Round.
+start of each new Round. Entries penalized during a Turn sit in **Penalty hold** outside
+the Hat until that Turn closes, then re-enter and are reshuffled; some re-entered Entries
+may only be drawable by opposing Teams or non-penalizing Players (ADR 0009).
 _Avoid_: bag, pool, deck
 
 **Round**:
@@ -65,8 +67,10 @@ _Avoid_: cycle, phase
 A timed window (default 60s, configurable) to guess as many Entries as possible. In the
 **Teams** Play format, each Turn belongs to one Team; Teams take Turns in round-robin
 order. In **Free-for-all**, each Turn belongs to one Player as Describer; Players take
-Turns in round-robin order. When the timer expires, the in-hand Entry returns to the Hat
-(no steal) and the Turn passes to the next Team or Player in rotation.
+Turns in round-robin order. The Describer taps **Got it** to score an Entry or **Penalty**
+to mark a rule-break (−1, Entry to **Penalty hold**). When the timer expires, the in-hand
+Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets the
+Describer confirm or correct outcomes before the next Turn starts (ADR 0010).
 _Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round**)
 
 **Describer**:
@@ -86,15 +90,15 @@ Describer credits one Guesser on **Got it**; the credited Guesser receives +1 Sc
 _Avoid_: watcher (in Free-for-all there are no watchers)
 
 **Score**:
-The running count of correctly guessed Entries, accumulated across all three Rounds. In
-the **Teams** Play format, each **Team** has a Score (+1 per guessed Entry to the
-active Team); the winner is the Team with the highest cumulative Score, with per-Round
-subtotals per Team. In **Free-for-all**, each **Player** has a Score; on **Got it** the
-active **Describer** names which **Guesser** was correct — the Describer receives +2 and
-the credited Guesser receives +1 (three points awarded per Entry; the Describer bonus
-avoids perpetual ties in two-Player games). The winner is the Player with the highest
-cumulative Score, with
-per-Round subtotals per Player. Ties are shown as co-winners.
+The running count of correctly guessed Entries, accumulated across all three Rounds,
+minus **Penalty** deductions. In the **Teams** Play format, each **Team** has a Score (+1
+per guessed Entry to the active Team, −1 per **Penalty**); the winner is the Team with
+the highest cumulative Score, with per-Round subtotals per Team. In **Free-for-all**, each
+**Player** has a Score; on **Got it** the active **Describer** names which **Guesser** was
+correct — the Describer receives +2 and the credited Guesser receives +1 (three points
+awarded per Entry; the Describer bonus avoids perpetual ties in two-Player games); on
+**Penalty** the active Describer receives −1. The winner is the Player with the highest
+cumulative Score, with per-Round subtotals per Player. Ties are shown as co-winners.
 _Avoid_: points, tally
 
 **Host**:
@@ -153,3 +157,23 @@ lobby. Turns still rotate one Describer at a time; every other Player is a guess
 (including during Drawing Rounds — all non-Describers shout verbal guesses at the shared
 canvas). A Game may start with as few as two Players.
 _Avoid_: solo mode, every-player-for-themselves, battle royale
+
+**Penalty**:
+A Describer marks the in-hand Entry as a rule-break during an active Turn: the active
+scoring unit loses 1 Score, and the Entry moves to **Penalty hold** outside the Hat until
+the Turn closes, then re-enters with draw restrictions (ADR 0009). Honor-system only (ADR
+0003) — the Describer decides; the app does not detect violations.
+_Avoid_: fail, foul, skip
+
+**Penalty hold**:
+Entries removed from the Hat after a Penalty during a Turn. Not drawable while held.
+When the Turn closes, held Entries merge back into the Hat and are reshuffled.
+_Avoid_: penalty pile, sideline
+
+**Turn recap**:
+The post-Turn review phase after the clock expires or the Hat empties mid-Turn. The
+Describer sees every Entry from that Turn and may correct outcomes (success, Penalty,
+missed) and, in Free-for-all, credited Guesser before confirming and passing play to the
+next Turn. Other Players see aggregate turn score only — Entry text stays Describer-private
+(ADR 0010, ADR 0002).
+_Avoid_: turn summary, debrief
