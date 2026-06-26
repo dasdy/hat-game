@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -123,5 +124,103 @@ func TestGetByJoinCode(t *testing.T) {
 	}
 	if id, ok := reg.GetByJoinCode("ZZZZZ"); ok || id != "" {
 		t.Fatalf("GetByJoinCode(unknown) = (%q, %v), want (\"\", false)", id, ok)
+	}
+}
+
+func TestRegistryConcurrentReads(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	games := make([]*Game, 20)
+	for i := range games {
+		games[i] = reg.Create()
+	}
+
+	const readers = 32
+	var waitGroup sync.WaitGroup
+	waitGroup.Add(readers)
+	for range readers {
+		go func() {
+			defer waitGroup.Done()
+			for range 200 {
+				assertRegistryReads(t, reg, games)
+			}
+		}()
+	}
+	waitGroup.Wait()
+}
+
+func assertRegistryReads(t *testing.T, reg *Registry, games []*Game) {
+	t.Helper()
+	for _, game := range games {
+		if got := reg.Get(game.ID); got == nil || got.ID != game.ID {
+			t.Errorf("Get(%q) = %v, want game %q", game.ID, got, game.ID)
+		}
+		if _, ok := reg.GetByJoinCode(game.JoinCode); !ok {
+			t.Errorf("GetByJoinCode(%q) = false, want true", game.JoinCode)
+		}
+		if _, ok := reg.ScopedSnapshot(game.ID, ""); !ok {
+			t.Errorf("ScopedSnapshot(%q) = false, want true", game.ID)
+		}
+		if _, ok := reg.ScopeOf(game.ID); !ok {
+			t.Errorf("ScopeOf(%q) = false, want true", game.ID)
+		}
+	}
+	if reg.Len() != len(games) {
+		t.Errorf("Len() = %d, want %d", reg.Len(), len(games))
+	}
+	if snap := reg.Snapshot(); len(snap) != len(games) {
+		t.Errorf("Snapshot len = %d, want %d", len(snap), len(games))
+	}
+}
+
+func TestRegistryConcurrentReadWrite(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	seed := reg.Create()
+
+	const (
+		readers    = 16
+		writers    = 8
+		iterations = 100
+	)
+
+	var waitGroup sync.WaitGroup
+	waitGroup.Add(readers + writers)
+
+	for range readers {
+		go func() {
+			defer waitGroup.Done()
+			for range iterations {
+				reg.Get(seed.ID)
+				reg.GetByJoinCode(seed.JoinCode)
+				reg.Len()
+				reg.Snapshot()
+				reg.ScopedSnapshot(seed.ID, "")
+				reg.ScopeOf(seed.ID)
+			}
+		}()
+	}
+
+	for range writers {
+		go func() {
+			defer waitGroup.Done()
+			for range iterations {
+				game := reg.Create()
+				reg.RecordProgress(game.ID)
+				if reg.Get(game.ID) == nil {
+					t.Errorf("Get after Create returned nil for %q", game.ID)
+				}
+				reg.Delete(game.ID)
+			}
+		}()
+	}
+
+	waitGroup.Wait()
+
+	if reg.Get(seed.ID) == nil {
+		t.Fatal("seed game was deleted")
+	}
+	if got := reg.Len(); got < 1 {
+		t.Fatalf("Len() = %d, want at least 1", got)
 	}
 }

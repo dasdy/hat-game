@@ -8,8 +8,13 @@ import (
 
 // Registry is the in-memory store of live Games. It is the single source of truth for
 // game existence and is safe for concurrent use.
+//
+// Read-only methods use RLock; mutating methods use Lock. Get returns a live *Game pointer;
+// callers must not read or mutate Game fields through that pointer unless they hold the
+// registry write lock (via a mutating Registry method). For consistent reads, use
+// ScopedSnapshot or ScopeOf, which hold RLock for the full read.
 type Registry struct {
-	mu    sync.Mutex
+	mu    sync.RWMutex
 	games map[string]*Game
 	now   func() time.Time
 }
@@ -61,8 +66,8 @@ func (r *Registry) Create(params ...GameParams) *Game {
 
 // Get returns the Game with the given ID, or nil if it does not exist.
 func (r *Registry) Get(id string) *Game {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	return r.games[id]
 }
 
@@ -70,8 +75,8 @@ func (r *Registry) Get(id string) *Game {
 // case-insensitive (codes are uppercase); it returns "" and false when no live Game matches.
 func (r *Registry) GetByJoinCode(code string) (string, bool) {
 	want := strings.ToUpper(strings.TrimSpace(code))
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	for _, g := range r.games {
 		if g.JoinCode == want {
 			return g.ID, true
@@ -103,16 +108,16 @@ func (r *Registry) Delete(id string) {
 
 // Len reports how many Games are currently live.
 func (r *Registry) Len() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	return len(r.games)
 }
 
 // Snapshot returns a shallow copy of every live Game. The reaper sweeps over this copy so
 // it never holds the registry lock while deciding what to reap.
 func (r *Registry) Snapshot() []Game {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	out := make([]Game, 0, len(r.games))
 	for _, g := range r.games {
 		out = append(out, *g)
@@ -120,7 +125,7 @@ func (r *Registry) Snapshot() []Game {
 	return out
 }
 
-// recordProgressLocked bumps a Game's no-progress clock to now. The caller must hold r.mu.
+// recordProgressLocked bumps a Game's no-progress clock to now. The caller must hold r.mu for write.
 // Gameplay progress paths call this on turn started, Entry guessed, turn ended, and round
 // advanced so the in-play reaper only fires on a genuinely stalled Game.
 func (r *Registry) recordProgressLocked(game *Game) {
