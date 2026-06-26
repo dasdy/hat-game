@@ -10,8 +10,10 @@ event scoping (ADR 0002) must key off Play format — guesser-scoped payloads go
 non-Describers, not only the active Team's non-Describer members.
 
 **Score** is per **Player**, not per Team. On **Got it** the active **Describer** names
-which **Guesser** was correct; both receive +1 — motivating both sides and unlike **Teams**,
-where no individual attribution is needed. Round-boundary rotation carries the next-**Player**
+which **Guesser** was correct; the Describer receives +2 and the credited Guesser receives
++1 — motivating both sides, unlike **Teams** where no individual attribution is needed, and
+avoiding perpetual ties in two-Player games (where symmetric +1/+1 would always split each
+Entry evenly). Round-boundary rotation carries the next-**Player**
 pointer forward across Rounds, matching the Teams carry-over rule (issue 06). Round 2 Drawing
 follows the same expanded guesser rule — all non-Describers guess verbally at the canvas.
 
@@ -26,5 +28,5 @@ a parallel rule for guessing scope.
 - Minimum roster to start: two Players (FFA) vs every Team having ≥ two Players (Teams).
 - Implementation must branch on Play format for turn ownership, scoring, event recipients,
   and scoreboard — not only for lobby layout.
-- **Got it** in Free-for-all requires Describer-side Guesser attribution (+1 to Describer
-  and chosen Guesser); **Teams** keeps undifferentiated Team scoring with no picker.
+- **Got it** in Free-for-all requires Describer-side Guesser attribution (+2 to Describer,
+  +1 to chosen Guesser); **Teams** keeps undifferentiated Team scoring with no picker.

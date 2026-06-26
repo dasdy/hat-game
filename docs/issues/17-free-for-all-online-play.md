@@ -8,10 +8,11 @@ Turn every non-Describer is a guesser — there is no watcher role. Guesser-scop
 (including Drawing canvas strokes per ADR 0005) reach all non-Describers; Describer-scoped
 events (secret **Entry** text) reach only the active Describer.
 
-**Got it** credits +1 to the active **Describer** and +1 to the **Guesser** they credit
+**Got it** credits +2 to the active **Describer** and +1 to the **Guesser** they credit
 as having guessed correctly — the Describer picks the Guesser before confirming (unlike
-**Teams**, where the active Team scores with no individual attribution). With only one
-other Player seated, the picker may default to that sole Guesser. The intermission and
+**Teams**, where the active Team scores with no individual attribution). The Describer
+bonus avoids perpetual ties in two-Player games. With only one other Player seated, the
+picker may default to that sole Guesser. The intermission and
 Finished scoreboards rank **Players** with per-Round subtotals; ties are co-winners. Round-boundary behavior matches issue 06: Hat refills, auto-advance after
 intermission, next Round resumes at the **next Player** in rotation with the Player pointer
 carried forward.
@@ -23,7 +24,8 @@ screen).
 
 The demoable behavior: three remote Players play Free-for-all through Round 1 — each takes
 a Turn as Describer, the other two guess, the Describer taps **Got it** and picks who got
-it, both Describer and credited Guesser gain a point, and no client receives Entry text
+it, the Describer gains two points and the credited Guesser gains one, and no client
+receives Entry text
 unless they are the active Describer.
 
 ## Acceptance criteria
@@ -31,7 +33,7 @@ unless they are the active Describer.
 - [ ] **Free-for-all** Games use Player round-robin **Turn** order
 - [ ] All non-Describers receive guesser-scoped events; no watcher-scoped path in FFA
 - [ ] Secret **Entry** text reaches only the active Describer (ADR 0002 invariant holds)
-- [ ] **Got it** requires the Describer to credit one Guesser; +1 to Describer and +1 to credited Guesser
+- [ ] **Got it** requires the Describer to credit one Guesser; +2 to Describer and +1 to credited Guesser
 - [ ] With a single eligible Guesser, attribution defaults without extra friction
 - [ ] Intermission and Finished scoreboards show Player rankings with per-Round subtotals; ties as co-winners
 - [ ] Round-boundary: Hat refills, auto-advance, resume at next Player in rotation with pointer carry-over
@@ -39,7 +41,7 @@ unless they are the active Describer.
 - [ ] Timeout returns in-hand Entry to Hat and passes Turn to next Player (no steal)
 - [ ] **Shared device**: Describer Handoff on ready splash; non-Active seated Players are guessers during others' Turns
 - [ ] **Teams** Play format behavior is unchanged (regression)
-- [ ] Tests cover guesser scoping, Describer-only Entry delivery, dual Player scoring on attributed **Got it**, rotation, round-boundary carry-over, and Teams regression
+- [ ] Tests cover guesser scoping, Describer-only Entry delivery, asymmetric Player scoring on attributed **Got it** (+2/+1), rotation, round-boundary carry-over, and Teams regression
 
 ## Blocked by
 

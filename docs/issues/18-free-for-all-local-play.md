@@ -4,8 +4,9 @@
 
 Mirror issue 17 in the **Local game** engine (ADR 0006): when Play format is
 **Free-for-all**, the in-process engine applies the same rules — Player round-robin
-**Turns**, all non-Describers as guessers, dual **Score** on attributed **Got it** (+1
-Describer, +1 credited Guesser), Player scoreboards, and per-Player round-boundary pointer
+**Turns**, all non-Describers as guessers, asymmetric **Score** on attributed **Got it**
+(+2 Describer, +1 credited Guesser), Player scoreboards, and per-Player round-boundary
+pointer
 carry-over (ADR 0008).
 
 **Configuration** for FFA is covered in issue 16 (flat roster, no Team assignment on the Host
@@ -13,14 +14,14 @@ screen). **Submission** and **Play** **Handoff** sequences are unchanged — aut
 Entries and Describer-private Entry text still require `activatePlayer` on the ready splash.
 
 The demoable behavior: **Play on this device** with three local seats, Free-for-all
-selected, each Player writes Entries via Handoff, then Play runs with dual scoring on each
+selected, each Player writes Entries via Handoff, then Play runs with +2/+1 scoring on each
 attributed **Got it** and every non-Describer guessing during each Turn.
 
 ## Acceptance criteria
 
 - [ ] Local engine honors **Free-for-all** Play format end-to-end (Configuration through Finished)
 - [ ] Player round-robin **Turns**, guesser scoping, and Describer-only **Entry** delivery match issue 17 semantics
-- [ ] Dual **Score** on attributed **Got it** (+1 Describer, +1 credited Guesser); Player scoreboards with per-Round subtotals
+- [ ] Asymmetric **Score** on attributed **Got it** (+2 Describer, +1 credited Guesser); Player scoreboards with per-Round subtotals
 - [ ] Round-boundary pointer carry-over per Player
 - [ ] **Handoff** before Describer secrets and author-private Submission unchanged
 - [ ] **Teams** Local play behavior unchanged (regression)
