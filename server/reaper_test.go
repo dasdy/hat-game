@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -215,6 +216,48 @@ func assertHeldTurnUnchanged(t *testing.T, reg *Registry, gameID string, beforeT
 	}
 	if stored.Stage != StagePlay || stored.TurnActive {
 		t.Fatalf("held Turn = stage %v active %v, want play awaiting Start", stored.Stage, stored.TurnActive)
+	}
+}
+
+func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
+	t.Parallel()
+	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(dropped)
+	game := reg.Create()
+	host, _ := reg.Join(game.ID, "Mara", "")
+	guest, _ := reg.Join(game.ID, "Theo", "")
+	reg.Disconnect(game.ID, host.Player.ID)
+
+	var changes []hostChange
+	rp := newReaperAt(reg, dropped.Add(graceWindow+time.Second))
+	rp.OnHostChanged(func(change hostChange) { changes = append(changes, change) })
+
+	if n := rp.sweep(); n != 0 {
+		t.Fatalf("reaped %d during grace sweep, want 0", n)
+	}
+	if len(changes) != 1 || changes[0].GameID != game.ID || changes[0].HostID != guest.Player.ID {
+		t.Fatalf("onHostChanged = %v, want host -> %q", changes, guest.Player.ID)
+	}
+}
+
+func TestReaperRunStopsOnCancel(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	reaper := NewReaper(reg)
+	reaper.interval = time.Millisecond
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		reaper.Run(ctx)
+		close(done)
+	}()
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("reaper did not stop after context cancel")
 	}
 }
 

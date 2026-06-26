@@ -256,6 +256,36 @@ func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
 	}
 }
 
+func TestWSTurnEndedOnClockSweep(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(now)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	gameID, players, _, _ := reachPlay(t, registry, "Marie Curie")
+	if _, err := registry.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	conn := dialGame(t, srv, gameID)
+	expect(t, conn, eventSnapshot)
+
+	clock := newTurnClockAt(registry, now.Add(turnDuration+time.Second))
+	clock.OnTurnEnded(hub.TurnEnded)
+	clock.sweep()
+
+	ended := payloadMap(t, expect(t, conn, eventTurnEnded))
+	if ended["reason"] != turnEndTimeout {
+		t.Fatalf("turnEnded reason = %v, want %q", ended["reason"], turnEndTimeout)
+	}
+	turn := asObject(t, ended["turn"])
+	if _, leaked := turn["entry"]; leaked {
+		t.Fatal("turnEnded leaked Entry text to a late joiner")
+	}
+}
+
 func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
