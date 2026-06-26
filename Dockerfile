@@ -20,11 +20,14 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /hat ./server
 FROM alpine:3.21
 
 RUN apk add --no-cache ca-certificates wget \
-	&& adduser -D -H -u 65532 hat
+	&& addgroup -S -g 65532 hat \
+	&& adduser -S -H -D -u 65532 -G hat hat
 
 COPY --from=build /hat /usr/local/bin/hat
 
-USER hat
+# Run as a fixed non-root uid:gid; numeric form lets scanners and a read-only
+# rootfs verify non-root without resolving /etc/passwd.
+USER 65532:65532
 ENV ADDR=:8080
 EXPOSE 8080
 
