@@ -433,7 +433,14 @@ func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn,
 	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeStarted, stroke)
+	// Relay the command shape (singular point), not the internal strokeWire buffer shape (points
+	// array). Watchers' clients fold strokeStarted via payload.point (issue 11).
+	h.relayStroke(gameID, conn, eventStrokeStarted, map[string]any{
+		"id":    body.ID,
+		"color": body.Color,
+		"width": body.Width,
+		"point": body.Point,
+	})
 }
 
 func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {

@@ -412,6 +412,7 @@ describe('PlayView Round 2 Drawing', () => {
     )
 
     expect(screen.getByText(/Mara, you describe/)).toBeInTheDocument()
+    expect(screen.getByText('Marie Curie')).toBeInTheDocument()
     expect(screen.getByText(/Draw — no letters or numbers/)).toBeInTheDocument()
     // The fixed palette is four pens; the Describer still scores with Got it.
     expect(screen.getAllByRole('button', { name: /pen/ })).toHaveLength(4)

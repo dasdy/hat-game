@@ -30,6 +30,26 @@ func startDrawingTurn(
 	return gameID, describer, watchers
 }
 
+func assertRelayedStrokeStarted(t *testing.T, got map[string]any, wantX, wantY float64) {
+	t.Helper()
+	if got["id"] != "s1" {
+		t.Fatalf("relayed stroke id = %v, want s1", got["id"])
+	}
+	if _, leaked := got["entry"]; leaked {
+		t.Fatalf("stroke relay carried Entry text")
+	}
+	point, ok := got["point"].(map[string]any)
+	if !ok {
+		t.Fatalf("relayed strokeStarted missing point, got %v", got)
+	}
+	if point["x"] != wantX || point["y"] != wantY {
+		t.Fatalf("relayed point = %v, want {%v, %v}", point, wantX, wantY)
+	}
+	if _, hasPoints := got["points"]; hasPoints {
+		t.Fatalf("strokeStarted relay used buffer shape (points), want singular point")
+	}
+}
+
 func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
@@ -41,12 +61,7 @@ func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeStarted))
-		if got["id"] != "s1" {
-			t.Fatalf("relayed stroke id = %v, want s1", got["id"])
-		}
-		if _, leaked := got["entry"]; leaked {
-			t.Fatalf("stroke relay carried Entry text")
-		}
+		assertRelayedStrokeStarted(t, got, 0.25, 0.5)
 	}
 
 	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "s1", Points: []strokePoint{{X: 0.3, Y: 0.6}}})

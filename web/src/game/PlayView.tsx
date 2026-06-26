@@ -411,6 +411,16 @@ function DrawingPlayLayout({
         stroke={isDescriber ? '#ff5a5f' : '#2ec27e'}
         totalSeconds={view.turnDurationSec}
       />
+      {isDescriber && view.turn?.entry?.text && (
+        <div className="border-ink bg-toy-yellow w-full max-w-xl [animation:tbpulse_3s_ease-in-out_infinite] rounded-[28px] border-[6px] px-8 py-5 text-center shadow-[9px_9px_0_#1a1a2e]">
+          <div className="mb-1.5 text-sm font-bold tracking-widest opacity-55">
+            {t('flow.play.describeThis')}
+          </div>
+          <div className="text-4xl leading-tight font-bold break-words">
+            {view.turn.entry.text}
+          </div>
+        </div>
+      )}
       {!isDescriber && (
         <div className="text-center">
           <div className="text-[28px] font-bold">
