@@ -21,6 +21,11 @@ services:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
     command: tunnel --no-autoupdate run
+    # Share hat's network namespace so tunnel origins like http://localhost:8080
+    # (Cloudflare's default install URL) reach the app. In a separate container,
+    # localhost is cloudflared itself, not hat. Alternatively set the dashboard
+    # public hostname service to http://hat:8080 and drop network_mode.
+    network_mode: service:hat
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
     depends_on:
