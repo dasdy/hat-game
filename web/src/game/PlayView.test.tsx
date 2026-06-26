@@ -12,6 +12,7 @@ function actions(): GameActions {
     renameTeam: vi.fn(),
     addTeam: vi.fn(),
     removeTeam: vi.fn(),
+    updateSettings: vi.fn(),
     lockRoster: vi.fn(),
     submitEntry: vi.fn(),
     startPlay: vi.fn(),

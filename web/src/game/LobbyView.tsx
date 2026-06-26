@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { translateErrorCode } from '../i18n/translateApiError'
-import { ChunkyButton, Sticker } from '../toybox/ui'
+import { ChunkyButton, Sticker, Stepper } from '../toybox/ui'
 import { lobbyStartBlockReason } from './connection'
 import FinishedView from './FinishedView'
 import PlayView from './PlayView'
@@ -25,6 +25,14 @@ const TEAM_COLORS = [
   '#ff9f43',
   '#00b8d4',
 ]
+
+const MIN_ENTRIES_PER_PLAYER = 3
+const MAX_ENTRIES_PER_PLAYER = 10
+const MIN_TURN_DURATION_SEC = 30
+const MAX_TURN_DURATION_SEC = 120
+const TURN_DURATION_STEP_SEC = 15
+const MIN_TEAMS = 2
+const MAX_TEAMS = 6
 
 /**
  * The live lobby: team columns that update as Players pick teams and the Host reassigns.
@@ -248,6 +256,83 @@ export default function LobbyView({
 
         <Sticker className="flex w-[290px] flex-none flex-col gap-4 p-[18px]">
           <div className="text-xl font-bold">{t('flow.lobby.settings')}</div>
+          <Stepper
+            label={t('flow.lobby.entriesEach')}
+            value={String(view?.entriesPerPlayer ?? 5)}
+            onDecrement={
+              isHost
+                ? () => {
+                    const next = (view?.entriesPerPlayer ?? 5) - 1
+                    if (next >= MIN_ENTRIES_PER_PLAYER) {
+                      actions.updateSettings({ entriesPerPlayer: next })
+                    }
+                  }
+                : undefined
+            }
+            onIncrement={
+              isHost
+                ? () => {
+                    const next = (view?.entriesPerPlayer ?? 5) + 1
+                    if (next <= MAX_ENTRIES_PER_PLAYER) {
+                      actions.updateSettings({ entriesPerPlayer: next })
+                    }
+                  }
+                : undefined
+            }
+            decrementDisabled={
+              !isHost || (view?.entriesPerPlayer ?? 5) <= MIN_ENTRIES_PER_PLAYER
+            }
+            incrementDisabled={
+              !isHost || (view?.entriesPerPlayer ?? 5) >= MAX_ENTRIES_PER_PLAYER
+            }
+          />
+          <Stepper
+            label={t('flow.lobby.turnLength')}
+            value={t('flow.lobby.turnLengthSec', {
+              count: view?.turnDurationSec ?? 60,
+            })}
+            valueWidth="w-16"
+            onDecrement={
+              isHost
+                ? () => {
+                    const next =
+                      (view?.turnDurationSec ?? 60) - TURN_DURATION_STEP_SEC
+                    if (next >= MIN_TURN_DURATION_SEC) {
+                      actions.updateSettings({ turnDurationSec: next })
+                    }
+                  }
+                : undefined
+            }
+            onIncrement={
+              isHost
+                ? () => {
+                    const next =
+                      (view?.turnDurationSec ?? 60) + TURN_DURATION_STEP_SEC
+                    if (next <= MAX_TURN_DURATION_SEC) {
+                      actions.updateSettings({ turnDurationSec: next })
+                    }
+                  }
+                : undefined
+            }
+            decrementDisabled={
+              !isHost || (view?.turnDurationSec ?? 60) <= MIN_TURN_DURATION_SEC
+            }
+            incrementDisabled={
+              !isHost || (view?.turnDurationSec ?? 60) >= MAX_TURN_DURATION_SEC
+            }
+          />
+          <div>
+            <div className="mb-1.5 text-sm font-semibold opacity-60">
+              {t('flow.lobby.teamCount')}
+            </div>
+            <div className="text-3xl font-bold">{teams.length}</div>
+            <p className="mt-1 text-xs font-medium opacity-50">
+              {t('flow.lobby.teamCountHint', {
+                min: MIN_TEAMS,
+                max: MAX_TEAMS,
+              })}
+            </p>
+          </div>
           {isHost ? (
             <>
               {startBlock && (

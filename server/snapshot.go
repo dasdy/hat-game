@@ -100,9 +100,6 @@ func (g *Game) scoreboardForSnapshot() *scoreboardWire {
 }
 
 func (g *Game) entriesPerPlayerForSnapshot() int {
-	if g.Stage == StageConfiguration {
-		return 0
-	}
 	return g.EntriesPerPlayer
 }
 

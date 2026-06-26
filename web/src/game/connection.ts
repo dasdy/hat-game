@@ -20,6 +20,7 @@ import type {
   RoundEndedPayload,
   RoundStartedPayload,
   Scoreboard,
+  SettingsChangedPayload,
   Snapshot,
   Stage,
   StageChangedPayload,
@@ -32,6 +33,7 @@ import type {
   TurnEndedPayload,
   TurnStartedPayload,
   TurnWire,
+  UpdateSettingsPayload,
   WelcomePayload,
 } from './protocol'
 
@@ -79,7 +81,7 @@ const emptyView: GameView = {
   players: [],
   hostId: '',
   youId: null,
-  entriesPerPlayer: 0,
+  entriesPerPlayer: 5,
   myEntries: [],
   submissionProgress: null,
   hatSize: 0,
@@ -204,6 +206,10 @@ export class GameConnection {
     })
   }
 
+  updateSettings(payload: UpdateSettingsPayload): void {
+    this.send({ type: 'updateSettings', payload })
+  }
+
   lockRoster(): void {
     this.send({ type: 'lockRoster' })
   }
@@ -300,6 +306,7 @@ export class GameConnection {
       case 'teamRemoved':
       case 'teamRenamed':
       case 'playerTeamChanged':
+      case 'settingsChanged':
       case 'stageChanged':
       case 'entrySubmitted':
       case 'turnStarted':
@@ -399,6 +406,15 @@ export class GameConnection {
       case 'playerTeamChanged':
         this.applyPlayerTeamChanged(env.payload as PlayerTeamChangedPayload)
         break
+      case 'settingsChanged': {
+        const payload = env.payload as SettingsChangedPayload
+        this.view = {
+          ...this.view,
+          entriesPerPlayer: payload.entriesPerPlayer,
+          turnDurationSec: payload.turnDurationSec,
+        }
+        break
+      }
       case 'stageChanged': {
         const payload = env.payload as StageChangedPayload
         const finished = payload.stage === 'finished'
