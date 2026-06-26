@@ -114,6 +114,7 @@ export type ServerEventType =
   | 'teamRemoved'
   | 'teamRenamed'
   | 'playerTeamChanged'
+  | 'settingsChanged'
   | 'stageChanged'
   | 'entrySubmitted'
   | 'turnStarted'
@@ -160,6 +161,11 @@ export interface TeamRenamedPayload {
 export interface PlayerTeamChangedPayload {
   playerId: string
   teamId: string
+}
+
+export interface SettingsChangedPayload {
+  entriesPerPlayer: number
+  turnDurationSec: number
 }
 
 export interface StageChangedPayload {
@@ -241,6 +247,7 @@ export type ClientCommandType =
   | 'renameTeam'
   | 'addTeam'
   | 'removeTeam'
+  | 'updateSettings'
   | 'lockRoster'
   | 'submitEntry'
   | 'startPlay'
@@ -272,6 +279,11 @@ export interface AddTeamPayload {
 
 export interface RemoveTeamPayload {
   teamId: string
+}
+
+export interface UpdateSettingsPayload {
+  entriesPerPlayer?: number
+  turnDurationSec?: number
 }
 
 export interface SubmitEntryPayload {

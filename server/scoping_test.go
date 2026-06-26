@@ -60,7 +60,7 @@ func TestMayExecuteAsPlayer(t *testing.T) {
 
 func TestScopeSnapshotPassthrough(t *testing.T) {
 	t.Parallel()
-	base := snapshotPayload{ID: "g1", JoinCode: "ABCDE", Stage: "configuration"}
+	base := snapshotPayload{ID: "g1", JoinCode: "ABCDE", Stage: stageConfiguration}
 	game := &Game{ID: "g1"}
 	got := scopeSnapshot(base, game, "p1")
 	if got.ID != base.ID || got.JoinCode != base.JoinCode || got.Stage != base.Stage {
@@ -102,7 +102,7 @@ func TestScopeSnapshotSubmissionMyEntries(t *testing.T) {
 			"author": {{ID: "e1", Text: "secret"}},
 		},
 	}
-	base := snapshotPayload{Stage: "submission"}
+	base := snapshotPayload{Stage: stageSubmission}
 	got := scopeSnapshot(base, game, "author")
 	if len(got.MyEntries) != 1 || got.MyEntries[0].Text != "secret" {
 		t.Fatalf("MyEntries = %+v, want author's draft", got.MyEntries)

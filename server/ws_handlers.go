@@ -31,6 +31,8 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleAddTeam(registry, gameID, conn, cmd.Payload)
 	case "removeTeam":
 		h.handleRemoveTeam(registry, gameID, conn, cmd.Payload)
+	case "updateSettings":
+		h.handleUpdateSettings(registry, gameID, conn, cmd.Payload)
 	case "lockRoster":
 		h.handleLockRoster(registry, gameID, conn)
 	case "submitEntry":
@@ -211,6 +213,26 @@ func (h *Hub) handleRemoveTeam(registry *Registry, gameID string, conn *wsConn, 
 		return
 	}
 	h.broadcast(gameID, eventTeamRemoved, map[string]string{"teamId": body.TeamID})
+}
+
+func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	var body updateSettingsCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	settings, err := registry.UpdateSettings(gameID, body.EntriesPerPlayer, body.TurnDurationSec)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventSettingsChanged, settings)
 }
 
 func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) {

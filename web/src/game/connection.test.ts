@@ -439,6 +439,45 @@ describe('GameConnection', () => {
     expect(latest?.entriesPerPlayer).toBe(5)
   })
 
+  it('folds settingsChanged deltas during configuration', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+        ],
+        entriesPerPlayer: 5,
+        turnDurationSec: 60,
+      },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'settingsChanged',
+      payload: { entriesPerPlayer: 8, turnDurationSec: 90 },
+    })
+
+    const latest = states.at(-1)
+    expect(latest?.entriesPerPlayer).toBe(8)
+    expect(latest?.turnDurationSec).toBe(90)
+  })
+
   it('folds submission snapshot fields and entrySubmitted deltas', () => {
     const { socket, states } = connect()
     socket.open()
