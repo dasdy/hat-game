@@ -12,6 +12,8 @@ export interface GameActions {
   lockRoster: () => void
   submitEntry: (text: string) => void
   startPlay: () => void
+  startTurn: () => void
+  gotIt: () => void
 }
 
 export interface UseGameResult {
@@ -86,6 +88,12 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       },
       startPlay: () => {
         connectionRef.current?.startPlay()
+      },
+      startTurn: () => {
+        connectionRef.current?.startTurn()
+      },
+      gotIt: () => {
+        connectionRef.current?.gotIt()
       },
     }),
     [],

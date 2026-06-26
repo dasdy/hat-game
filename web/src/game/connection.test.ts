@@ -483,6 +483,8 @@ describe('GameConnection', () => {
     connection.lockRoster()
     connection.submitEntry('hello')
     connection.startPlay()
+    connection.startTurn()
+    connection.gotIt()
     expect(socket.sent).toContainEqual({
       type: 'pickTeam',
       payload: { teamId: 't1' },
@@ -495,6 +497,127 @@ describe('GameConnection', () => {
     expect(socket.sent).toContainEqual({
       type: 'lockRoster',
     })
+    expect(socket.sent).toContainEqual({ type: 'startTurn' })
+    expect(socket.sent).toContainEqual({ type: 'gotIt' })
+  })
+
+  it('folds the play loop: stage into play, turn start, score, and turn end', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'submission',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+          {
+            id: 'p2',
+            nickname: 'Theo',
+            teamId: 't2',
+            isHost: false,
+            connected: true,
+          },
+        ],
+      },
+    })
+    socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok' },
+    })
+
+    // Locking into Play carries the opening Round, zeroed Scores, and the awaiting-Start Turn.
+    socket.receive({
+      seq: 1,
+      type: 'stageChanged',
+      payload: {
+        stage: 'play',
+        hatSize: 2,
+        round: 1,
+        scores: { t1: 0, t2: 0 },
+        turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+      },
+    })
+    let latest = states.at(-1)
+    expect(latest?.stage).toBe('play')
+    expect(latest?.round).toBe(1)
+    expect(latest?.turn).toMatchObject({
+      phase: 'awaitingStart',
+      describerId: 'p1',
+    })
+
+    // The Describer taps Start: the Entry rides this client's turnStarted (it is the Describer).
+    socket.receive({
+      seq: 2,
+      type: 'turnStarted',
+      payload: {
+        hatSize: 1,
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: 1000,
+          entry: { id: 'e1', text: 'Marie Curie' },
+        },
+      },
+    })
+    latest = states.at(-1)
+    expect(latest?.turn?.phase).toBe('inProgress')
+    expect(latest?.turn?.entry?.text).toBe('Marie Curie')
+    expect(latest?.hatSize).toBe(1)
+
+    // Got it: +1 to the active Team and the next Entry drawn.
+    socket.receive({
+      seq: 3,
+      type: 'entryGuessed',
+      payload: {
+        hatSize: 0,
+        scores: { t1: 1, t2: 0 },
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: 1000,
+          entry: { id: 'e2', text: 'Rubber duck' },
+        },
+      },
+    })
+    latest = states.at(-1)
+    expect(latest?.scores.t1).toBe(1)
+    expect(latest?.turn?.entry?.text).toBe('Rubber duck')
+
+    // The Turn passes to the next Team (awaiting its Describer's Start) on timeout.
+    socket.receive({
+      seq: 4,
+      type: 'turnEnded',
+      payload: {
+        reason: 'timeout',
+        hatSize: 1,
+        scores: { t1: 1, t2: 0 },
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+      },
+    })
+    latest = states.at(-1)
+    expect(latest?.turn).toMatchObject({
+      phase: 'awaitingStart',
+      teamId: 't2',
+      describerId: 'p2',
+    })
+    expect(latest?.scores.t1).toBe(1)
   })
 })
 
@@ -512,6 +635,9 @@ describe('lobbyStartBlockReason', () => {
     myEntries: [],
     submissionProgress: null,
     hatSize: 0,
+    round: 0,
+    scores: {},
+    turn: null,
     players: [
       {
         id: 'p1',

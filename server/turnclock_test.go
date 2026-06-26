@@ -1,0 +1,59 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+// newTurnClockAt returns a turn clock whose clock is pinned to now.
+func newTurnClockAt(r *Registry, now time.Time) *TurnClock {
+	clock := NewTurnClock(r)
+	clock.now = func() time.Time { return now }
+	return clock
+}
+
+func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	var ended []turnTransition
+	clock := newTurnClockAt(reg, now.Add(turnDuration+time.Second))
+	clock.OnTurnEnded(func(transition turnTransition) { ended = append(ended, transition) })
+
+	// Sweeping past the deadline ends the Turn once and fires the callback the hub wires to.
+	clock.sweep()
+	if len(ended) != 1 || ended[0].GameID != gameID {
+		t.Fatalf("turn clock fired %v, want one transition for %q", ended, gameID)
+	}
+	if reg.Get(gameID).TurnActive {
+		t.Fatalf("Turn still active after the clock swept past the deadline")
+	}
+	// A second sweep finds nothing to do — the Turn already ended.
+	ended = nil
+	clock.sweep()
+	if len(ended) != 0 {
+		t.Fatalf("turn clock repeated a settled transition: %v", ended)
+	}
+}
+
+func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	// Within the window the clock leaves the Turn running.
+	clock := newTurnClockAt(reg, now.Add(turnDuration))
+	clock.sweep()
+	if !reg.Get(gameID).TurnActive {
+		t.Fatalf("turn clock ended a Turn before its deadline")
+	}
+}

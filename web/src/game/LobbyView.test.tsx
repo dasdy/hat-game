@@ -13,6 +13,8 @@ const mockActions = {
   lockRoster: vi.fn(),
   submitEntry: vi.fn(),
   startPlay: vi.fn(),
+  startTurn: vi.fn(),
+  gotIt: vi.fn(),
 }
 
 const readyView: GameView = {
@@ -58,6 +60,9 @@ const readyView: GameView = {
   myEntries: [],
   submissionProgress: null,
   hatSize: 0,
+  round: 0,
+  scores: {},
+  turn: null,
 }
 
 vi.mock('./useGame', () => ({

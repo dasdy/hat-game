@@ -46,6 +46,12 @@ func run() error {
 	reaper.OnHostChanged(hub.HostChanged)
 	go reaper.Run(ctx)
 
+	// The server owns the Turn clock (ADR 0002): a Turn whose deadline lapses ends on its own,
+	// returning the in-hand Entry to the Hat and passing the Turn to the next Team.
+	turnClock := NewTurnClock(registry)
+	turnClock.OnTurnEnded(hub.TurnEnded)
+	go turnClock.Run(ctx)
+
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           newServer(registry, hub),

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -68,6 +69,34 @@ type Game struct {
 	Submissions map[string][]entryDraft
 	// Hat is the sealed, anonymized pool of Entries built when Play starts (partial seal).
 	Hat []hatEntry
+
+	// --- Play state (issue 05). Zero until StartPlay seals the Hat and sets up Round 1. ---
+
+	// Round is the current Round number within Play (1..3). Issue 05 plays only Round 1 (Alias);
+	// later Rounds and the Finished transition land in issue 06.
+	Round int
+	// TeamOrder is the round-robin order of Team IDs, frozen at StartPlay from the roster's Team
+	// order. Turns cycle through it via ActiveTeamIdx.
+	TeamOrder []string
+	// ActiveTeamIdx points at the Team in TeamOrder whose Turn is current.
+	ActiveTeamIdx int
+	// TeamTurns counts how many Turns each Team has begun, keyed by Team ID. It drives the
+	// Describer rotation: a Team's k-th Turn is described by its k-th member (mod member count).
+	TeamTurns map[string]int
+	// Scores is each Team's cumulative Score, keyed by Team ID (+1 per guessed Entry).
+	Scores map[string]int
+	// DescriberID is the Player describing the current Turn, chosen when the Turn becomes ready.
+	// "" marks a held Turn (no member to describe) — the Turn waits (see CLAUDE.md).
+	DescriberID string
+	// TurnActive is true once the Describer taps Start: the clock is running and an Entry is in
+	// hand. Before Start (awaiting the Describer) it is false and no Entry is revealed.
+	TurnActive bool
+	// Deadline is the server-owned Turn deadline; clients only render the countdown to it (ADR
+	// 0002). Meaningful only while TurnActive.
+	Deadline time.Time
+	// CurrentEntry is the in-hand Entry, revealed to the Describer alone (hard invariant, ADR
+	// 0002). nil before Start and between Turns.
+	CurrentEntry *hatEntry
 }
 
 // entryDraft is an author-private Entry before the Hat is sealed.
@@ -101,6 +130,27 @@ type submissionProgressWire struct {
 	TotalPlayers int                    `json:"totalPlayers"`
 	Players      []submissionPlayerWire `json:"players"`
 }
+
+// turnWire is the JSON view of the current Turn. Entry is the in-hand Entry and is populated
+// only for the Describer (scoping seam in scoping.go / the event build closures) — never
+// broadcast to guessers or watchers (ADR 0002).
+type turnWire struct {
+	// Phase is "awaitingStart" (Describer must tap Start; Entry hidden, clock stopped) or
+	// "inProgress" (clock running; Entry in the Describer's hand).
+	Phase       string     `json:"phase"`
+	TeamID      string     `json:"teamId"`
+	DescriberID string     `json:"describerId"`
+	Deadline    int64      `json:"deadline,omitempty"` // server-owned, unix millis; set when inProgress
+	Entry       *entryWire `json:"entry,omitempty"`    // Describer-only
+}
+
+const (
+	turnPhaseAwaitingStart = "awaitingStart"
+	turnPhaseInProgress    = "inProgress"
+
+	turnEndTimeout  = "timeout"  // the clock ran out; in-hand Entry returns to the Hat
+	turnEndHatEmpty = "hatEmpty" // the last Entry was guessed; the Hat is empty
+)
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
 type Team struct {
@@ -290,6 +340,9 @@ const (
 	minPlayersPerTeam       = 2
 	defaultEntriesPerPlayer = 5
 	maxEntryLen             = 100
+	// turnDuration is the timed window for one Turn (CONTEXT.md default 60s; issue 08 makes it
+	// Host-configurable). The server owns this clock — clients only render the countdown.
+	turnDuration = 60 * time.Second
 )
 
 func defaultTeams() []Team {
@@ -519,16 +572,29 @@ func (r *Registry) SubmitEntry(gameID, playerID, text string) (submitEntryResult
 	}, nil
 }
 
-// StartPlay seals the Hat with whatever Entries exist (partial seal) and advances to Play.
-func (r *Registry) StartPlay(gameID string) (string, int, error) {
+// startPlayResult is everything a successful StartPlay produces: the new stage, the sealed Hat
+// size, and the Round 1 Turn (awaiting its Describer's Start) plus zeroed Scores, so the
+// stageChanged broadcast carries the opening Turn without a follow-up snapshot.
+type startPlayResult struct {
+	Stage   string
+	HatSize int
+	Round   int
+	Scores  map[string]int
+	Turn    turnWire
+}
+
+// StartPlay seals the Hat with whatever Entries exist (partial seal) and advances to Play,
+// setting up Round 1's round-robin: Teams take Turns in roster order, and the first Team's
+// first member is the opening Describer (awaiting their Start).
+func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
 	if !exists {
-		return "", 0, commandError{Code: "GAME_NOT_FOUND"}
+		return startPlayResult{}, commandError{Code: "GAME_NOT_FOUND"}
 	}
 	if game.Stage != StageSubmission {
-		return "", 0, commandError{Code: "WRONG_STAGE"}
+		return startPlayResult{}, commandError{Code: "WRONG_STAGE"}
 	}
 	hat := make([]hatEntry, 0)
 	for _, player := range game.Players {
@@ -538,8 +604,218 @@ func (r *Registry) StartPlay(gameID string) (string, int, error) {
 	}
 	game.Hat = hat
 	game.Stage = StagePlay
+	game.Round = 1
+	game.TeamOrder = make([]string, 0, len(game.Teams))
+	game.Scores = make(map[string]int, len(game.Teams))
+	for _, team := range game.Teams {
+		game.TeamOrder = append(game.TeamOrder, team.ID)
+		game.Scores[team.ID] = 0
+	}
+	game.TeamTurns = make(map[string]int, len(game.Teams))
+	game.ActiveTeamIdx = 0
+	game.readyNextDescriber()
 	game.LastProgressAt = r.now()
-	return game.Stage.String(), len(hat), nil
+	return startPlayResult{
+		Stage:   game.Stage.String(),
+		HatSize: len(game.Hat),
+		Round:   game.Round,
+		Scores:  game.scoresWire(),
+		Turn:    game.turnWire(),
+	}, nil
+}
+
+// activeTeamID returns the Team ID whose Turn is current, or "" before Play.
+func (g *Game) activeTeamID() string {
+	if len(g.TeamOrder) == 0 {
+		return ""
+	}
+	return g.TeamOrder[g.ActiveTeamIdx]
+}
+
+// teamMembers returns the active roster seats on a Team, in roster (join) order. Membership is
+// independent of connection: a held (disconnected) seat keeps its place in the rotation.
+func (g *Game) teamMembers(teamID string) []*Player {
+	members := make([]*Player, 0)
+	for _, player := range g.Players {
+		if player.TeamID == teamID {
+			members = append(members, player)
+		}
+	}
+	return members
+}
+
+// readyNextDescriber arms the active Team's next Turn: it picks the Describer for this Team's
+// current Turn (its TeamTurns-th member, so the role rotates across Turns) and clears the clock
+// and in-hand Entry so the Turn waits for Start. A Team with no members yields a held Turn
+// (DescriberID ""), which simply waits (CLAUDE.md) until the no-progress reaper backstops it.
+func (g *Game) readyNextDescriber() {
+	g.TurnActive = false
+	g.CurrentEntry = nil
+	g.Deadline = time.Time{}
+	teamID := g.activeTeamID()
+	members := g.teamMembers(teamID)
+	if len(members) == 0 {
+		g.DescriberID = ""
+		return
+	}
+	g.DescriberID = members[g.TeamTurns[teamID]%len(members)].ID
+}
+
+// endTurn closes the current Turn and advances the rotation: the Team's Turn count ticks (so its
+// Describer rotates next time), the next Team in TeamOrder comes up, and its Turn is armed
+// awaiting Start. It does not refill the Hat — the empty-Hat round boundary is issue 06.
+func (g *Game) endTurn() {
+	g.TeamTurns[g.activeTeamID()]++
+	g.ActiveTeamIdx = (g.ActiveTeamIdx + 1) % len(g.TeamOrder)
+	g.readyNextDescriber()
+}
+
+// turnWire builds the JSON view of the current Turn without the Describer-private Entry; the
+// Entry overlay is applied per-recipient by the caller (snapshot scoping or event build closure).
+func (g *Game) turnWire() turnWire {
+	view := turnWire{TeamID: g.activeTeamID(), DescriberID: g.DescriberID, Phase: turnPhaseAwaitingStart}
+	if g.TurnActive {
+		view.Phase = turnPhaseInProgress
+		view.Deadline = g.Deadline.UnixMilli()
+	}
+	return view
+}
+
+// scoresWire returns a copy of the Score map so callers can fan it out after releasing the
+// registry lock without racing a concurrent mutation.
+func (g *Game) scoresWire() map[string]int {
+	out := make(map[string]int, len(g.Scores))
+	maps.Copy(out, g.Scores)
+	return out
+}
+
+// startTurnResult carries the started Turn: the drawn Entry (for the Describer) and the Turn
+// view (in-progress, with the deadline) for the broadcast.
+type startTurnResult struct {
+	Entry   entryWire
+	HatSize int
+	Turn    turnWire
+}
+
+// StartTurn begins the Describer's Turn: it starts the server clock and draws the first Entry
+// into the Describer's hand. The Entry stays hidden from everyone else (ADR 0002). It rejects a
+// Turn already in progress and an empty Hat (nothing to describe).
+func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, err := r.requireDescriberTurn(gameID, playerID)
+	if err != nil {
+		return startTurnResult{}, err
+	}
+	if game.TurnActive {
+		return startTurnResult{}, commandError{Code: "TURN_ALREADY_ACTIVE"}
+	}
+	if len(game.Hat) == 0 {
+		return startTurnResult{}, commandError{Code: "HAT_EMPTY"}
+	}
+	now := r.now()
+	game.TurnActive = true
+	game.Deadline = now.Add(turnDuration)
+	game.drawEntry()
+	game.LastProgressAt = now
+	return startTurnResult{
+		Entry:   entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
+		HatSize: len(game.Hat),
+		Turn:    game.turnWire(),
+	}, nil
+}
+
+// drawEntry pops the next Entry from the Hat into the Describer's hand, or clears the hand when
+// the Hat is empty. The caller must hold the registry lock.
+func (g *Game) drawEntry() {
+	if len(g.Hat) == 0 {
+		g.CurrentEntry = nil
+		return
+	}
+	entry := g.Hat[0]
+	g.Hat = g.Hat[1:]
+	g.CurrentEntry = &entry
+}
+
+// gotItResult carries the outcome of a scored Entry: the updated Scores and Hat size, whether
+// the Turn ended (the Hat emptied), and — when it continues — the next Entry for the Describer.
+type gotItResult struct {
+	Scores    map[string]int
+	HatSize   int
+	TurnEnded bool
+	EndReason string
+	NextEntry *entryWire // set only when the Turn continues (Describer-private)
+	Turn      turnWire
+}
+
+// GotIt scores the in-hand Entry (+1 to the active Team) and draws the next. There is no skip.
+// If the Hat empties, the Turn ends immediately (the empty-Hat round boundary, CLAUDE.md);
+// otherwise the next Entry goes to the Describer alone and the clock keeps running.
+func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, err := r.requireDescriberTurn(gameID, playerID)
+	if err != nil {
+		return gotItResult{}, err
+	}
+	if !game.TurnActive || game.CurrentEntry == nil {
+		return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
+	}
+	game.Scores[game.activeTeamID()]++
+	game.LastProgressAt = r.now()
+	game.drawEntry()
+	if game.CurrentEntry == nil {
+		// The Hat is empty: this Turn is over. Capture the Scores before the rotation advances.
+		result := gotItResult{Scores: game.scoresWire(), HatSize: 0, TurnEnded: true, EndReason: turnEndHatEmpty}
+		game.endTurn()
+		result.Turn = game.turnWire()
+		return result, nil
+	}
+	return gotItResult{
+		Scores:    game.scoresWire(),
+		HatSize:   len(game.Hat),
+		NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
+		Turn:      game.turnWire(),
+	}, nil
+}
+
+// turnTransition is a Turn that the server clock ended on its own (the deadline lapsed), ready
+// for the hub to broadcast as a turnEnded event. Payload is the fully built, Entry-free event
+// body (the next Turn is awaiting Start, so no Entry is in play).
+type turnTransition struct {
+	GameID  string
+	Payload map[string]any
+}
+
+// ExpireTurns ends every in-progress Turn whose deadline has lapsed: the in-hand Entry returns
+// to the Hat (no steal), the Turn passes to the next Team, and the no-progress clock is bumped.
+// It mirrors SweepGrace — the server owns the clock, so a driver ticks this and the hub fans out
+// the returned transitions. It returns one transition per Turn that actually expired.
+func (r *Registry) ExpireTurns(now time.Time) []turnTransition {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	transitions := make([]turnTransition, 0)
+	for _, game := range r.games {
+		if game.Stage != StagePlay || !game.TurnActive || !now.After(game.Deadline) {
+			continue
+		}
+		if game.CurrentEntry != nil {
+			// The timed-out Entry goes back into the Hat (no steal); it can come out again later.
+			game.Hat = append(game.Hat, *game.CurrentEntry)
+		}
+		game.endTurn()
+		game.LastProgressAt = now
+		transitions = append(transitions, turnTransition{
+			GameID: game.ID,
+			Payload: map[string]any{
+				"reason":  turnEndTimeout,
+				"scores":  game.scoresWire(),
+				"hatSize": len(game.Hat),
+				"turn":    game.turnWire(),
+			},
+		})
+	}
+	return transitions
 }
 
 func (g *Game) submissionProgressWire() submissionProgressWire {
@@ -710,7 +986,7 @@ func (r *Registry) ScopeOf(gameID string) (gameScope, bool) {
 	if !exists {
 		return gameScope{}, false
 	}
-	return gameScope{stage: game.Stage}, true
+	return gameScope{stage: game.Stage, describerID: game.DescriberID}, true
 }
 
 // buildSnapshot assembles the base roster view. The caller must hold the registry lock.
@@ -729,7 +1005,28 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		EntriesPerPlayer:   g.entriesPerPlayerForSnapshot(),
 		SubmissionProgress: g.submissionProgressForSnapshot(),
 		HatSize:            len(g.Hat),
+		Round:              g.Round,
+		Scores:             g.scoresForSnapshot(),
+		Turn:               g.turnForSnapshot(),
 	}
+}
+
+// scoresForSnapshot returns the Score map during Play, or nil otherwise so the field is omitted.
+func (g *Game) scoresForSnapshot() map[string]int {
+	if g.Stage != StagePlay {
+		return nil
+	}
+	return g.scoresWire()
+}
+
+// turnForSnapshot returns the base (Entry-free) Turn view during Play, or nil otherwise. The
+// Describer-private Entry is overlaid per-recipient by scopeSnapshot.
+func (g *Game) turnForSnapshot() *turnWire {
+	if g.Stage != StagePlay {
+		return nil
+	}
+	turn := g.turnWire()
+	return &turn
 }
 
 func (g *Game) entriesPerPlayerForSnapshot() int {
@@ -794,6 +1091,22 @@ func (r *Registry) requireConfiguration(game *Game) error {
 		return commandError{Code: "WRONG_STAGE"}
 	}
 	return nil
+}
+
+// requireDescriberTurn validates a Turn command from playerID: the Game must be in Play and
+// playerID must be the current Describer. It returns the live Game for the caller to act on.
+func (r *Registry) requireDescriberTurn(gameID, playerID string) (*Game, error) {
+	game, exists := r.games[gameID]
+	if !exists {
+		return nil, commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if game.Stage != StagePlay {
+		return nil, commandError{Code: "WRONG_STAGE"}
+	}
+	if playerID == "" || playerID != game.DescriberID {
+		return nil, commandError{Code: "NOT_DESCRIBER"}
+	}
+	return game, nil
 }
 
 func (r *Registry) joinCodeTakenLocked(code string) bool {

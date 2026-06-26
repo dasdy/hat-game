@@ -48,6 +48,9 @@ const (
 	eventPlayerTeamChanged  = "playerTeamChanged"
 	eventStageChanged       = "stageChanged"
 	eventEntrySubmitted     = "entrySubmitted"
+	eventTurnStarted        = "turnStarted"
+	eventEntryGuessed       = "entryGuessed"
+	eventTurnEnded          = "turnEnded"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -73,6 +76,9 @@ type snapshotPayload struct {
 	MyEntries          []entryWire             `json:"myEntries,omitempty"`
 	SubmissionProgress *submissionProgressWire `json:"submissionProgress,omitempty"`
 	HatSize            int                     `json:"hatSize,omitempty"`
+	Round              int                     `json:"round,omitempty"`
+	Scores             map[string]int          `json:"scores,omitempty"`
+	Turn               *turnWire               `json:"turn,omitempty"`
 }
 
 // command is the wire format for every client→server message. Type selects the handler;
@@ -183,6 +189,13 @@ func (h *Hub) GameEnded(game Game) {
 // watching the Game. It is wired to Reaper.OnHostChanged.
 func (h *Hub) HostChanged(change hostChange) {
 	h.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
+}
+
+// TurnEnded broadcasts a Turn the server clock ended on its own (the deadline lapsed) to
+// everyone watching the Game. The payload is Entry-free (the next Turn awaits Start), so it
+// fans out unscoped. It is wired to the turn clock (main.go).
+func (h *Hub) TurnEnded(transition turnTransition) {
+	h.broadcast(transition.GameID, eventTurnEnded, transition.Payload)
 }
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
@@ -397,6 +410,10 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleSubmitEntry(registry, gameID, conn, cmd.Payload)
 	case "startPlay":
 		h.handleStartPlay(registry, gameID, conn)
+	case "startTurn":
+		h.handleStartTurn(registry, gameID, conn)
+	case "gotIt":
+		h.handleGotIt(registry, gameID, conn)
 	default:
 		h.sendError(gameID, conn, "UNKNOWN_COMMAND")
 	}
@@ -619,11 +636,78 @@ func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn) {
 	if _, ok := h.requireHost(registry, gameID, conn); !ok {
 		return
 	}
-	stage, hatSize, err := registry.StartPlay(gameID)
+	result, err := registry.StartPlay(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventStageChanged, map[string]any{"stage": stage, "hatSize": hatSize})
+	// The opening Turn is awaiting Start, so it carries no Entry and is safe to broadcast to all.
+	h.broadcast(gameID, eventStageChanged, map[string]any{
+		"stage":   result.Stage,
+		"hatSize": result.HatSize,
+		"round":   result.Round,
+		"scores":  result.Scores,
+		"turn":    result.Turn,
+	})
+}
+
+// handleStartTurn begins the active Describer's Turn. The drawn Entry rides the turnStarted
+// event to the Describer alone (ADR 0002); every other recipient gets the Turn without it.
+func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.StartTurn(gameID, playerID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.scopedBroadcast(gameID, eventTurnStarted, nil, func(view RecipientView) any {
+		return turnEventPayload(result.Turn, result.HatSize, nil, &result.Entry, playerID, view)
+	})
+}
+
+// handleGotIt scores the in-hand Entry and draws the next. While the Turn continues it fans out
+// entryGuessed (the next Entry reaching the Describer only); when the Hat empties it ends the
+// Turn and fans out turnEnded instead.
+func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.GotIt(gameID, playerID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	if result.TurnEnded {
+		h.broadcast(gameID, eventTurnEnded, map[string]any{
+			"reason":  result.EndReason,
+			"scores":  result.Scores,
+			"hatSize": result.HatSize,
+			"turn":    result.Turn,
+		})
+		return
+	}
+	h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
+		return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, playerID, view)
+	})
+}
+
+// turnEventPayload builds a per-recipient Turn event body. The Entry is nested inside the Turn
+// (mirroring the snapshot) only when this recipient is the Describer (describerID), upholding the
+// Entry-secrecy invariant (ADR 0002); everyone else gets the Turn without it. The turn argument
+// is taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
+// is omitted (turnStarted carries no score change).
+func turnEventPayload(
+	turn turnWire, hatSize int, scores map[string]int, entry *entryWire, describerID string, view RecipientView,
+) any {
+	if entry != nil && view.RecipientPlayerID != "" && view.RecipientPlayerID == describerID {
+		turn.Entry = entry
+	}
+	payload := map[string]any{"turn": turn, "hatSize": hatSize}
+	if scores != nil {
+		payload["scores"] = scores
+	}
+	return payload
 }
 
 // writePump is the sole writer for a connection: it serializes queued envelopes and sends

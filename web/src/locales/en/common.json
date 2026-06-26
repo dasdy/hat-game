@@ -60,9 +60,28 @@
       "playersDone": "Players done",
       "waitingOn": "Waiting on {{name}}…",
       "allDone": "All your entries are in — hang tight or nudge the host.",
-      "startPlay": "Seal hat & start ▶",
-      "playStarted": "Play is starting",
-      "playPlaceholder": "The hat is sealed with {{count}} entries. The turn loop arrives next."
+      "startPlay": "Seal hat & start ▶"
+    },
+    "play": {
+      "loading": "Starting the round…",
+      "roundBanner": "Round {{round}}",
+      "ruleAlias": "Alias",
+      "ruleAliasHint": "describe it with words — never say the entry",
+      "ruleCharades": "Charades",
+      "ruleCharadesHint": "act it out — no words",
+      "ruleOneWord": "One-word Alias",
+      "ruleOneWordHint": "one word only",
+      "secondsLeft": "seconds left",
+      "wordsLeft": "{{count}} left in hat",
+      "youDescribeFor": "You're describing for {{team}}",
+      "startTurn": "Start my turn ▶",
+      "waitingForStart": "Waiting for {{name}} to start {{team}}'s turn…",
+      "describeThis": "Describe this",
+      "gotIt": "✓ Got it!",
+      "describing": "{{name}} is describing",
+      "youGuessFor": "Guess for {{team}} — shout it out!",
+      "youWatch": "{{team}} is up — watch and wait",
+      "hatEmpty": "The hat is empty — the round is done."
     }
   },
   "toybox": {

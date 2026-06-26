@@ -1,0 +1,254 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
+import type { GameView } from './connection'
+import type { GameActions } from './useGame'
+
+interface PlayViewProps {
+  view: GameView
+  actions: GameActions
+  onLeave: () => void
+}
+
+// roundRuleKey maps a Round number to its i18n rule label. Issue 05 plays only Round 1 (Alias);
+// the later Rounds are listed so the banner is correct once issue 06 advances Rounds.
+const roundRuleKeys: Record<number, string> = {
+  1: 'flow.play.ruleAlias',
+  2: 'flow.play.ruleCharades',
+  3: 'flow.play.ruleOneWord',
+}
+
+/** computeRemaining returns whole seconds left until the server-owned deadline (never negative). */
+function computeRemaining(deadline: number | undefined): number {
+  if (deadline == null) {
+    return 0
+  }
+  return Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+}
+
+/**
+ * useCountdown renders the countdown to a server-owned deadline. The server is the timer
+ * authority (ADR 0002); this only re-derives the remaining seconds locally so the display ticks,
+ * and stays consistent across clients because every client counts down to the same timestamp.
+ */
+function useCountdown(deadline: number | undefined): number {
+  // A bare tick forces a re-render every quarter-second; the remaining seconds are derived from
+  // the server deadline during render, so state never lags the authoritative timestamp.
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (deadline == null) {
+      return
+    }
+    const id = window.setInterval(() => {
+      setTick((tick) => tick + 1)
+    }, 250)
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [deadline])
+  return computeRemaining(deadline)
+}
+
+/**
+ * PlayView renders one Turn of the play loop (issue 05). The server drives the Turn; this view
+ * only renders the role-scoped state: the Describer sees the in-hand Entry and "Got it", guessers
+ * and watchers see the countdown and who is describing — never the Entry (ADR 0002).
+ */
+export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
+  const { t } = useTranslation()
+  const turn = view.turn
+  const remaining = useCountdown(
+    turn?.phase === 'inProgress' ? turn.deadline : undefined,
+  )
+
+  if (!turn) {
+    return (
+      <Centered>
+        <p className="text-xl font-bold">{t('flow.play.loading')}</p>
+      </Centered>
+    )
+  }
+
+  const youId = view.youId
+  const isDescriber = turn.describerId === youId
+  const me = view.players.find((player) => player.id === youId)
+  const myTeamId = me?.teamId ?? ''
+  const onActiveTeam = myTeamId !== '' && myTeamId === turn.teamId
+  const isGuesser = onActiveTeam && !isDescriber
+
+  const describerName =
+    view.players.find((player) => player.id === turn.describerId)?.nickname ??
+    ''
+  const activeTeam = view.teams.find((team) => team.id === turn.teamId)
+  const ruleKey = roundRuleKeys[view.round] ?? roundRuleKeys[1]
+
+  return (
+    <section className="flex min-h-full flex-col items-center gap-6 px-8 py-9">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <Pill className="bg-toy-yellow text-ink">
+          {t('flow.play.roundBanner', { round: view.round })} · {t(ruleKey)}
+        </Pill>
+        <p className="text-sm font-medium opacity-60">{t(ruleKey + 'Hint')}</p>
+      </div>
+
+      <Scoreboard view={view} />
+
+      {turn.phase === 'inProgress' && (
+        <div className="flex flex-col items-center gap-1">
+          <div className="text-6xl font-bold tabular-nums">{remaining}</div>
+          <div className="text-sm font-semibold opacity-55">
+            {t('flow.play.secondsLeft')} ·{' '}
+            {t('flow.play.wordsLeft', { count: view.hatSize })}
+          </div>
+        </div>
+      )}
+
+      <div className="flex w-full max-w-md flex-col items-center gap-4">
+        {turn.phase === 'awaitingStart' ? (
+          <AwaitingStart
+            isDescriber={isDescriber}
+            describerName={describerName}
+            teamName={activeTeam?.name ?? ''}
+            hatEmpty={view.hatSize === 0}
+            onStart={actions.startTurn}
+          />
+        ) : isDescriber ? (
+          <DescriberPanel
+            entryText={turn.entry?.text ?? ''}
+            onGotIt={actions.gotIt}
+          />
+        ) : (
+          <ObserverPanel
+            describerName={describerName}
+            teamName={activeTeam?.name ?? ''}
+            isGuesser={isGuesser}
+          />
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onLeave}
+        className="mt-2 text-base font-semibold underline opacity-60"
+      >
+        {t('flow.lobby.leave')}
+      </button>
+    </section>
+  )
+}
+
+function Scoreboard({ view }: { view: GameView }) {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-3">
+      {view.teams.map((team) => {
+        const isActive = team.id === view.turn?.teamId
+        return (
+          <Sticker
+            key={team.id}
+            className={`px-4 py-2 ${isActive ? 'ring-toy-green ring-4' : ''}`}
+          >
+            <span className="mr-2 text-base font-bold">{team.name}</span>
+            <span className="text-xl font-bold tabular-nums">
+              {view.scores[team.id] ?? 0}
+            </span>
+          </Sticker>
+        )
+      })}
+    </div>
+  )
+}
+
+function AwaitingStart({
+  isDescriber,
+  describerName,
+  teamName,
+  hatEmpty,
+  onStart,
+}: {
+  isDescriber: boolean
+  describerName: string
+  teamName: string
+  hatEmpty: boolean
+  onStart: () => void
+}) {
+  const { t } = useTranslation()
+  if (hatEmpty) {
+    return (
+      <p className="text-center text-lg font-semibold opacity-70">
+        {t('flow.play.hatEmpty')}
+      </p>
+    )
+  }
+  if (isDescriber) {
+    return (
+      <>
+        <p className="text-center text-lg font-semibold opacity-70">
+          {t('flow.play.youDescribeFor', { team: teamName })}
+        </p>
+        <ChunkyButton className="px-10 py-4" onClick={onStart}>
+          {t('flow.play.startTurn')}
+        </ChunkyButton>
+      </>
+    )
+  }
+  return (
+    <p className="text-center text-lg font-semibold opacity-70">
+      {t('flow.play.waitingForStart', { name: describerName, team: teamName })}
+    </p>
+  )
+}
+
+function DescriberPanel({
+  entryText,
+  onGotIt,
+}: {
+  entryText: string
+  onGotIt: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <Sticker className="w-full px-6 py-8 text-center">
+        <div className="mb-1 text-xs font-bold tracking-wide uppercase opacity-50">
+          {t('flow.play.describeThis')}
+        </div>
+        <div className="text-3xl font-bold break-words">{entryText}</div>
+      </Sticker>
+      <ChunkyButton className="w-full py-4 text-2xl" onClick={onGotIt}>
+        {t('flow.play.gotIt')}
+      </ChunkyButton>
+    </>
+  )
+}
+
+function ObserverPanel({
+  describerName,
+  teamName,
+  isGuesser,
+}: {
+  describerName: string
+  teamName: string
+  isGuesser: boolean
+}) {
+  const { t } = useTranslation()
+  return (
+    <Sticker className="w-full px-6 py-8 text-center">
+      <div className="text-2xl font-bold">
+        {t('flow.play.describing', { name: describerName })}
+      </div>
+      <p className="mt-2 text-base font-medium opacity-60">
+        {isGuesser
+          ? t('flow.play.youGuessFor', { team: teamName })
+          : t('flow.play.youWatch', { team: teamName })}
+      </p>
+    </Sticker>
+  )
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="flex min-h-full flex-col items-center justify-center gap-5 p-14 text-center">
+      {children}
+    </section>
+  )
+}
