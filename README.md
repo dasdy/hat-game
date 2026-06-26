@@ -64,6 +64,12 @@ Prerequisites: Go 1.24+, Node 22+, Make. Optional: [pre-commit](https://pre-comm
 
 ```bash
 make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173
+```
+
+Dev-only prototype routes (Vite dev server, not shipped in production builds):
+`/toybox` (design showcase) and `/drawing-demo` (drawing UX prototype).
+
+```bash
 make test     # build frontend, run Vitest + go test
 make build    # produce bin/hat
 make run      # build and start on :8080

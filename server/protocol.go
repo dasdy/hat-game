@@ -45,6 +45,12 @@ const (
 	eventRoundEnded         = "roundEnded"
 	eventRoundStarted       = "roundStarted"
 	eventSeatsReclaimed     = "seatsReclaimed"
+	// Drawing-canvas relay events (issue 11, ADR 0005). These are out-of-band: they carry the
+	// current sequence value without advancing it, so they never appear in the sequenced domain
+	// event log and never trip a client's gap detection.
+	eventStrokeStarted = "strokeStarted"
+	eventStrokePoints  = "strokePoints"
+	eventStrokeEnded   = "strokeEnded"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -94,8 +100,30 @@ type removeTeamCmd struct {
 }
 
 type updateSettingsCmd struct {
-	EntriesPerPlayer *int `json:"entriesPerPlayer,omitempty"`
-	TurnDurationSec  *int `json:"turnDurationSec,omitempty"`
+	EntriesPerPlayer *int    `json:"entriesPerPlayer,omitempty"`
+	TurnDurationSec  *int    `json:"turnDurationSec,omitempty"`
+	Round2Mode       *string `json:"round2Mode,omitempty"`
+}
+
+// strokeStartCmd opens a drawing stroke (issue 11). It carries the first sample so a one-tap dot
+// renders immediately; subsequent samples ride strokePointsCmd.
+type strokeStartCmd struct {
+	ID    string      `json:"id"`
+	Color string      `json:"color"`
+	Width float64     `json:"width"`
+	Point strokePoint `json:"point"`
+}
+
+// strokePointsCmd appends samples to the open stroke named by ID (issue 11).
+type strokePointsCmd struct {
+	ID     string        `json:"id"`
+	Points []strokePoint `json:"points"`
+}
+
+// strokeEndCmd closes the open stroke named by ID (issue 11). The points are already buffered, so
+// only the id is needed.
+type strokeEndCmd struct {
+	ID string `json:"id"`
 }
 
 type setPlayFormatCmd struct {

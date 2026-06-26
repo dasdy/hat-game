@@ -1,3 +1,4 @@
+import type { Stroke, StrokePoint } from '../drawing/types'
 import {
   readSeatTokens,
   removeSeatToken,
@@ -29,6 +30,7 @@ import type {
   RemovePlayerPayload,
   RenameTeamPayload,
   RosterPlayer,
+  Round2Mode,
   RoundEndedPayload,
   RoundStartedPayload,
   Scoreboard,
@@ -37,6 +39,9 @@ import type {
   Snapshot,
   Stage,
   StageChangedPayload,
+  StrokeEndedPayload,
+  StrokePointsPayload,
+  StrokeStartedPayload,
   SubmissionProgress,
   SubmitEntryPayload,
   TeamAddedPayload,
@@ -79,6 +84,18 @@ export interface GameView {
   scoreboard: Scoreboard | null
   /** Teams (default) or Free-for-all (ADR 0008). Frozen at roster lock. */
   playFormat: PlayFormat
+  /** Charades (default) or Drawing for Round 2 (issue 11, ADR 0005). Frozen at roster lock. */
+  round2Mode: Round2Mode
+}
+
+/**
+ * The live Drawing canvas (issue 11, ADR 0005): the completed strokes for the in-hand Entry plus
+ * the one being drawn. It is folded separately from GameView because strokes are high-frequency and
+ * out-of-band — re-emitting the whole GameView per sample would be wasteful.
+ */
+export interface CanvasView {
+  strokes: Stroke[]
+  liveStroke: Stroke | null
 }
 
 export interface LobbyStartBlockReason {
@@ -91,6 +108,8 @@ export interface ConnectionHandlers {
   onError: (code: string) => void
   onEnded: () => void
   onClosed: () => void
+  /** The live Drawing canvas changed (issue 11); separate from onState to keep stroke churn cheap. */
+  onCanvas: (canvas: CanvasView) => void
 }
 
 const emptyView: GameView = {
@@ -114,6 +133,7 @@ const emptyView: GameView = {
   intermissionDurationSec: 8,
   scoreboard: null,
   playFormat: 'teams',
+  round2Mode: 'charades',
 }
 
 // Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
@@ -189,6 +209,10 @@ export class GameConnection {
   private lastSeq = 0
   private snapshotRequested = false
   private view: GameView = emptyView
+  // The live Drawing canvas for the in-hand Entry (issue 11). Folded out-of-band from the sequenced
+  // event stream and emitted on its own channel so high-frequency strokes don't churn GameView.
+  private strokes: Stroke[] = []
+  private liveStroke: Stroke | null = null
   // stopped is set once the connection is finished for good (deliberate close or game ended) so
   // a closing socket does not trigger another reconnect attempt.
   private stopped = false
@@ -291,6 +315,48 @@ export class GameConnection {
         ? { type: 'gotIt', payload: { guesserId } satisfies GotItPayload }
         : { type: 'gotIt' },
     )
+  }
+
+  // The three stroke methods relay one Drawing frame to the server and optimistically fold it into
+  // the local canvas, so the Describer's own canvas updates without waiting for a round trip. The
+  // server suppresses the echo back to the sender, so this optimistic apply is never doubled.
+  strokeStart(stroke: Stroke): void {
+    this.liveStroke = stroke
+    this.emitCanvas()
+    this.send({
+      type: 'strokeStart',
+      payload: {
+        id: stroke.id,
+        color: stroke.color,
+        width: stroke.width,
+        point: stroke.points[0],
+      },
+    })
+  }
+
+  strokePoint(strokeId: string, point: StrokePoint): void {
+    if (this.liveStroke?.id === strokeId) {
+      this.liveStroke = {
+        ...this.liveStroke,
+        points: [...this.liveStroke.points, point],
+      }
+      this.emitCanvas()
+    }
+    this.send({
+      type: 'strokePoints',
+      payload: { id: strokeId, points: [point] },
+    })
+  }
+
+  strokeEnd(stroke: Stroke): void {
+    if (this.liveStroke?.id === stroke.id) {
+      // Commit the authoritative full stroke from the surface (it carries the final sample the
+      // per-frame strokePoint relay may not have flushed yet).
+      this.strokes = [...this.strokes, stroke]
+      this.liveStroke = null
+      this.emitCanvas()
+    }
+    this.send({ type: 'strokeEnd', payload: { id: stroke.id } })
   }
 
   addPlayer(nickname: string): void {
@@ -442,12 +508,73 @@ export class GameConnection {
       case 'roundStarted':
         this.applyDelta(env)
         break
+      case 'strokeStarted':
+        this.applyStrokeStarted(env.payload as StrokeStartedPayload)
+        break
+      case 'strokePoints':
+        this.applyStrokePoints(env.payload as StrokePointsPayload)
+        break
+      case 'strokeEnded':
+        this.applyStrokeEnded(env.payload as StrokeEndedPayload)
+        break
       case 'gameEnded':
         // The game is gone; stop so the imminent socket close does not trigger a reconnect.
         this.stopped = true
         this.handlers.onEnded()
         break
     }
+  }
+
+  // Stroke relay is out-of-band (ADR 0005): it carries the current sequence value without advancing
+  // it, so it is folded here rather than through applyDelta and never affects gap detection. The
+  // sender never receives its own strokes (the server suppresses the echo), so applying them here
+  // for watchers does not double-apply the Describer's own optimistic strokes.
+  private applyStrokeStarted(payload: StrokeStartedPayload): void {
+    this.liveStroke = {
+      id: payload.id,
+      color: payload.color,
+      width: payload.width,
+      points: [payload.point],
+    }
+    this.emitCanvas()
+  }
+
+  private applyStrokePoints(payload: StrokePointsPayload): void {
+    if (this.liveStroke?.id !== payload.id) {
+      return
+    }
+    this.liveStroke = {
+      ...this.liveStroke,
+      points: [...this.liveStroke.points, ...payload.points],
+    }
+    this.emitCanvas()
+  }
+
+  private applyStrokeEnded(payload: StrokeEndedPayload): void {
+    if (this.liveStroke?.id !== payload.id) {
+      return
+    }
+    this.strokes = [...this.strokes, this.liveStroke]
+    this.liveStroke = null
+    this.emitCanvas()
+  }
+
+  // clearCanvas blanks the canvas when the in-hand Entry leaves play (the server wipes its buffer at
+  // the same boundaries). It is a no-op emit when already empty so non-Drawing Rounds stay cheap.
+  private clearCanvas(): void {
+    if (this.strokes.length === 0 && this.liveStroke === null) {
+      return
+    }
+    this.strokes = []
+    this.liveStroke = null
+    this.emitCanvas()
+  }
+
+  private emitCanvas(): void {
+    this.handlers.onCanvas({
+      strokes: this.strokes,
+      liveStroke: this.liveStroke,
+    })
   }
 
   // A snapshot is a fresh baseline: replace the roster and resync the sequence cursor.
@@ -476,7 +603,13 @@ export class GameConnection {
         snapshot.intermissionDurationSec ?? this.view.intermissionDurationSec,
       scoreboard: snapshot.scoreboard ?? null,
       playFormat: snapshot.playFormat ?? 'teams',
+      round2Mode: snapshot.round2Mode ?? 'charades',
     }
+    // A snapshot is a fresh baseline for the canvas too: rebuild it from the buffer the server holds
+    // for the in-hand Entry (ADR 0005), so a client connecting mid-Entry restores the live drawing.
+    this.strokes = snapshot.strokes ?? []
+    this.liveStroke = null
+    this.emitCanvas()
     this.reconcileHost()
     this.emit()
   }
@@ -592,6 +725,7 @@ export class GameConnection {
           entriesPerPlayer: payload.entriesPerPlayer,
           turnDurationSec: payload.turnDurationSec,
           playFormat: payload.playFormat,
+          round2Mode: payload.round2Mode,
         }
         break
       }
@@ -624,6 +758,7 @@ export class GameConnection {
             this.send({ type: 'requestSnapshot' })
           }
         }
+        this.clearCanvas()
         break
       }
       case 'entrySubmitted':
@@ -636,6 +771,8 @@ export class GameConnection {
           turn: payload.turn,
           hatSize: payload.hatSize,
         }
+        // A Drawing Turn opens on a blank canvas (ADR 0005).
+        this.clearCanvas()
         break
       }
       case 'entryGuessed': {
@@ -646,6 +783,8 @@ export class GameConnection {
           hatSize: payload.hatSize,
           scores: payload.scores,
         }
+        // The Entry was guessed; its canvas clears for the next one (ADR 0005).
+        this.clearCanvas()
         break
       }
       case 'turnEnded': {
@@ -656,6 +795,7 @@ export class GameConnection {
           hatSize: payload.hatSize,
           scores: payload.scores,
         }
+        this.clearCanvas()
         break
       }
       case 'roundEnded': {
@@ -669,6 +809,7 @@ export class GameConnection {
           roundScores: payload.roundScores,
           intermissionDeadline: payload.intermissionDeadline,
         }
+        this.clearCanvas()
         break
       }
       case 'roundStarted': {
@@ -682,6 +823,7 @@ export class GameConnection {
           turn: payload.turn,
           intermissionDeadline: null,
         }
+        this.clearCanvas()
         break
       }
     }

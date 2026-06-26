@@ -54,3 +54,11 @@ test('host and guest meet in the lobby', async ({ browser }) => {
   await hostContext.close()
   await guestContext.close()
 })
+
+test('dev prototype routes are not served in production', async ({ page }) => {
+  for (const path of ['/drawing-demo', '/toybox']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'The Hat' })).toBeVisible()
+    await expect(page.getByText('Flow 1 · Toybox')).not.toBeVisible()
+  }
+})

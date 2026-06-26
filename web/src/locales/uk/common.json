@@ -68,6 +68,9 @@
       "startBlockedTeam": "{{team}} потребує щонайменше 2 гравців (зараз {{count}})",
       "startBlockedFFA": "Потрібно щонайменше 2 гравці (зараз {{count}})",
       "startBlockedWaiting": "Очікуємо на гравців…",
+      "round2Mode": "Раунд 2",
+      "round2Charades": "Шаради",
+      "round2Drawing": "Малювання",
       "playFormat": "Формат гри",
       "playFormatTeams": "Команди",
       "playFormatFreeForAll": "Кожен за себе",
@@ -94,6 +97,7 @@
     },
     "submission": {
       "title": "Киньте свої {{count}} слів",
+      "titleNamed": "{{name}}, киньте свої {{count}} слів",
       "subtitle": "Будь-що — імена, персонажі, фрази. До початку гри бачите лише свої.",
       "placeholder": "Слово {{n}}…",
       "save": "Зберегти",
@@ -111,6 +115,10 @@
       "ruleAliasHint": "опишіть словами — не називайте саме слово",
       "ruleCharades": "Шаради",
       "ruleCharadesHint": "покажіть без слів",
+      "ruleDrawing": "Малювання",
+      "ruleDrawingHint": "намалюйте — без літер і цифр",
+      "drawHonor": "Малюйте — без літер і цифр",
+      "pickColor": "Пензель кольору {{color}}",
       "ruleOneWord": "Алаяс одним словом",
       "ruleOneWordHint": "лише одне слово",
       "secondsLeft": "секунд лишилось",
@@ -130,7 +138,13 @@
       "hatEmpty": "Шляпа порожня — раунд завершено.",
       "roundDone": "Раунд {{round}} завершено!",
       "nextRoundIn": "наступний раунд починається…",
-      "roundPoints": "+{{count}} цього раунду"
+      "roundPoints": "+{{count}} цього раунду",
+      "youDescribeNamed": "{{name}}, ви описуєте",
+      "guesserTitleNamed": "{{name}}, гукайте варіанти!",
+      "guessingForNamed": "Відгадуєте за {{team}} · лише {{describer}} бачить слово",
+      "guessingFFANamed": "{{describer}} описує · гукайте вголос!",
+      "watcherNamed": "{{name}}, спостерігайте — хід команди {{team}}",
+      "vs": "проти"
     },
     "finished": {
       "title": "Гру завершено",

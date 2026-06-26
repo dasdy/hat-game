@@ -71,6 +71,9 @@
       "playFormat": "Play format",
       "playFormatTeams": "Teams",
       "playFormatFreeForAll": "Free-for-all",
+      "round2Mode": "Round 2",
+      "round2Charades": "Charades",
+      "round2Drawing": "Drawing",
       "hintFFA": "Everyone plays for themselves · need 2+ players",
       "roster": "Players",
       "confirmFormatToFFA": "Switching to Free-for-all clears all team assignments.",
@@ -94,6 +97,7 @@
     },
     "submission": {
       "title": "Toss in your {{count}} entries",
+      "titleNamed": "{{name}}, toss in your {{count}} entries",
       "subtitle": "Anything goes — names, characters, phrases. Only you see yours until play starts.",
       "placeholder": "Entry {{n}}…",
       "save": "Save",
@@ -111,6 +115,10 @@
       "ruleAliasHint": "describe it with words — never say the entry",
       "ruleCharades": "Charades",
       "ruleCharadesHint": "act it out — no words",
+      "ruleDrawing": "Drawing",
+      "ruleDrawingHint": "draw it — no letters or numbers",
+      "drawHonor": "Draw — no letters or numbers",
+      "pickColor": "Use the {{color}} pen",
       "ruleOneWord": "One-word Alias",
       "ruleOneWordHint": "one word only",
       "secondsLeft": "seconds left",
@@ -130,7 +138,13 @@
       "hatEmpty": "The hat is empty — the round is done.",
       "roundDone": "Round {{round}} done!",
       "nextRoundIn": "next round starting…",
-      "roundPoints": "+{{count}} this round"
+      "roundPoints": "+{{count}} this round",
+      "youDescribeNamed": "{{name}}, you describe",
+      "guesserTitleNamed": "{{name}}, shout your guesses!",
+      "guessingForNamed": "Guessing for {{team}} · only {{describer}} sees the word",
+      "guessingFFANamed": "{{describer}} is describing · shout it out!",
+      "watcherNamed": "{{name}}, watch and wait — {{team}} is up",
+      "vs": "vs"
     },
     "finished": {
       "title": "Game over",

@@ -28,6 +28,7 @@ function finishedView(overrides: Partial<GameView>): GameView {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     playFormat: 'teams',
+    round2Mode: 'charades',
     scoreboard: {
       cumulative: { t1: 4, t2: 2 },
       perRound: [

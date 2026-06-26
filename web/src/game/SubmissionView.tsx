@@ -22,6 +22,9 @@ export default function SubmissionView({
   const limit = view.entriesPerPlayer
   const myCount = view.myEntries.length
   const canAddMore = myCount < limit
+  const youName = view.players.find(
+    (player) => player.id === view.youId,
+  )?.nickname
   const progress = view.submissionProgress
   const progressPct =
     progress && progress.totalPlayers > 0
@@ -64,7 +67,9 @@ export default function SubmissionView({
     <section className="min-h-full px-11 py-9">
       <div className="mb-5 text-center">
         <h1 className="text-4xl font-bold">
-          {t('flow.submission.title', { count: limit })}
+          {youName
+            ? t('flow.submission.titleNamed', { name: youName, count: limit })
+            : t('flow.submission.title', { count: limit })}
         </h1>
         <p className="mt-1 text-base font-medium opacity-60">
           {t('flow.submission.subtitle')}

@@ -76,6 +76,7 @@ const readyView: GameView = {
   intermissionDurationSec: 8,
   scoreboard: null,
   playFormat: 'teams',
+  round2Mode: 'charades',
 }
 
 let mockStatus: GameStatus = 'joined'
@@ -87,6 +88,7 @@ vi.mock('./useGame', () => ({
     view: mockView,
     errorCode: null,
     actions: mockActions,
+    canvas: { strokes: [], liveStroke: null },
   }),
 }))
 
@@ -308,6 +310,48 @@ describe('LobbyView', () => {
     expect(
       screen.getByRole('button', { name: /Lock & start/ }),
     ).not.toBeDisabled()
+  })
+
+  it('lets the host switch Round 2 to Drawing', () => {
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Drawing' }))
+    expect(mockActions.updateSettings).toHaveBeenCalledWith({
+      round2Mode: 'drawing',
+    })
+  })
+
+  it('shows Round 2 mode read-only for non-hosts', () => {
+    mockView = {
+      ...readyView,
+      youId: 'p3',
+      round2Mode: 'drawing',
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Iris"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Drawing')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Drawing' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Charades' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows remove control for non-host device seats only', () => {

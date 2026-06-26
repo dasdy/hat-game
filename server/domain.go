@@ -78,6 +78,47 @@ func parsePlayFormat(s string) (PlayFormat, error) {
 	}
 }
 
+// Round2Mode is the Host-configurable conveyance for Round 2 (issue 11): Charades (default,
+// gestures only) or Drawing (skribbl-style shared canvas, ADR 0005). Round 2 is the only Round
+// affected; Rounds 1 and 3 are always Alias. Frozen when the roster locks, like the other
+// Game settings.
+type Round2Mode int
+
+const (
+	Round2ModeCharades Round2Mode = iota
+	Round2ModeDrawing
+)
+
+const (
+	round2ModeCharades = "charades"
+	round2ModeDrawing  = "drawing"
+
+	// drawingRound is the Round number the Drawing variant applies to (Round 2).
+	drawingRound = 2
+)
+
+func (m Round2Mode) String() string {
+	switch m {
+	case Round2ModeCharades:
+		return round2ModeCharades
+	case Round2ModeDrawing:
+		return round2ModeDrawing
+	default:
+		return round2ModeCharades
+	}
+}
+
+func parseRound2Mode(s string) (Round2Mode, error) {
+	switch s {
+	case round2ModeCharades:
+		return Round2ModeCharades, nil
+	case round2ModeDrawing:
+		return Round2ModeDrawing, nil
+	default:
+		return 0, commandError{Code: settingsBoundsCode}
+	}
+}
+
 // Game is the in-memory, process-local state for a single game. There is no persistence
 // (ADR 0001): a server restart drops every Game.
 type Game struct {
@@ -96,6 +137,9 @@ type Game struct {
 	// PlayFormat is the Host-configurable lobby setting: Teams (default) or Free-for-all
 	// (ADR 0008). Frozen when the roster locks.
 	PlayFormat PlayFormat
+	// Round2Mode is the Host-configurable conveyance for Round 2: Charades (default) or Drawing
+	// (issue 11, ADR 0005). Frozen when the roster locks.
+	Round2Mode Round2Mode
 	// HostID is the ID of the Host Player (the creator, or the first to join), or "" when
 	// no Player is present. The Host has lobby authority; the role passes to the next
 	// connected Player only after the Host's grace window expires (SweepGrace).
@@ -148,6 +192,13 @@ type Game struct {
 	// CurrentEntry is the in-hand Entry, revealed to the Describer alone (hard invariant, ADR
 	// 0002). nil before Start and between Turns.
 	CurrentEntry *hatEntry
+
+	// Strokes and LiveStroke are the per-Entry drawing canvas for a Round 2 Drawing Turn (ADR
+	// 0005). Strokes holds the Describer's completed strokes for the in-hand Entry; LiveStroke is
+	// the one being drawn. They are relayed live (not sequenced) and replayed from the snapshot on
+	// reconnect, and are wiped whenever the in-hand Entry leaves play (Got it, timeout, Turn end).
+	Strokes    []strokeWire
+	LiveStroke *strokeWire
 
 	// SealedEntries is the immutable pool sealed at StartPlay. Each Round refills the Hat from
 	// it (the same Entries, same IDs) so Rounds replay the identical set (issue 06).

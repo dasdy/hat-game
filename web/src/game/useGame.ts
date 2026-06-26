@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GameConnection, type GameView } from './connection'
+import type { Stroke, StrokePoint } from '../drawing/types'
+import { GameConnection, type CanvasView, type GameView } from './connection'
 import type { PlayFormat, UpdateSettingsPayload } from './protocol'
 
 export type GameStatus = 'connecting' | 'joined' | 'error' | 'ended' | 'closed'
@@ -20,13 +21,21 @@ export interface GameActions {
   addPlayer: (nickname: string) => void
   removePlayer: (playerId: string) => void
   activatePlayer: (playerId: string) => void
+  /** Drawing-canvas frames (issue 11); only the active Drawing Describer's are honored server-side. */
+  strokeStart: (stroke: Stroke) => void
+  strokePoint: (strokeId: string, point: StrokePoint) => void
+  strokeEnd: (stroke: Stroke) => void
 }
+
+const emptyCanvas: CanvasView = { strokes: [], liveStroke: null }
 
 export interface UseGameResult {
   status: GameStatus
   view: GameView | null
   errorCode: string | null
   actions: GameActions
+  /** The live Drawing canvas for the in-hand Entry (issue 11). Empty outside a Drawing Turn. */
+  canvas: CanvasView
 }
 
 /**
@@ -38,6 +47,7 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   const [view, setView] = useState<GameView | null>(null)
   const [status, setStatus] = useState<GameStatus>('connecting')
   const [errorCode, setErrorCode] = useState<string | null>(null)
+  const [canvas, setCanvas] = useState<CanvasView>(emptyCanvas)
   const connectionRef = useRef<GameConnection | null>(null)
 
   useEffect(() => {
@@ -60,6 +70,7 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
           prev === 'connecting' || prev === 'joined' ? 'closed' : prev,
         )
       },
+      onCanvas: setCanvas,
     })
     connectionRef.current = connection
     connection.connect()
@@ -116,9 +127,18 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       activatePlayer: (playerId) => {
         connectionRef.current?.activatePlayer(playerId)
       },
+      strokeStart: (stroke) => {
+        connectionRef.current?.strokeStart(stroke)
+      },
+      strokePoint: (strokeId, point) => {
+        connectionRef.current?.strokePoint(strokeId, point)
+      },
+      strokeEnd: (stroke) => {
+        connectionRef.current?.strokeEnd(stroke)
+      },
     }),
     [],
   )
 
-  return { status, view, errorCode, actions }
+  return { status, view, errorCode, actions, canvas }
 }

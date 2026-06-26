@@ -5,10 +5,15 @@
 // work in issues 14–15. When adding events or commands, update Go and TypeScript in the same
 // change and mirror acceptance tests in both engines.
 
+import type { Stroke, StrokePoint } from '../drawing/types'
+
 export type Stage = 'configuration' | 'submission' | 'play' | 'finished'
 
 /** How Players are grouped during Play (ADR 0008). */
 export type PlayFormat = 'teams' | 'freeForAll'
+
+/** The Round 2 conveyance (issue 11, ADR 0005): gestures-only Charades (default) or the shared Drawing canvas. */
+export type Round2Mode = 'charades' | 'drawing'
 
 /** A Team as seen in the lobby snapshot and team deltas. */
 export interface TeamWire {
@@ -78,6 +83,7 @@ export interface Snapshot {
   stage: Stage
   hostId: string
   playFormat?: PlayFormat
+  round2Mode?: Round2Mode
   teams: TeamWire[]
   players: RosterPlayer[]
   /** Seconds allowed for one Turn once the Describer taps Start. */
@@ -97,6 +103,8 @@ export interface Snapshot {
   intermissionDeadline?: number
   /** Set only once the Game is Finished: the final tally. */
   scoreboard?: Scoreboard
+  /** The Drawing-canvas buffer for the in-hand Entry, present only during a Round 2 Drawing Turn (ADR 0005). */
+  strokes?: Stroke[]
 }
 
 /** Every server→client message. `seq` is the per-Game monotonic sequence for gap detection. */
@@ -128,6 +136,11 @@ export type ServerEventType =
   | 'roundEnded'
   | 'roundStarted'
   | 'seatsReclaimed'
+  // Drawing-canvas relay (issue 11, ADR 0005). Out-of-band: these carry the current sequence
+  // value without advancing it, so they are handled outside the sequenced delta fold.
+  | 'strokeStarted'
+  | 'strokePoints'
+  | 'strokeEnded'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -178,6 +191,26 @@ export interface SettingsChangedPayload {
   entriesPerPlayer: number
   turnDurationSec: number
   playFormat: PlayFormat
+  round2Mode: Round2Mode
+}
+
+/** A relayed stroke open: the first sample renders immediately so a tap shows as a dot (issue 11). */
+export interface StrokeStartedPayload {
+  id: string
+  color: string
+  width: number
+  point: StrokePoint
+}
+
+/** Appended samples for an open relayed stroke (issue 11). */
+export interface StrokePointsPayload {
+  id: string
+  points: StrokePoint[]
+}
+
+/** A relayed stroke close (issue 11). The samples are already applied, so only the id is sent. */
+export interface StrokeEndedPayload {
+  id: string
 }
 
 export interface StageChangedPayload {
@@ -270,6 +303,9 @@ export type ClientCommandType =
   | 'removePlayer'
   | 'activatePlayer'
   | 'reclaimSeats'
+  | 'strokeStart'
+  | 'strokePoints'
+  | 'strokeEnd'
 
 export interface JoinPayload {
   nickname: string
@@ -301,6 +337,24 @@ export interface RemoveTeamPayload {
 export interface UpdateSettingsPayload {
   entriesPerPlayer?: number
   turnDurationSec?: number
+  round2Mode?: Round2Mode
+}
+
+/** Client→server drawing-canvas frames (issue 11). Only the active Drawing Describer's are honored. */
+export interface StrokeStartPayload {
+  id: string
+  color: string
+  width: number
+  point: StrokePoint
+}
+
+export interface StrokePointsCommandPayload {
+  id: string
+  points: StrokePoint[]
+}
+
+export interface StrokeEndPayload {
+  id: string
 }
 
 export interface SetPlayFormatPayload {

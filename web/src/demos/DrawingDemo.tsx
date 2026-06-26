@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
-import {
-  DEMO_TURN_SECONDS,
-  DRAWING_PALETTE,
-  MEDIUM_BRUSH_WIDTH,
-  MOCK_ENTRIES,
-} from './drawing/constants'
-import DrawingSurface from './drawing/DrawingSurface'
-import type { DemoPhase, Stroke, StrokePoint } from './drawing/types'
+import { DRAWING_PALETTE, MEDIUM_BRUSH_WIDTH } from '../drawing/constants'
+import DrawingSurface from '../drawing/DrawingSurface'
+import type { Stroke, StrokePoint } from '../drawing/types'
+import { DEMO_TURN_SECONDS, MOCK_ENTRIES } from './drawing/constants'
+
+type DemoPhase = 'awaitingStart' | 'inProgress'
 
 export default function DrawingDemo() {
   const { t } = useTranslation()
