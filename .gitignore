@@ -27,6 +27,10 @@ go.work.sum
 # env file
 .env
 
+# Cloudflare Tunnel secrets (use .example files)
+cloudflared/config.yml
+cloudflared/credentials.json
+
 # Frontend
 web/node_modules/
 web/dist/
