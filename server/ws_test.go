@@ -417,6 +417,44 @@ func TestWSGameEndedPushedOnReap(t *testing.T) {
 	}
 }
 
+func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(now)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	gameID, players, teamA, teamB := reachPlay(t, registry, "Marie Curie", "Rubber duck")
+	_ = players
+	_ = teamA
+	_ = teamB
+	conn := dialGame(t, srv, gameID)
+
+	snap := readEnvelope(t, conn)
+	if snap.Type != "snapshot" {
+		t.Fatalf("first message type = %q, want snapshot", snap.Type)
+	}
+	if stage := payloadMap(t, snap)["stage"]; stage != StagePlay.String() {
+		t.Fatalf("snapshot stage = %v, want %s", stage, StagePlay.String())
+	}
+
+	progressAt := registry.Get(gameID).LastProgressAt
+	reaper := newReaperAt(registry, progressAt.Add(noProgressTTL+time.Second))
+	reaper.OnReap(hub.GameEnded)
+	if n := reaper.sweep(); n != 1 {
+		t.Fatalf("reaped %d, want 1", n)
+	}
+
+	env := readEnvelope(t, conn)
+	if env.Type != "gameEnded" {
+		t.Fatalf("message type = %q, want gameEnded", env.Type)
+	}
+	if env.Seq == 0 {
+		t.Fatalf("gameEnded seq = 0, want a monotonic value > 0")
+	}
+}
+
 func TestWSSnapshotIncludesTeams(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()

@@ -644,7 +644,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 	game.ActiveTeamIdx = 0
 	game.IntermissionUntil = time.Time{}
 	game.readyNextDescriber()
-	game.LastProgressAt = r.now()
+	r.recordProgressLocked(game)
 	return startPlayResult{
 		Stage:   game.Stage.String(),
 		HatSize: len(game.Hat),
@@ -766,7 +766,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 	game.TurnActive = true
 	game.Deadline = now.Add(turnDuration)
 	game.drawEntry()
-	game.LastProgressAt = now
+	r.recordProgressLocked(game)
 	return startTurnResult{
 		Entry:   entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
 		HatSize: len(game.Hat),
@@ -828,7 +828,7 @@ func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
 	now := r.now()
 	game.Scores[game.activeTeamID()]++
 	game.RoundScores[game.Round-1][game.activeTeamID()]++
-	game.LastProgressAt = now
+	r.recordProgressLocked(game)
 	game.drawEntry()
 	if game.CurrentEntry != nil {
 		return gotItResult{
@@ -889,7 +889,7 @@ func (r *Registry) ExpireTurns(now time.Time) []turnTransition {
 			game.Hat = append(game.Hat, *game.CurrentEntry)
 		}
 		game.endTurn()
-		game.LastProgressAt = now
+		r.recordProgressLocked(game)
 		transitions = append(transitions, turnTransition{
 			GameID: game.ID,
 			Payload: map[string]any{
@@ -958,7 +958,7 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []roundTransition {
 			continue
 		}
 		game.startNextRound()
-		game.LastProgressAt = now
+		r.recordProgressLocked(game)
 		transitions = append(transitions, roundTransition{
 			GameID: game.ID,
 			Payload: map[string]any{
@@ -1240,11 +1240,9 @@ func (g *Game) submissionProgressForSnapshot() *submissionProgressWire {
 	return &progress
 }
 
-// RecordProgress bumps a Game's no-progress clock to now. Gameplay calls this on every
-// progress event (turn started, Entry guessed, turn ended, round advanced — see CLAUDE.md)
-// so the in-play reaper only fires on a genuinely stalled Game. It is a no-op for an unknown
-// Game and reports whether the Game existed. The bump is unconditional across stages; the
-// reaper only consults LastProgressAt in StagePlay, so bumping earlier is harmless.
+// RecordProgress bumps a Game's no-progress clock to now. It is a no-op for an unknown Game
+// and reports whether the Game existed. The bump is unconditional across stages; the reaper
+// only consults LastProgressAt in StagePlay, so bumping earlier is harmless.
 func (r *Registry) RecordProgress(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -1252,7 +1250,7 @@ func (r *Registry) RecordProgress(id string) bool {
 	if !ok {
 		return false
 	}
-	g.LastProgressAt = r.now()
+	r.recordProgressLocked(g)
 	return true
 }
 
@@ -1280,6 +1278,13 @@ func (r *Registry) Snapshot() []Game {
 		out = append(out, *g)
 	}
 	return out
+}
+
+// recordProgressLocked bumps a Game's no-progress clock to now. The caller must hold r.mu.
+// Gameplay progress paths call this on turn started, Entry guessed, turn ended, and round
+// advanced so the in-play reaper only fires on a genuinely stalled Game.
+func (r *Registry) recordProgressLocked(game *Game) {
+	game.LastProgressAt = r.now()
 }
 
 func (r *Registry) requireConfiguration(game *Game) error {
