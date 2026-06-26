@@ -14,18 +14,27 @@ const (
 	StageFinished
 )
 
+// Wire strings for Stage values on the JSON/event stream.
+const (
+	stageConfiguration = "configuration"
+	stageSubmission    = "submission"
+	stagePlay          = "play"
+	stageFinished      = "finished"
+	stageUnknown       = "unknown"
+)
+
 func (s Stage) String() string {
 	switch s {
 	case StageConfiguration:
-		return "configuration"
+		return stageConfiguration
 	case StageSubmission:
-		return "submission"
+		return stageSubmission
 	case StagePlay:
-		return "play"
+		return stagePlay
 	case StageFinished:
-		return "finished"
+		return stageFinished
 	default:
-		return "unknown"
+		return stageUnknown
 	}
 }
 

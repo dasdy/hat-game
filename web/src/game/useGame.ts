@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameConnection, type GameView } from './connection'
+import type { UpdateSettingsPayload } from './protocol'
 
 export type GameStatus = 'connecting' | 'joined' | 'error' | 'ended' | 'closed'
 
@@ -9,6 +10,7 @@ export interface GameActions {
   renameTeam: (teamId: string, name: string) => void
   addTeam: (name?: string) => void
   removeTeam: (teamId: string) => void
+  updateSettings: (payload: UpdateSettingsPayload) => void
   lockRoster: () => void
   submitEntry: (text: string) => void
   startPlay: () => void
@@ -79,6 +81,9 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       },
       removeTeam: (teamId) => {
         connectionRef.current?.removeTeam(teamId)
+      },
+      updateSettings: (payload) => {
+        connectionRef.current?.updateSettings(payload)
       },
       lockRoster: () => {
         connectionRef.current?.lockRoster()

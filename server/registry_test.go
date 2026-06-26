@@ -74,11 +74,11 @@ func TestRegistrySnapshotIsACopy(t *testing.T) {
 func TestStageString(t *testing.T) {
 	t.Parallel()
 	cases := map[Stage]string{
-		StageConfiguration: "configuration",
-		StageSubmission:    "submission",
-		StagePlay:          "play",
-		StageFinished:      "finished",
-		Stage(99):          "unknown",
+		StageConfiguration: stageConfiguration,
+		StageSubmission:    stageSubmission,
+		StagePlay:          stagePlay,
+		StageFinished:      stageFinished,
+		Stage(99):          stageUnknown,
 	}
 	for stage, want := range cases {
 		if got := stage.String(); got != want {

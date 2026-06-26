@@ -23,12 +23,12 @@ each Player for 8 Entries and Turns run for 90 seconds.
 
 ## Acceptance criteria
 
-- [ ] Host can set N, Turn length, and Team count in the lobby within the stated bounds; defaults match the table
-- [ ] Out-of-bounds values are rejected server-side
-- [ ] Settings are frozen when the roster locks and cannot change during Submission or Play
-- [ ] Submission honors the configured N and the play loop honors the configured Turn length
-- [ ] Settings changes propagate live to all clients
-- [ ] Tests cover bounds validation, freeze-on-lock, and that downstream stages consume the configured values
+- [x] Host can set N, Turn length, and Team count in the lobby within the stated bounds; defaults match the table
+- [x] Out-of-bounds values are rejected server-side
+- [x] Settings are frozen when the roster locks and cannot change during Submission or Play
+- [x] Submission honors the configured N and the play loop honors the configured Turn length
+- [x] Settings changes propagate live to all clients
+- [x] Tests cover bounds validation, freeze-on-lock, and that downstream stages consume the configured values
 
 ## Blocked by
 

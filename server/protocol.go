@@ -35,6 +35,7 @@ const (
 	eventTeamRemoved        = "teamRemoved"
 	eventTeamRenamed        = "teamRenamed"
 	eventPlayerTeamChanged  = "playerTeamChanged"
+	eventSettingsChanged    = "settingsChanged"
 	eventStageChanged       = "stageChanged"
 	eventEntrySubmitted     = "entrySubmitted"
 	eventTurnStarted        = "turnStarted"
@@ -88,6 +89,11 @@ type addTeamCmd struct {
 
 type removeTeamCmd struct {
 	TeamID string `json:"teamId"`
+}
+
+type updateSettingsCmd struct {
+	EntriesPerPlayer *int `json:"entriesPerPlayer,omitempty"`
+	TurnDurationSec  *int `json:"turnDurationSec,omitempty"`
 }
 
 type submitEntryCmd struct {

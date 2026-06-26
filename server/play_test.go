@@ -53,6 +53,32 @@ func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
 	}
 }
 
+func TestStartTurnHonorsLobbyConfiguredTurnDuration(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	game := reg.Create()
+	wantTurn := 90
+	if _, err := reg.UpdateSettings(game.ID, nil, &wantTurn); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
+		t.Fatalf("SubmitEntry: %v", err)
+	}
+	if _, err := reg.StartPlay(game.ID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if got := reg.Get(game.ID).Deadline; !got.Equal(now.Add(time.Duration(wantTurn) * time.Second)) {
+		t.Fatalf("deadline = %v, want %v", got, now.Add(time.Duration(wantTurn)*time.Second))
+	}
+}
+
 func TestStartTurnRejectsNonDescriber(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()

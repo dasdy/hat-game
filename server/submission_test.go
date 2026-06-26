@@ -25,7 +25,7 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if result.Stage != "play" || result.HatSize != 2 {
+	if result.Stage != stagePlay || result.HatSize != 2 {
 		t.Fatalf("StartPlay = (%q, %d), want (play, 2)", result.Stage, result.HatSize)
 	}
 	stored := reg.Get(game.ID)
