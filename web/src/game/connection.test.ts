@@ -86,6 +86,7 @@ function connect() {
     onError: (code) => errors.push(code),
     onEnded: vi.fn(),
     onClosed: vi.fn(),
+    onCanvas: vi.fn(),
   })
   connection.connect()
   const socket = FakeWebSocket.instances[0]
@@ -392,6 +393,7 @@ describe('GameConnection', () => {
         onError: vi.fn(),
         onEnded,
         onClosed: vi.fn(),
+        onCanvas: vi.fn(),
       })
       connection.connect()
 
@@ -425,6 +427,7 @@ describe('GameConnection', () => {
         onError: vi.fn(),
         onEnded,
         onClosed: vi.fn(),
+        onCanvas: vi.fn(),
       })
       connection.connect()
       const socket = FakeWebSocket.instances[0]
@@ -959,6 +962,7 @@ describe('lobbyStartBlockReason', () => {
     intermissionDurationSec: 8,
     scoreboard: null,
     playFormat: 'teams',
+    round2Mode: 'charades',
     players: [
       {
         id: 'p1',
@@ -1048,6 +1052,7 @@ describe('lobbyStartBlockReason', () => {
         stage: 'configuration',
         hostId: 'p1',
         playFormat: 'teams',
+        round2Mode: 'charades',
         teams: [],
         players: [],
       },
@@ -1107,6 +1112,7 @@ describe('canHostCommands', () => {
     intermissionDurationSec: 8,
     scoreboard: null,
     playFormat: 'teams',
+    round2Mode: 'charades',
   }
 
   it('is true when the active player is the host', () => {

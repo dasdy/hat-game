@@ -1,11 +1,6 @@
-export const DRAWING_PALETTE = [
-  '#1a1a2e',
-  '#ff5a5f',
-  '#3d8bff',
-  '#2ec27e',
-] as const
-
-export const MEDIUM_BRUSH_WIDTH = 5
+// Demo-only constants for the standalone /drawing-demo. The reusable palette and brush size live
+// in the shared module (web/src/drawing/constants.ts); these mock Entries and the demo clock are
+// not part of real play.
 
 export const MOCK_ENTRIES = [
   'Marie Curie',

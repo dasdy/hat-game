@@ -36,19 +36,19 @@ sees the canvas restored from the buffer.
 
 ## Acceptance criteria
 
-- [ ] Host can set Round 2 mode to Charades (default) or Drawing in the lobby; frozen at roster lock
-- [ ] Out-of-range values rejected server-side; setting propagates live to all clients
-- [ ] Round 2 with Charades selected behaves as before (no canvas)
-- [ ] Round 2 with Drawing selected: canvas activates on **Start**; only the Describer can send strokes
-- [ ] Pen, fixed palette, single medium brush size; no eraser, fill, or undo controls
-- [ ] All clients receive live stroke relay; Entry text remains Describer-only
-- [ ] Honor reminder "Draw — no letters or numbers" shown to the Describer during Drawing Turns
-- [ ] Verbal guessing + **Got it** scoring unchanged from other Rounds
-- [ ] Canvas auto-clears on **Got it** and on Turn end (timeout / Hat-empty)
-- [ ] Server buffers strokes for the in-hand Entry; buffer excluded from sequenced event log
-- [ ] Reconnecting client mid-Entry receives stroke buffer in scoped snapshot and rebuilds canvas
-- [ ] Buffer wiped when Entry leaves play (**Got it**, timeout, Turn end)
-- [ ] Tests cover setting freeze, stroke relay fan-out, buffer lifecycle, reconnect replay, canvas clear, and Entry-secrecy invariant
+- [x] Host can set Round 2 mode to Charades (default) or Drawing in the lobby; frozen at roster lock
+- [x] Out-of-range values rejected server-side; setting propagates live to all clients
+- [x] Round 2 with Charades selected behaves as before (no canvas)
+- [x] Round 2 with Drawing selected: canvas activates on **Start**; only the Describer can send strokes
+- [x] Pen, fixed palette, single medium brush size; no eraser, fill, or undo controls
+- [x] All clients receive live stroke relay; Entry text remains Describer-only
+- [x] Honor reminder "Draw — no letters or numbers" shown to the Describer during Drawing Turns
+- [x] Verbal guessing + **Got it** scoring unchanged from other Rounds
+- [x] Canvas auto-clears on **Got it** and on Turn end (timeout / Hat-empty)
+- [x] Server buffers strokes for the in-hand Entry; buffer excluded from sequenced event log
+- [x] Reconnecting client mid-Entry receives stroke buffer in scoped snapshot and rebuilds canvas
+- [x] Buffer wiped when Entry leaves play (**Got it**, timeout, Turn end)
+- [x] Tests cover setting freeze, stroke relay fan-out, buffer lifecycle, reconnect replay, canvas clear, and Entry-secrecy invariant
 
 ## Blocked by
 

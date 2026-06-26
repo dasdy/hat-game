@@ -94,6 +94,7 @@ func (g *Game) readyNextDescriber() {
 	g.TurnActive = false
 	g.CurrentEntry = nil
 	g.Deadline = time.Time{}
+	g.clearStrokes()
 	if g.PlayFormat == PlayFormatFreeForAll {
 		g.DescriberID = g.activeTeamID()
 		return
@@ -193,6 +194,9 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 // drawEntry pops the next Entry from the Hat into the Describer's hand, or clears the hand when
 // the Hat is empty. The caller must hold the registry lock.
 func (g *Game) drawEntry() {
+	// A fresh Entry starts on a blank canvas; clearing here covers Start (first draw), Got it (next
+	// Entry), and the empty-Hat clear in one place — the buffer lifecycle rides the Entry's.
+	g.clearStrokes()
 	if len(g.Hat) == 0 {
 		g.CurrentEntry = nil
 		return
@@ -352,6 +356,7 @@ func (g *Game) finish() {
 	g.DescriberID = ""
 	g.Deadline = time.Time{}
 	g.IntermissionUntil = time.Time{}
+	g.clearStrokes()
 }
 
 // scoreboardWire builds the final tally: cumulative Scores, per-Round subtotals, and the winning

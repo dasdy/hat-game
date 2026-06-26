@@ -1,5 +1,9 @@
 # 30 — Remove unwired `toybox/` & `/drawing-demo` prototypes
 
+> **Scope note:** Dev-only routing at `/toybox` and `/drawing-demo` (Vite `import.meta.env.DEV`
+> gate, excluded from production bundles) supersedes the "remove prototypes" goal below for
+> route access. Remaining open work is relocating or trimming dead source if desired.
+
 ## What to build
 
 Roughly 1,900 LOC of non-production code lives in the production source tree:

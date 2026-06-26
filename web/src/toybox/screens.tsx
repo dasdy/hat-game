@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import TimerDial from '../components/TimerDial'
 import { ChunkyButton, Pill, Sticker } from './ui'
 
 /**
@@ -541,56 +542,6 @@ function StatCard({
 }
 
 // --------------------------------------------------------------------------- Describer
-
-function TimerDial({
-  size,
-  seconds,
-  stroke,
-  offset,
-}: {
-  size: number
-  seconds: number
-  stroke: string
-  offset: number
-}) {
-  return (
-    <div
-      className="relative flex items-center justify-center"
-      style={{ width: size, height: size }}
-    >
-      <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
-        <circle
-          cx="50"
-          cy="50"
-          r="44"
-          fill="none"
-          stroke="#1a1a2e"
-          strokeWidth="9"
-          opacity="0.12"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r="44"
-          fill="none"
-          stroke={stroke}
-          strokeWidth="9"
-          strokeLinecap="round"
-          strokeDasharray="276"
-          strokeDashoffset={offset}
-        />
-      </svg>
-      <div className="text-center">
-        <div
-          className="leading-none font-bold"
-          style={{ fontSize: size * 0.3 }}
-        >
-          {seconds}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 export function DescriberScreen() {
   const { t } = useTranslation()

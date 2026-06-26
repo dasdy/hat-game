@@ -66,6 +66,7 @@ type snapshotPayload struct {
 	Stage                   string                  `json:"stage"`
 	HostID                  string                  `json:"hostId"`
 	PlayFormat              string                  `json:"playFormat,omitempty"`
+	Round2Mode              string                  `json:"round2Mode,omitempty"`
 	Teams                   []teamWire              `json:"teams"`
 	Players                 []rosterPlayer          `json:"players"`
 	TurnDurationSec         int                     `json:"turnDurationSec,omitempty"`
@@ -83,6 +84,10 @@ type snapshotPayload struct {
 	IntermissionDeadline int64            `json:"intermissionDeadline,omitempty"`
 	// Scoreboard is the final tally, set only once the Game is Finished (issue 06).
 	Scoreboard *scoreboardWire `json:"scoreboard,omitempty"`
+	// Strokes is the Drawing-canvas buffer for the in-hand Entry, set only during a Round 2 Drawing
+	// Turn so a reconnecting client rebuilds the live canvas (issue 11, ADR 0005). The canvas is
+	// public; the Describer-private Entry text is never part of it.
+	Strokes []strokeWire `json:"strokes,omitempty"`
 }
 
 // rosterView builds the wire view of a Player against a Game's current Host.

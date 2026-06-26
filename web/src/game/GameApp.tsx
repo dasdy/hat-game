@@ -28,8 +28,8 @@ function codeFromUrl(): string {
 /**
  * GameApp is the real, server-wired flow: Splash → Nickname → Lobby. It owns the pre-connection
  * steps (create / resolve a code) and hands a confirmed identity to the lobby, which opens the
- * WebSocket. The Toybox design showcase still lives in the tree for reference but is no longer
- * the landing screen.
+ * WebSocket. In dev, the Toybox design showcase is at `/toybox`; it is not included in
+ * production builds.
  */
 export default function GameApp() {
   const [phase, setPhase] = useState<Phase>({ name: 'splash' })

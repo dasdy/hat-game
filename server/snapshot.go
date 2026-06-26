@@ -39,6 +39,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		Stage:                   g.Stage.String(),
 		HostID:                  g.HostID,
 		PlayFormat:              g.PlayFormat.String(),
+		Round2Mode:              g.Round2Mode.String(),
 		Teams:                   g.teamsWire(),
 		Players:                 players,
 		TurnDurationSec:         int(g.TurnDuration.Seconds()),
@@ -52,7 +53,21 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		RoundScores:             g.roundScoresForSnapshot(),
 		IntermissionDeadline:    g.intermissionDeadlineForSnapshot(),
 		Scoreboard:              g.scoreboardForSnapshot(),
+		Strokes:                 g.strokesForSnapshot(),
 	}
+}
+
+// strokesForSnapshot returns the Drawing-canvas buffer (completed strokes plus the in-progress
+// one) during a Round 2 Drawing Turn, or nil otherwise so the field is omitted. It lets a
+// reconnecting client rebuild the live canvas (issue 11, ADR 0005).
+func (g *Game) strokesForSnapshot() []strokeWire {
+	if g.Stage != StagePlay || g.Round != drawingRound || g.Round2Mode != Round2ModeDrawing {
+		return nil
+	}
+	if len(g.Strokes) == 0 && g.LiveStroke == nil {
+		return nil
+	}
+	return g.canvasStrokes()
 }
 
 // scoresForSnapshot returns the Score map during Play, or nil otherwise so the field is omitted.

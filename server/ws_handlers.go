@@ -45,6 +45,12 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleStartTurn(registry, gameID, conn)
 	case "gotIt":
 		h.handleGotIt(registry, gameID, conn, cmd.Payload)
+	case "strokeStart":
+		h.handleStrokeStart(registry, gameID, conn, cmd.Payload)
+	case "strokePoints":
+		h.handleStrokePoints(registry, gameID, conn, cmd.Payload)
+	case "strokeEnd":
+		h.handleStrokeEnd(registry, gameID, conn, cmd.Payload)
 	case "addPlayer":
 		h.handleAddPlayer(registry, gameID, conn, cmd.Payload)
 	case "removePlayer":
@@ -234,11 +240,11 @@ func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsCo
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil {
+	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil && body.Round2Mode == nil {
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	settings, err := registry.UpdateSettings(gameID, body.EntriesPerPlayer, body.TurnDurationSec)
+	settings, err := registry.UpdateSettings(gameID, body.EntriesPerPlayer, body.TurnDurationSec, body.Round2Mode)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -408,6 +414,63 @@ func turnEventPayload(
 		payload["scores"] = scores
 	}
 	return payload
+}
+
+// handleStrokeStart, handleStrokePoints, and handleStrokeEnd relay one Drawing-canvas frame from
+// the Describer to every other client and fold it into the per-Entry buffer (ADR 0005). A frame
+// the server rejects (not the active Drawing Describer, or a stale stroke id) is silently dropped:
+// the canvas is a high-frequency best-effort channel, so it never answers with an error code.
+func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body strokeStartCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	stroke := strokeWire{ID: body.ID, Color: body.Color, Width: body.Width, Points: []strokePoint{body.Point}}
+	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
+		return
+	}
+	// Relay the command shape (singular point), not the internal strokeWire buffer shape (points
+	// array). Watchers' clients fold strokeStarted via payload.point (issue 11).
+	h.relayStroke(gameID, conn, eventStrokeStarted, map[string]any{
+		"id":    body.ID,
+		"color": body.Color,
+		"width": body.Width,
+		"point": body.Point,
+	})
+}
+
+func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body strokePointsCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if !registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{"id": body.ID, "points": body.Points})
+}
+
+func (h *Hub) handleStrokeEnd(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body strokeEndCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if !registry.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokeEnded, map[string]any{"id": body.ID})
 }
 
 func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
