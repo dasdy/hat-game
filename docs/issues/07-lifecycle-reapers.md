@@ -25,25 +25,23 @@ stall a Turn during Play for 5 minutes, and the Game is reaped with connected cl
 
 ## Acceptance criteria
 
-- [ ] A Game that has not reached Play within 15 minutes of creation is reaped
-- [ ] During Play, a 5-minute no-progress clock is reset by turn-start, correct-guess, turn-end, and round-advance events
-- [ ] A Game with no progress for 5 minutes during Play is reaped
-- [ ] A held Turn (no available Describer) waits rather than auto-skipping; only the reaper ends it
-- [ ] Reaping frees the Game from memory and pushes "game ended" to connected clients, which render an ended state
-- [ ] Tests cover both caps (including the progress-event clock reset) and the reaped-game "game ended" push
+- [x] A Game that has not reached Play within 15 minutes of creation is reaped
+- [x] During Play, a 5-minute no-progress clock is reset by turn-start, correct-guess, turn-end, and round-advance events
+- [x] A Game with no progress for 5 minutes during Play is reaped
+- [x] A held Turn (no available Describer) waits rather than auto-skipping; only the reaper ends it
+- [x] Reaping frees the Game from memory and pushes "game ended" to connected clients, which render an ended state
+- [x] Tests cover both caps (including the progress-event clock reset) and the reaped-game "game ended" push
 
 ## Progress
 
-Most of this slice landed early with the ADR 0001 lifecycle layer (`server/reaper.go`,
-`Registry.RecordProgress`, `Hub.GameEnded`). What remains is wiring `RecordProgress` from
-gameplay progress events (issue 05 onward), held-turn documentation in tests, and acceptance
-verification once Play exists.
-
-- Done: pre-play 15-minute cap; play no-progress 5-minute cap skeleton; reaping removes the
-  Game and pushes `gameEnded` to connected clients; `RecordProgress` API on the registry.
-- Remaining: gameplay calls `RecordProgress` on turn-start, correct-guess, turn-end, and
-  round-advance; tests for progress-event clock reset and held-turn behavior during Play.
+**Complete.** Merged in PR (issue 07). Pre-play and in-play reapers in `server/reaper.go`;
+progress bumps consolidated through `Registry.recordProgressLocked` from `StartPlay`,
+`StartTurn`, `GotIt`, `ExpireTurns`, and `AdvanceIntermissions`; terminal push via
+`Hub.GameEnded` wired in `server/main.go`. Client ended state in `LobbyView` /
+`useGame` on `gameEnded`. Tests: `server/reaper_test.go` (caps, progress reset, held turn),
+`server/ws_test.go` (`TestWSGameEndedPushedOnReap`, `TestWSGameEndedPushedOnPlayReap`),
+`web/src/game/connection.test.ts`, `web/src/game/LobbyView.test.tsx`.
 
 ## Blocked by
 
-- 05 — Single-turn play loop (Round 1, Alias)
+- 05 — Single-turn play loop (Round 1, Alias) — resolved

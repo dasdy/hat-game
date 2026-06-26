@@ -108,3 +108,148 @@ func TestReaperLeavesFinishedAndFreshGames(t *testing.T) {
 		t.Fatalf("finished game should not be reaped by the timers")
 	}
 }
+
+func TestReaperPlayProgressResetsClock(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	playStart := reg.Get(gameID).LastProgressAt
+
+	// Just under the no-progress window after Play: survives.
+	reg.now = func() time.Time { return playStart.Add(noProgressTTL - time.Second) }
+	if n := newReaperAt(reg, reg.now()).sweep(); n != 0 {
+		t.Fatalf("reaped %d with recent play progress, want 0", n)
+	}
+	if reg.Get(gameID) == nil {
+		t.Fatalf("in-play game with recent progress was reaped")
+	}
+
+	// StartTurn bumps the clock; just under the window again: survives.
+	turnStart := playStart.Add(4 * time.Minute)
+	reg.now = func() time.Time { return turnStart }
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if got := reg.Get(gameID).LastProgressAt; !got.Equal(turnStart) {
+		t.Fatalf("LastProgressAt after StartTurn = %v, want %v", got, turnStart)
+	}
+
+	reg.now = func() time.Time { return turnStart.Add(noProgressTTL - time.Second) }
+	if n := newReaperAt(reg, reg.now()).sweep(); n != 0 {
+		t.Fatalf("reaped %d with recent turn progress, want 0", n)
+	}
+	if reg.Get(gameID) == nil {
+		t.Fatalf("in-play game with recent turn progress was reaped")
+	}
+
+	// Past the window with no further progress: reaped.
+	stale := turnStart.Add(noProgressTTL + time.Second)
+	reg.now = func() time.Time { return stale }
+	if n := newReaperAt(reg, stale).sweep(); n != 1 {
+		t.Fatalf("reaped %d past no-progress TTL after StartTurn, want 1", n)
+	}
+	if reg.Get(gameID) != nil {
+		t.Fatalf("stalled in-play game was not reaped")
+	}
+}
+
+func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	guessedAt := now.Add(30 * time.Second)
+	reg.now = func() time.Time { return guessedAt }
+	if _, err := reg.GotIt(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if got := reg.Get(gameID).LastProgressAt; !got.Equal(guessedAt) {
+		t.Fatalf("LastProgressAt after GotIt = %v, want %v", got, guessedAt)
+	}
+
+	check := guessedAt.Add(noProgressTTL - time.Second)
+	if n := newReaperAt(reg, check).sweep(); n != 0 {
+		t.Fatalf("reaped %d with recent GotIt progress, want 0", n)
+	}
+	if reg.Get(gameID) == nil {
+		t.Fatalf("in-play game with recent GotIt progress was reaped")
+	}
+}
+
+func TestReaperPlayProgressResetsOnTurnEnd(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	endedAt := now.Add(turnDuration + time.Second)
+	reg.now = func() time.Time { return endedAt }
+	if got := reg.ExpireTurns(endedAt); len(got) != 1 {
+		t.Fatalf("ExpireTurns = %d transitions, want 1", len(got))
+	}
+	if got := reg.Get(gameID).LastProgressAt; !got.Equal(endedAt) {
+		t.Fatalf("LastProgressAt after ExpireTurns = %v, want %v", got, endedAt)
+	}
+
+	check := endedAt.Add(noProgressTTL - time.Second)
+	if n := newReaperAt(reg, check).sweep(); n != 0 {
+		t.Fatalf("reaped %d with recent turn-end progress, want 0", n)
+	}
+	if reg.Get(gameID) == nil {
+		t.Fatalf("in-play game with recent turn-end progress was reaped")
+	}
+}
+
+func assertHeldTurnUnchanged(t *testing.T, reg *Registry, gameID string, beforeTeam int, beforeDescriber string) {
+	t.Helper()
+	stored := reg.Get(gameID)
+	if stored.ActiveTeamIdx != beforeTeam || stored.DescriberID != beforeDescriber {
+		t.Fatalf("rotation changed on held Turn: team %d→%d describer %q→%q",
+			beforeTeam, stored.ActiveTeamIdx, beforeDescriber, stored.DescriberID)
+	}
+	if stored.Stage != StagePlay || stored.TurnActive {
+		t.Fatalf("held Turn = stage %v active %v, want play awaiting Start", stored.Stage, stored.TurnActive)
+	}
+}
+
+func TestHeldTurnWaitsUntilReaper(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie")
+	_ = players
+	_ = teamA
+	_ = teamB
+	stored := reg.Get(gameID)
+	if stored.Stage != StagePlay || stored.TurnActive {
+		t.Fatalf("opening Turn = stage %v active %v, want play awaiting Start", stored.Stage, stored.TurnActive)
+	}
+	beforeTeam := stored.ActiveTeamIdx
+	beforeDescriber := stored.DescriberID
+	playStart := stored.LastProgressAt
+
+	// Held Turns do not auto-skip: server clocks cannot advance a Turn nobody started.
+	far := now.Add(24 * time.Hour)
+	if got := reg.ExpireTurns(far); len(got) != 0 {
+		t.Fatalf("ExpireTurns on held Turn = %d, want 0", len(got))
+	}
+	if got := reg.AdvanceIntermissions(far); len(got) != 0 {
+		t.Fatalf("AdvanceIntermissions on held Turn = %d, want 0", len(got))
+	}
+	assertHeldTurnUnchanged(t, reg, gameID, beforeTeam, beforeDescriber)
+
+	// The no-progress reaper is the only backstop.
+	stale := playStart.Add(noProgressTTL + time.Second)
+	if n := newReaperAt(reg, stale).sweep(); n != 1 {
+		t.Fatalf("reaped %d stalled held Turn, want 1", n)
+	}
+	if reg.Get(gameID) != nil {
+		t.Fatalf("held Turn past no-progress TTL was not reaped")
+	}
+}
