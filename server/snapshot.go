@@ -1,0 +1,113 @@
+package main
+
+// ScopedSnapshot builds the per-recipient connect/resnapshot view under the registry lock, so the
+// live Game (Stage, Submissions) is never read while another command mutates it. Building the base
+// roster (buildSnapshot) and applying the per-recipient overlay (scopeSnapshot) must share one
+// lock hold; doing them separately reintroduces the race a hub-side scopeSnapshot would create.
+func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (snapshotPayload, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return snapshotPayload{}, false
+	}
+	return scopeSnapshot(game.buildSnapshot(), game, recipientPlayerID), true
+}
+
+// ScopeOf captures the immutable scoping state an event fan-out needs, under the registry lock,
+// so the hub never reads the live Game during a broadcast (ADR 0002). It returns false for an
+// unknown Game.
+func (r *Registry) ScopeOf(gameID string) (gameScope, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return gameScope{}, false
+	}
+	return gameScope{stage: game.Stage, describerID: game.DescriberID}, true
+}
+
+// buildSnapshot assembles the base roster view. The caller must hold the registry lock.
+func (g *Game) buildSnapshot() snapshotPayload {
+	players := make([]rosterPlayer, 0, len(g.Players))
+	for _, player := range g.Players {
+		players = append(players, g.rosterView(player))
+	}
+	return snapshotPayload{
+		ID:                   g.ID,
+		JoinCode:             g.JoinCode,
+		Stage:                g.Stage.String(),
+		HostID:               g.HostID,
+		Teams:                g.teamsWire(),
+		Players:              players,
+		EntriesPerPlayer:     g.entriesPerPlayerForSnapshot(),
+		SubmissionProgress:   g.submissionProgressForSnapshot(),
+		HatSize:              len(g.Hat),
+		Round:                g.Round,
+		Scores:               g.scoresForSnapshot(),
+		Turn:                 g.turnForSnapshot(),
+		RoundScores:          g.roundScoresForSnapshot(),
+		IntermissionDeadline: g.intermissionDeadlineForSnapshot(),
+		Scoreboard:           g.scoreboardForSnapshot(),
+	}
+}
+
+// scoresForSnapshot returns the Score map during Play, or nil otherwise so the field is omitted.
+func (g *Game) scoresForSnapshot() map[string]int {
+	if g.Stage != StagePlay {
+		return nil
+	}
+	return g.scoresWire()
+}
+
+// turnForSnapshot returns the base (Entry-free) Turn view during an active Round, or nil during a
+// between-Rounds intermission and outside Play. The Describer-private Entry is overlaid
+// per-recipient by scopeSnapshot.
+func (g *Game) turnForSnapshot() *turnWire {
+	if g.Stage != StagePlay || !g.IntermissionUntil.IsZero() {
+		return nil
+	}
+	turn := g.turnWire()
+	return &turn
+}
+
+// roundScoresForSnapshot returns the per-Round subtotals during Play (so a client can render the
+// scoreboard at any point in Play), or nil otherwise.
+func (g *Game) roundScoresForSnapshot() []map[string]int {
+	if g.Stage != StagePlay {
+		return nil
+	}
+	return g.roundScoresWire()
+}
+
+// intermissionDeadlineForSnapshot returns the auto-advance deadline (unix millis) during a
+// between-Rounds intermission, or 0 when no intermission is in flight.
+func (g *Game) intermissionDeadlineForSnapshot() int64 {
+	if g.Stage != StagePlay || g.IntermissionUntil.IsZero() {
+		return 0
+	}
+	return g.IntermissionUntil.UnixMilli()
+}
+
+// scoreboardForSnapshot returns the final tally once the Game is Finished, or nil otherwise.
+func (g *Game) scoreboardForSnapshot() *scoreboardWire {
+	if g.Stage != StageFinished {
+		return nil
+	}
+	return g.scoreboardWire()
+}
+
+func (g *Game) entriesPerPlayerForSnapshot() int {
+	if g.Stage == StageConfiguration {
+		return 0
+	}
+	return g.EntriesPerPlayer
+}
+
+func (g *Game) submissionProgressForSnapshot() *submissionProgressWire {
+	if g.Stage != StageSubmission {
+		return nil
+	}
+	progress := g.submissionProgressWire()
+	return &progress
+}

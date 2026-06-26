@@ -1,0 +1,301 @@
+package main
+
+import (
+	"log"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+// wsConn is a single client connection: the underlying socket plus a buffered outbound
+// queue drained by one writer goroutine (gorilla allows only one concurrent writer).
+// seatedPlayerIDs and activePlayerID support shared-device multi-seat (issue 10); until
+// addPlayer lands, join seats exactly one Player via seatPlayer.
+type wsConn struct {
+	ws              *websocket.Conn
+	send            chan envelope
+	playerID        string
+	seatedPlayerIDs []string
+	activePlayerID  string
+	closeOnce       sync.Once
+}
+
+// close shuts the outbound queue exactly once; the writer goroutine then closes the socket.
+func (c *wsConn) close() {
+	c.closeOnce.Do(func() { close(c.send) })
+}
+
+// Hub tracks live connections grouped by Game and owns each Game's monotonic sequence
+// counter. It is the fan-out point for server→client events and is safe for concurrent use.
+type Hub struct {
+	mu    sync.Mutex
+	conns map[string]map[*wsConn]struct{}
+	seq   map[string]uint64
+	// seatOwner maps a Player ID to the connection currently holding its seat. It guards the
+	// reconnect race: when a client drops and auto-reconnects, a fresher connection reclaims
+	// the seat here, so the stale connection's cleanup knows it was superseded and must not
+	// mark the (now reconnected) seat disconnected. Player IDs are globally unique.
+	seatOwner map[string]*wsConn
+}
+
+// NewHub returns an empty Hub.
+func NewHub() *Hub {
+	return &Hub{
+		conns:     make(map[string]map[*wsConn]struct{}),
+		seq:       make(map[string]uint64),
+		seatOwner: make(map[string]*wsConn),
+	}
+}
+
+// GameEnded tells every client watching g that the Game is gone, then closes their
+// connections. It is wired to Reaper.OnReap so reaping a Game pushes the terminal event.
+func (h *Hub) GameEnded(game Game) {
+	h.broadcast(game.ID, eventGameEnded, nil)
+	h.mu.Lock()
+	set := h.conns[game.ID]
+	conns := make([]*wsConn, 0, len(set))
+	for conn := range set {
+		conns = append(conns, conn)
+	}
+	h.mu.Unlock()
+	for _, conn := range conns {
+		conn.close()
+	}
+}
+
+// HostChanged broadcasts a finalized Host hand-off (the grace window lapsed) to everyone
+// watching the Game. It is wired to Reaper.OnHostChanged.
+func (h *Hub) HostChanged(change hostChange) {
+	h.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
+}
+
+// TurnEnded broadcasts a Turn the server clock ended on its own (the deadline lapsed) to
+// everyone watching the Game. The payload is Entry-free (the next Turn awaits Start), so it
+// fans out unscoped. It is wired to the turn clock (main.go).
+func (h *Hub) TurnEnded(transition turnTransition) {
+	h.broadcast(transition.GameID, eventTurnEnded, transition.Payload)
+}
+
+// RoundStarted broadcasts the next Round the server clock auto-advanced (the intermission lapsed)
+// to everyone watching the Game. The payload is Entry-free (the opening Turn awaits Start), so it
+// fans out unscoped. It is wired to the turn clock (main.go).
+func (h *Hub) RoundStarted(transition roundTransition) {
+	h.broadcast(transition.GameID, eventRoundStarted, transition.Payload)
+}
+
+// handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
+// query parameter. The client receives a scoped snapshot immediately, then the live stream.
+func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		gameID := request.URL.Query().Get("game")
+		if registry.Get(gameID) == nil {
+			http.Error(writer, "unknown game", http.StatusNotFound)
+			return
+		}
+
+		socket, err := upgrader.Upgrade(writer, request, nil)
+		if err != nil {
+			return // Upgrade already wrote the error response.
+		}
+
+		conn := &wsConn{ws: socket, send: make(chan envelope, sendBuffer)}
+		h.register(gameID, conn)
+
+		// Register before snapshotting so a join landing right now is queued as a delta rather
+		// than lost. sendSnapshot then reads the roster and the sequence cursor under a single
+		// hub-lock hold, so the snapshot's roster and seq can never disagree — a client joining
+		// mid-stream gets a consistent baseline and folds subsequent events without a false gap.
+		if !h.sendSnapshot(registry, gameID, conn) {
+			h.unregister(gameID, conn)
+			_ = socket.Close()
+			return
+		}
+
+		go h.writePump(conn)
+		go h.readPump(registry, gameID, conn)
+	}
+}
+
+func (h *Hub) register(gameID string, conn *wsConn) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	set := h.conns[gameID]
+	if set == nil {
+		set = make(map[*wsConn]struct{})
+		h.conns[gameID] = set
+	}
+	set[conn] = struct{}{}
+}
+
+func (h *Hub) unregister(gameID string, conn *wsConn) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if set := h.conns[gameID]; set != nil {
+		delete(set, conn)
+		if len(set) == 0 {
+			delete(h.conns, gameID)
+			delete(h.seq, gameID) // a Game with no listeners needs no sequence continuity
+		}
+	}
+	conn.close()
+}
+
+// broadcast stamps the next per-Game sequence number onto an event and queues it for every
+// connection watching that Game with identical payloads. Prefer scopedBroadcast when secret
+// state requires per-recipient views (ADR 0002).
+func (h *Hub) broadcast(gameID, eventType string, payload any) {
+	h.scopedBroadcast(gameID, eventType, nil, func(RecipientView) any { return payload })
+}
+
+// scopedBroadcast builds a per-connection payload from each recipient's Active Player and
+// perspective before fan-out (ADR 0002). Pass a scope (captured under the registry lock via
+// Registry.ScopeOf) when scoping depends on turn/submission state; nil is safe for roster-only
+// events. The scope is an immutable copy so this fan-out never reads the live Game.
+func (h *Hub) scopedBroadcast(gameID, eventType string, scope *gameScope, build func(RecipientView) any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	set := h.conns[gameID]
+	if len(set) == 0 {
+		return
+	}
+	h.seq[gameID]++
+	seq := h.seq[gameID]
+	for conn := range set {
+		view := recipientView(conn, scope)
+		payload := build(view)
+		if scope != nil {
+			payload = scopeEventPayload(payload, scope, view)
+		}
+		conn.enqueue(envelope{Seq: seq, Type: eventType, Payload: payload})
+	}
+}
+
+// seatLocked records a Player on a connection and makes this connection the seat's current owner,
+// superseding any prior connection so a stale drop can't disconnect a seat this client has just
+// reclaimed. The caller must hold the hub lock so the reclaim that produced playerID and this
+// ownership claim are atomic against a concurrent releaseSeat, and so the seat fields a fan-out
+// reads (via recipientView) are never written without that lock.
+func (h *Hub) seatLocked(conn *wsConn, playerID string) {
+	conn.seatPlayer(playerID)
+	h.seatOwner[playerID] = conn
+}
+
+// enqueue queues a single message to one connection, dropping the peer if its buffer is full.
+func (c *wsConn) enqueue(msg envelope) {
+	select {
+	case c.send <- msg:
+	default:
+		c.close()
+	}
+}
+
+// sendSnapshot delivers a full scoped snapshot to one connection stamped with the Game's
+// current sequence high-water mark. Unlike broadcast it does not advance the counter: a
+// snapshot is a resync baseline, not a new ordered event. It is used on connect and to answer
+// a client's resnapshot request after a detected gap (ADR 0002). It reports false when the
+// Game no longer exists (reaped between the existence check and here).
+//
+// The roster and the sequence cursor are read under one hub-lock hold so no broadcast can
+// interleave between them: the stamped seq always reflects the captured roster. (A roster that
+// races slightly ahead of the seq is reconciled by the client's per-id fold; a roster behind
+// the seq would silently drop a player, so the two must be captured together.)
+func (h *Hub) sendSnapshot(registry *Registry, gameID string, conn *wsConn) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	scoped, ok := registry.ScopedSnapshot(gameID, conn.recipientPlayerID())
+	if !ok {
+		return false
+	}
+	conn.enqueue(envelope{Seq: h.seq[gameID], Type: eventSnapshot, Payload: scoped})
+	return true
+}
+
+// sendDirect delivers a per-recipient message (e.g. the private welcome ack or an error) to a
+// single connection. Like a snapshot it carries the current sequence value without advancing
+// it, so it never shifts the ordered event stream the client folds.
+func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	conn.enqueue(envelope{Seq: h.seq[gameID], Type: eventType, Payload: payload})
+}
+
+// readPump reads inbound commands until the peer goes away, dispatching each one. On exit it
+// releases the connection's seat — holding it disconnected rather than removing it — and then
+// unregisters the connection (ADR 0002: a dropped seat survives and is reclaimed by its token).
+func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
+	defer func() {
+		if conn.playerID != "" {
+			h.releaseSeat(registry, gameID, conn)
+		}
+		h.unregister(gameID, conn)
+	}()
+	if err := conn.ws.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
+		return
+	}
+	conn.ws.SetPongHandler(func(string) error {
+		return conn.ws.SetReadDeadline(time.Now().Add(pongWait))
+	})
+	for {
+		_, data, err := conn.ws.ReadMessage()
+		if err != nil {
+			return
+		}
+		h.handleCommand(registry, gameID, conn, data)
+	}
+}
+
+// releaseSeat holds this connection's seat disconnected when the connection drops, unless a
+// fresher connection has already reclaimed it (the auto-reconnect race). The supersession check
+// AND the Disconnect run under one hub-lock hold, so they cannot interleave with a concurrent
+// reclaim (handleJoin claims ownership and reconnects the seat under the same lock): the seat is
+// only marked disconnected when this connection is still its owner. Lock order is hub→registry,
+// matching sendSnapshot; the broadcast runs after the lock to avoid re-entering it.
+func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
+	h.mu.Lock()
+	if h.seatOwner[conn.playerID] != conn {
+		h.mu.Unlock()
+		return // a newer connection owns this seat now; leave it connected
+	}
+	delete(h.seatOwner, conn.playerID)
+	dropped := registry.Disconnect(gameID, conn.playerID)
+	h.mu.Unlock()
+	if dropped {
+		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": conn.playerID})
+	}
+}
+
+// writePump is the sole writer for a connection: it serializes queued envelopes and sends
+// periodic pings. It returns (closing the socket) when the send channel is closed.
+func (h *Hub) writePump(conn *wsConn) {
+	ticker := time.NewTicker(pingInterval)
+	defer func() {
+		ticker.Stop()
+		if err := conn.ws.Close(); err != nil {
+			log.Printf("ws close: %v", err)
+		}
+	}()
+	for {
+		select {
+		case msg, ok := <-conn.send:
+			if err := conn.ws.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
+				return
+			}
+			if !ok {
+				_ = conn.ws.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+				return
+			}
+			if err := conn.ws.WriteJSON(msg); err != nil {
+				return
+			}
+		case <-ticker.C:
+			if err := conn.ws.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
+				return
+			}
+			if err := conn.ws.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
+		}
+	}
+}
