@@ -76,6 +76,7 @@ const readyView: GameView = {
   intermissionDurationSec: 8,
   scoreboard: null,
   playFormat: 'teams',
+  round2Mode: 'charades',
 }
 
 let mockStatus: GameStatus = 'joined'
@@ -87,6 +88,7 @@ vi.mock('./useGame', () => ({
     view: mockView,
     errorCode: null,
     actions: mockActions,
+    canvas: { strokes: [], liveStroke: null },
   }),
 }))
 

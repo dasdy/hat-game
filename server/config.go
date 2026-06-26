@@ -287,6 +287,7 @@ type settingsWire struct {
 	EntriesPerPlayer int    `json:"entriesPerPlayer"`
 	TurnDurationSec  int    `json:"turnDurationSec"`
 	PlayFormat       string `json:"playFormat"`
+	Round2Mode       string `json:"round2Mode"`
 }
 
 func (g *Game) settingsWire() settingsWire {
@@ -294,6 +295,7 @@ func (g *Game) settingsWire() settingsWire {
 		EntriesPerPlayer: g.EntriesPerPlayer,
 		TurnDurationSec:  int(g.TurnDuration.Seconds()),
 		PlayFormat:       g.PlayFormat.String(),
+		Round2Mode:       g.Round2Mode.String(),
 	}
 }
 
@@ -341,8 +343,13 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 	}, nil
 }
 
-// UpdateSettings changes Host-configurable lobby knobs during Configuration (issue 08).
-func (r *Registry) UpdateSettings(gameID string, entriesPerPlayer *int, turnDurationSec *int) (settingsWire, error) {
+// UpdateSettings changes Host-configurable lobby knobs during Configuration (issues 08, 11).
+func (r *Registry) UpdateSettings(
+	gameID string,
+	entriesPerPlayer *int,
+	turnDurationSec *int,
+	round2Mode *string,
+) (settingsWire, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
@@ -367,6 +374,13 @@ func (r *Registry) UpdateSettings(gameID string, entriesPerPlayer *int, turnDura
 			return settingsWire{}, err
 		}
 		game.TurnDuration = d
+	}
+	if round2Mode != nil {
+		mode, err := parseRound2Mode(*round2Mode)
+		if err != nil {
+			return settingsWire{}, err
+		}
+		game.Round2Mode = mode
 	}
 	return game.settingsWire(), nil
 }

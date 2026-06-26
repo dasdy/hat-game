@@ -22,8 +22,13 @@ function actions(): GameActions {
     addPlayer: vi.fn(),
     removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
+    strokeStart: vi.fn(),
+    strokePoint: vi.fn(),
+    strokeEnd: vi.fn(),
   }
 }
+
+const emptyCanvas = { strokes: [], liveStroke: null }
 
 // A two-team game mid-play: p1 (Team 1) is the Describer, p2 (Team 1) guesses, p3 (Team 2) watches.
 function playView(overrides: Partial<GameView>): GameView {
@@ -79,6 +84,7 @@ function playView(overrides: Partial<GameView>): GameView {
     intermissionDurationSec: 8,
     scoreboard: null,
     playFormat: 'teams',
+    round2Mode: 'charades',
     ...overrides,
   }
 }
@@ -132,11 +138,13 @@ describe('PlayView', () => {
       <PlayView
         view={playView({ youId: 'p1' })}
         actions={acts}
+        canvas={emptyCanvas}
         onLeave={vi.fn()}
       />,
     )
 
     expect(screen.getByText('Marie Curie')).toBeInTheDocument()
+    expect(screen.getByText(/Mara, you describe/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Got it/ }))
     expect(acts.gotIt).toHaveBeenCalledTimes(1)
     // Teams credits no individual: the click event must not leak through as a guesser ID,
@@ -156,11 +164,20 @@ describe('PlayView', () => {
         deadline: Date.now() + 60000,
       },
     })
-    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
-    expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
-    expect(screen.getByText(/Guess for Reds/)).toBeInTheDocument()
+    expect(screen.getByText(/Theo, shout your guesses!/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Guessing for Reds · only Mara sees the word/),
+    ).toBeInTheDocument()
   })
 
   it('lets the Describer start an awaiting turn', () => {
@@ -169,7 +186,14 @@ describe('PlayView', () => {
       youId: 'p1',
       turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
     })
-    render(<PlayView view={view} actions={acts} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={acts}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
     fireEvent.click(screen.getByRole('button', { name: /Start my turn/ }))
     expect(acts.startTurn).toHaveBeenCalledTimes(1)
@@ -180,7 +204,14 @@ describe('PlayView', () => {
       youId: 'p3',
       turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
     })
-    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
     expect(screen.getByText(/Waiting for Mara/)).toBeInTheDocument()
     expect(
@@ -194,6 +225,7 @@ describe('PlayView', () => {
       <PlayView
         view={ffaView({ youId: 'p1' })}
         actions={acts}
+        canvas={emptyCanvas}
         onLeave={vi.fn()}
       />,
     )
@@ -225,7 +257,14 @@ describe('PlayView', () => {
       ],
       scores: { p1: 0, p2: 0 },
     })
-    render(<PlayView view={view} actions={acts} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={acts}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
     expect(screen.queryByText(/Who guessed it/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Got it/ }))
@@ -242,11 +281,45 @@ describe('PlayView', () => {
         deadline: Date.now() + 60000,
       },
     })
-    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
-    expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
-    expect(screen.getByText(/Guess it/)).toBeInTheDocument()
+    expect(screen.getByText(/Iris, shout your guesses!/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Mara is describing · shout it out!/),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
+  })
+
+  it('shows watcher copy for a non-active team', () => {
+    const view = playView({
+      youId: 'p3',
+      turn: {
+        phase: 'inProgress',
+        teamId: 't1',
+        describerId: 'p1',
+        deadline: Date.now() + 60000,
+      },
+    })
+    render(
+      <PlayView
+        view={view}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/Iris, shout your guesses!/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Iris, watch and wait — Reds is up/),
+    ).toBeInTheDocument()
   })
 
   it('FFA scoreboard lists players, not teams', () => {
@@ -260,7 +333,14 @@ describe('PlayView', () => {
         deadline: Date.now() + 60000,
       },
     })
-    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
     expect(screen.getByText('Mara')).toBeInTheDocument()
     expect(screen.getByText('Iris')).toBeInTheDocument()
@@ -278,7 +358,14 @@ describe('PlayView', () => {
       roundScores: [{ t1: 2, t2: 1 }],
       scores: { t1: 2, t2: 1 },
     })
-    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+    render(
+      <PlayView
+        view={view}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
 
     expect(screen.getByText(/Round 1 done/)).toBeInTheDocument()
     expect(screen.getByText(/next round starting/)).toBeInTheDocument()
@@ -286,5 +373,85 @@ describe('PlayView', () => {
     expect(
       screen.queryByRole('button', { name: /Got it/ }),
     ).not.toBeInTheDocument()
+  })
+})
+
+// DrawingSurface observes its container; jsdom has no ResizeObserver, so stand one in. The canvas
+// itself stays blank (jsdom reports a 0×0 container, so the surface skips drawing).
+class ResizeObserverStub {
+  observe(): void {
+    // no-op: the test never resizes
+  }
+  unobserve(): void {
+    // no-op
+  }
+  disconnect(): void {
+    // no-op
+  }
+}
+
+describe('PlayView Round 2 Drawing', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const drawingView = (overrides: Partial<GameView>) =>
+    playView({ round: 2, round2Mode: 'drawing', ...overrides })
+
+  it('shows the Describer the drawing canvas, palette, and honor reminder', () => {
+    render(
+      <PlayView
+        view={drawingView({ youId: 'p1' })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/Mara, you describe/)).toBeInTheDocument()
+    // The fixed palette is four pens; the Describer still scores with Got it.
+    expect(screen.getAllByRole('button', { name: /pen/ })).toHaveLength(4)
+    expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
+  })
+
+  it('gives watchers a read-only canvas (no palette, no Entry)', () => {
+    render(
+      <PlayView
+        view={drawingView({
+          youId: 'p3',
+          turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
+        })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryAllByRole('button', { name: /pen/ })).toHaveLength(0)
+    expect(
+      screen.queryByText(/Draw — no letters or numbers/),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
+    expect(screen.getByText(/Iris, shout your guesses!/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Iris, watch and wait — Reds is up/),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the canvas off for Charades Round 2', () => {
+    render(
+      <PlayView
+        view={playView({ youId: 'p1', round: 2, round2Mode: 'charades' })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/act it out — no words/)).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /pen/ })).toHaveLength(0)
   })
 })

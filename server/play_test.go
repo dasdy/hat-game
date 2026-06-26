@@ -59,7 +59,7 @@ func TestStartTurnHonorsLobbyConfiguredTurnDuration(t *testing.T) {
 	reg := withClock(now)
 	game := reg.Create()
 	wantTurn := 90
-	if _, err := reg.UpdateSettings(game.ID, nil, &wantTurn); err != nil {
+	if _, err := reg.UpdateSettings(game.ID, nil, &wantTurn, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")

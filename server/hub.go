@@ -177,6 +177,27 @@ func (h *Hub) scopedBroadcast(gameID, eventType string, scope *gameScope, build 
 	}
 }
 
+// relayStroke fans a drawing-canvas message out to every connection watching the Game except the
+// sender (whose own canvas already rendered the stroke locally). Like a snapshot it carries the
+// current sequence value without advancing it, so strokes stay off the sequenced event log and
+// never trip gap detection (ADR 0005). The payload is identical for every recipient — the canvas
+// is public (only the Entry text is Describer-private), so no per-recipient scoping is needed.
+func (h *Hub) relayStroke(gameID string, sender *wsConn, eventType string, payload any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	set := h.conns[gameID]
+	if len(set) == 0 {
+		return
+	}
+	seq := h.seq[gameID]
+	for conn := range set {
+		if conn == sender {
+			continue
+		}
+		conn.enqueue(envelope{Seq: seq, Type: eventType, Payload: payload})
+	}
+}
+
 // seatLocked records a Player on a connection and makes this connection the seat's current owner,
 // superseding any prior connection so a stale drop can't disconnect a seat this client has just
 // reclaimed. The caller must hold the hub lock so the reclaim that produced playerID and this
