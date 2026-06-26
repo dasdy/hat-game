@@ -12,12 +12,22 @@ const (
 	maxTeams          = 6
 	minPlayersPerTeam = 2
 
+	minEntriesPerPlayer     = 3
+	maxEntriesPerPlayer     = 10
+	defaultEntriesPerPlayer = 5
+
 	// defaultTurnDuration is the timed window for one Turn (CONTEXT.md default 60s).
 	defaultTurnDuration = 60 * time.Second
 	// minTurnDuration allows short durations in automated tests while keeping a sensible floor.
 	minTurnDuration = time.Second
 	// maxTurnDuration matches the upper lobby bound planned in issue 08.
 	maxTurnDuration = 120 * time.Second
+	// lobbyMinTurnDurationSec is the Host-configurable floor during Configuration (issue 08).
+	lobbyMinTurnDurationSec = 30
+	// lobbyMaxTurnDurationSec is the Host-configurable ceiling during Configuration (issue 08).
+	lobbyMaxTurnDurationSec = 120
+	// turnDurationStepSec is the step size for lobby turn-length controls (issue 08).
+	turnDurationStepSec = 15
 
 	defaultIntermissionDuration = 8 * time.Second
 	minIntermissionDuration     = time.Second
@@ -230,7 +240,68 @@ func (r *Registry) RemoveTeam(gameID, teamID string) error {
 	return nil
 }
 
-const defaultEntriesPerPlayer = 5
+// validateEntriesPerPlayer rejects out-of-bounds Entry quotas (issue 08).
+func validateEntriesPerPlayer(n int) error {
+	if n < minEntriesPerPlayer || n > maxEntriesPerPlayer {
+		return commandError{Code: settingsBoundsCode}
+	}
+	return nil
+}
+
+// validateLobbyTurnDuration rejects turn lengths outside the lobby bounds or off the 15s step.
+func validateLobbyTurnDuration(d time.Duration) error {
+	sec := int(d.Seconds())
+	if sec < lobbyMinTurnDurationSec || sec > lobbyMaxTurnDurationSec {
+		return commandError{Code: settingsBoundsCode}
+	}
+	if sec%turnDurationStepSec != 0 {
+		return commandError{Code: settingsBoundsCode}
+	}
+	return nil
+}
+
+// settingsWire is the lobby settings payload broadcast on change and frozen at roster lock.
+type settingsWire struct {
+	EntriesPerPlayer int `json:"entriesPerPlayer"`
+	TurnDurationSec  int `json:"turnDurationSec"`
+}
+
+func (g *Game) settingsWire() settingsWire {
+	return settingsWire{
+		EntriesPerPlayer: g.EntriesPerPlayer,
+		TurnDurationSec:  int(g.TurnDuration.Seconds()),
+	}
+}
+
+// UpdateSettings changes Host-configurable lobby knobs during Configuration (issue 08).
+func (r *Registry) UpdateSettings(gameID string, entriesPerPlayer *int, turnDurationSec *int) (settingsWire, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return settingsWire{}, commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return settingsWire{}, err
+	}
+	if entriesPerPlayer != nil {
+		if err := validateEntriesPerPlayer(*entriesPerPlayer); err != nil {
+			return settingsWire{}, err
+		}
+		game.EntriesPerPlayer = *entriesPerPlayer
+	}
+	if turnDurationSec != nil {
+		if *turnDurationSec <= 0 {
+			return settingsWire{}, commandError{Code: settingsBoundsCode}
+		}
+		d := time.Duration(*turnDurationSec) * time.Second
+		if err := validateLobbyTurnDuration(d); err != nil {
+			return settingsWire{}, err
+		}
+		game.TurnDuration = d
+	}
+	return game.settingsWire(), nil
+}
 
 // LockRoster advances a Game from Configuration to Submission when every Team is ready. It
 // returns the new stage and the per-player Entry quota so the stageChanged broadcast can carry
@@ -249,7 +320,9 @@ func (r *Registry) LockRoster(gameID string) (string, int, error) {
 		return "", 0, commandError{Code: "ROSTER_NOT_READY"}
 	}
 	game.Stage = StageSubmission
-	game.EntriesPerPlayer = defaultEntriesPerPlayer
+	if game.EntriesPerPlayer == 0 {
+		game.EntriesPerPlayer = defaultEntriesPerPlayer
+	}
 	if game.Submissions == nil {
 		game.Submissions = make(map[string][]entryDraft)
 	}

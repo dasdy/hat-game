@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -26,6 +27,9 @@ func TestCreateAppliesDefaultTimings(t *testing.T) {
 	}
 	if game.IntermissionDuration != defaultIntermissionDuration {
 		t.Fatalf("IntermissionDuration = %v, want %v", game.IntermissionDuration, defaultIntermissionDuration)
+	}
+	if game.EntriesPerPlayer != defaultEntriesPerPlayer {
+		t.Fatalf("EntriesPerPlayer = %d, want %d", game.EntriesPerPlayer, defaultEntriesPerPlayer)
 	}
 }
 
@@ -187,5 +191,117 @@ func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
 		if count > 1 {
 			t.Fatalf("duplicate default team name %q (x%d)", name, count)
 		}
+	}
+}
+
+func TestUpdateSettingsHonorsBounds(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	low := minEntriesPerPlayer - 1
+	high := maxEntriesPerPlayer + 1
+	if _, err := reg.UpdateSettings(game.ID, &low, nil); err == nil {
+		t.Fatal("entries below min should fail")
+	}
+	if _, err := reg.UpdateSettings(game.ID, &high, nil); err == nil {
+		t.Fatal("entries above max should fail")
+	}
+	badTurn := 35 // within range but off the 15s step
+	if _, err := reg.UpdateSettings(game.ID, nil, &badTurn); err == nil {
+		t.Fatal("turn off step should fail")
+	}
+	shortTurn := lobbyMinTurnDurationSec - 1
+	if _, err := reg.UpdateSettings(game.ID, nil, &shortTurn); err == nil {
+		t.Fatal("turn below lobby min should fail")
+	}
+	longTurn := lobbyMaxTurnDurationSec + 1
+	if _, err := reg.UpdateSettings(game.ID, nil, &longTurn); err == nil {
+		t.Fatal("turn above lobby max should fail")
+	}
+}
+
+func TestUpdateSettingsAppliesValues(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	wantN := 8
+	wantTurn := 90
+	settings, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn)
+	if err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	if settings.EntriesPerPlayer != wantN {
+		t.Fatalf("wire entries = %d, want %d", settings.EntriesPerPlayer, wantN)
+	}
+	if settings.TurnDurationSec != wantTurn {
+		t.Fatalf("wire turn = %d, want %d", settings.TurnDurationSec, wantTurn)
+	}
+	stored := reg.Get(game.ID)
+	if stored.EntriesPerPlayer != wantN {
+		t.Fatalf("stored entries = %d, want %d", stored.EntriesPerPlayer, wantN)
+	}
+	if stored.TurnDuration != time.Duration(wantTurn)*time.Second {
+		t.Fatalf("stored turn = %v, want %ds", stored.TurnDuration, wantTurn)
+	}
+}
+
+func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	wantN := 8
+	_, err := reg.UpdateSettings(game.ID, &wantN, nil)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "WRONG_STAGE" {
+		t.Fatalf("UpdateSettings after lock = %v, want WRONG_STAGE", err)
+	}
+}
+
+func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	wantN := 8
+	wantTurn := 90
+	if _, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	stage, entriesPerPlayer, err := reg.LockRoster(game.ID)
+	if err != nil {
+		t.Fatalf("LockRoster: %v", err)
+	}
+	if stage != "submission" || entriesPerPlayer != wantN {
+		t.Fatalf("lock result stage=%q entries=%d, want submission %d", stage, entriesPerPlayer, wantN)
+	}
+	stored := reg.Get(game.ID)
+	if stored.TurnDuration != time.Duration(wantTurn)*time.Second {
+		t.Fatalf("stored turn = %v, want %ds", stored.TurnDuration, wantTurn)
+	}
+}
+
+func TestSubmissionHonorsConfiguredN(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	wantN := 8
+	if _, err := reg.UpdateSettings(game.ID, &wantN, nil); err != nil {
+		t.Fatalf("UpdateSettings: %v", err)
+	}
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	playerID := players[0].Player.ID
+	for i := range wantN {
+		if _, err := reg.SubmitEntry(game.ID, playerID, fmt.Sprintf("entry %d", i)); err != nil {
+			t.Fatalf("SubmitEntry %d: %v", i, err)
+		}
+	}
+	if _, err := reg.SubmitEntry(game.ID, playerID, "one too many"); err == nil {
+		t.Fatal("SubmitEntry past configured N should fail")
 	}
 }

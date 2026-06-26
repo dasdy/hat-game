@@ -66,3 +66,51 @@ export function Pill({ children, className = '' }: PillProps) {
     </span>
   )
 }
+
+interface StepperProps {
+  label: string
+  value: string
+  valueWidth?: string
+  onDecrement?: () => void
+  onIncrement?: () => void
+  decrementDisabled?: boolean
+  incrementDisabled?: boolean
+}
+
+/** A bounded numeric control with chunky +/- buttons. */
+export function Stepper({
+  label,
+  value,
+  valueWidth = 'w-10',
+  onDecrement,
+  onIncrement,
+  decrementDisabled = false,
+  incrementDisabled = false,
+}: StepperProps) {
+  return (
+    <div>
+      <div className="mb-1.5 text-sm font-semibold opacity-60">{label}</div>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          disabled={decrementDisabled}
+          onClick={onDecrement}
+          className="border-ink bg-toy-yellow h-10 w-10 cursor-pointer rounded-xl border-[3px] text-2xl font-bold disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          –
+        </button>
+        <span className={`text-center text-3xl font-bold ${valueWidth}`}>
+          {value}
+        </span>
+        <button
+          type="button"
+          disabled={incrementDisabled}
+          onClick={onIncrement}
+          className="border-ink bg-toy-yellow h-10 w-10 cursor-pointer rounded-xl border-[3px] text-2xl font-bold disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  )
+}
