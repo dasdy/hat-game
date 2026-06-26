@@ -30,18 +30,18 @@ unless they are the active Describer.
 
 ## Acceptance criteria
 
-- [ ] **Free-for-all** Games use Player round-robin **Turn** order
-- [ ] All non-Describers receive guesser-scoped events; no watcher-scoped path in FFA
-- [ ] Secret **Entry** text reaches only the active Describer (ADR 0002 invariant holds)
-- [ ] **Got it** requires the Describer to credit one Guesser; +2 to Describer and +1 to credited Guesser
-- [ ] With a single eligible Guesser, attribution defaults without extra friction
-- [ ] Intermission and Finished scoreboards show Player rankings with per-Round subtotals; ties as co-winners
-- [ ] Round-boundary: Hat refills, auto-advance, resume at next Player in rotation with pointer carry-over
+- [x] **Free-for-all** Games use Player round-robin **Turn** order
+- [x] All non-Describers receive guesser-scoped events; no watcher-scoped path in FFA
+- [x] Secret **Entry** text reaches only the active Describer (ADR 0002 invariant holds)
+- [x] **Got it** requires the Describer to credit one Guesser; +2 to Describer and +1 to credited Guesser
+- [x] With a single eligible Guesser, attribution defaults without extra friction
+- [x] Intermission and Finished scoreboards show Player rankings with per-Round subtotals; ties as co-winners
+- [x] Round-boundary: Hat refills, auto-advance, resume at next Player in rotation with pointer carry-over
 - [ ] Round 2 Drawing: all non-Describers guess verbally; canvas sync unchanged (ADR 0005)
-- [ ] Timeout returns in-hand Entry to Hat and passes Turn to next Player (no steal)
-- [ ] **Shared device**: Describer Handoff on ready splash; non-Active seated Players are guessers during others' Turns
-- [ ] **Teams** Play format behavior is unchanged (regression)
-- [ ] Tests cover guesser scoping, Describer-only Entry delivery, asymmetric Player scoring on attributed **Got it** (+2/+1), rotation, round-boundary carry-over, and Teams regression
+- [x] Timeout returns in-hand Entry to Hat and passes Turn to next Player (no steal)
+- [x] **Shared device**: Describer Handoff on ready splash; non-Active seated Players are guessers during others' Turns
+- [x] **Teams** Play format behavior is unchanged (regression)
+- [x] Tests cover guesser scoping, Describer-only Entry delivery, asymmetric Player scoring on attributed **Got it** (+2/+1), rotation, round-boundary carry-over, and Teams regression
 
 ## Blocked by
 
@@ -53,3 +53,10 @@ unless they are the active Describer.
 
 - Drawing Round UI (issue 11) and v2 canvas tools (issue 12) inherit the expanded guesser
   set automatically once this slice lands; no separate Drawing exception for FFA.
+- Implemented alongside issue 16 (PR for the FFA Configuration slice): without the online play
+  loop, the lobby could lock and start an FFA roster into a dead Game (no Describer ever armed),
+  so the play loop landed in the same change. The **Round 2 Drawing** criterion stays open until
+  issue 11 ships the canvas — FFA inherits it then with no extra work.
+- The rotation is generalized rather than special-cased: `Game.TeamOrder`/`Scores` hold one unit
+  per Team (Teams) or one per Player (FFA, where each unit ID is a Player ID), so the existing
+  Turn/Round/scoreboard machinery drives both formats.

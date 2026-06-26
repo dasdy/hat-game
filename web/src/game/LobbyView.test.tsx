@@ -12,6 +12,7 @@ const mockActions = {
   addTeam: vi.fn(),
   removeTeam: vi.fn(),
   updateSettings: vi.fn(),
+  setPlayFormat: vi.fn(),
   lockRoster: vi.fn(),
   submitEntry: vi.fn(),
   startPlay: vi.fn(),
@@ -74,6 +75,7 @@ const readyView: GameView = {
   turnDurationSec: 60,
   intermissionDurationSec: 8,
   scoreboard: null,
+  playFormat: 'teams',
 }
 
 let mockStatus: GameStatus = 'joined'
@@ -238,6 +240,74 @@ describe('LobbyView', () => {
 
     expect(mockActions.assignTeam).toHaveBeenCalledWith('p1', 't1')
     expect(mockActions.pickTeam).not.toHaveBeenCalled()
+  })
+
+  it('hides team columns in Free-for-all', () => {
+    mockView = {
+      ...readyView,
+      playFormat: 'freeForAll',
+      players: readyView.players.map((player) => ({
+        ...player,
+        teamId: '',
+      })),
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByText('Team 1')).not.toBeInTheDocument()
+    expect(screen.getByText('Players')).toBeInTheDocument()
+    expect(screen.queryByText(/Use \+ team to add/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Add a team')).not.toBeInTheDocument()
+  })
+
+  it('shows confirmation before switching to Free-for-all with assignments', () => {
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Free-for-all' }))
+    expect(screen.getByText(/clears all team assignments/i)).toBeInTheDocument()
+    expect(mockActions.setPlayFormat).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch' }))
+    expect(mockActions.setPlayFormat).toHaveBeenCalledWith('freeForAll')
+  })
+
+  it('enables lock and start in FFA with two players', () => {
+    mockView = {
+      ...readyView,
+      playFormat: 'freeForAll',
+      players: readyView.players.slice(0, 2).map((player) => ({
+        ...player,
+        teamId: '',
+      })),
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', { name: /Lock & start/ }),
+    ).not.toBeDisabled()
   })
 
   it('shows remove control for non-host device seats only', () => {

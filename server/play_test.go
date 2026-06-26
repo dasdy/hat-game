@@ -101,7 +101,7 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 		t.Fatalf("StartTurn: %v", err)
 	}
 
-	first, err := reg.GotIt(gameID, players[0].Player.ID)
+	first, err := reg.GotIt(gameID, players[0].Player.ID, "")
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 
 	// Scoring the last Entry empties the Hat, completing the (non-final) Round: a scoreboard
 	// intermission, not the end of the Game.
-	second, err := reg.GotIt(gameID, players[0].Player.ID)
+	second, err := reg.GotIt(gameID, players[0].Player.ID, "")
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}

@@ -50,6 +50,7 @@ func (r *Registry) Create(params ...GameParams) *Game {
 		ID:                   newID(),
 		Stage:                StageConfiguration,
 		Teams:                defaultTeams(),
+		PlayFormat:           PlayFormatTeams,
 		CreatedAt:            now,
 		LastProgressAt:       now,
 		TurnDuration:         normalized.TurnDuration,

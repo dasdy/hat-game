@@ -65,6 +65,7 @@ type snapshotPayload struct {
 	JoinCode                string                  `json:"joinCode"`
 	Stage                   string                  `json:"stage"`
 	HostID                  string                  `json:"hostId"`
+	PlayFormat              string                  `json:"playFormat,omitempty"`
 	Teams                   []teamWire              `json:"teams"`
 	Players                 []rosterPlayer          `json:"players"`
 	TurnDurationSec         int                     `json:"turnDurationSec,omitempty"`

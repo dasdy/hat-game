@@ -15,9 +15,11 @@ import type {
   EntrySubmittedPayload,
   EntryWire,
   ErrorPayload,
+  GotItPayload,
   HostChangedPayload,
   JoinPayload,
   PickTeamPayload,
+  PlayFormat,
   PlayerDisconnectedPayload,
   PlayerJoinedPayload,
   PlayerRemovedPayload,
@@ -45,6 +47,7 @@ import type {
   TurnStartedPayload,
   TurnWire,
   UpdateSettingsPayload,
+  SetPlayFormatPayload,
   WelcomePayload,
 } from './protocol'
 
@@ -74,6 +77,8 @@ export interface GameView {
   intermissionDurationSec: number
   /** The final tally, set only once the Game is Finished. */
   scoreboard: Scoreboard | null
+  /** Teams (default) or Free-for-all (ADR 0008). Frozen at roster lock. */
+  playFormat: PlayFormat
 }
 
 export interface LobbyStartBlockReason {
@@ -108,6 +113,7 @@ const emptyView: GameView = {
   turnDurationSec: 60,
   intermissionDurationSec: 8,
   scoreboard: null,
+  playFormat: 'teams',
 }
 
 // Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
@@ -125,6 +131,15 @@ export function lobbyStartBlockReason(
   view: GameView,
 ): LobbyStartBlockReason | null {
   if (view.stage !== 'configuration') {
+    return null
+  }
+  if (view.playFormat === 'freeForAll') {
+    if (view.players.length < 2) {
+      return {
+        key: 'flow.lobby.startBlockedFFA',
+        params: { count: view.players.length },
+      }
+    }
     return null
   }
   const unassigned = view.players.filter((player) => player.teamId === '')
@@ -244,6 +259,13 @@ export class GameConnection {
     this.send({ type: 'updateSettings', payload })
   }
 
+  setPlayFormat(playFormat: PlayFormat): void {
+    this.send({
+      type: 'setPlayFormat',
+      payload: { playFormat } satisfies SetPlayFormatPayload,
+    })
+  }
+
   lockRoster(): void {
     this.send({ type: 'lockRoster' })
   }
@@ -263,8 +285,12 @@ export class GameConnection {
     this.send({ type: 'startTurn' })
   }
 
-  gotIt(): void {
-    this.send({ type: 'gotIt' })
+  gotIt(guesserId?: string): void {
+    this.send(
+      guesserId
+        ? { type: 'gotIt', payload: { guesserId } satisfies GotItPayload }
+        : { type: 'gotIt' },
+    )
   }
 
   addPlayer(nickname: string): void {
@@ -449,6 +475,7 @@ export class GameConnection {
       intermissionDurationSec:
         snapshot.intermissionDurationSec ?? this.view.intermissionDurationSec,
       scoreboard: snapshot.scoreboard ?? null,
+      playFormat: snapshot.playFormat ?? 'teams',
     }
     this.reconcileHost()
     this.emit()
@@ -564,6 +591,7 @@ export class GameConnection {
           ...this.view,
           entriesPerPlayer: payload.entriesPerPlayer,
           turnDurationSec: payload.turnDurationSec,
+          playFormat: payload.playFormat,
         }
         break
       }

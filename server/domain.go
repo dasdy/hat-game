@@ -38,6 +38,46 @@ func (s Stage) String() string {
 	}
 }
 
+// PlayFormat is how Players are grouped during Play (ADR 0008). The Host picks during
+// Configuration; frozen when the roster locks.
+type PlayFormat int
+
+const (
+	PlayFormatTeams PlayFormat = iota
+	PlayFormatFreeForAll
+)
+
+const (
+	playFormatTeams      = "teams"
+	playFormatFreeForAll = "freeForAll"
+	notTeamsFormatCode   = "NOT_TEAMS_FORMAT"
+	// invalidCreditCode is returned when a Free-for-all "Got it" names no Guesser, names the
+	// Describer, or names a Player who is not in the Game (issue 17).
+	invalidCreditCode = "INVALID_CREDIT"
+)
+
+func (f PlayFormat) String() string {
+	switch f {
+	case PlayFormatTeams:
+		return playFormatTeams
+	case PlayFormatFreeForAll:
+		return playFormatFreeForAll
+	default:
+		return playFormatTeams
+	}
+}
+
+func parsePlayFormat(s string) (PlayFormat, error) {
+	switch s {
+	case playFormatTeams:
+		return PlayFormatTeams, nil
+	case playFormatFreeForAll:
+		return PlayFormatFreeForAll, nil
+	default:
+		return 0, commandError{Code: settingsBoundsCode}
+	}
+}
+
 // Game is the in-memory, process-local state for a single game. There is no persistence
 // (ADR 0001): a server restart drops every Game.
 type Game struct {
@@ -51,8 +91,11 @@ type Game struct {
 	// expires (Disconnect, Join reclaim, SweepGrace).
 	Players []*Player
 	// Teams are the named groups Players join during Configuration. Frozen when the roster
-	// locks (LockRoster).
+	// locks (LockRoster). Used only in the Teams Play format.
 	Teams []Team
+	// PlayFormat is the Host-configurable lobby setting: Teams (default) or Free-for-all
+	// (ADR 0008). Frozen when the roster locks.
+	PlayFormat PlayFormat
 	// HostID is the ID of the Host Player (the creator, or the first to join), or "" when
 	// no Player is present. The Host has lobby authority; the role passes to the next
 	// connected Player only after the Host's grace window expires (SweepGrace).

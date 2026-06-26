@@ -7,6 +7,9 @@
 
 export type Stage = 'configuration' | 'submission' | 'play' | 'finished'
 
+/** How Players are grouped during Play (ADR 0008). */
+export type PlayFormat = 'teams' | 'freeForAll'
+
 /** A Team as seen in the lobby snapshot and team deltas. */
 export interface TeamWire {
   id: string
@@ -74,6 +77,7 @@ export interface Snapshot {
   joinCode: string
   stage: Stage
   hostId: string
+  playFormat?: PlayFormat
   teams: TeamWire[]
   players: RosterPlayer[]
   /** Seconds allowed for one Turn once the Describer taps Start. */
@@ -173,6 +177,7 @@ export interface PlayerTeamChangedPayload {
 export interface SettingsChangedPayload {
   entriesPerPlayer: number
   turnDurationSec: number
+  playFormat: PlayFormat
 }
 
 export interface StageChangedPayload {
@@ -255,6 +260,7 @@ export type ClientCommandType =
   | 'addTeam'
   | 'removeTeam'
   | 'updateSettings'
+  | 'setPlayFormat'
   | 'lockRoster'
   | 'submitEntry'
   | 'startPlay'
@@ -295,6 +301,15 @@ export interface RemoveTeamPayload {
 export interface UpdateSettingsPayload {
   entriesPerPlayer?: number
   turnDurationSec?: number
+}
+
+export interface SetPlayFormatPayload {
+  playFormat: PlayFormat
+}
+
+/** The credited Guesser for a Free-for-all "Got it" (issue 17); omitted in Teams. */
+export interface GotItPayload {
+  guesserId: string
 }
 
 export interface SubmitEntryPayload {

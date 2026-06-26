@@ -33,6 +33,8 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleRemoveTeam(registry, gameID, conn, cmd.Payload)
 	case "updateSettings":
 		h.handleUpdateSettings(registry, gameID, conn, cmd.Payload)
+	case "setPlayFormat":
+		h.handleSetPlayFormat(registry, gameID, conn, cmd.Payload)
 	case "lockRoster":
 		h.handleLockRoster(registry, gameID, conn)
 	case "submitEntry":
@@ -42,7 +44,7 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 	case "startTurn":
 		h.handleStartTurn(registry, gameID, conn)
 	case "gotIt":
-		h.handleGotIt(registry, gameID, conn)
+		h.handleGotIt(registry, gameID, conn, cmd.Payload)
 	case "addPlayer":
 		h.handleAddPlayer(registry, gameID, conn, cmd.Payload)
 	case "removePlayer":
@@ -243,6 +245,29 @@ func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsCo
 	h.broadcast(gameID, eventSettingsChanged, settings)
 }
 
+func (h *Hub) handleSetPlayFormat(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	var body setPlayFormatCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if body.PlayFormat == "" {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	result, err := registry.SetPlayFormat(gameID, body.PlayFormat)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventSettingsChanged, result.Settings)
+	for _, playerID := range result.ClearedPlayerIDs {
+		h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": playerID, "teamId": ""})
+	}
+}
+
 func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) {
 	if _, ok := h.requireHost(registry, gameID, conn); !ok {
 		return
@@ -327,12 +352,22 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn) {
 // entryGuessed (the next Entry reaching the Describer only). When the Hat empties the Round is
 // complete: a non-final Round fans out roundEnded (the scoreboard intermission); the final Round
 // finishes the Game and fans out the stage change with the final scoreboard.
-func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn) {
+func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
+	// The Guesser credit rides the payload in Free-for-all; Teams sends "gotIt" with no payload.
+	guesserID := ""
+	if len(payload) > 0 {
+		var body gotItCmd
+		if err := json.Unmarshal(payload, &body); err != nil {
+			h.sendError(gameID, conn, "BAD_COMMAND")
+			return
+		}
+		guesserID = body.GuesserID
+	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.GotIt(gameID, playerID)
+	result, err := registry.GotIt(gameID, playerID, guesserID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
