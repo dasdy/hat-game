@@ -13,6 +13,37 @@ func withClock(now time.Time) *Registry {
 	r.now = func() time.Time { return now }
 	return r
 }
+
+// withShuffle pins Hat draw order for tests. Each shuffle call runs the next function in order;
+// the last function repeats for any further shuffles.
+func withShuffle(shuffles ...func(n int, swap func(i, j int))) *Registry {
+	registry := NewRegistry()
+	if len(shuffles) == 0 {
+		return registry
+	}
+	call := 0
+	registry.shuffle = func(n int, swap func(i, j int)) {
+		fn := shuffles[call]
+		if call < len(shuffles)-1 {
+			call++
+		}
+		fn(n, swap)
+	}
+	return registry
+}
+
+func reverseShuffle(n int, swap func(i, j int)) {
+	for i, j := 0, n-1; i < j; i, j = i+1, j-1 {
+		swap(i, j)
+	}
+}
+
+func swapFirstTwoShuffle(n int, swap func(i, j int)) {
+	if n <= 1 {
+		return
+	}
+	swap(0, 1)
+}
 func joinPlayers(t *testing.T, reg *Registry, gameID string, names ...string) []joinResult {
 	t.Helper()
 	results := make([]joinResult, 0, len(names))
