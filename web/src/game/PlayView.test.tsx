@@ -412,9 +412,28 @@ describe('PlayView Round 2 Drawing', () => {
     )
 
     expect(screen.getByText(/Mara, you describe/)).toBeInTheDocument()
+    expect(screen.getByText(/Draw — no letters or numbers/)).toBeInTheDocument()
     // The fixed palette is four pens; the Describer still scores with Got it.
     expect(screen.getAllByRole('button', { name: /pen/ })).toHaveLength(4)
     expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
+  })
+
+  it('keeps the canvas off until the Describer taps Start', () => {
+    render(
+      <PlayView
+        view={drawingView({
+          turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+        })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryAllByRole('button', { name: /pen/ })).toHaveLength(0)
+    expect(
+      screen.queryByText(/Draw — no letters or numbers/),
+    ).not.toBeInTheDocument()
   })
 
   it('gives watchers a read-only canvas (no palette, no Entry)', () => {

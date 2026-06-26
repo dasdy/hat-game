@@ -179,6 +179,30 @@ describe('GameConnection drawing canvas', () => {
     expect(last(canvases).liveStroke).toBeNull()
   })
 
+  it('clears the canvas when the Turn ends', () => {
+    const { socket, canvases } = connect()
+    socket.receive(drawingSnapshot())
+    socket.receive({
+      seq: 5,
+      type: 'strokeStarted',
+      payload: { id: 's1', color: '#000', width: 5, point: { x: 0.1, y: 0.1 } },
+    })
+    socket.receive({ seq: 5, type: 'strokeEnded', payload: { id: 's1' } })
+    expect(last(canvases).strokes).toHaveLength(1)
+
+    socket.receive({
+      seq: 6,
+      type: 'turnEnded',
+      payload: {
+        turn: { phase: 'awaitingStart', teamId: 'p1', describerId: 'p2' },
+        hatSize: 2,
+        scores: { p1: 0 },
+      },
+    })
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(last(canvases).liveStroke).toBeNull()
+  })
+
   it('optimistically applies the Describer’s own strokes and relays them', () => {
     const { connection, socket, canvases } = connect()
     socket.receive(drawingSnapshot())
