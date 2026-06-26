@@ -1,4 +1,9 @@
-import { readSeatTokens, writeActivePlayerId, writeSeatToken } from '../storage'
+import {
+  readSeatTokens,
+  removeSeatToken,
+  writeActivePlayerId,
+  writeSeatToken,
+} from '../storage'
 import type {
   ActivatePlayerPayload,
   AddPlayerPayload,
@@ -15,9 +20,11 @@ import type {
   PickTeamPayload,
   PlayerDisconnectedPayload,
   PlayerJoinedPayload,
+  PlayerRemovedPayload,
   PlayerTeamChangedPayload,
   ReclaimSeatsPayload,
   RemoveTeamPayload,
+  RemovePlayerPayload,
   RenameTeamPayload,
   RosterPlayer,
   RoundEndedPayload,
@@ -267,6 +274,13 @@ export class GameConnection {
     })
   }
 
+  removePlayer(playerId: string): void {
+    this.send({
+      type: 'removePlayer',
+      payload: { playerId } satisfies RemovePlayerPayload,
+    })
+  }
+
   activatePlayer(playerId: string): void {
     this.pendingActivation = { previousYouId: this.view.youId }
     writeActivePlayerId(this.gameId, playerId)
@@ -385,6 +399,7 @@ export class GameConnection {
         break
       }
       case 'playerJoined':
+      case 'playerRemoved':
       case 'playerDisconnected':
       case 'hostChanged':
       case 'teamAdded':
@@ -518,6 +533,9 @@ export class GameConnection {
     switch (env.type) {
       case 'playerJoined':
         this.applyPlayerJoined(env.payload as PlayerJoinedPayload)
+        break
+      case 'playerRemoved':
+        this.applyPlayerRemoved(env.payload as PlayerRemovedPayload)
         break
       case 'playerDisconnected':
         this.applyPlayerDisconnected(env.payload as PlayerDisconnectedPayload)
@@ -667,6 +685,29 @@ export class GameConnection {
           ? { ...player, connected: false }
           : player,
       ),
+    }
+  }
+
+  private applyPlayerRemoved(payload: PlayerRemovedPayload): void {
+    const { playerId } = payload
+    const seated = this.view.seatedPlayerIds.filter((id) => id !== playerId)
+    if (this.view.seatedPlayerIds.includes(playerId)) {
+      removeSeatToken(this.gameId, playerId)
+    }
+    let youId = this.view.youId
+    if (youId === playerId) {
+      youId = seated.includes(this.view.hostId)
+        ? this.view.hostId
+        : (seated[0] ?? null)
+      if (youId) {
+        writeActivePlayerId(this.gameId, youId)
+      }
+    }
+    this.view = {
+      ...this.view,
+      players: this.view.players.filter((player) => player.id !== playerId),
+      seatedPlayerIds: seated,
+      youId,
     }
   }
 

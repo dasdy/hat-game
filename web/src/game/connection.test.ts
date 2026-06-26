@@ -157,6 +157,61 @@ describe('GameConnection', () => {
     )
   })
 
+  it('folds playerRemoved and clears device seat tokens', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: '',
+            isHost: true,
+            connected: true,
+          },
+          {
+            id: 'p2',
+            nickname: 'Theo',
+            teamId: '',
+            isHost: false,
+            connected: true,
+          },
+        ],
+      },
+    })
+    socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok-host' },
+    })
+    socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p2', rejoinToken: 'tok-theo' },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'playerRemoved',
+      payload: { playerId: 'p2' },
+    })
+
+    const latest = states.at(-1)
+    expect(latest?.players.map((player) => player.id)).toEqual(['p1'])
+    expect(latest?.seatedPlayerIds).toEqual(['p1'])
+    expect(latest?.youId).toBe('p1')
+    expect(localStorage.getItem('hat.rejoin.game-1')).toBe(
+      JSON.stringify({ tokens: { p1: 'tok-host' } }),
+    )
+  })
+
   it('holds a disconnected seat in place and transfers host on hostChanged', () => {
     const { socket, states } = connect()
     socket.open()

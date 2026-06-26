@@ -87,3 +87,26 @@ export function writeActivePlayerId(gameId: string, playerId: string): void {
   existing.activePlayerId = playerId
   localStorage.setItem(rejoinKey(gameId), JSON.stringify(existing))
 }
+
+/** Drops a stored rejoin token when a device-local seat is removed (issue 20). */
+export function removeSeatToken(gameId: string, playerId: string): void {
+  if (!hasLocalStorage()) {
+    return
+  }
+  const existing = readSeatTokens(gameId)
+  if (!existing) {
+    return
+  }
+  const rest = Object.fromEntries(
+    Object.entries(existing.tokens).filter(([id]) => id !== playerId),
+  )
+  const next: SeatTokens = { tokens: rest }
+  if (existing.activePlayerId && existing.activePlayerId !== playerId) {
+    next.activePlayerId = existing.activePlayerId
+  }
+  if (Object.keys(rest).length === 0) {
+    localStorage.removeItem(rejoinKey(gameId))
+    return
+  }
+  localStorage.setItem(rejoinKey(gameId), JSON.stringify(next))
+}

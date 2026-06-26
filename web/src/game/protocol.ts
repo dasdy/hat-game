@@ -107,6 +107,7 @@ export type ServerEventType =
   | 'welcome'
   | 'error'
   | 'playerJoined'
+  | 'playerRemoved'
   | 'playerDisconnected'
   | 'hostChanged'
   | 'gameEnded'
@@ -138,6 +139,11 @@ export interface PlayerJoinedPayload {
 
 /** A seat whose socket dropped; held in the roster, marked disconnected. Host is unaffected. */
 export interface PlayerDisconnectedPayload {
+  playerId: string
+}
+
+/** A seat permanently removed from the roster during Configuration (issue 20). */
+export interface PlayerRemovedPayload {
   playerId: string
 }
 
@@ -255,6 +261,7 @@ export type ClientCommandType =
   | 'startTurn'
   | 'gotIt'
   | 'addPlayer'
+  | 'removePlayer'
   | 'activatePlayer'
   | 'reclaimSeats'
 
@@ -296,6 +303,10 @@ export interface SubmitEntryPayload {
 
 export interface AddPlayerPayload {
   nickname: string
+}
+
+export interface RemovePlayerPayload {
+  playerId: string
 }
 
 export interface ActivatePlayerPayload {

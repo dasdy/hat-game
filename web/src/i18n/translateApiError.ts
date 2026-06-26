@@ -20,6 +20,7 @@ const errorKeys: Record<string, string> = {
   ROSTER_NOT_READY: 'errors:rosterNotReady',
   NAME_INVALID: 'errors:nameInvalid',
   PLAYER_NOT_FOUND: 'errors:playerNotFound',
+  CANNOT_REMOVE_HOST: 'errors:cannotRemoveHost',
   COMMAND_FAILED: 'errors:commandFailed',
   ENTRY_INVALID: 'errors:entryInvalid',
   ENTRY_LIMIT: 'errors:entryLimit',
