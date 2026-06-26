@@ -1,0 +1,77 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func TestStartPlayShufflesHat(t *testing.T) {
+	t.Parallel()
+	reg := withShuffle(reverseShuffle)
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+
+	for _, text := range []string{"first", "second", "third"} {
+		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, text); err != nil {
+			t.Fatalf("SubmitEntry %q: %v", text, err)
+		}
+	}
+	if _, err := reg.StartPlay(game.ID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+
+	stored := reg.Get(game.ID)
+	if got := hatTexts(stored.Hat); got != "third,second,first" {
+		t.Fatalf("Round 1 hat order = %q, want shuffled third,second,first", got)
+	}
+	if got := hatTexts(stored.SealedEntries); got != "first,second,third" {
+		t.Fatalf("sealed order = %q, want submission order preserved", got)
+	}
+}
+
+func TestRoundStartReshufflesHat(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 26, 12, 0, 0, 0, time.UTC)
+	reg := withShuffle(reverseShuffle, swapFirstTwoShuffle)
+	reg.now = func() time.Time { return now }
+
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	for _, text := range []string{"alpha", "beta", "gamma"} {
+		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, text); err != nil {
+			t.Fatalf("SubmitEntry %q: %v", text, err)
+		}
+	}
+	if _, err := reg.StartPlay(game.ID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	if got := hatTexts(reg.Get(game.ID).Hat); got != "gamma,beta,alpha" {
+		t.Fatalf("Round 1 hat order = %q, want shuffled gamma,beta,alpha", got)
+	}
+
+	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+	transitions := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
+	if len(transitions) != 1 {
+		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(transitions))
+	}
+	if got := hatTexts(reg.Get(game.ID).Hat); got != "beta,alpha,gamma" {
+		t.Fatalf("Round 2 hat order = %q, want reshuffled beta,alpha,gamma", got)
+	}
+}
+
+func hatTexts(entries []hatEntry) string {
+	if len(entries) == 0 {
+		return ""
+	}
+	out := entries[0].Text
+	for _, entry := range entries[1:] {
+		out += "," + entry.Text
+	}
+	return out
+}

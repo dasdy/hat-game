@@ -41,8 +41,9 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			hat = append(hat, hatEntry{ID: newEntryID(), Text: draft.Text})
 		}
 	}
-	game.Hat = hat
 	game.SealedEntries = slices.Clone(hat)
+	r.shuffleHat(hat)
+	game.Hat = hat
 	game.Stage = StagePlay
 	game.Round = 1
 	game.TeamOrder = make([]string, 0, len(game.Teams))
@@ -349,7 +350,7 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []roundTransition {
 		if game.Stage != StagePlay || game.IntermissionUntil.IsZero() || !now.After(game.IntermissionUntil) {
 			continue
 		}
-		game.startNextRound()
+		r.startNextRound(game)
 		r.recordProgressLocked(game)
 		transitions = append(transitions, roundTransition{
 			GameID: game.ID,
@@ -366,12 +367,23 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []roundTransition {
 
 // startNextRound carries the rotation forward into the next Round: it advances the Team/Describer
 // pointers (so the next Team opens the Round and Turn counts even out across Rounds), refills the
-// Hat from the sealed Entries, ticks the Round, seeds its subtotal, and clears the intermission.
-// The caller must hold the registry lock.
-func (g *Game) startNextRound() {
-	g.endTurn() // pointer carry: next Team up, its Describer armed awaiting Start
-	g.Round++
-	g.RoundScores = append(g.RoundScores, g.zeroScores())
-	g.Hat = slices.Clone(g.SealedEntries)
-	g.IntermissionUntil = time.Time{}
+// Hat from the sealed Entries in a fresh random order, ticks the Round, seeds its subtotal, and
+// clears the intermission. The caller must hold the registry lock.
+func (r *Registry) startNextRound(game *Game) {
+	game.endTurn() // pointer carry: next Team up, its Describer armed awaiting Start
+	game.Round++
+	game.RoundScores = append(game.RoundScores, game.zeroScores())
+	game.Hat = slices.Clone(game.SealedEntries)
+	r.shuffleHat(game.Hat)
+	game.IntermissionUntil = time.Time{}
+}
+
+// shuffleHat randomizes Entry draw order in place. The caller must hold the registry lock.
+func (r *Registry) shuffleHat(entries []hatEntry) {
+	if len(entries) <= 1 {
+		return
+	}
+	r.shuffle(len(entries), func(i, j int) {
+		entries[i], entries[j] = entries[j], entries[i]
+	})
 }
