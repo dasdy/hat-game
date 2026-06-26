@@ -593,3 +593,132 @@ func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
 		}
 	}
 }
+
+// drainAll reads one event of wantType from every connection, returning the payload seen by the
+// last one (every connection sees the same broadcast body, modulo Describer-private scoping).
+func drainAll(t *testing.T, wantType string, conns ...*websocket.Conn) map[string]any {
+	t.Helper()
+	var last map[string]any
+	for _, conn := range conns {
+		last = payloadMap(t, expect(t, conn, wantType))
+	}
+	return last
+}
+
+// reachPlayWS drives a 4-player, 2-team Game over the wire from creation into Play with a single
+// Entry submitted, returning the connections keyed by Player ID and a slice of all of them. It
+// keeps the round-loop tests focused on the Play flow rather than the lobby boilerplate.
+func reachPlayWS(
+	t *testing.T, srv *httptest.Server, registry *Registry,
+) (string, map[string]*websocket.Conn, []*websocket.Conn) {
+	t.Helper()
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	fourth, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest, other)
+	conns := map[string]*websocket.Conn{hostID: host, guestID: guest, otherID: other, fourthID: fourth}
+	all := []*websocket.Conn{host, guest, other, fourth}
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamA},
+		{PlayerID: otherID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		drainAll(t, eventPlayerTeamChanged, all...)
+	}
+
+	sendCommand(t, host, "lockRoster", struct{}{})
+	drainAll(t, eventStageChanged, all...)
+	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "Marie Curie"})
+	drainAll(t, eventEntrySubmitted, all...)
+	sendCommand(t, host, "startPlay", struct{}{})
+	drainAll(t, eventStageChanged, all...)
+	return game.ID, conns, all
+}
+
+// wsGuessActiveTurn plays the active Describer's single-Entry Turn over the wire: it starts the
+// Turn (asserting the Entry reaches the Describer alone — the secrecy invariant), then marks the
+// lone Entry guessed so the Hat empties and the Round boundary fires.
+func wsGuessActiveTurn(
+	t *testing.T, registry *Registry, gameID string, conns map[string]*websocket.Conn, all []*websocket.Conn,
+) {
+	t.Helper()
+	describer := conns[registry.Get(gameID).DescriberID]
+	sendCommand(t, describer, "startTurn", struct{}{})
+	dturn := asObject(t, drainAll(t, eventTurnStarted, describer)["turn"])
+	if dturn["entry"] == nil {
+		t.Fatalf("describer turnStarted missing the Entry")
+	}
+	for _, conn := range all {
+		if conn == describer {
+			continue
+		}
+		turn := asObject(t, payloadMap(t, expect(t, conn, eventTurnStarted))["turn"])
+		if _, leaked := turn["entry"]; leaked {
+			t.Fatalf("Entry leaked to a non-describer")
+		}
+	}
+	sendCommand(t, describer, "gotIt", struct{}{})
+}
+
+// TestWSPlaysThroughRoundsToFinished is the protocol-level proof of the full Issue-06 loop: a Game
+// with one Entry per Round plays straight through, the server clock auto-advances each scoreboard
+// intermission (roundEnded → roundStarted), and Round 3 lands on a Finished stage carrying the
+// final scoreboard. The Entry never leaks to a non-Describer along the way.
+//
+//nolint:cyclop // one end-to-end scenario walks every Round boundary and the finish over the wire
+func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(now)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	gameID, conns, all := reachPlayWS(t, srv, registry)
+
+	clock := newTurnClockAt(registry, now.Add(intermissionDuration+time.Second))
+	clock.OnRoundStarted(hub.RoundStarted)
+
+	// Rounds 1 and 2 each end with a scoreboard intermission the clock auto-advances.
+	for round := 1; round <= 2; round++ {
+		wsGuessActiveTurn(t, registry, gameID, conns, all)
+		ended := drainAll(t, eventRoundEnded, all...)
+		if got, _ := ended["round"].(float64); int(got) != round {
+			t.Fatalf("roundEnded round = %v, want %d", ended["round"], round)
+		}
+		if dl, _ := ended["intermissionDeadline"].(float64); dl == 0 {
+			t.Fatalf("round %d: roundEnded carried no intermission deadline", round)
+		}
+		if _, leaked := ended["entry"]; leaked {
+			t.Fatalf("round %d: roundEnded leaked an Entry", round)
+		}
+
+		clock.sweep() // intermission lapses; the next Round auto-advances
+		started := drainAll(t, eventRoundStarted, all...)
+		if got, _ := started["round"].(float64); int(got) != round+1 {
+			t.Fatalf("roundStarted round = %v, want %d", started["round"], round+1)
+		}
+	}
+
+	// Round 3: the final Entry ends the Game with no trailing intermission.
+	wsGuessActiveTurn(t, registry, gameID, conns, all)
+	finished := drainAll(t, eventStageChanged, all...)
+	if finished["stage"] != StageFinished.String() {
+		t.Fatalf("final stageChanged stage = %v, want finished", finished["stage"])
+	}
+	board := asObject(t, finished["scoreboard"])
+	winners, ok := board["winners"].([]any)
+	if !ok || len(winners) == 0 {
+		t.Fatalf("scoreboard winners = %v, want at least one", board["winners"])
+	}
+	perRound, ok := board["perRound"].([]any)
+	if !ok || len(perRound) != 3 {
+		t.Fatalf("scoreboard perRound = %v, want 3 Rounds", board["perRound"])
+	}
+}
