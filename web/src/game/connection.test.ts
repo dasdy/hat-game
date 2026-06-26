@@ -809,6 +809,75 @@ describe('GameConnection', () => {
       payload: { nickname: 'Mara', rejoinToken: 'tok-a' },
     })
   })
+
+  // Seats two Players (p1 active, p2 added) on one connection, then optimistically activates p2.
+  function activateSecondSeat() {
+    const ctx = connect()
+    ctx.socket.open()
+    ctx.socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [],
+      },
+    })
+    ctx.socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok-a' },
+    })
+    ctx.socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p2', rejoinToken: 'tok-b' },
+    })
+    ctx.connection.activatePlayer('p2')
+    expect(ctx.states.at(-1)?.youId).toBe('p2')
+    return ctx
+  }
+
+  function activationSnapshot(seq: number) {
+    return {
+      seq,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [],
+      },
+    }
+  }
+
+  it('keeps the optimistic Active Player when an unrelated error precedes the activation snapshot', () => {
+    const { socket, states } = activateSecondSeat()
+
+    // An error from a different in-flight command lands before the activate snapshot. It must not
+    // roll back the optimistic Active Player, or the scoped view would drift from the server's.
+    socket.receive({ seq: 0, type: 'error', payload: { code: 'NOT_HOST' } })
+    socket.receive(activationSnapshot(1))
+
+    expect(states.at(-1)?.youId).toBe('p2')
+  })
+
+  it('reverts the optimistic Active Player when the server rejects the activation', () => {
+    const { socket, states } = activateSecondSeat()
+
+    socket.receive({
+      seq: 0,
+      type: 'error',
+      payload: { code: 'NOT_HANDOFF_SAFE' },
+    })
+
+    expect(states.at(-1)?.youId).toBe('p1')
+  })
 })
 
 describe('lobbyStartBlockReason', () => {

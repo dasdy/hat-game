@@ -152,6 +152,10 @@ export function canHostCommands(view: GameView): boolean {
   return view.seatedPlayerIds.includes(view.hostId)
 }
 
+// Error codes only handleActivatePlayer emits, used to attribute a server error to an in-flight
+// activatePlayer so unrelated errors do not roll back the optimistic Active Player (issue 10).
+const ACTIVATE_REJECTION_CODES = new Set(['NOT_HANDOFF_SAFE', 'NOT_YOUR_SEAT'])
+
 /**
  * GameConnection owns a single WebSocket to one Game. It folds the scoped snapshot and the
  * sequence-numbered event stream into a local GameView, detects gaps via the per-Game sequence
@@ -367,10 +371,19 @@ export class GameConnection {
       case 'seatsReclaimed':
         this.applySeatsReclaimed(env.payload as SeatsReclaimedPayload)
         break
-      case 'error':
-        this.revertPendingActivation()
-        this.handlers.onError((env.payload as ErrorPayload).code)
+      case 'error': {
+        const code = (env.payload as ErrorPayload).code
+        // Only roll back an optimistic activatePlayer when this error is that command's own
+        // rejection. The server processes a connection's commands in order, so an error from an
+        // earlier in-flight command can arrive while an activation is pending; reverting on it
+        // would strand youId on the old seat once the activate snapshot (which preserves youId)
+        // lands. NOT_HANDOFF_SAFE and NOT_YOUR_SEAT are unique to handleActivatePlayer.
+        if (ACTIVATE_REJECTION_CODES.has(code)) {
+          this.revertPendingActivation()
+        }
+        this.handlers.onError(code)
         break
+      }
       case 'playerJoined':
       case 'playerDisconnected':
       case 'hostChanged':
