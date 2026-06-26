@@ -1,0 +1,102 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+const (
+	// writeWait is the deadline for a single write to the peer.
+	writeWait = 10 * time.Second
+	// pongWait is how long we allow between client pongs before the connection is dead.
+	pongWait = 60 * time.Second
+	// pingInterval must be shorter than pongWait so a slow peer is detected, not flapped.
+	pingInterval = 54 * time.Second
+	// sendBuffer is the per-connection outbound queue depth; a peer that falls this far
+	// behind is dropped rather than allowed to block the hub.
+	sendBuffer = 16
+)
+
+// Server→client message types. The first three are per-recipient and carry the current
+// sequence value without advancing it (resync markers); the rest are broadcast deltas that
+// advance the per-Game sequence.
+const (
+	eventSnapshot           = "snapshot"
+	eventWelcome            = "welcome"
+	eventError              = "error"
+	eventPlayerJoined       = "playerJoined"
+	eventPlayerDisconnected = "playerDisconnected"
+	eventHostChanged        = "hostChanged"
+	eventGameEnded          = "gameEnded"
+	eventTeamAdded          = "teamAdded"
+	eventTeamRemoved        = "teamRemoved"
+	eventTeamRenamed        = "teamRenamed"
+	eventPlayerTeamChanged  = "playerTeamChanged"
+	eventStageChanged       = "stageChanged"
+	eventEntrySubmitted     = "entrySubmitted"
+	eventTurnStarted        = "turnStarted"
+	eventEntryGuessed       = "entryGuessed"
+	eventTurnEnded          = "turnEnded"
+	eventRoundEnded         = "roundEnded"
+	eventRoundStarted       = "roundStarted"
+)
+
+// envelope is the wire format for every server→client message. Seq is the per-Game
+// monotonic sequence number clients use for gap detection (ADR 0002); on a detected gap a
+// client re-requests a snapshot via the "requestSnapshot" command.
+type envelope struct {
+	Seq     uint64 `json:"seq"`
+	Type    string `json:"type"`
+	Payload any    `json:"payload,omitempty"`
+}
+
+// command is the wire format for every client→server message. Type selects the handler;
+// Payload is the type-specific body, decoded per command. Each command is validated against
+// the Game's current stage before it takes effect (ADR 0002).
+type command struct {
+	Type    string          `json:"type"`
+	Payload json.RawMessage `json:"payload"`
+}
+
+// joinCmd is the body of a "join" command. A RejoinToken that matches a held seat reclaims it
+// (Registry.Join); otherwise it is ignored and the join creates a fresh seat.
+type joinCmd struct {
+	Nickname    string `json:"nickname"`
+	RejoinToken string `json:"rejoinToken"`
+}
+
+type teamIDCmd struct {
+	TeamID string `json:"teamId"`
+}
+
+type assignTeamCmd struct {
+	PlayerID string `json:"playerId"`
+	TeamID   string `json:"teamId"`
+}
+
+type renameTeamCmd struct {
+	TeamID string `json:"teamId"`
+	Name   string `json:"name"`
+}
+
+type addTeamCmd struct {
+	Name string `json:"name"`
+}
+
+type removeTeamCmd struct {
+	TeamID string `json:"teamId"`
+}
+
+type submitEntryCmd struct {
+	Text string `json:"text"`
+}
+
+// upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
+// frontend is served from the same origin as this binary (ADR 0001, single process, no
+// CORS); origin hardening is deferred until the game is exposed beyond a trusted network.
+var upgrader = websocket.Upgrader{
+	CheckOrigin: func(*http.Request) bool { return true },
+}

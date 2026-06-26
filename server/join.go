@@ -1,0 +1,121 @@
+package main
+
+import (
+	"strings"
+	"time"
+)
+
+const maxNicknameLen = 24
+
+// joinResult is everything a successful Join produces: the Player's roster view (to broadcast),
+// the rejoin token (to relay privately), and the Game's current Host ID. Reconnected is true
+// when the join reclaimed a held seat rather than creating a new one.
+type joinResult struct {
+	Player      rosterPlayer
+	Token       string
+	HostID      string
+	Reconnected bool
+}
+
+// Join seats a client in a Game's lobby. A rejoinToken that matches a held seat reclaims it —
+// in any stage, since reconnect is the same snapshot-then-stream path as first connect
+// (ADR 0002), not a special case — preserving identity, team, and score. Otherwise it is a
+// fresh seat: the first Player to join becomes the Host, and new seats are only valid in the
+// Configuration stage. Every rejection is a stable commandError code the client translates
+// (ADR 0004).
+func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return joinResult{}, commandError{Code: "GAME_NOT_FOUND"}
+	}
+
+	// Reclaim path: a matching token restores the existing seat. Only the disconnected mark is
+	// cleared; the Host title is not restored here — a Host who returns after the grace window
+	// has already lost it to SweepGrace, and comes back as an ordinary connected Player.
+	if rejoinToken != "" {
+		if player := game.playerByToken(rejoinToken); player != nil {
+			player.Connected = true
+			player.DisconnectedAt = time.Time{}
+			return joinResult{
+				Player:      game.rosterView(player),
+				Token:       player.RejoinToken,
+				HostID:      game.HostID,
+				Reconnected: true,
+			}, nil
+		}
+	}
+
+	name := strings.TrimSpace(nickname)
+	if name == "" || len([]rune(name)) > maxNicknameLen {
+		return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
+	}
+	if game.Stage != StageConfiguration {
+		return joinResult{}, commandError{Code: "WRONG_STAGE"}
+	}
+
+	player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
+	game.Players = append(game.Players, player)
+	if game.HostID == "" {
+		game.HostID = player.ID
+	}
+	return joinResult{
+		Player: game.rosterView(player),
+		Token:  player.RejoinToken,
+		HostID: game.HostID,
+	}, nil
+}
+
+// Disconnect marks a Player's seat as held-but-disconnected without removing it: identity,
+// team, and score are preserved, and the seat is reclaimed by Join or — for the Host — handed
+// off by SweepGrace once the grace window lapses. The Host title is left untouched here so a
+// quick reconnect retains it. It reports whether a connected seat was actually marked, so the
+// caller only broadcasts a real state change. A second Disconnect of the same seat is a no-op.
+func (r *Registry) Disconnect(gameID, playerID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return false
+	}
+	player := game.playerByID(playerID)
+	if player == nil || !player.Connected {
+		return false
+	}
+	player.Connected = false
+	player.DisconnectedAt = r.now()
+	return true
+}
+
+// hostChange records that a Game's Host role moved to a new connected Player. SweepGrace
+// returns these so the caller (the reaper) can broadcast the transfer.
+type hostChange struct {
+	GameID string
+	HostID string
+}
+
+// SweepGrace hands off any Host whose grace window has lapsed to the earliest-joined connected
+// Player. A Host still within grace, or one with no connected successor to take the role, is
+// left in place. It returns one hostChange per Game whose Host actually moved.
+func (r *Registry) SweepGrace(now time.Time) []hostChange {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var changes = make([]hostChange, 0, len(r.games))
+	for _, game := range r.games {
+		host := game.playerByID(game.HostID)
+		if host == nil || host.Connected {
+			continue
+		}
+		if now.Sub(host.DisconnectedAt) <= graceWindow {
+			continue // still within grace — the Host may yet reconnect and keep the role
+		}
+		successor := game.firstConnectedPlayer()
+		if successor == nil {
+			continue // nobody connected to take over; leave the role with the absent Host
+		}
+		game.HostID = successor.ID
+		changes = append(changes, hostChange{GameID: game.ID, HostID: game.HostID})
+	}
+	return changes
+}

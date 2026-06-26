@@ -67,3 +67,89 @@ func TestScopeSnapshotPassthrough(t *testing.T) {
 		t.Fatalf("scopeSnapshot changed base: %+v vs %+v", got, base)
 	}
 }
+
+func TestPerspectiveFor(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		scope       *gameScope
+		recipientID string
+		want        PlayerPerspective
+	}{
+		{"nil scope", nil, "p1", PerspectiveWatcher},
+		{"empty recipient", &gameScope{stage: StagePlay, describerID: "d1"}, "", PerspectiveWatcher},
+		{"submission author", &gameScope{stage: StageSubmission}, "p1", PerspectiveAuthor},
+		{"play describer", &gameScope{stage: StagePlay, describerID: "d1"}, "d1", PerspectiveDescriber},
+		{"play guesser", &gameScope{stage: StagePlay, describerID: "d1"}, "g1", PerspectiveWatcher},
+		{"finished watcher", &gameScope{stage: StageFinished}, "p1", PerspectiveWatcher},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := perspectiveFor(tc.scope, tc.recipientID); got != tc.want {
+				t.Fatalf("perspectiveFor() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestScopeSnapshotSubmissionMyEntries(t *testing.T) {
+	t.Parallel()
+	game := &Game{
+		Stage:            StageSubmission,
+		EntriesPerPlayer: 5,
+		Submissions: map[string][]entryDraft{
+			"author": {{ID: "e1", Text: "secret"}},
+		},
+	}
+	base := snapshotPayload{Stage: "submission"}
+	got := scopeSnapshot(base, game, "author")
+	if len(got.MyEntries) != 1 || got.MyEntries[0].Text != "secret" {
+		t.Fatalf("MyEntries = %+v, want author's draft", got.MyEntries)
+	}
+	other := scopeSnapshot(base, game, "other")
+	if len(other.MyEntries) != 0 {
+		t.Fatalf("other recipient MyEntries = %+v, want empty", other.MyEntries)
+	}
+}
+
+func TestScopeSnapshotPlayEntryForDescriberOnly(t *testing.T) {
+	t.Parallel()
+	turn := turnWire{Phase: turnPhaseInProgress, DescriberID: "d1"}
+	game := &Game{
+		Stage:        StagePlay,
+		TurnActive:   true,
+		DescriberID:  "d1",
+		CurrentEntry: &hatEntry{ID: "e1", Text: "secret"},
+	}
+	base := snapshotPayload{Turn: &turn}
+	got := scopeSnapshot(base, game, "d1")
+	if got.Turn == nil || got.Turn.Entry == nil || got.Turn.Entry.Text != "secret" {
+		t.Fatalf("describer snapshot = %+v, want Entry overlay", got.Turn)
+	}
+	guesser := scopeSnapshot(base, game, "g1")
+	if guesser.Turn != nil && guesser.Turn.Entry != nil {
+		t.Fatalf("guesser snapshot leaked Entry: %+v", guesser.Turn)
+	}
+}
+
+func TestScopeEventPayloadStripsEntryForNonAuthor(t *testing.T) {
+	t.Parallel()
+	scope := &gameScope{stage: StageSubmission}
+	authorView := RecipientView{RecipientPlayerID: "author"}
+	otherView := RecipientView{RecipientPlayerID: "other"}
+	payload := map[string]any{
+		"playerId": "author",
+		"entry":    entryWire{ID: "e1", Text: "secret"},
+	}
+	if result, ok := scopeEventPayload(payload, scope, authorView).(map[string]any); !ok || result["entry"] == nil {
+		t.Fatal("author should keep entry in event payload")
+	}
+	otherPayload := map[string]any{
+		"playerId": "author",
+		"entry":    entryWire{ID: "e1", Text: "secret"},
+	}
+	if result, ok := scopeEventPayload(otherPayload, scope, otherView).(map[string]any); !ok || result["entry"] != nil {
+		t.Fatalf("non-author event should strip entry, got %+v", result)
+	}
+}

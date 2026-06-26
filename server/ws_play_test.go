@@ -1,0 +1,283 @@
+package main
+
+import (
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+func TestWSSnapshotIncludesTeams(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	conn := dialGame(t, srv, game.ID)
+	payload := payloadMap(t, expect(t, conn, eventSnapshot))
+	teams, isArray := payload["teams"].([]any)
+	if !isArray || len(teams) != 2 {
+		t.Fatalf("snapshot teams = %v, want 2 teams", payload["teams"])
+	}
+	if payload["hostId"] != "" {
+		t.Fatalf("snapshot hostId = %v, want empty before join", payload["hostId"])
+	}
+}
+
+func TestWSPickTeamBroadcast(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host := dialGame(t, srv, game.ID)
+	expect(t, host, eventSnapshot)
+	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	guest := dialGame(t, srv, game.ID)
+	expect(t, guest, eventSnapshot)
+	sendCommand(t, guest, "join", joinCmd{Nickname: "Theo"})
+	guestID := asString(t, payloadMap(t, expect(t, guest, eventWelcome))["playerId"])
+	expect(t, guest, eventPlayerJoined)
+	expect(t, host, eventPlayerJoined)
+
+	teamID := game.Teams[0].ID
+	sendCommand(t, guest, "pickTeam", teamIDCmd{TeamID: teamID})
+	changed := payloadMap(t, expect(t, host, eventPlayerTeamChanged))
+	if changed["playerId"] != guestID || changed["teamId"] != teamID {
+		t.Fatalf("playerTeamChanged = %v, want player %v team %v", changed, guestID, teamID)
+	}
+}
+
+func TestWSTeamRenameAddRemove(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host := dialGame(t, srv, game.ID)
+	expect(t, host, eventSnapshot)
+	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	teamID := game.Teams[0].ID
+	sendCommand(t, host, "renameTeam", renameTeamCmd{TeamID: teamID, Name: renamedTeamName})
+	renamed := payloadMap(t, expect(t, host, eventTeamRenamed))
+	if renamed["teamId"] != teamID || renamed["name"] != renamedTeamName {
+		t.Fatalf("teamRenamed = %v, want team %s name %s", renamed, teamID, renamedTeamName)
+	}
+
+	sendCommand(t, host, "addTeam", addTeamCmd{Name: "Greens"})
+	added := payloadMap(t, expect(t, host, eventTeamAdded))
+	team := asObject(t, added["team"])
+	newTeamID := asString(t, team["id"])
+	if asString(t, team["name"]) != "Greens" {
+		t.Fatalf("added team name = %v, want Greens", team["name"])
+	}
+
+	sendCommand(t, host, "removeTeam", removeTeamCmd{TeamID: newTeamID})
+	removed := payloadMap(t, expect(t, host, eventTeamRemoved))
+	if removed["teamId"] != newTeamID {
+		t.Fatalf("teamRemoved = %v, want %s", removed, newTeamID)
+	}
+}
+
+func TestWSAssignTeamRequiresHost(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host := dialGame(t, srv, game.ID)
+	expect(t, host, eventSnapshot)
+	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	guest := dialGame(t, srv, game.ID)
+	expect(t, guest, eventSnapshot)
+	sendCommand(t, guest, "join", joinCmd{Nickname: "Theo"})
+	guestID := asString(t, payloadMap(t, expect(t, guest, eventWelcome))["playerId"])
+	expect(t, guest, eventPlayerJoined)
+	expect(t, host, eventPlayerJoined)
+
+	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: guestID, TeamID: game.Teams[0].ID})
+	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != "NOT_HOST" {
+		t.Fatalf("error code = %v, want NOT_HOST", payload["code"])
+	}
+}
+
+func TestWSLockRosterAdvancesStage(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	_, thirdID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamA},
+		{PlayerID: thirdID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		expect(t, host, eventPlayerTeamChanged)
+		expect(t, guest, eventPlayerTeamChanged)
+	}
+
+	sendCommand(t, host, "lockRoster", struct{}{})
+	changed := payloadMap(t, expect(t, host, eventStageChanged))
+	if changed["stage"] != StageSubmission.String() {
+		t.Fatalf("stageChanged = %v, want %s", changed, StageSubmission)
+	}
+	// The Entry quota rides the stage delta so clients never flash a 0-entry writer view while
+	// they wait for the follow-up snapshot.
+	if quota, ok := changed["entriesPerPlayer"].(float64); !ok || int(quota) != defaultEntriesPerPlayer {
+		t.Fatalf("stageChanged entriesPerPlayer = %v, want %d", changed["entriesPerPlayer"], defaultEntriesPerPlayer)
+	}
+	expect(t, guest, eventStageChanged)
+}
+
+func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest, other)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	// hostID + guestID describe-team A so the Describer (host) and a guesser (guest) share a Team;
+	// otherID/fourthID watch from Team B.
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamA},
+		{PlayerID: otherID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		expect(t, host, eventPlayerTeamChanged)
+		expect(t, guest, eventPlayerTeamChanged)
+		expect(t, other, eventPlayerTeamChanged)
+	}
+
+	// Lock the roster into Submission, then seed one Entry and start Play; everyone drains each
+	// stage delta in turn.
+	sendCommand(t, host, "lockRoster", struct{}{})
+	expect(t, host, eventStageChanged)
+	expect(t, guest, eventStageChanged)
+	expect(t, other, eventStageChanged)
+
+	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "Marie Curie"})
+	expect(t, host, eventEntrySubmitted)
+	expect(t, guest, eventEntrySubmitted)
+	expect(t, other, eventEntrySubmitted)
+	sendCommand(t, host, "startPlay", struct{}{})
+	expect(t, host, eventStageChanged)
+	expect(t, guest, eventStageChanged)
+	expect(t, other, eventStageChanged)
+
+	// The host is the opening Describer; tapping Start reveals the Entry to the host alone.
+	sendCommand(t, host, "startTurn", struct{}{})
+	describerTurn := asObject(t, payloadMap(t, expect(t, host, eventTurnStarted))["turn"])
+	if describerTurn["entry"] == nil {
+		t.Fatalf("describer turnStarted missing the Entry: %v", describerTurn)
+	}
+	entry := asObject(t, describerTurn["entry"])
+	if entry["text"] != "Marie Curie" {
+		t.Fatalf("describer Entry text = %v, want Marie Curie", entry["text"])
+	}
+
+	// The guesser and watcher must receive the Turn without the Entry — the hard invariant.
+	for _, observer := range []*websocket.Conn{guest, other} {
+		turn := asObject(t, payloadMap(t, expect(t, observer, eventTurnStarted))["turn"])
+		if _, leaked := turn["entry"]; leaked {
+			t.Fatalf("Entry leaked to a non-describer: %v", turn)
+		}
+	}
+}
+
+func assertWSRoundEnded(t *testing.T, round int, ended map[string]any) {
+	t.Helper()
+	got, _ := ended["round"].(float64)
+	if int(got) != round {
+		t.Fatalf("roundEnded round = %v, want %d", ended["round"], round)
+	}
+	deadline, _ := ended["intermissionDeadline"].(float64)
+	if deadline == 0 {
+		t.Fatalf("round %d: roundEnded carried no intermission deadline", round)
+	}
+	if _, leaked := ended["entry"]; leaked {
+		t.Fatalf("round %d: roundEnded leaked an Entry", round)
+	}
+}
+
+func assertWSRoundStarted(t *testing.T, round int, started map[string]any) {
+	t.Helper()
+	got, _ := started["round"].(float64)
+	if int(got) != round {
+		t.Fatalf("roundStarted round = %v, want %d", started["round"], round)
+	}
+}
+
+func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
+	t.Helper()
+	if finished["stage"] != StageFinished.String() {
+		t.Fatalf("final stageChanged stage = %v, want finished", finished["stage"])
+	}
+	board := asObject(t, finished["scoreboard"])
+	winners, ok := board["winners"].([]any)
+	if !ok || len(winners) == 0 {
+		t.Fatalf("scoreboard winners = %v, want at least one", board["winners"])
+	}
+	perRound, ok := board["perRound"].([]any)
+	if !ok || len(perRound) != totalRounds {
+		t.Fatalf("scoreboard perRound = %v, want %d Rounds", board["perRound"], totalRounds)
+	}
+}
+
+func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(now)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	gameID, conns, all := reachPlayWS(t, srv, registry)
+
+	clock := newTurnClockAt(registry, now.Add(intermissionDuration+time.Second))
+	clock.OnRoundStarted(hub.RoundStarted)
+
+	// Rounds 1 and 2 each end with a scoreboard intermission the clock auto-advances.
+	for round := 1; round <= 2; round++ {
+		wsGuessActiveTurn(t, registry, gameID, conns, all)
+		assertWSRoundEnded(t, round, drainAll(t, eventRoundEnded, all...))
+		clock.sweep() // intermission lapses; the next Round auto-advances
+		assertWSRoundStarted(t, round+1, drainAll(t, eventRoundStarted, all...))
+	}
+
+	// Round 3: the final Entry ends the Game with no trailing intermission.
+	wsGuessActiveTurn(t, registry, gameID, conns, all)
+	assertWSFinishedScoreboard(t, drainAll(t, eventStageChanged, all...))
+}

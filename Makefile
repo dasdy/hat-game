@@ -20,7 +20,7 @@ build: build-web
 
 test: build-web
 	cd $(WEB_DIR) && npm ci && npm test
-	go test ./server/...
+	go test -cover ./server/...
 
 run: build
 	./bin/hat

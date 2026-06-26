@@ -1,0 +1,225 @@
+package main
+
+import "time"
+
+// Stage is the lifecycle stage of a Game. Stages are strict and advance in order
+// (see CLAUDE.md): Configuration -> Submission -> Play -> Finished. Only the type is
+// established here; no transitions are implemented in this slice.
+type Stage int
+
+const (
+	StageConfiguration Stage = iota
+	StageSubmission
+	StagePlay
+	StageFinished
+)
+
+func (s Stage) String() string {
+	switch s {
+	case StageConfiguration:
+		return "configuration"
+	case StageSubmission:
+		return "submission"
+	case StagePlay:
+		return "play"
+	case StageFinished:
+		return "finished"
+	default:
+		return "unknown"
+	}
+}
+
+// Game is the in-memory, process-local state for a single game. There is no persistence
+// (ADR 0001): a server restart drops every Game.
+type Game struct {
+	ID       string
+	JoinCode string
+	Stage    Stage
+
+	// Players is the lobby roster, in join order. A seat survives a dropped WebSocket: the
+	// Player stays in the roster marked disconnected (identity, team, score held) and is
+	// reclaimed by its rejoin token, or — for the Host — handed off once the grace window
+	// expires (Disconnect, Join reclaim, SweepGrace).
+	Players []*Player
+	// Teams are the named groups Players join during Configuration. Frozen when the roster
+	// locks (LockRoster).
+	Teams []Team
+	// HostID is the ID of the Host Player (the creator, or the first to join), or "" when
+	// no Player is present. The Host has lobby authority; the role passes to the next
+	// connected Player only after the Host's grace window expires (SweepGrace).
+	HostID string
+
+	// CreatedAt drives the pre-play reaper (must reach Play within 15 minutes).
+	CreatedAt time.Time
+	// LastProgressAt drives the in-play no-progress reaper (5 minutes). It is set at
+	// creation and bumped by every progress event via Registry.RecordProgress.
+	LastProgressAt time.Time
+
+	// EntriesPerPlayer is how many Entries each Player may author during Submission (issue 08
+	// makes this Host-configurable; default 5 here).
+	EntriesPerPlayer int
+	// Submissions holds author-private Entry drafts keyed by Player ID during Submission.
+	Submissions map[string][]entryDraft
+	// Hat is the sealed, anonymized pool of Entries built when Play starts (partial seal).
+	Hat []hatEntry
+
+	// --- Play state (issue 05). Zero until StartPlay seals the Hat and sets up Round 1. ---
+
+	// Round is the current Round number within Play (1..3): Alias, then Charades/drawing, then
+	// one-word Alias. The Finished transition follows the final Round (issue 06).
+	Round int
+	// TeamOrder is the round-robin order of Team IDs, frozen at StartPlay from the roster's Team
+	// order. Turns cycle through it via ActiveTeamIdx.
+	TeamOrder []string
+	// ActiveTeamIdx points at the Team in TeamOrder whose Turn is current.
+	ActiveTeamIdx int
+	// TeamTurns counts how many Turns each Team has begun, keyed by Team ID. It drives the
+	// Describer rotation: a Team's k-th Turn is described by its k-th member (mod member count).
+	TeamTurns map[string]int
+	// Scores is each Team's cumulative Score, keyed by Team ID (+1 per guessed Entry).
+	Scores map[string]int
+	// DescriberID is the Player describing the current Turn, chosen when the Turn becomes ready.
+	// "" marks a held Turn (no member to describe) — the Turn waits (see CLAUDE.md).
+	DescriberID string
+	// TurnActive is true once the Describer taps Start: the clock is running and an Entry is in
+	// hand. Before Start (awaiting the Describer) it is false and no Entry is revealed.
+	TurnActive bool
+	// Deadline is the server-owned Turn deadline; clients only render the countdown to it (ADR
+	// 0002). Meaningful only while TurnActive.
+	Deadline time.Time
+	// CurrentEntry is the in-hand Entry, revealed to the Describer alone (hard invariant, ADR
+	// 0002). nil before Start and between Turns.
+	CurrentEntry *hatEntry
+
+	// SealedEntries is the immutable pool sealed at StartPlay. Each Round refills the Hat from
+	// it (the same Entries, same IDs) so Rounds replay the identical set (issue 06).
+	SealedEntries []hatEntry
+	// RoundScores holds each Round's per-Team subtotal, indexed by Round-1 (so RoundScores[0]
+	// is Round 1). Cumulative Scores is the running total; this is the per-Round breakdown the
+	// Finished scoreboard shows (issue 06).
+	RoundScores []map[string]int
+	// IntermissionUntil is the deadline of the between-Rounds scoreboard pause; the next Round
+	// auto-advances once it lapses (server-owned, like the Turn clock). Zero outside an
+	// intermission (issue 06).
+	IntermissionUntil time.Time
+}
+
+// entryDraft is an author-private Entry before the Hat is sealed.
+type entryDraft struct {
+	ID   string
+	Text string
+}
+
+// hatEntry is an anonymized Entry in the Hat — authorship is never exposed on the wire.
+type hatEntry struct {
+	ID   string
+	Text string
+}
+
+const (
+	turnPhaseAwaitingStart = "awaitingStart"
+	turnPhaseInProgress    = "inProgress"
+
+	// turnEndTimeout is the sole turnEnded reason: the clock ran out and the in-hand Entry
+	// returns to the Hat. Emptying the Hat no longer ends a Turn — it ends a Round (issue 06).
+	turnEndTimeout = "timeout"
+)
+
+// Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
+type Team struct {
+	ID   string
+	Name string
+}
+
+// Player is a participant identified by a nickname (CONTEXT.md). RejoinToken is issued on join,
+// stored client-side, and presented to reclaim the seat after a drop. Connected is false while
+// the seat is held without a live WebSocket; DisconnectedAt timestamps the drop and is only
+// meaningful while !Connected (it drives the Host grace window in SweepGrace).
+type Player struct {
+	ID             string
+	Nickname       string
+	RejoinToken    string
+	TeamID         string // "" until the Player picks or is assigned a Team
+	Connected      bool
+	DisconnectedAt time.Time
+}
+
+// commandError is a domain rejection carrying a stable, language-neutral wire code (ADR 0004).
+// The client maps the code to a localized message; the server never sends prose.
+type commandError struct {
+	Code string
+}
+
+func (e commandError) Error() string { return e.Code }
+
+// teamByID returns the Team with the given ID, or nil.
+func (g *Game) teamByID(id string) *Team {
+	for i := range g.Teams {
+		if g.Teams[i].ID == id {
+			return &g.Teams[i]
+		}
+	}
+	return nil
+}
+
+// teamPlayerCount returns how many roster seats belong to teamID.
+func (g *Game) teamPlayerCount(teamID string) int {
+	count := 0
+	for _, player := range g.Players {
+		if player.TeamID == teamID {
+			count++
+		}
+	}
+	return count
+}
+
+// playerByID returns the Player with the given ID, or nil.
+func (g *Game) playerByID(id string) *Player {
+	for _, p := range g.Players {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// playerByToken returns the Player holding the given rejoin token, or nil.
+func (g *Game) playerByToken(token string) *Player {
+	for _, p := range g.Players {
+		if p.RejoinToken == token {
+			return p
+		}
+	}
+	return nil
+}
+
+// firstConnectedPlayer returns the earliest-joined Player with a live connection, or nil when
+// every seat is currently held-but-disconnected.
+func (g *Game) firstConnectedPlayer() *Player {
+	for _, p := range g.Players {
+		if p.Connected {
+			return p
+		}
+	}
+	return nil
+}
+
+// activeTeamID returns the Team ID whose Turn is current, or "" before Play.
+func (g *Game) activeTeamID() string {
+	if len(g.TeamOrder) == 0 {
+		return ""
+	}
+	return g.TeamOrder[g.ActiveTeamIdx]
+}
+
+// teamMembers returns the active roster seats on a Team, in roster (join) order. Membership is
+// independent of connection: a held (disconnected) seat keeps its place in the rotation.
+func (g *Game) teamMembers(teamID string) []*Player {
+	members := make([]*Player, 0)
+	for _, player := range g.Players {
+		if player.TeamID == teamID {
+			members = append(members, player)
+		}
+	}
+	return members
+}

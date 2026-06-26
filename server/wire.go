@@ -1,0 +1,106 @@
+package main
+
+// entryWire is the JSON view of an author-private Entry sent only to its author.
+type entryWire struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// submissionPlayerWire reports one Player's submission progress without leaking Entry text.
+type submissionPlayerWire struct {
+	PlayerID string `json:"playerId"`
+	Count    int    `json:"count"`
+	Done     bool   `json:"done"`
+}
+
+// submissionProgressWire is the roster-wide submission progress view (no Entry text).
+type submissionProgressWire struct {
+	DoneCount    int                    `json:"doneCount"`
+	TotalPlayers int                    `json:"totalPlayers"`
+	Players      []submissionPlayerWire `json:"players"`
+}
+
+// turnWire is the JSON view of the current Turn. Entry is the in-hand Entry and is populated
+// only for the Describer (scoping seam in scoping.go / the event build closures) — never
+// broadcast to guessers or watchers (ADR 0002).
+type turnWire struct {
+	// Phase is "awaitingStart" (Describer must tap Start; Entry hidden, clock stopped) or
+	// "inProgress" (clock running; Entry in the Describer's hand).
+	Phase       string     `json:"phase"`
+	TeamID      string     `json:"teamId"`
+	DescriberID string     `json:"describerId"`
+	Deadline    int64      `json:"deadline,omitempty"` // server-owned, unix millis; set when inProgress
+	Entry       *entryWire `json:"entry,omitempty"`    // Describer-only
+}
+
+// scoreboardWire is the final tally sent when a Game finishes: each Team's cumulative Score, the
+// per-Round subtotals (indexed by Round-1), and the winning Team IDs (more than one on a tie).
+type scoreboardWire struct {
+	Cumulative map[string]int   `json:"cumulative"`
+	PerRound   []map[string]int `json:"perRound"`
+	Winners    []string         `json:"winners"`
+}
+
+// rosterPlayer is the JSON view of a Player sent to clients. The secret RejoinToken is never
+// part of the roster — it is relayed once, privately, in the welcome ack (see ws_handlers.go).
+type rosterPlayer struct {
+	ID        string `json:"id"`
+	Nickname  string `json:"nickname"`
+	TeamID    string `json:"teamId"`
+	IsHost    bool   `json:"isHost"`
+	Connected bool   `json:"connected"`
+}
+
+// teamWire is the JSON view of a Team sent to clients.
+type teamWire struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// snapshotPayload is the scoped view sent on connect (and on a resnapshot request). It carries
+// the lobby roster today and will grow with teams, turn, and—only for the Describer—the secret
+// Entry as the domain is built; Registry.ScopedSnapshot is the per-recipient scoping seam.
+type snapshotPayload struct {
+	ID                 string                  `json:"id"`
+	JoinCode           string                  `json:"joinCode"`
+	Stage              string                  `json:"stage"`
+	HostID             string                  `json:"hostId"`
+	Teams              []teamWire              `json:"teams"`
+	Players            []rosterPlayer          `json:"players"`
+	EntriesPerPlayer   int                     `json:"entriesPerPlayer,omitempty"`
+	MyEntries          []entryWire             `json:"myEntries,omitempty"`
+	SubmissionProgress *submissionProgressWire `json:"submissionProgress,omitempty"`
+	HatSize            int                     `json:"hatSize,omitempty"`
+	Round              int                     `json:"round,omitempty"`
+	Scores             map[string]int          `json:"scores,omitempty"`
+	Turn               *turnWire               `json:"turn,omitempty"`
+	// RoundScores and IntermissionDeadline are set during a between-Rounds intermission so a
+	// reconnecting client renders the scoreboard and its auto-advance countdown (issue 06).
+	RoundScores          []map[string]int `json:"roundScores,omitempty"`
+	IntermissionDeadline int64            `json:"intermissionDeadline,omitempty"`
+	// Scoreboard is the final tally, set only once the Game is Finished (issue 06).
+	Scoreboard *scoreboardWire `json:"scoreboard,omitempty"`
+}
+
+// rosterView builds the wire view of a Player against a Game's current Host.
+func (g *Game) rosterView(player *Player) rosterPlayer {
+	return rosterPlayer{
+		ID:        player.ID,
+		Nickname:  player.Nickname,
+		TeamID:    player.TeamID,
+		IsHost:    g.HostID == player.ID,
+		Connected: player.Connected,
+	}
+}
+
+func (g *Game) teamWire(t Team) teamWire {
+	return teamWire(t)
+}
+
+func (g *Game) teamsWire() []teamWire {
+	out := make([]teamWire, 0, len(g.Teams))
+	for _, team := range g.Teams {
+		out = append(out, g.teamWire(team))
+	}
+	return out
+}

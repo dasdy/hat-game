@@ -1,0 +1,304 @@
+package main
+
+import (
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	result, err := reg.StartTurn(gameID, players[0].Player.ID)
+	if err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if result.Entry.Text == "" {
+		t.Fatalf("StartTurn did not draw an Entry for the Describer")
+	}
+	if result.Turn.Phase != turnPhaseInProgress {
+		t.Fatalf("turn phase = %q, want inProgress", result.Turn.Phase)
+	}
+	stored := reg.Get(gameID)
+	if !stored.Deadline.Equal(now.Add(turnDuration)) {
+		t.Fatalf("deadline = %v, want %v (server-owned)", stored.Deadline, now.Add(turnDuration))
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("hat size after draw = %d, want 1", len(stored.Hat))
+	}
+}
+
+func TestStartTurnRejectsNonDescriber(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+
+	// players[1] is on the active Team but is not the Describer for this Turn.
+	_, err := reg.StartTurn(gameID, players[1].Player.ID)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_DESCRIBER" {
+		t.Fatalf("StartTurn by non-describer = %v, want NOT_DESCRIBER", err)
+	}
+}
+
+//nolint:cyclop // one scenario asserts scoring, the next-draw, and the round boundary together
+func TestGotItScoresAndDrawsNext(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	first, err := reg.GotIt(gameID, players[0].Player.ID)
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if first.Scores[teamA] != 1 {
+		t.Fatalf("score after first GotIt = %d, want 1", first.Scores[teamA])
+	}
+	if first.Boundary != boundaryContinue {
+		t.Fatalf("Turn ended early with Entries still in the Hat: boundary = %q", first.Boundary)
+	}
+	if first.NextEntry == nil {
+		t.Fatalf("GotIt did not draw the next Entry for the Describer")
+	}
+
+	// Scoring the last Entry empties the Hat, completing the (non-final) Round: a scoreboard
+	// intermission, not the end of the Game.
+	second, err := reg.GotIt(gameID, players[0].Player.ID)
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if second.Scores[teamA] != 2 {
+		t.Fatalf("score after second GotIt = %d, want 2", second.Scores[teamA])
+	}
+	if second.Boundary != boundaryRoundEnded {
+		t.Fatalf("second GotIt boundary = %q, want roundEnded", second.Boundary)
+	}
+	if second.Round != 1 {
+		t.Fatalf("finished Round = %d, want 1", second.Round)
+	}
+	if second.IntermissionDeadline == 0 {
+		t.Fatalf("roundEnded carried no intermission deadline")
+	}
+	if got := second.RoundScores[0][teamA]; got != 2 {
+		t.Fatalf("Round 1 subtotal for teamA = %d, want 2", got)
+	}
+}
+
+func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	// Within the window nothing expires.
+	if got := reg.ExpireTurns(now.Add(turnDuration)); len(got) != 0 {
+		t.Fatalf("turn expired at the deadline boundary: %v", got)
+	}
+	// Past the deadline the Turn ends: the in-hand Entry returns to the Hat (no steal) and the
+	// Turn passes to the next Team.
+	transitions := reg.ExpireTurns(now.Add(turnDuration + time.Second))
+	if len(transitions) != 1 || transitions[0].GameID != gameID {
+		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
+	}
+	if transitions[0].Payload["reason"] != turnEndTimeout {
+		t.Fatalf("turnEnded reason = %v, want timeout", transitions[0].Payload["reason"])
+	}
+	stored := reg.Get(gameID)
+	if len(stored.Hat) != 2 {
+		t.Fatalf("hat size after timeout = %d, want 2 (in-hand Entry returned)", len(stored.Hat))
+	}
+	if stored.TurnActive {
+		t.Fatalf("Turn still active after timeout")
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team after timeout = %q, want next team %q", stored.activeTeamID(), teamB)
+	}
+	_ = teamA
+}
+
+func TestDescriberRotatesAcrossTurns(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "a", "b", "c", "d")
+
+	// Drive three Turns to timeout and record who described each. Members: teamA = {p0,p1},
+	// teamB = {p2,p3}. Round-robin teams with per-team Describer rotation gives p0, p2, p1.
+	want := []string{players[0].Player.ID, players[2].Player.ID, players[1].Player.ID}
+	deadline := now
+	for turn, describerID := range want {
+		stored := reg.Get(gameID)
+		if stored.DescriberID != describerID {
+			t.Fatalf("turn %d describer = %q, want %q", turn, stored.DescriberID, describerID)
+		}
+		if _, err := reg.StartTurn(gameID, describerID); err != nil {
+			t.Fatalf("turn %d StartTurn: %v", turn, err)
+		}
+		deadline = deadline.Add(turnDuration + time.Second)
+		reg.ExpireTurns(deadline)
+	}
+}
+
+//nolint:cyclop // one scenario asserts the intermission gate, refill, pointer carry, and rotation
+func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	res := playRoundToBoundary(t, reg, gameID)
+	if res.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+	stored := reg.Get(gameID)
+	if stored.Stage != StagePlay || stored.Round != 1 {
+		t.Fatalf("after Round 1 end: stage=%v round=%d, want play/1 (intermission)", stored.Stage, stored.Round)
+	}
+	if stored.IntermissionUntil.IsZero() {
+		t.Fatalf("intermission deadline not set after Round 1")
+	}
+
+	// Before the deadline, nothing advances.
+	if got := reg.AdvanceIntermissions(now); len(got) != 0 {
+		t.Fatalf("intermission advanced early: %d transitions", len(got))
+	}
+	// After the deadline, Round 2 auto-advances.
+	transitions := reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second))
+	if len(transitions) != 1 {
+		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(transitions))
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 2 {
+		t.Fatalf("round after advance = %d, want 2", stored.Round)
+	}
+	if len(stored.Hat) != 2 {
+		t.Fatalf("Hat refilled to %d, want 2 (same Entries)", len(stored.Hat))
+	}
+	// Pointers carry forward: the next Team (teamB) opens Round 2, its first member describes,
+	// and teamA's Turn count ticked.
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("Round 2 active team = %q, want next Team %q", stored.activeTeamID(), teamB)
+	}
+	if stored.DescriberID != players[2].Player.ID {
+		t.Fatalf("Round 2 describer = %q, want teamB first member %q", stored.DescriberID, players[2].Player.ID)
+	}
+	if stored.TeamTurns[teamA] != 1 {
+		t.Fatalf("teamA Turn count = %d, want 1 (carried forward)", stored.TeamTurns[teamA])
+	}
+}
+
+// TestRoundIntermissionDoesNotExpireTurn guards the round-boundary clock seam: when a Round ends
+// in the last seconds of a Turn, the lapsed Turn deadline must not trip ExpireTurns during the
+// scoreboard intermission — doing so would double-advance the rotation (once on the phantom turn
+// expiry, again on the real auto-advance).
+func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+	stored := reg.Get(gameID)
+	// The Turn is closed the moment the Round ends, so a stale deadline can't reactivate the clock.
+	if stored.TurnActive {
+		t.Fatalf("Turn still active during the intermission")
+	}
+
+	// Force the original Turn deadline to sit inside the live intermission window (the Round ended
+	// just before the Turn would have timed out). A sweep here must leave the intermission alone.
+	stored.Deadline = now.Add(-time.Second)
+	if got := reg.ExpireTurns(now); len(got) != 0 {
+		t.Fatalf("ExpireTurns fired during the intermission: %v", got)
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 1 || stored.activeTeamID() != teamA {
+		t.Fatalf("rotation moved during the intermission: round=%d active=%q", stored.Round, stored.activeTeamID())
+	}
+
+	// The intermission still auto-advances exactly once, to the next Team.
+	if got := reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second)); len(got) != 1 {
+		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(got))
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 2 || stored.activeTeamID() != teamB {
+		t.Fatalf("after advance: round=%d active=%q, want 2/%s", stored.Round, stored.activeTeamID(), teamB)
+	}
+}
+
+//nolint:cyclop // a full three-Round playthrough asserts boundaries, cumulative + per-Round scores
+func TestPlayThroughAllRoundsFinishes(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	// Round 1 (teamA describes) and Round 2 (teamB) end with intermissions that auto-advance.
+	r1 := playRoundToBoundary(t, reg, gameID)
+	if r1.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", r1.Boundary)
+	}
+	reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second))
+	r2 := playRoundToBoundary(t, reg, gameID)
+	if r2.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 2 boundary = %q, want roundEnded", r2.Boundary)
+	}
+	reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second))
+
+	// Round 3 (teamA again) ends the Game directly — no trailing intermission.
+	round3 := playRoundToBoundary(t, reg, gameID)
+	if round3.Boundary != boundaryFinished {
+		t.Fatalf("Round 3 boundary = %q, want finished", round3.Boundary)
+	}
+	if reg.Get(gameID).Stage != StageFinished {
+		t.Fatalf("stage after Round 3 = %v, want finished", reg.Get(gameID).Stage)
+	}
+
+	// Cumulative scoring: each Round's 2 Entries went to the describing Team.
+	// Round 1 teamA, Round 2 teamB, Round 3 teamA -> teamA 4, teamB 2.
+	board := round3.Scoreboard
+	if board == nil {
+		t.Fatalf("finished result carried no scoreboard")
+	}
+	if board.Cumulative[teamA] != 4 || board.Cumulative[teamB] != 2 {
+		t.Fatalf("cumulative = {A:%d B:%d}, want {A:4 B:2}", board.Cumulative[teamA], board.Cumulative[teamB])
+	}
+	if len(board.PerRound) != 3 {
+		t.Fatalf("per-Round subtotals len = %d, want 3", len(board.PerRound))
+	}
+	want := []struct{ a, b int }{{2, 0}, {0, 2}, {2, 0}}
+	for i, w := range want {
+		if board.PerRound[i][teamA] != w.a || board.PerRound[i][teamB] != w.b {
+			t.Fatalf("Round %d subtotal = {A:%d B:%d}, want {A:%d B:%d}",
+				i+1, board.PerRound[i][teamA], board.PerRound[i][teamB], w.a, w.b)
+		}
+	}
+	if len(board.Winners) != 1 || board.Winners[0] != teamA {
+		t.Fatalf("winners = %v, want [%s]", board.Winners, teamA)
+	}
+}
+
+func TestFinishedScoreboardShowsCoWinnersOnTie(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, _, teamA, teamB := reachPlay(t, reg, "one", "two")
+
+	// Drive a tie by hand: one Entry to each Team across the Game's Scores, then finish.
+	stored := reg.Get(gameID)
+	stored.Scores[teamA] = 3
+	stored.Scores[teamB] = 3
+	sb := stored.scoreboardWire()
+	if len(sb.Winners) != 2 {
+		t.Fatalf("winners = %v, want both Teams (co-winners)", sb.Winners)
+	}
+}
