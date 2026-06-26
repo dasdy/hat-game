@@ -78,5 +78,5 @@ the first commit. Hooks run formatters and linters; re-stage if they auto-fix fi
 ## Status
 
 Scaffold in place (`server/`, `web/`, CI, lifecycle reapers, WebSocket transport). Create,
-join, and lobby work is in progress; gameplay slices are tracked in
+join, lobby, and submission are done (issues 01–04); play loop and rounds are tracked in
 `[docs/issues/](./docs/issues/)`.

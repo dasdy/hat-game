@@ -20,14 +20,24 @@ ever receives the Entry text.
 
 ## Acceptance criteria
 
-- [ ] Starting Play moves the Game to the Play stage in Round 1 (Alias); the active rule is shown to the Describer
-- [ ] Teams take Turns in round-robin order; the Describer rotates within the Team across Turns
-- [ ] The Describer must tap Start to begin; the Entry is hidden until Start
-- [ ] The server is the timer authority (holds the deadline; clients render only); the countdown is consistent across clients
-- [ ] The current Entry reaches the Describer only — verified that guesser/watcher event payloads omit it
-- [ ] "Got it" scores +1 to the active Team and draws the next Entry; there is no skip control
-- [ ] On timeout the in-hand Entry returns to the Hat (no steal) and the Turn passes to the next Team
-- [ ] Tests cover round-robin/describer rotation, server-timer expiry → entry-returns-to-Hat, scoring, and the Entry-secrecy invariant
+- [x] Starting Play moves the Game to the Play stage in Round 1 (Alias); the active rule is shown to the Describer
+- [x] Teams take Turns in round-robin order; the Describer rotates within the Team across Turns
+- [x] The Describer must tap Start to begin; the Entry is hidden until Start
+- [x] The server is the timer authority (holds the deadline; clients render only); the countdown is consistent across clients
+- [x] The current Entry reaches the Describer only — verified that guesser/watcher event payloads omit it
+- [x] "Got it" scores +1 to the active Team and draws the next Entry; there is no skip control
+- [x] On timeout the in-hand Entry returns to the Hat (no steal) and the Turn passes to the next Team
+- [x] Tests cover round-robin/describer rotation, server-timer expiry → entry-returns-to-Hat, scoring, and the Entry-secrecy invariant
+
+## Progress
+
+**Complete.** Merged in PR #4. Server play loop in `server/game.go` (`StartPlay`, `StartTurn`,
+`GotIt`, `ExpireTurns`) with server-owned deadline in `server/turnclock.go`. Entry secrecy
+enforced via per-recipient scoping in `server/scoping.go`. Client play UI and countdown in
+`web/src/game/PlayView.tsx`. Tests: `TestStartPlaySetsUpRoundOneTurn`,
+`TestDescriberRotatesAcrossTurns`, `TestGotItScoresAndDrawsNext`,
+`TestTurnTimeoutReturnsEntryAndPassesTurn`, `TestWSTurnStartedScopesEntryToDescriber`,
+`PlayView.test.tsx`, `connection.test.ts`.
 
 ## Blocked by
 

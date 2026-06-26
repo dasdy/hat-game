@@ -15,12 +15,12 @@ has ≥ 2 Players.
 
 ## Acceptance criteria
 
-- [ ] Host can set the Team count (within bounds — full configurability lands in issue 08; default 2 here)
-- [ ] Players can self-pick a Team; changes appear live for all clients
-- [ ] Host can reassign any Player, rename a Team, and add/remove Teams
-- [ ] Advancing past Configuration is blocked until every Team has ≥ 2 Players, with the reason surfaced in the UI
-- [ ] Only the Host can perform Host-only actions; non-Hosts cannot
-- [ ] Tests cover Team assignment, the ≥2-per-Team start guard, and Host-only authorization
+- [x] Host can set the Team count (within bounds — full configurability lands in issue 08; default 2 here)
+- [x] Players can self-pick a Team; changes appear live for all clients
+- [x] Host can reassign any Player, rename a Team, and add/remove Teams
+- [x] Advancing past Configuration is blocked until every Team has ≥ 2 Players, with the reason surfaced in the UI
+- [x] Only the Host can perform Host-only actions; non-Hosts cannot
+- [x] Tests cover Team assignment, the ≥2-per-Team start guard, and Host-only authorization
 
 ## Blocked by
 
