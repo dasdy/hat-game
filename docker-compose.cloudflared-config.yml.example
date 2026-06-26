@@ -8,7 +8,11 @@
 services:
   cloudflared:
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
-    environment: {}
+    # Compose merges environment maps, so the base TUNNEL_TOKEN survives unless
+    # cleared here. Blank it so cloudflared uses the mounted config, not a token
+    # (passing both is a conflicting-auth error).
+    environment:
+      TUNNEL_TOKEN: ""
     volumes:
       - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
       - ./cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro

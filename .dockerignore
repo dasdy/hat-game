@@ -6,6 +6,10 @@ web/dist
 web/test-results
 web/playwright-report
 web/blob-report
+# Built frontend assets are produced fresh by the web build stage; don't copy
+# host artifacts (keep the tracked placeholder so server/static always exists).
+server/static/*
+!server/static/index.html
 docs/
 .env
 .env.*
