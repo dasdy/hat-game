@@ -487,12 +487,12 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
 
-	stage, hatSize, err := reg.StartPlay(game.ID)
+	result, err := reg.StartPlay(game.ID)
 	if err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if stage != "play" || hatSize != 2 {
-		t.Fatalf("StartPlay = (%q, %d), want (play, 2)", stage, hatSize)
+	if result.Stage != "play" || result.HatSize != 2 {
+		t.Fatalf("StartPlay = (%q, %d), want (play, 2)", result.Stage, result.HatSize)
 	}
 	stored := reg.Get(game.ID)
 	if len(stored.Hat) != 2 {
@@ -535,12 +535,188 @@ func TestStartPlayPartialSeal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
-	_, hatSize, err := reg.StartPlay(game.ID)
+	result, err := reg.StartPlay(game.ID)
 	if err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if hatSize != 1 {
-		t.Fatalf("hat size = %d, want 1 (partial seal)", hatSize)
+	if result.HatSize != 1 {
+		t.Fatalf("hat size = %d, want 1 (partial seal)", result.HatSize)
+	}
+}
+
+// reachPlay drives a fresh 4-player game (two per team) through to Play, seeding the Hat with
+// the given entries authored by the first Player. It returns the registry, game id, the joined
+// Players, and the two Team IDs in TeamOrder order.
+func reachPlay(t *testing.T, reg *Registry, entries ...string) (string, []joinResult, string, string) {
+	t.Helper()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	teamA, teamB := game.Teams[0].ID, game.Teams[1].ID
+	assignAllToTeams(t, reg, game.ID, teamA, teamB, players)
+	lockRosterOK(t, reg, game.ID)
+	for _, text := range entries {
+		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, text); err != nil {
+			t.Fatalf("SubmitEntry %q: %v", text, err)
+		}
+	}
+	if _, err := reg.StartPlay(game.ID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	return game.ID, players, teamA, teamB
+}
+
+func TestStartPlaySetsUpRoundOneTurn(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+
+	stored := reg.Get(gameID)
+	if stored.Round != 1 {
+		t.Fatalf("round = %d, want 1", stored.Round)
+	}
+	if stored.TurnActive {
+		t.Fatalf("opening Turn should await Start, not be active")
+	}
+	if stored.activeTeamID() != teamA {
+		t.Fatalf("active team = %q, want first team %q", stored.activeTeamID(), teamA)
+	}
+	// The first Team's first member describes its opening Turn.
+	if stored.DescriberID != players[0].Player.ID {
+		t.Fatalf("describer = %q, want first member %q", stored.DescriberID, players[0].Player.ID)
+	}
+	if stored.CurrentEntry != nil {
+		t.Fatalf("Entry must stay hidden until Start, got %+v", stored.CurrentEntry)
+	}
+}
+
+func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	result, err := reg.StartTurn(gameID, players[0].Player.ID)
+	if err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if result.Entry.Text == "" {
+		t.Fatalf("StartTurn did not draw an Entry for the Describer")
+	}
+	if result.Turn.Phase != turnPhaseInProgress {
+		t.Fatalf("turn phase = %q, want inProgress", result.Turn.Phase)
+	}
+	stored := reg.Get(gameID)
+	if !stored.Deadline.Equal(now.Add(turnDuration)) {
+		t.Fatalf("deadline = %v, want %v (server-owned)", stored.Deadline, now.Add(turnDuration))
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("hat size after draw = %d, want 1", len(stored.Hat))
+	}
+}
+
+func TestStartTurnRejectsNonDescriber(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+
+	// players[1] is on the active Team but is not the Describer for this Turn.
+	_, err := reg.StartTurn(gameID, players[1].Player.ID)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_DESCRIBER" {
+		t.Fatalf("StartTurn by non-describer = %v, want NOT_DESCRIBER", err)
+	}
+}
+
+func TestGotItScoresAndDrawsNext(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	first, err := reg.GotIt(gameID, players[0].Player.ID)
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if first.Scores[teamA] != 1 {
+		t.Fatalf("score after first GotIt = %d, want 1", first.Scores[teamA])
+	}
+	if first.TurnEnded {
+		t.Fatalf("Turn ended early with Entries still in the Hat")
+	}
+	if first.NextEntry == nil {
+		t.Fatalf("GotIt did not draw the next Entry for the Describer")
+	}
+
+	// Scoring the last Entry empties the Hat, ending the Turn (the round boundary).
+	second, err := reg.GotIt(gameID, players[0].Player.ID)
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if second.Scores[teamA] != 2 {
+		t.Fatalf("score after second GotIt = %d, want 2", second.Scores[teamA])
+	}
+	if !second.TurnEnded || second.EndReason != turnEndHatEmpty {
+		t.Fatalf("second GotIt = (ended=%v, reason=%q), want (true, hatEmpty)", second.TurnEnded, second.EndReason)
+	}
+}
+
+func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	// Within the window nothing expires.
+	if got := reg.ExpireTurns(now.Add(turnDuration)); len(got) != 0 {
+		t.Fatalf("turn expired at the deadline boundary: %v", got)
+	}
+	// Past the deadline the Turn ends: the in-hand Entry returns to the Hat (no steal) and the
+	// Turn passes to the next Team.
+	transitions := reg.ExpireTurns(now.Add(turnDuration + time.Second))
+	if len(transitions) != 1 || transitions[0].GameID != gameID {
+		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
+	}
+	if transitions[0].Payload["reason"] != turnEndTimeout {
+		t.Fatalf("turnEnded reason = %v, want timeout", transitions[0].Payload["reason"])
+	}
+	stored := reg.Get(gameID)
+	if len(stored.Hat) != 2 {
+		t.Fatalf("hat size after timeout = %d, want 2 (in-hand Entry returned)", len(stored.Hat))
+	}
+	if stored.TurnActive {
+		t.Fatalf("Turn still active after timeout")
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team after timeout = %q, want next team %q", stored.activeTeamID(), teamB)
+	}
+	_ = teamA
+}
+
+func TestDescriberRotatesAcrossTurns(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "a", "b", "c", "d")
+
+	// Drive three Turns to timeout and record who described each. Members: teamA = {p0,p1},
+	// teamB = {p2,p3}. Round-robin teams with per-team Describer rotation gives p0, p2, p1.
+	want := []string{players[0].Player.ID, players[2].Player.ID, players[1].Player.ID}
+	deadline := now
+	for turn, describerID := range want {
+		stored := reg.Get(gameID)
+		if stored.DescriberID != describerID {
+			t.Fatalf("turn %d describer = %q, want %q", turn, stored.DescriberID, describerID)
+		}
+		if _, err := reg.StartTurn(gameID, describerID); err != nil {
+			t.Fatalf("turn %d StartTurn: %v", turn, err)
+		}
+		deadline = deadline.Add(turnDuration + time.Second)
+		reg.ExpireTurns(deadline)
 	}
 }
 

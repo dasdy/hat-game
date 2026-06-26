@@ -4,6 +4,7 @@ import type {
   AssignTeamPayload,
   Command,
   Envelope,
+  EntryGuessedPayload,
   EntrySubmittedPayload,
   EntryWire,
   ErrorPayload,
@@ -25,6 +26,9 @@ import type {
   TeamRemovedPayload,
   TeamRenamedPayload,
   TeamWire,
+  TurnEndedPayload,
+  TurnStartedPayload,
+  TurnWire,
   WelcomePayload,
 } from './protocol'
 
@@ -40,6 +44,9 @@ export interface GameView {
   myEntries: EntryWire[]
   submissionProgress: SubmissionProgress | null
   hatSize: number
+  round: number
+  scores: Record<string, number>
+  turn: TurnWire | null
 }
 
 export interface LobbyStartBlockReason {
@@ -65,6 +72,9 @@ const emptyView: GameView = {
   myEntries: [],
   submissionProgress: null,
   hatSize: 0,
+  round: 0,
+  scores: {},
+  turn: null,
 }
 
 // Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
@@ -193,6 +203,14 @@ export class GameConnection {
     this.send({ type: 'startPlay' })
   }
 
+  startTurn(): void {
+    this.send({ type: 'startTurn' })
+  }
+
+  gotIt(): void {
+    this.send({ type: 'gotIt' })
+  }
+
   private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
@@ -268,6 +286,9 @@ export class GameConnection {
       case 'playerTeamChanged':
       case 'stageChanged':
       case 'entrySubmitted':
+      case 'turnStarted':
+      case 'entryGuessed':
+      case 'turnEnded':
         this.applyDelta(env)
         break
       case 'gameEnded':
@@ -294,6 +315,9 @@ export class GameConnection {
       myEntries: snapshot.myEntries ?? [],
       submissionProgress: snapshot.submissionProgress ?? null,
       hatSize: snapshot.hatSize ?? 0,
+      round: snapshot.round ?? 0,
+      scores: snapshot.scores ?? {},
+      turn: snapshot.turn ?? null,
     }
     this.reconcileHost()
     this.emit()
@@ -364,6 +388,9 @@ export class GameConnection {
               ? this.view.submissionProgress
               : null,
           myEntries: payload.stage === 'play' ? [] : this.view.myEntries,
+          round: payload.round ?? this.view.round,
+          scores: payload.scores ?? this.view.scores,
+          turn: payload.turn ?? this.view.turn,
         }
         if (payload.stage === 'submission' && !this.view.submissionProgress) {
           if (!this.snapshotRequested) {
@@ -376,6 +403,35 @@ export class GameConnection {
       case 'entrySubmitted':
         this.applyEntrySubmitted(env.payload as EntrySubmittedPayload)
         break
+      case 'turnStarted': {
+        const payload = env.payload as TurnStartedPayload
+        this.view = {
+          ...this.view,
+          turn: payload.turn,
+          hatSize: payload.hatSize,
+        }
+        break
+      }
+      case 'entryGuessed': {
+        const payload = env.payload as EntryGuessedPayload
+        this.view = {
+          ...this.view,
+          turn: payload.turn,
+          hatSize: payload.hatSize,
+          scores: payload.scores,
+        }
+        break
+      }
+      case 'turnEnded': {
+        const payload = env.payload as TurnEndedPayload
+        this.view = {
+          ...this.view,
+          turn: payload.turn,
+          hatSize: payload.hatSize,
+          scores: payload.scores,
+        }
+        break
+      }
     }
     this.reconcileHost()
     this.emit()

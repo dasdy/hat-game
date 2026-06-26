@@ -17,5 +17,9 @@
   "playerNotFound": "player not found",
   "commandFailed": "that action failed — please try again",
   "entryInvalid": "please enter a valid entry",
-  "entryLimit": "you've reached the entry limit"
+  "entryLimit": "you've reached the entry limit",
+  "notDescriber": "only the describer can do that",
+  "turnAlreadyActive": "the turn is already underway",
+  "turnNotActive": "the turn hasn't started yet",
+  "hatEmpty": "the Hat is empty — this round is done"
 }

@@ -93,6 +93,9 @@ func mayExecuteAsPlayer(conn *wsConn, playerID string) bool {
 // inside the registry lock (Registry.ScopedSnapshot) rather than through this value.
 type gameScope struct {
 	stage Stage
+	// describerID is the current Turn's Describer during Play, or "" otherwise. It is the seam
+	// for the Entry-secrecy invariant: only the Describer's events and snapshot carry the Entry.
+	describerID string
 }
 
 // recipientView builds the scoping context for one connection watching a Game.
@@ -116,7 +119,11 @@ func perspectiveFor(scope *gameScope, recipientPlayerID string) PlayerPerspectiv
 	if scope.stage == StageSubmission {
 		return PerspectiveAuthor
 	}
-	// TODO(issue 05): return PerspectiveDescriber / Guesser / Watcher from turn state.
+	if scope.stage == StagePlay && recipientPlayerID == scope.describerID {
+		return PerspectiveDescriber
+	}
+	// Guesser vs. watcher hinges on Team membership, which scoping does not need: only the
+	// Describer is Entry-privileged, and the client classifies guesser/watcher from its roster.
 	return PerspectiveWatcher
 }
 
@@ -124,10 +131,22 @@ func perspectiveFor(scope *gameScope, recipientPlayerID string) PlayerPerspectiv
 // It reads live Game fields (Stage, Submissions), so it must be called under the registry lock
 // (Registry.ScopedSnapshot), never against a Game fetched and read outside that lock.
 func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) snapshotPayload {
-	if game == nil || recipientPlayerID == "" || game.Stage != StageSubmission {
+	if game == nil || recipientPlayerID == "" {
 		return base
 	}
-	base.MyEntries = game.myEntriesWire(recipientPlayerID)
+	switch game.Stage {
+	case StageSubmission:
+		base.MyEntries = game.myEntriesWire(recipientPlayerID)
+	case StagePlay:
+		// Reveal the in-hand Entry to the Describer alone, and only mid-Turn (ADR 0002).
+		if base.Turn != nil && game.TurnActive && game.CurrentEntry != nil && recipientPlayerID == game.DescriberID {
+			turn := *base.Turn
+			turn.Entry = &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text}
+			base.Turn = &turn
+		}
+	case StageConfiguration, StageFinished:
+		// No author/Describer-private overlay in these stages; the base view is already scoped.
+	}
 	return base
 }
 

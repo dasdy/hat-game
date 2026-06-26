@@ -60,9 +60,28 @@
       "playersDone": "Гравців готово",
       "waitingOn": "Чекаємо на {{name}}…",
       "allDone": "Усі ваші слова в шляпі — зачекайте або нагадайте ведучому.",
-      "startPlay": "Запечатати шляпу ▶",
-      "playStarted": "Гра починається",
-      "playPlaceholder": "Шляпу запечатано з {{count}} словами. Хід гравців з'явиться далі."
+      "startPlay": "Запечатати шляпу ▶"
+    },
+    "play": {
+      "loading": "Починаємо раунд…",
+      "roundBanner": "Раунд {{round}}",
+      "ruleAlias": "Алаяс",
+      "ruleAliasHint": "опишіть словами — не називайте саме слово",
+      "ruleCharades": "Шаради",
+      "ruleCharadesHint": "покажіть без слів",
+      "ruleOneWord": "Алаяс одним словом",
+      "ruleOneWordHint": "лише одне слово",
+      "secondsLeft": "секунд лишилось",
+      "wordsLeft": "{{count}} у шляпі",
+      "youDescribeFor": "Ви описуєте для {{team}}",
+      "startTurn": "Почати мій хід ▶",
+      "waitingForStart": "Чекаємо, поки {{name}} розпочне хід команди {{team}}…",
+      "describeThis": "Опишіть це",
+      "gotIt": "✓ Вгадали!",
+      "describing": "{{name}} описує",
+      "youGuessFor": "Відгадуйте за {{team}} — гукайте вголос!",
+      "youWatch": "Хід команди {{team}} — спостерігайте",
+      "hatEmpty": "Шляпа порожня — раунд завершено."
     }
   },
   "toybox": {

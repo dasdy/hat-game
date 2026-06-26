@@ -23,6 +23,10 @@ const errorKeys: Record<string, string> = {
   COMMAND_FAILED: 'errors:commandFailed',
   ENTRY_INVALID: 'errors:entryInvalid',
   ENTRY_LIMIT: 'errors:entryLimit',
+  NOT_DESCRIBER: 'errors:notDescriber',
+  TURN_ALREADY_ACTIVE: 'errors:turnAlreadyActive',
+  TURN_NOT_ACTIVE: 'errors:turnNotActive',
+  HAT_EMPTY: 'errors:hatEmpty',
 }
 
 /** translateErrorCode localizes a bare server error code, falling back to a generic message. */
