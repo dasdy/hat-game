@@ -2,6 +2,19 @@
   "appTitle": "Hat",
   "tagline": "A transient multiplayer party game.",
   "healthServer": "Server: {{status}}",
+  "demo": {
+    "drawing": {
+      "banner": "ROUND 2 · DRAWING",
+      "honorReminder": "Draw — no letters or numbers.",
+      "awaitingStart": "Tap Start to open a blank canvas",
+      "describerPane": "Describer",
+      "watcherPane": "Watcher (read-only)",
+      "start": "Start ▶",
+      "reconnect": "Simulate reconnect",
+      "pickColor": "Pick color {{color}}",
+      "brushSize": "Medium brush"
+    }
+  },
   "flow": {
     "splash": {
       "title": "The Hat",

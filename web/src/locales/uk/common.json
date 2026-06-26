@@ -2,6 +2,19 @@
   "appTitle": "Шляпа",
   "tagline": "Тимчасова багатокористувацька вечіркова гра.",
   "healthServer": "Сервер: {{status}}",
+  "demo": {
+    "drawing": {
+      "banner": "РАУНД 2 · МАЛЮНОК",
+      "honorReminder": "Малюйте — без літер і цифр.",
+      "awaitingStart": "Натисніть Старт, щоб відкрити чисте полотно",
+      "describerPane": "Ведучий",
+      "watcherPane": "Глядач (лише перегляд)",
+      "start": "Старт ▶",
+      "reconnect": "Симулювати перепідключення",
+      "pickColor": "Обрати колір {{color}}",
+      "brushSize": "Середній пензель"
+    }
+  },
   "flow": {
     "splash": {
       "title": "Шляпа",
