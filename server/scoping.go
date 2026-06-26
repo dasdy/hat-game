@@ -69,6 +69,35 @@ func (c *wsConn) seatPlayer(playerID string) {
 	}
 }
 
+// removeSeatedPlayer drops one Player from this connection's seat list, resetting primary and
+// Active IDs when the removed Player held them.
+func (c *wsConn) removeSeatedPlayer(playerID string) {
+	if c == nil {
+		return
+	}
+	next := make([]string, 0, len(c.seatedPlayerIDs))
+	for _, id := range c.seatedPlayerIDs {
+		if id != playerID {
+			next = append(next, id)
+		}
+	}
+	c.seatedPlayerIDs = next
+	if c.playerID == playerID {
+		if len(next) > 0 {
+			c.playerID = next[0]
+		} else {
+			c.playerID = ""
+		}
+	}
+	if c.activePlayerID == playerID {
+		if len(next) > 0 {
+			c.activePlayerID = next[0]
+		} else {
+			c.activePlayerID = ""
+		}
+	}
+}
+
 // mayExecuteHostCommand reports whether this client may send Host commands (ADR 0007).
 // The Host seat may act through any Active Player on the device when the Host is seated here.
 func mayExecuteHostCommand(conn *wsConn, hostID string) bool {

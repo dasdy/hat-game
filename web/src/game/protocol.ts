@@ -122,6 +122,7 @@ export type ServerEventType =
   | 'turnEnded'
   | 'roundEnded'
   | 'roundStarted'
+  | 'seatsReclaimed'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -253,6 +254,9 @@ export type ClientCommandType =
   | 'startPlay'
   | 'startTurn'
   | 'gotIt'
+  | 'addPlayer'
+  | 'activatePlayer'
+  | 'reclaimSeats'
 
 export interface JoinPayload {
   nickname: string
@@ -288,4 +292,23 @@ export interface UpdateSettingsPayload {
 
 export interface SubmitEntryPayload {
   text: string
+}
+
+export interface AddPlayerPayload {
+  nickname: string
+}
+
+export interface ActivatePlayerPayload {
+  playerId: string
+}
+
+export interface ReclaimSeatsPayload {
+  rejoinTokens: string[]
+  activePlayerId?: string
+}
+
+export interface SeatsReclaimedPayload {
+  bound: { playerId: string; rejoinToken: string }[]
+  failed: { token: string; code: string }[]
+  activePlayerId: string
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
 import type { GameView } from './connection'
@@ -17,6 +17,8 @@ const mockActions = {
   startPlay: vi.fn(),
   startTurn: vi.fn(),
   gotIt: vi.fn(),
+  addPlayer: vi.fn(),
+  activatePlayer: vi.fn(),
 }
 
 const readyView: GameView = {
@@ -24,6 +26,7 @@ const readyView: GameView = {
   stage: 'configuration',
   hostId: 'p1',
   youId: 'p1',
+  seatedPlayerIds: [],
   teams: [
     { id: 't1', name: 'Team 1' },
     { id: 't2', name: 'Team 2' },
@@ -73,13 +76,15 @@ const readyView: GameView = {
 }
 
 let mockStatus: GameStatus = 'joined'
+let mockView: GameView = readyView
 
 vi.mock('./useGame', () => ({
   useGame: () => ({
     status: mockStatus,
-    view: readyView,
+    view: mockView,
     errorCode: null,
     actions: mockActions,
+    isSharedDevice: mockView.seatedPlayerIds.length > 1,
   }),
 }))
 
@@ -90,6 +95,7 @@ afterEach(() => {
 
 beforeEach(async () => {
   mockStatus = 'joined'
+  mockView = readyView
   await i18n.changeLanguage('en')
 })
 
@@ -122,5 +128,115 @@ describe('LobbyView', () => {
     )
 
     expect(screen.getByText('This game has ended.')).toBeInTheDocument()
+  })
+
+  it('shows host controls on a shared device when the host seat is seated here', () => {
+    mockView = {
+      ...readyView,
+      youId: 'p2',
+      seatedPlayerIds: ['p1', 'p2'],
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        ...readyView.players.slice(2),
+      ],
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', { name: /Lock & start/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Pass the device to/i)).not.toBeInTheDocument()
+  })
+
+  it('picks a team in one tap when this device has a single player', () => {
+    mockView = {
+      ...readyView,
+      youId: 'p3',
+      hostId: 'p1',
+      seatedPlayerIds: [],
+      players: readyView.players.map((player) =>
+        player.id === 'p3' ? { ...player, teamId: '' } : player,
+      ),
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Iris"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('selected')).toBeInTheDocument()
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /move Iris here/i })[0],
+    )
+
+    expect(mockActions.pickTeam).toHaveBeenCalledWith('t1')
+    expect(mockActions.assignTeam).not.toHaveBeenCalled()
+  })
+
+  it('assigns any seated player when the host uses team drop', () => {
+    mockView = {
+      ...readyView,
+      youId: 'p2',
+      seatedPlayerIds: ['p1', 'p2'],
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        ...readyView.players.slice(2),
+      ],
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Mara/ }))
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /move Mara here/i })[0],
+    )
+
+    expect(mockActions.assignTeam).toHaveBeenCalledWith('p1', 't1')
+    expect(mockActions.pickTeam).not.toHaveBeenCalled()
   })
 })

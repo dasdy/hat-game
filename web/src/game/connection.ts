@@ -1,5 +1,7 @@
-import { readRejoinToken, writeRejoinToken } from '../storage'
+import { readSeatTokens, writeActivePlayerId, writeSeatToken } from '../storage'
 import type {
+  ActivatePlayerPayload,
+  AddPlayerPayload,
   AddTeamPayload,
   AssignTeamPayload,
   Command,
@@ -14,12 +16,14 @@ import type {
   PlayerDisconnectedPayload,
   PlayerJoinedPayload,
   PlayerTeamChangedPayload,
+  ReclaimSeatsPayload,
   RemoveTeamPayload,
   RenameTeamPayload,
   RosterPlayer,
   RoundEndedPayload,
   RoundStartedPayload,
   Scoreboard,
+  SeatsReclaimedPayload,
   SettingsChangedPayload,
   Snapshot,
   Stage,
@@ -44,7 +48,10 @@ export interface GameView {
   teams: TeamWire[]
   players: RosterPlayer[]
   hostId: string
+  /** Active Player on this device (issue 10); drives scoped views and commands. */
   youId: string | null
+  /** Every Player seat on this WebSocket (issue 10). */
+  seatedPlayerIds: string[]
   entriesPerPlayer: number
   myEntries: EntryWire[]
   submissionProgress: SubmissionProgress | null
@@ -81,6 +88,7 @@ const emptyView: GameView = {
   players: [],
   hostId: '',
   youId: null,
+  seatedPlayerIds: [],
   entriesPerPlayer: 5,
   myEntries: [],
   submissionProgress: null,
@@ -131,6 +139,17 @@ export function lobbyStartBlockReason(
     }
   }
   return null
+}
+
+/** Whether this client may send Host commands (ADR 0007 shared-device Host seat). */
+export function canHostCommands(view: GameView): boolean {
+  if (!view.hostId) {
+    return false
+  }
+  if (view.youId === view.hostId) {
+    return true
+  }
+  return view.seatedPlayerIds.includes(view.hostId)
 }
 
 /**
@@ -233,17 +252,46 @@ export class GameConnection {
     this.send({ type: 'gotIt' })
   }
 
+  addPlayer(nickname: string): void {
+    this.send({
+      type: 'addPlayer',
+      payload: { nickname } satisfies AddPlayerPayload,
+    })
+  }
+
+  activatePlayer(playerId: string): void {
+    writeActivePlayerId(this.gameId, playerId)
+    this.view = { ...this.view, youId: playerId }
+    this.emit()
+    this.send({
+      type: 'activatePlayer',
+      payload: { playerId } satisfies ActivatePlayerPayload,
+    })
+  }
+
   private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
     const socket = new WebSocket(url)
     this.socket = socket
     socket.addEventListener('open', () => {
+      const seats = readSeatTokens(this.gameId)
+      const tokens = seats ? Object.values(seats.tokens) : []
+      if (tokens.length > 1) {
+        this.send({
+          type: 'reclaimSeats',
+          payload: {
+            rejoinTokens: tokens,
+            activePlayerId: seats?.activePlayerId,
+          } satisfies ReclaimSeatsPayload,
+        })
+        return
+      }
       this.send({
         type: 'join',
         payload: {
           nickname: this.nickname,
-          rejoinToken: readRejoinToken(this.gameId) ?? undefined,
+          rejoinToken: tokens[0] ?? undefined,
         } satisfies JoinPayload,
       })
     })
@@ -292,9 +340,15 @@ export class GameConnection {
     switch (env.type) {
       case 'snapshot':
         this.applySnapshot(env)
+        if (this.view.youId) {
+          this.reconnectAttempts = 0
+        }
         break
       case 'welcome':
         this.applyWelcome(env.payload as WelcomePayload)
+        break
+      case 'seatsReclaimed':
+        this.applySeatsReclaimed(env.payload as SeatsReclaimedPayload)
         break
       case 'error':
         this.handlers.onError((env.payload as ErrorPayload).code)
@@ -359,9 +413,40 @@ export class GameConnection {
   // successful seat also means the connection is healthy again, so reset the reconnect backoff.
   private applyWelcome(payload: WelcomePayload): void {
     this.reconnectAttempts = 0
-    writeRejoinToken(this.gameId, payload.rejoinToken)
-    this.view = { ...this.view, youId: payload.playerId }
+    writeSeatToken(this.gameId, payload.playerId, payload.rejoinToken)
+    const seated = this.view.seatedPlayerIds.includes(payload.playerId)
+      ? this.view.seatedPlayerIds
+      : [...this.view.seatedPlayerIds, payload.playerId]
+    const isFirstSeat = this.view.youId === null
+    this.view = {
+      ...this.view,
+      seatedPlayerIds: seated,
+      youId: isFirstSeat ? payload.playerId : this.view.youId,
+    }
     this.emit()
+  }
+
+  private applySeatsReclaimed(payload: SeatsReclaimedPayload): void {
+    this.reconnectAttempts = 0
+    const seated = payload.bound.map((seat) => seat.playerId)
+    for (const seat of payload.bound) {
+      writeSeatToken(this.gameId, seat.playerId, seat.rejoinToken)
+    }
+    const active = payload.activePlayerId || seated[0] || null
+    if (active) {
+      writeActivePlayerId(this.gameId, active)
+    }
+    this.view = {
+      ...this.view,
+      youId: active,
+      seatedPlayerIds: seated,
+    }
+    this.emit()
+  }
+
+  /** Whether this device seats more than one Player (issue 10). */
+  isSharedDevice(): boolean {
+    return this.view.seatedPlayerIds.length > 1
   }
 
   // A roster delta only applies when it is exactly the next expected sequence number; a gap

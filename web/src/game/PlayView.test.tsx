@@ -18,6 +18,8 @@ function actions(): GameActions {
     startPlay: vi.fn(),
     startTurn: vi.fn(),
     gotIt: vi.fn(),
+    addPlayer: vi.fn(),
+    activatePlayer: vi.fn(),
   }
 }
 
@@ -28,6 +30,7 @@ function playView(overrides: Partial<GameView>): GameView {
     stage: 'play',
     hostId: 'p1',
     youId: 'p1',
+    seatedPlayerIds: [],
     teams: [
       { id: 't1', name: 'Reds' },
       { id: 't2', name: 'Blues' },

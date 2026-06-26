@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  canHostCommands,
   GameConnection,
   lobbyStartBlockReason,
   type GameView,
@@ -151,7 +152,9 @@ describe('GameConnection', () => {
     ])
     expect(latest?.hostId).toBe('p1')
     // The rejoin token is persisted so a reconnect can reclaim this seat.
-    expect(localStorage.getItem('hat.rejoin.game-1')).toBe('tok')
+    expect(localStorage.getItem('hat.rejoin.game-1')).toBe(
+      JSON.stringify({ tokens: { p1: 'tok' } }),
+    )
   })
 
   it('holds a disconnected seat in place and transfers host on hostChanged', () => {
@@ -770,6 +773,7 @@ describe('lobbyStartBlockReason', () => {
     stage: 'configuration',
     hostId: 'p1',
     youId: 'p1',
+    seatedPlayerIds: [],
     teams: [
       { id: 't1', name: 'Team 1' },
       { id: 't2', name: 'Team 2' },
@@ -840,5 +844,54 @@ describe('lobbyStartBlockReason', () => {
       ),
     }
     expect(lobbyStartBlockReason(ready)).toBeNull()
+  })
+})
+
+describe('canHostCommands', () => {
+  const base: GameView = {
+    joinCode: 'HATX7',
+    stage: 'configuration',
+    hostId: 'p1',
+    youId: 'p1',
+    seatedPlayerIds: ['p1'],
+    teams: [],
+    players: [],
+    entriesPerPlayer: 5,
+    myEntries: [],
+    submissionProgress: null,
+    hatSize: 0,
+    round: 0,
+    scores: {},
+    turn: null,
+    roundScores: [],
+    intermissionDeadline: null,
+    turnDurationSec: 60,
+    intermissionDurationSec: 8,
+    scoreboard: null,
+  }
+
+  it('is true when the active player is the host', () => {
+    expect(canHostCommands(base)).toBe(true)
+  })
+
+  it('is true when the host seat is on the device but another player is active', () => {
+    expect(
+      canHostCommands({
+        ...base,
+        youId: 'p2',
+        seatedPlayerIds: ['p1', 'p2'],
+      }),
+    ).toBe(true)
+  })
+
+  it('is false when the host is on another client', () => {
+    expect(
+      canHostCommands({
+        ...base,
+        youId: 'p2',
+        hostId: 'p1',
+        seatedPlayerIds: ['p2'],
+      }),
+    ).toBe(false)
   })
 })

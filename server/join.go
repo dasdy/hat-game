@@ -45,6 +45,7 @@ func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error
 				Reconnected: true,
 			}, nil
 		}
+		// Fall through to fresh-seat path when the token does not match (ignored).
 	}
 
 	name := strings.TrimSpace(nickname)

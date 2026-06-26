@@ -1,0 +1,308 @@
+package main
+
+import (
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+func TestAddPlayerSeatsMultipleOnOneConnection(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	conn, _ := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, conn, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, conn, eventWelcome))["playerId"])
+	expect(t, conn, eventPlayerJoined)
+	if theoID == "" {
+		t.Fatal("expected theo player id")
+	}
+}
+
+func TestAddPlayerThenRejectAfterLock(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	_, guestID := joinPlayer(t, srv, game.ID, "Iris", host)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: theoID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		expect(t, host, eventPlayerTeamChanged)
+	}
+
+	sendCommand(t, host, "lockRoster", struct{}{})
+	expect(t, host, eventStageChanged)
+
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Late"})
+	env := readEnvelope(t, host)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "ROSTER_LOCKED" {
+		t.Fatalf("error code = %q, want ROSTER_LOCKED", code)
+	}
+}
+
+func TestActivatePlayerDescriberSecretAfterHandoff(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	shared, hostID, theoID, gameID := sharedDeviceReachPlay(t, srv, registry)
+	describerID := registry.Get(gameID).DescriberID
+	if describerID != hostID && describerID != theoID {
+		t.Fatalf("describer %q should be seated on shared device", describerID)
+	}
+
+	nonDescriber := theoID
+	if describerID == theoID {
+		nonDescriber = hostID
+	}
+	sendCommand(t, shared, "activatePlayer", activatePlayerCmd{PlayerID: nonDescriber})
+	expect(t, shared, eventSnapshot)
+
+	sendCommand(t, shared, "startTurn", struct{}{})
+	env := readEnvelope(t, shared)
+	if env.Type != eventError {
+		t.Fatalf("non-describer active should not start turn, got %q", env.Type)
+	}
+
+	sendCommand(t, shared, "activatePlayer", activatePlayerCmd{PlayerID: describerID})
+	expect(t, shared, eventSnapshot)
+	sendCommand(t, shared, "startTurn", struct{}{})
+	dturn := asObject(t, payloadMap(t, expect(t, shared, eventTurnStarted))["turn"])
+	if dturn["entry"] == nil {
+		t.Fatal("describer should see Entry after activation")
+	}
+}
+
+func sharedDeviceReachPlay(
+	t *testing.T, srv *httptest.Server, registry *Registry,
+) (*websocket.Conn, string, string, string) {
+	t.Helper()
+	game := registry.Create()
+	shared, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, shared, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, shared, eventWelcome))["playerId"])
+	expect(t, shared, eventPlayerJoined)
+
+	_, guestID := joinPlayer(t, srv, game.ID, "Iris", shared)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", shared)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: theoID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, shared, "assignTeam", assign)
+		expect(t, shared, eventPlayerTeamChanged)
+	}
+
+	sendCommand(t, shared, "lockRoster", struct{}{})
+	expect(t, shared, eventStageChanged)
+	sendCommand(t, shared, "submitEntry", submitEntryCmd{Text: "test"})
+	expect(t, shared, eventEntrySubmitted)
+	sendCommand(t, shared, "startPlay", struct{}{})
+	expect(t, shared, eventStageChanged)
+	return shared, hostID, theoID, game.ID
+}
+
+func TestHostCommandWhileNonHostActive(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	sendCommand(t, host, "activatePlayer", activatePlayerCmd{PlayerID: theoID})
+	expect(t, host, eventSnapshot)
+
+	stored := registry.Get(game.ID)
+	sendCommand(t, host, "assignTeam", assignTeamCmd{PlayerID: hostID, TeamID: stored.Teams[0].ID})
+	expect(t, host, eventPlayerTeamChanged)
+	if registry.Get(game.ID).HostID != hostID {
+		t.Fatal("host should remain host while guest is active")
+	}
+}
+
+func TestDisconnectMarksAllSeatedPlayers(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	shared, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, shared, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, shared, eventWelcome))["playerId"])
+	expect(t, shared, eventPlayerJoined)
+	_ = theoID
+
+	_ = shared.Close()
+	time.Sleep(50 * time.Millisecond)
+
+	for _, id := range []string{hostID, theoID} {
+		p := registry.Get(game.ID).playerByID(id)
+		if p == nil || p.Connected {
+			t.Fatalf("player %s should be disconnected", id)
+		}
+	}
+}
+
+func TestReclaimSeatsPartialSuccess(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	shared, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	hostToken := registry.Get(game.ID).playerByID(hostID).RejoinToken
+	sendCommand(t, shared, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoWelcome := payloadMap(t, expect(t, shared, eventWelcome))
+	theoID := asString(t, theoWelcome["playerId"])
+	theoToken := asString(t, theoWelcome["rejoinToken"])
+	expect(t, shared, eventPlayerJoined)
+	_ = shared.Close()
+	time.Sleep(50 * time.Millisecond)
+
+	conn := dialGame(t, srv, game.ID)
+	expect(t, conn, eventSnapshot)
+	sendCommand(t, conn, "reclaimSeats", reclaimSeatsCmd{
+		RejoinTokens:   []string{hostToken, theoToken, "bogus-token"},
+		ActivePlayerID: theoID,
+	})
+	reclaimed := payloadMap(t, expect(t, conn, eventSeatsReclaimed))
+	bound, _ := reclaimed["bound"].([]any)
+	if len(bound) != 2 {
+		t.Fatalf("bound = %d, want 2", len(bound))
+	}
+	failed, _ := reclaimed["failed"].([]any)
+	if len(failed) != 1 {
+		t.Fatalf("failed = %d, want 1", len(failed))
+	}
+	if active := asString(t, reclaimed["activePlayerId"]); active != theoID {
+		t.Fatalf("activePlayerId = %q, want %q", active, theoID)
+	}
+	expect(t, conn, eventPlayerJoined)
+	expect(t, conn, eventPlayerJoined)
+	expect(t, conn, eventSnapshot)
+
+	p := registry.Get(game.ID).playerByID(hostID)
+	if p == nil || !p.Connected {
+		t.Fatal("host should be reconnected")
+	}
+}
+
+func TestActivatePlayerRejectedMidTurn(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	gameID, conns, _ := reachPlayWS(t, srv, registry)
+	game := registry.Get(gameID)
+	describer := conns[game.DescriberID]
+	sendCommand(t, describer, "startTurn", struct{}{})
+	expect(t, describer, eventTurnStarted)
+
+	sendCommand(t, describer, "activatePlayer", activatePlayerCmd{PlayerID: game.DescriberID})
+	env := readEnvelope(t, describer)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "NOT_HANDOFF_SAFE" {
+		t.Fatalf("error code = %q, want NOT_HANDOFF_SAFE", code)
+	}
+}
+
+func TestSecondJoinRejected(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	conn, _ := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, conn, "join", joinCmd{Nickname: "Again"})
+	env := readEnvelope(t, conn)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "ALREADY_JOINED" {
+		t.Fatalf("error code = %q, want ALREADY_JOINED", code)
+	}
+}
+
+func TestReclaimSeatDropsOldBinding(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	oldConn, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	token := registry.Get(game.ID).playerByID(hostID).RejoinToken
+	_ = token
+
+	newConn := dialGame(t, srv, game.ID)
+	expect(t, newConn, eventSnapshot)
+	sendCommand(t, newConn, "reclaimSeats", reclaimSeatsCmd{RejoinTokens: []string{token}})
+	expect(t, newConn, eventSeatsReclaimed)
+	expect(t, newConn, eventPlayerJoined)
+	expect(t, newConn, eventSnapshot)
+
+	sendCommand(t, oldConn, "pickTeam", teamIDCmd{TeamID: registry.Get(game.ID).Teams[0].ID})
+	for {
+		env := readEnvelope(t, oldConn)
+		if env.Type == eventError {
+			code := asString(t, payloadMap(t, env)["code"])
+			if code != "NOT_JOINED" && code != "NOT_YOUR_PLAYER" {
+				t.Fatalf("error code = %q, want NOT_JOINED or NOT_YOUR_PLAYER", code)
+			}
+			return
+		}
+		if env.Type != eventPlayerJoined {
+			t.Fatalf("unexpected message %q before error", env.Type)
+		}
+	}
+}

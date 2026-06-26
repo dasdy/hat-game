@@ -16,6 +16,8 @@ export interface GameActions {
   startPlay: () => void
   startTurn: () => void
   gotIt: () => void
+  addPlayer: (nickname: string) => void
+  activatePlayer: (playerId: string) => void
 }
 
 export interface UseGameResult {
@@ -23,6 +25,7 @@ export interface UseGameResult {
   view: GameView | null
   errorCode: string | null
   actions: GameActions
+  isSharedDevice: boolean
 }
 
 /**
@@ -34,12 +37,14 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   const [view, setView] = useState<GameView | null>(null)
   const [status, setStatus] = useState<GameStatus>('connecting')
   const [errorCode, setErrorCode] = useState<string | null>(null)
+  const [isSharedDevice, setIsSharedDevice] = useState(false)
   const connectionRef = useRef<GameConnection | null>(null)
 
   useEffect(() => {
     const connection = new GameConnection(gameId, nickname, {
       onState: (next) => {
         setView(next)
+        setIsSharedDevice(next.seatedPlayerIds.length > 1)
         if (next.youId) {
           setStatus('joined')
         }
@@ -100,9 +105,15 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       gotIt: () => {
         connectionRef.current?.gotIt()
       },
+      addPlayer: (nickname) => {
+        connectionRef.current?.addPlayer(nickname)
+      },
+      activatePlayer: (playerId) => {
+        connectionRef.current?.activatePlayer(playerId)
+      },
     }),
     [],
   )
 
-  return { status, view, errorCode, actions }
+  return { status, view, errorCode, actions, isSharedDevice }
 }
