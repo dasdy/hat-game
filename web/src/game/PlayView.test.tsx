@@ -82,6 +82,40 @@ function playView(overrides: Partial<GameView>): GameView {
   }
 }
 
+// A Free-for-all game mid-play: p1 describes, p2/p3 are guessers, scores keyed by Player ID.
+function ffaView(overrides: Partial<GameView>): GameView {
+  return playView({
+    playFormat: 'freeForAll',
+    players: [
+      { id: 'p1', nickname: 'Mara', teamId: '', isHost: true, connected: true },
+      {
+        id: 'p2',
+        nickname: 'Theo',
+        teamId: '',
+        isHost: false,
+        connected: true,
+      },
+      {
+        id: 'p3',
+        nickname: 'Iris',
+        teamId: '',
+        isHost: false,
+        connected: true,
+      },
+    ],
+    scores: { p1: 0, p2: 0, p3: 0 },
+    roundScores: [{ p1: 0, p2: 0, p3: 0 }],
+    turn: {
+      phase: 'inProgress',
+      teamId: 'p1',
+      describerId: 'p1',
+      deadline: Date.now() + 60000,
+      entry: { id: 'e1', text: 'Marie Curie' },
+    },
+    ...overrides,
+  })
+}
+
 afterEach(() => {
   cleanup()
 })
@@ -148,6 +182,85 @@ describe('PlayView', () => {
     expect(
       screen.queryByRole('button', { name: /Start my turn/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('FFA describer credits the chosen guesser on Got it', () => {
+    const acts = actions()
+    render(
+      <PlayView
+        view={ffaView({ youId: 'p1' })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/Who guessed it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Theo' }))
+    expect(acts.gotIt).toHaveBeenCalledWith('p2')
+  })
+
+  it('FFA defaults attribution with a single eligible guesser', () => {
+    const acts = actions()
+    const view = ffaView({
+      youId: 'p1',
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+      ],
+      scores: { p1: 0, p2: 0 },
+    })
+    render(<PlayView view={view} actions={acts} onLeave={vi.fn()} />)
+
+    expect(screen.queryByText(/Who guessed it/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Got it/ }))
+    expect(acts.gotIt).toHaveBeenCalledWith('p2')
+  })
+
+  it('FFA casts every non-describer as a guesser (no watcher role)', () => {
+    const view = ffaView({
+      youId: 'p3',
+      turn: {
+        phase: 'inProgress',
+        teamId: 'p1',
+        describerId: 'p1',
+        deadline: Date.now() + 60000,
+      },
+    })
+    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+
+    expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
+    expect(screen.getByText(/Guess it/)).toBeInTheDocument()
+    expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
+  })
+
+  it('FFA scoreboard lists players, not teams', () => {
+    const view = ffaView({
+      youId: 'p3',
+      scores: { p1: 4, p2: 2, p3: 0 },
+      turn: {
+        phase: 'inProgress',
+        teamId: 'p1',
+        describerId: 'p1',
+        deadline: Date.now() + 60000,
+      },
+    })
+    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+
+    expect(screen.getByText('Mara')).toBeInTheDocument()
+    expect(screen.getByText('Iris')).toBeInTheDocument()
+    expect(screen.queryByText('Reds')).not.toBeInTheDocument()
   })
 
   it('shows the scoreboard intermission between rounds, never the Entry', () => {

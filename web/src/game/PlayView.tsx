@@ -104,10 +104,12 @@ export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
     )
   }
 
+  const isFFA = view.playFormat === 'freeForAll'
   const me = view.players.find((player) => player.id === youId)
   const myTeamId = me?.teamId ?? ''
   const onActiveTeam = myTeamId !== '' && myTeamId === turn.teamId
-  const isGuesser = onActiveTeam && !isDescriber
+  // In Free-for-all there is no watcher role: everyone who is not describing is a Guesser (issue 17).
+  const isGuesser = isFFA ? !isDescriber : onActiveTeam && !isDescriber
 
   const activeTeam = view.teams.find((team) => team.id === turn.teamId)
 
@@ -138,18 +140,30 @@ export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
             isDescriber={isDescriber}
             describerName={describerName}
             teamName={activeTeam?.name ?? ''}
+            isFFA={isFFA}
             hatEmpty={view.hatSize === 0}
             onStart={actions.startTurn}
           />
         ) : isDescriber ? (
-          <DescriberPanel
-            entryText={turn.entry?.text ?? ''}
-            onGotIt={actions.gotIt}
-          />
+          isFFA ? (
+            <FFADescriberPanel
+              entryText={turn.entry?.text ?? ''}
+              guessers={view.players.filter((player) => player.id !== youId)}
+              onCredit={(guesserId) => {
+                actions.gotIt(guesserId)
+              }}
+            />
+          ) : (
+            <DescriberPanel
+              entryText={turn.entry?.text ?? ''}
+              onGotIt={actions.gotIt}
+            />
+          )
         ) : (
           <ObserverPanel
             describerName={describerName}
             teamName={activeTeam?.name ?? ''}
+            isFFA={isFFA}
             isGuesser={isGuesser}
           />
         )}
@@ -182,6 +196,13 @@ function Intermission({
   const remaining = useCountdown(deadline)
   const finishedRound = view.round
   const subtotals = view.roundScores[finishedRound - 1] ?? {}
+  // Free-for-all ranks Players; Teams ranks Teams. Both read from the same Score/subtotal maps.
+  const rows =
+    view.playFormat === 'freeForAll'
+      ? [...view.players]
+          .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
+          .map((player) => ({ id: player.id, name: player.nickname }))
+      : view.teams.map((team) => ({ id: team.id, name: team.name }))
 
   return (
     <section className="flex min-h-full flex-col items-center justify-center gap-6 px-8 py-9 text-center">
@@ -195,17 +216,17 @@ function Intermission({
         </div>
       </div>
       <div className="flex w-full max-w-md flex-col gap-2">
-        {view.teams.map((team) => (
+        {rows.map((row) => (
           <Sticker
-            key={team.id}
+            key={row.id}
             className="flex items-center justify-between px-5 py-3"
           >
-            <span className="text-lg font-bold">{team.name}</span>
+            <span className="text-lg font-bold">{row.name}</span>
             <span className="text-sm font-semibold opacity-60">
-              {t('flow.play.roundPoints', { count: subtotals[team.id] ?? 0 })}
+              {t('flow.play.roundPoints', { count: subtotals[row.id] ?? 0 })}
             </span>
             <span className="text-2xl font-bold tabular-nums">
-              {view.scores[team.id] ?? 0}
+              {view.scores[row.id] ?? 0}
             </span>
           </Sticker>
         ))}
@@ -215,22 +236,34 @@ function Intermission({
 }
 
 function Scoreboard({ view }: { view: GameView }) {
+  // Free-for-all scores Players, not Teams; the active unit is highlighted by Describer (issue 17).
+  const units =
+    view.playFormat === 'freeForAll'
+      ? [...view.players]
+          .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
+          .map((player) => ({
+            id: player.id,
+            name: player.nickname,
+            active: player.id === view.turn?.describerId,
+          }))
+      : view.teams.map((team) => ({
+          id: team.id,
+          name: team.name,
+          active: team.id === view.turn?.teamId,
+        }))
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      {view.teams.map((team) => {
-        const isActive = team.id === view.turn?.teamId
-        return (
-          <Sticker
-            key={team.id}
-            className={`px-4 py-2 ${isActive ? 'ring-toy-green ring-4' : ''}`}
-          >
-            <span className="mr-2 text-base font-bold">{team.name}</span>
-            <span className="text-xl font-bold tabular-nums">
-              {view.scores[team.id] ?? 0}
-            </span>
-          </Sticker>
-        )
-      })}
+      {units.map((unit) => (
+        <Sticker
+          key={unit.id}
+          className={`px-4 py-2 ${unit.active ? 'ring-toy-green ring-4' : ''}`}
+        >
+          <span className="mr-2 text-base font-bold">{unit.name}</span>
+          <span className="text-xl font-bold tabular-nums">
+            {view.scores[unit.id] ?? 0}
+          </span>
+        </Sticker>
+      ))}
     </div>
   )
 }
@@ -239,12 +272,14 @@ function AwaitingStart({
   isDescriber,
   describerName,
   teamName,
+  isFFA,
   hatEmpty,
   onStart,
 }: {
   isDescriber: boolean
   describerName: string
   teamName: string
+  isFFA: boolean
   hatEmpty: boolean
   onStart: () => void
 }) {
@@ -260,7 +295,9 @@ function AwaitingStart({
     return (
       <>
         <p className="text-center text-lg font-semibold opacity-70">
-          {t('flow.play.youDescribeFor', { team: teamName })}
+          {isFFA
+            ? t('flow.play.youDescribeFFA')
+            : t('flow.play.youDescribeFor', { team: teamName })}
         </p>
         <ChunkyButton className="px-10 py-4" onClick={onStart}>
           {t('flow.play.startTurn')}
@@ -270,8 +307,69 @@ function AwaitingStart({
   }
   return (
     <p className="text-center text-lg font-semibold opacity-70">
-      {t('flow.play.waitingForStart', { name: describerName, team: teamName })}
+      {isFFA
+        ? t('flow.play.waitingForStartFFA', { name: describerName })
+        : t('flow.play.waitingForStart', {
+            name: describerName,
+            team: teamName,
+          })}
     </p>
+  )
+}
+
+// FFADescriberPanel shows the Entry and asks the Describer to credit the Guesser who got it; the
+// credit is the "Got it" action (+2 Describer / +1 Guesser, issue 17). With a single eligible
+// Guesser attribution defaults to them, so it collapses to one "Got it" button (no extra friction).
+function FFADescriberPanel({
+  entryText,
+  guessers,
+  onCredit,
+}: {
+  entryText: string
+  guessers: { id: string; nickname: string }[]
+  onCredit: (guesserId: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <Sticker className="w-full px-6 py-8 text-center">
+        <div className="mb-1 text-xs font-bold tracking-wide uppercase opacity-50">
+          {t('flow.play.describeThis')}
+        </div>
+        <div className="text-3xl font-bold break-words">{entryText}</div>
+      </Sticker>
+      {guessers.length <= 1 ? (
+        <ChunkyButton
+          className="w-full py-4 text-2xl"
+          onClick={() => {
+            if (guessers[0]) {
+              onCredit(guessers[0].id)
+            }
+          }}
+        >
+          {t('flow.play.gotIt')}
+        </ChunkyButton>
+      ) : (
+        <div className="flex w-full flex-col gap-2">
+          <p className="text-center text-sm font-semibold opacity-60">
+            {t('flow.play.whoGuessed')}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {guessers.map((guesser) => (
+              <ChunkyButton
+                key={guesser.id}
+                className="py-3 text-lg"
+                onClick={() => {
+                  onCredit(guesser.id)
+                }}
+              >
+                {guesser.nickname}
+              </ChunkyButton>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -301,23 +399,27 @@ function DescriberPanel({
 function ObserverPanel({
   describerName,
   teamName,
+  isFFA,
   isGuesser,
 }: {
   describerName: string
   teamName: string
+  isFFA: boolean
   isGuesser: boolean
 }) {
   const { t } = useTranslation()
+  // In Free-for-all every observer is a Guesser (issue 17); only Teams has the watcher role.
+  const role = isFFA
+    ? t('flow.play.youGuessFFA')
+    : isGuesser
+      ? t('flow.play.youGuessFor', { team: teamName })
+      : t('flow.play.youWatch', { team: teamName })
   return (
     <Sticker className="w-full px-6 py-8 text-center">
       <div className="text-2xl font-bold">
         {t('flow.play.describing', { name: describerName })}
       </div>
-      <p className="mt-2 text-base font-medium opacity-60">
-        {isGuesser
-          ? t('flow.play.youGuessFor', { team: teamName })
-          : t('flow.play.youWatch', { team: teamName })}
-      </p>
+      <p className="mt-2 text-base font-medium opacity-60">{role}</p>
     </Sticker>
   )
 }

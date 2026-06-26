@@ -165,7 +165,7 @@ func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
 	}
 	guessedAt := now.Add(30 * time.Second)
 	reg.now = func() time.Time { return guessedAt }
-	if _, err := reg.GotIt(gameID, players[0].Player.ID); err != nil {
+	if _, err := reg.GotIt(gameID, players[0].Player.ID, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
 	if got := reg.Get(gameID).LastProgressAt; !got.Equal(guessedAt) {

@@ -101,6 +101,12 @@ type setPlayFormatCmd struct {
 	PlayFormat string `json:"playFormat"`
 }
 
+// gotItCmd carries the credited Guesser for a Free-for-all "Got it" (issue 17). It is empty in
+// Teams, where the active Team scores with no individual attribution.
+type gotItCmd struct {
+	GuesserID string `json:"guesserId"`
+}
+
 type submitEntryCmd struct {
 	Text string `json:"text"`
 }

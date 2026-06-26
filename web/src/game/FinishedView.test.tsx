@@ -61,6 +61,44 @@ describe('FinishedView', () => {
     expect(screen.getByText('4')).toBeInTheDocument()
   })
 
+  it('ranks players (not teams) in Free-for-all', () => {
+    const view = finishedView({
+      playFormat: 'freeForAll',
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+      ],
+      scores: { p1: 10, p2: 8 },
+      scoreboard: {
+        cumulative: { p1: 10, p2: 8 },
+        perRound: [
+          { p1: 4, p2: 2 },
+          { p1: 2, p2: 4 },
+          { p1: 4, p2: 2 },
+        ],
+        winners: ['p1'],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    expect(screen.getByText(/Mara wins/)).toBeInTheDocument()
+    expect(screen.getByText('Theo')).toBeInTheDocument()
+    expect(screen.queryByText('Reds')).not.toBeInTheDocument()
+    expect(screen.getByText('10')).toBeInTheDocument()
+  })
+
   it('shows co-winners on a tie', () => {
     const view = finishedView({
       scores: { t1: 3, t2: 3 },

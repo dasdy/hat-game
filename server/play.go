@@ -23,8 +23,9 @@ type startPlayResult struct {
 }
 
 // StartPlay seals the Hat with whatever Entries exist (partial seal) and advances to Play,
-// setting up Round 1's round-robin: Teams take Turns in roster order, and the first Team's
-// first member is the opening Describer (awaiting their Start).
+// setting up Round 1's round-robin. In Teams, the rotation units are the Teams in roster order and
+// the first Team's first member opens as Describer; in Free-for-all the units are the Players and
+// each Player describes their own Turn (ADR 0008, issue 17). The opening Turn awaits Start.
 func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -46,14 +47,13 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 	game.Hat = hat
 	game.Stage = StagePlay
 	game.Round = 1
-	game.TeamOrder = make([]string, 0, len(game.Teams))
-	game.Scores = make(map[string]int, len(game.Teams))
-	for _, team := range game.Teams {
-		game.TeamOrder = append(game.TeamOrder, team.ID)
-		game.Scores[team.ID] = 0
+	game.TeamOrder = game.rotationUnitIDs()
+	game.Scores = make(map[string]int, len(game.TeamOrder))
+	for _, unitID := range game.TeamOrder {
+		game.Scores[unitID] = 0
 	}
 	game.RoundScores = []map[string]int{game.zeroScores()}
-	game.TeamTurns = make(map[string]int, len(game.Teams))
+	game.TeamTurns = make(map[string]int, len(game.TeamOrder))
 	game.ActiveTeamIdx = 0
 	game.IntermissionUntil = time.Time{}
 	game.readyNextDescriber()
@@ -67,14 +67,37 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 	}, nil
 }
 
-// readyNextDescriber arms the active Team's next Turn: it picks the Describer for this Team's
-// current Turn (its TeamTurns-th member, so the role rotates across Turns) and clears the clock
-// and in-hand Entry so the Turn waits for Start. A Team with no members yields a held Turn
-// (DescriberID ""), which simply waits (CLAUDE.md) until the no-progress reaper backstops it.
+// rotationUnitIDs lists the Turn-rotation units for the current Play format: one ID per Team in
+// roster order (Teams) or one per Player in join order (Free-for-all, where each unit ID is a
+// Player ID, ADR 0008). The result drives ActiveTeamIdx and keys Scores and the per-Round subtotals.
+func (g *Game) rotationUnitIDs() []string {
+	if g.PlayFormat == PlayFormatFreeForAll {
+		ids := make([]string, 0, len(g.Players))
+		for _, player := range g.Players {
+			ids = append(ids, player.ID)
+		}
+		return ids
+	}
+	ids := make([]string, 0, len(g.Teams))
+	for _, team := range g.Teams {
+		ids = append(ids, team.ID)
+	}
+	return ids
+}
+
+// readyNextDescriber arms the active unit's next Turn and clears the clock and in-hand Entry so the
+// Turn waits for Start. In Teams it picks the Describer for this Team's current Turn (its
+// TeamTurns-th member, so the role rotates across Turns); a Team with no members yields a held Turn
+// (DescriberID ""), which simply waits (CLAUDE.md) until the no-progress reaper backstops it. In
+// Free-for-all the active unit is the Player, so that Player is the Describer (issue 17).
 func (g *Game) readyNextDescriber() {
 	g.TurnActive = false
 	g.CurrentEntry = nil
 	g.Deadline = time.Time{}
+	if g.PlayFormat == PlayFormatFreeForAll {
+		g.DescriberID = g.activeTeamID()
+		return
+	}
 	teamID := g.activeTeamID()
 	members := g.teamMembers(teamID)
 	if len(members) == 0 {
@@ -204,11 +227,34 @@ type gotItResult struct {
 	Scoreboard *scoreboardWire
 }
 
-// GotIt scores the in-hand Entry (+1 to the active Team) and draws the next. There is no skip.
-// If the Hat empties, the Round is complete (CLAUDE.md round boundary): on Rounds 1–2 the Game
-// enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
+// creditEntry awards the points for a guessed Entry to the cumulative Scores and the current
+// Round's subtotal. Teams: +1 to the active Team (guesserID ignored). Free-for-all (ADR 0008,
+// issue 17): +2 to the Describer and +1 to the credited Guesser, who must be another Player — the
+// Describer bonus avoids perpetual ties in two-Player games. The caller must hold the registry lock.
+func (g *Game) creditEntry(describerID, guesserID string) error {
+	round := g.RoundScores[g.Round-1]
+	if g.PlayFormat != PlayFormatFreeForAll {
+		unit := g.activeTeamID()
+		g.Scores[unit]++
+		round[unit]++
+		return nil
+	}
+	if guesserID == "" || guesserID == describerID || g.playerByID(guesserID) == nil {
+		return commandError{Code: invalidCreditCode}
+	}
+	g.Scores[describerID] += 2
+	g.Scores[guesserID]++
+	round[describerID] += 2
+	round[guesserID]++
+	return nil
+}
+
+// GotIt scores the in-hand Entry and draws the next. There is no skip. Scoring depends on the Play
+// format (see creditEntry): Teams credit the active Team; Free-for-all credits the Describer and the
+// named Guesser. If the Hat empties, the Round is complete (CLAUDE.md round boundary): on Rounds 1–2
+// the Game enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
 // Otherwise the next Entry goes to the Describer alone and the clock keeps running.
-func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
+func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, err := r.requireDescriberTurn(gameID, playerID)
@@ -218,9 +264,10 @@ func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
 	if !game.TurnActive || game.CurrentEntry == nil {
 		return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
 	}
+	if err := game.creditEntry(playerID, guesserID); err != nil {
+		return gotItResult{}, err
+	}
 	now := r.now()
-	game.Scores[game.activeTeamID()]++
-	game.RoundScores[game.Round-1][game.activeTeamID()]++
 	r.recordProgressLocked(game)
 	game.drawEntry()
 	if game.CurrentEntry != nil {

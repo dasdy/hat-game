@@ -10,6 +10,7 @@ import type {
   EntrySubmittedPayload,
   EntryWire,
   ErrorPayload,
+  GotItPayload,
   HostChangedPayload,
   JoinPayload,
   PickTeamPayload,
@@ -277,8 +278,12 @@ export class GameConnection {
     this.send({ type: 'startTurn' })
   }
 
-  gotIt(): void {
-    this.send({ type: 'gotIt' })
+  gotIt(guesserId?: string): void {
+    this.send(
+      guesserId
+        ? { type: 'gotIt', payload: { guesserId } satisfies GotItPayload }
+        : { type: 'gotIt' },
+    )
   }
 
   addPlayer(nickname: string): void {

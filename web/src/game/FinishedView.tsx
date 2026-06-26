@@ -24,11 +24,19 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
     )
   }
 
-  const teamName = (id: string) =>
-    view.teams.find((team) => team.id === id)?.name ?? id
-  const winnerNames = board.winners.map(teamName)
-  // Teams sorted by cumulative Score, highest first, so the board reads as a ranking.
-  const ranked = [...view.teams].sort(
+  // Free-for-all ranks Players; Teams ranks Teams. Both read the same cumulative/per-Round maps,
+  // keyed by Player ID or Team ID respectively (issue 17).
+  const isFFA = view.playFormat === 'freeForAll'
+  const unitName = (id: string) =>
+    isFFA
+      ? (view.players.find((player) => player.id === id)?.nickname ?? id)
+      : (view.teams.find((team) => team.id === id)?.name ?? id)
+  const winnerNames = board.winners.map(unitName)
+  const units = isFFA
+    ? view.players.map((player) => ({ id: player.id, name: player.nickname }))
+    : view.teams.map((team) => ({ id: team.id, name: team.name }))
+  // Units sorted by cumulative Score, highest first, so the board reads as a ranking.
+  const ranked = [...units].sort(
     (a, b) => (board.cumulative[b.id] ?? 0) - (board.cumulative[a.id] ?? 0),
   )
 
@@ -49,7 +57,9 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="text-xs font-bold tracking-wide uppercase opacity-50">
-              <th className="py-1">{t('flow.finished.team')}</th>
+              <th className="py-1">
+                {isFFA ? t('flow.finished.player') : t('flow.finished.team')}
+              </th>
               {board.perRound.map((_, index) => (
                 <th key={index} className="py-1 text-center">
                   {t('flow.finished.roundShort', { round: index + 1 })}
@@ -59,15 +69,15 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
             </tr>
           </thead>
           <tbody>
-            {ranked.map((team) => {
-              const isWinner = board.winners.includes(team.id)
+            {ranked.map((unit) => {
+              const isWinner = board.winners.includes(unit.id)
               return (
                 <tr
-                  key={team.id}
+                  key={unit.id}
                   className={`border-ink/10 border-t-2 ${isWinner ? 'font-bold' : 'font-semibold'}`}
                 >
                   <td className="py-2">
-                    {team.name}
+                    {unit.name}
                     {isWinner && <span className="ml-1">🏆</span>}
                   </td>
                   {board.perRound.map((round, index) => (
@@ -75,11 +85,11 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
                       key={index}
                       className="py-2 text-center tabular-nums opacity-70"
                     >
-                      {round[team.id] ?? 0}
+                      {round[unit.id] ?? 0}
                     </td>
                   ))}
                   <td className="py-2 text-right text-xl tabular-nums">
-                    {board.cumulative[team.id] ?? 0}
+                    {board.cumulative[unit.id] ?? 0}
                   </td>
                 </tr>
               )

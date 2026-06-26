@@ -322,18 +322,16 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 	if next == game.PlayFormat {
 		return setPlayFormatResult{Settings: game.settingsWire()}, nil
 	}
+	// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
+	// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
+	// to Teams just needs everyone to pick again — there is nothing to rebuild here.
 	var cleared []string
-	switch next {
-	case PlayFormatFreeForAll:
+	if next == PlayFormatFreeForAll {
 		for _, player := range game.Players {
 			if player.TeamID != "" {
 				player.TeamID = ""
 				cleared = append(cleared, player.ID)
 			}
-		}
-	case PlayFormatTeams:
-		if len(game.Teams) < minTeams {
-			game.Teams = defaultTeams()
 		}
 	}
 	game.PlayFormat = next

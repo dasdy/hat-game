@@ -191,10 +191,13 @@ export default function LobbyView({
   }
 
   function formatSwitchNeedsConfirm(next: PlayFormat): boolean {
+    // Only confirm when the switch would discard state: Free-for-all drops existing Team
+    // assignments. Switching back to Teams discards nothing (FFA holds no assignments), so it
+    // applies without a prompt — players simply pick teams again.
     if (next === 'freeForAll') {
       return players.some((player) => player.teamId !== '')
     }
-    return players.length >= 1
+    return false
   }
 
   function requestPlayFormat(next: PlayFormat) {

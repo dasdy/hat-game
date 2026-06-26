@@ -2,6 +2,19 @@
   "appTitle": "Hat",
   "tagline": "A transient multiplayer party game.",
   "healthServer": "Server: {{status}}",
+  "demo": {
+    "drawing": {
+      "banner": "ROUND 2 · DRAWING",
+      "honorReminder": "Draw — no letters or numbers.",
+      "awaitingStart": "Tap Start to open a blank canvas",
+      "describerPane": "Describer",
+      "watcherPane": "Watcher (read-only)",
+      "start": "Start ▶",
+      "reconnect": "Simulate reconnect",
+      "pickColor": "Pick color {{color}}",
+      "brushSize": "Medium brush"
+    }
+  },
   "flow": {
     "splash": {
       "title": "The Hat",
@@ -101,12 +114,16 @@
       "secondsLeft": "seconds left",
       "wordsLeft": "{{count}} left in hat",
       "youDescribeFor": "You're describing for {{team}}",
+      "youDescribeFFA": "Your turn to describe!",
       "startTurn": "Start my turn ▶",
       "waitingForStart": "Waiting for {{name}} to start {{team}}'s turn…",
+      "waitingForStartFFA": "Waiting for {{name}} to start their turn…",
       "describeThis": "Describe this",
       "gotIt": "✓ Got it!",
+      "whoGuessed": "Who guessed it?",
       "describing": "{{name}} is describing",
       "youGuessFor": "Guess for {{team}} — shout it out!",
+      "youGuessFFA": "Guess it — shout it out!",
       "youWatch": "{{team}} is up — watch and wait",
       "hatEmpty": "The hat is empty — the round is done.",
       "roundDone": "Round {{round}} done!",
@@ -118,6 +135,7 @@
       "winner": "{{team}} wins! 🏆",
       "coWinners": "{{teams}} tie for the win! 🏆",
       "team": "Team",
+      "player": "Player",
       "roundShort": "R{{round}}",
       "total": "Total"
     }

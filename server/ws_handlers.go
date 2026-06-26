@@ -44,7 +44,7 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 	case "startTurn":
 		h.handleStartTurn(registry, gameID, conn)
 	case "gotIt":
-		h.handleGotIt(registry, gameID, conn)
+		h.handleGotIt(registry, gameID, conn, cmd.Payload)
 	case "addPlayer":
 		h.handleAddPlayer(registry, gameID, conn, cmd.Payload)
 	case "activatePlayer":
@@ -350,12 +350,22 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn) {
 // entryGuessed (the next Entry reaching the Describer only). When the Hat empties the Round is
 // complete: a non-final Round fans out roundEnded (the scoreboard intermission); the final Round
 // finishes the Game and fans out the stage change with the final scoreboard.
-func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn) {
+func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
+	// The Guesser credit rides the payload in Free-for-all; Teams sends "gotIt" with no payload.
+	guesserID := ""
+	if len(payload) > 0 {
+		var body gotItCmd
+		if err := json.Unmarshal(payload, &body); err != nil {
+			h.sendError(gameID, conn, "BAD_COMMAND")
+			return
+		}
+		guesserID = body.GuesserID
+	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.GotIt(gameID, playerID)
+	result, err := registry.GotIt(gameID, playerID, guesserID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}

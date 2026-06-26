@@ -51,6 +51,9 @@ const (
 	playFormatTeams      = "teams"
 	playFormatFreeForAll = "freeForAll"
 	notTeamsFormatCode   = "NOT_TEAMS_FORMAT"
+	// invalidCreditCode is returned when a Free-for-all "Got it" names no Guesser, names the
+	// Describer, or names a Player who is not in the Game (issue 17).
+	invalidCreditCode = "INVALID_CREDIT"
 )
 
 func (f PlayFormat) String() string {

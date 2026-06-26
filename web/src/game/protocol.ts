@@ -300,6 +300,11 @@ export interface SetPlayFormatPayload {
   playFormat: PlayFormat
 }
 
+/** The credited Guesser for a Free-for-all "Got it" (issue 17); omitted in Teams. */
+export interface GotItPayload {
+  guesserId: string
+}
+
 export interface SubmitEntryPayload {
   text: string
 }
