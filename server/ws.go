@@ -51,6 +51,8 @@ const (
 	eventTurnStarted        = "turnStarted"
 	eventEntryGuessed       = "entryGuessed"
 	eventTurnEnded          = "turnEnded"
+	eventRoundEnded         = "roundEnded"
+	eventRoundStarted       = "roundStarted"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -79,6 +81,12 @@ type snapshotPayload struct {
 	Round              int                     `json:"round,omitempty"`
 	Scores             map[string]int          `json:"scores,omitempty"`
 	Turn               *turnWire               `json:"turn,omitempty"`
+	// RoundScores and IntermissionDeadline are set during a between-Rounds intermission so a
+	// reconnecting client renders the scoreboard and its auto-advance countdown (issue 06).
+	RoundScores          []map[string]int `json:"roundScores,omitempty"`
+	IntermissionDeadline int64            `json:"intermissionDeadline,omitempty"`
+	// Scoreboard is the final tally, set only once the Game is Finished (issue 06).
+	Scoreboard *scoreboardWire `json:"scoreboard,omitempty"`
 }
 
 // command is the wire format for every client→server message. Type selects the handler;
@@ -196,6 +204,13 @@ func (h *Hub) HostChanged(change hostChange) {
 // fans out unscoped. It is wired to the turn clock (main.go).
 func (h *Hub) TurnEnded(transition turnTransition) {
 	h.broadcast(transition.GameID, eventTurnEnded, transition.Payload)
+}
+
+// RoundStarted broadcasts the next Round the server clock auto-advanced (the intermission lapsed)
+// to everyone watching the Game. The payload is Entry-free (the opening Turn awaits Start), so it
+// fans out unscoped. It is wired to the turn clock (main.go).
+func (h *Hub) RoundStarted(transition roundTransition) {
+	h.broadcast(transition.GameID, eventRoundStarted, transition.Payload)
 }
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
@@ -667,8 +682,9 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn) {
 }
 
 // handleGotIt scores the in-hand Entry and draws the next. While the Turn continues it fans out
-// entryGuessed (the next Entry reaching the Describer only); when the Hat empties it ends the
-// Turn and fans out turnEnded instead.
+// entryGuessed (the next Entry reaching the Describer only). When the Hat empties the Round is
+// complete: a non-final Round fans out roundEnded (the scoreboard intermission); the final Round
+// finishes the Game and fans out the stage change with the final scoreboard.
 func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn) {
 	if !h.requireJoined(gameID, conn) {
 		return
@@ -678,18 +694,25 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn) {
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	if result.TurnEnded {
-		h.broadcast(gameID, eventTurnEnded, map[string]any{
-			"reason":  result.EndReason,
-			"scores":  result.Scores,
-			"hatSize": result.HatSize,
-			"turn":    result.Turn,
+	switch result.Boundary {
+	case boundaryFinished:
+		h.broadcast(gameID, eventStageChanged, map[string]any{
+			"stage":      StageFinished.String(),
+			"scores":     result.Scores,
+			"scoreboard": result.Scoreboard,
 		})
-		return
+	case boundaryRoundEnded:
+		h.broadcast(gameID, eventRoundEnded, map[string]any{
+			"round":                result.Round,
+			"scores":               result.Scores,
+			"roundScores":          result.RoundScores,
+			"intermissionDeadline": result.IntermissionDeadline,
+		})
+	default:
+		h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
+			return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, playerID, view)
+		})
 	}
-	h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
-		return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, playerID, view)
-	})
 }
 
 // turnEventPayload builds a per-recipient Turn event body. The Entry is nested inside the Turn

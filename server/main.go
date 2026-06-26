@@ -50,6 +50,7 @@ func run() error {
 	// returning the in-hand Entry to the Hat and passing the Turn to the next Team.
 	turnClock := NewTurnClock(registry)
 	turnClock.OnTurnEnded(hub.TurnEnded)
+	turnClock.OnRoundStarted(hub.RoundStarted)
 	go turnClock.Run(ctx)
 
 	server := &http.Server{

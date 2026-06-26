@@ -11,10 +11,11 @@ import (
 // deadline is imperceptible against a 60s Turn.
 const turnClockInterval = time.Second
 
-// TurnClock is the server's authority over the Turn timer (ADR 0002): it periodically expires
-// any in-progress Turn whose deadline has lapsed, returning the in-hand Entry to the Hat and
-// passing the Turn to the next Team. The clock and tick interval are injectable so tests drive
-// expiry deterministically without sleeping, mirroring Reaper.
+// TurnClock is the server's authority over Play-time progression (ADR 0002): each sweep expires
+// any in-progress Turn whose deadline has lapsed (returning the in-hand Entry to the Hat and
+// passing the Turn) and auto-advances any Round whose scoreboard intermission has lapsed. The
+// clock and tick interval are injectable so tests drive both deterministically without sleeping,
+// mirroring Reaper.
 type TurnClock struct {
 	registry *Registry
 	now      func() time.Time
@@ -22,6 +23,9 @@ type TurnClock struct {
 	// onTurnEnded, if set, is called for each Turn a sweep expires. It is the hook the hub uses
 	// to broadcast turnEnded to connected clients.
 	onTurnEnded func(turnTransition)
+	// onRoundStarted, if set, is called for each Round a sweep auto-advances when its scoreboard
+	// intermission lapses. It is the hook the hub uses to broadcast roundStarted (issue 06).
+	onRoundStarted func(roundTransition)
 }
 
 // NewTurnClock returns a TurnClock for the given Registry using the wall clock and the default
@@ -40,6 +44,12 @@ func (tc *TurnClock) OnTurnEnded(fn func(turnTransition)) {
 	tc.onTurnEnded = fn
 }
 
+// OnRoundStarted registers a callback invoked for each Round a sweep auto-advances. Passing nil
+// clears it. The clock stays unaware of the transport; the hub wires RoundStarted here.
+func (tc *TurnClock) OnRoundStarted(fn func(roundTransition)) {
+	tc.onRoundStarted = fn
+}
+
 // Run sweeps on a ticker until ctx is cancelled. It is meant to run in its own goroutine for
 // the lifetime of the process.
 func (tc *TurnClock) Run(ctx context.Context) {
@@ -55,11 +65,18 @@ func (tc *TurnClock) Run(ctx context.Context) {
 	}
 }
 
-// sweep expires every lapsed Turn once and notifies onTurnEnded (if set) for each.
+// sweep expires every lapsed Turn and auto-advances every lapsed intermission once, notifying the
+// matching callback (if set) for each transition.
 func (tc *TurnClock) sweep() {
-	for _, transition := range tc.registry.ExpireTurns(tc.now()) {
+	now := tc.now()
+	for _, transition := range tc.registry.ExpireTurns(now) {
 		if tc.onTurnEnded != nil {
 			tc.onTurnEnded(transition)
+		}
+	}
+	for _, transition := range tc.registry.AdvanceIntermissions(now) {
+		if tc.onRoundStarted != nil {
+			tc.onRoundStarted(transition)
 		}
 	}
 }
