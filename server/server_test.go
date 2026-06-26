@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -107,6 +108,30 @@ func TestResolveCodeEndpoint(t *testing.T) {
 	}
 	if body["code"] != "GAME_NOT_FOUND" {
 		t.Fatalf("error code = %q, want GAME_NOT_FOUND", body["code"])
+	}
+}
+
+func TestShareLinkHonorsForwardedProto(t *testing.T) {
+	t.Parallel()
+	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+	req.Host = "hat.example.com"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	got := shareLink(req, "HATX7")
+	want := "https://hat.example.com/?code=HATX7"
+	if got != want {
+		t.Fatalf("shareLink = %q, want %q", got, want)
+	}
+}
+
+func TestShareLinkUsesHTTPSWhenTLS(t *testing.T) {
+	t.Parallel()
+	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+	req.Host = "hat.example.com"
+	req.TLS = &tls.ConnectionState{} //nolint:exhaustruct // only Scheme matters here
+	got := shareLink(req, "HATX7")
+	want := "https://hat.example.com/?code=HATX7"
+	if got != want {
+		t.Fatalf("shareLink = %q, want %q", got, want)
 	}
 }
 

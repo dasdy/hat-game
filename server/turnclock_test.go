@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -55,6 +56,27 @@ func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
 	clock.sweep()
 	if !reg.Get(gameID).TurnActive {
 		t.Fatalf("turn clock ended a Turn before its deadline")
+	}
+}
+
+func TestTurnClockRunStopsOnCancel(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	clock := NewTurnClock(reg)
+	clock.interval = time.Millisecond
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		clock.Run(ctx)
+		close(done)
+	}()
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("turn clock did not stop after context cancel")
 	}
 }
 
