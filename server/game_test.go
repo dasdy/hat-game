@@ -845,6 +845,46 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	}
 }
 
+// TestRoundIntermissionDoesNotExpireTurn guards the round-boundary clock seam: when a Round ends
+// in the last seconds of a Turn, the lapsed Turn deadline must not trip ExpireTurns during the
+// scoreboard intermission — doing so would double-advance the rotation (once on the phantom turn
+// expiry, again on the real auto-advance).
+func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+	stored := reg.Get(gameID)
+	// The Turn is closed the moment the Round ends, so a stale deadline can't reactivate the clock.
+	if stored.TurnActive {
+		t.Fatalf("Turn still active during the intermission")
+	}
+
+	// Force the original Turn deadline to sit inside the live intermission window (the Round ended
+	// just before the Turn would have timed out). A sweep here must leave the intermission alone.
+	stored.Deadline = now.Add(-time.Second)
+	if got := reg.ExpireTurns(now); len(got) != 0 {
+		t.Fatalf("ExpireTurns fired during the intermission: %v", got)
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 1 || stored.activeTeamID() != teamA {
+		t.Fatalf("rotation moved during the intermission: round=%d active=%q", stored.Round, stored.activeTeamID())
+	}
+
+	// The intermission still auto-advances exactly once, to the next Team.
+	if got := reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second)); len(got) != 1 {
+		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(got))
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 2 || stored.activeTeamID() != teamB {
+		t.Fatalf("after advance: round=%d active=%q, want 2/%s", stored.Round, stored.activeTeamID(), teamB)
+	}
+}
+
 //nolint:cyclop // a full three-Round playthrough asserts boundaries, cumulative + per-Round scores
 func TestPlayThroughAllRoundsFinishes(t *testing.T) {
 	t.Parallel()

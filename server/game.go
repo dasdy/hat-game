@@ -849,6 +849,11 @@ func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
 			Scoreboard: game.scoreboardWire(),
 		}, nil
 	}
+	// Close the Turn before the intermission so the lapsed Turn deadline can't trip ExpireTurns
+	// mid-intermission (which would double-advance the rotation). The next Round arms a fresh
+	// Turn when AdvanceIntermissions fires.
+	game.TurnActive = false
+	game.Deadline = time.Time{}
 	game.IntermissionUntil = now.Add(intermissionDuration)
 	return gotItResult{
 		Boundary:             boundaryRoundEnded,
@@ -876,7 +881,7 @@ func (r *Registry) ExpireTurns(now time.Time) []turnTransition {
 	defer r.mu.Unlock()
 	transitions := make([]turnTransition, 0)
 	for _, game := range r.games {
-		if game.Stage != StagePlay || !game.TurnActive || !now.After(game.Deadline) {
+		if game.Stage != StagePlay || !game.IntermissionUntil.IsZero() || !game.TurnActive || !now.After(game.Deadline) {
 			continue
 		}
 		if game.CurrentEntry != nil {
