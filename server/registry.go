@@ -23,18 +23,29 @@ func NewRegistry() *Registry {
 }
 
 // Create makes a new Game in the Configuration stage with a unique ID and short join
-// code, stores it, and returns it.
-func (r *Registry) Create() *Game {
+// code, stores it, and returns it. Optional GameParams override timing defaults.
+func (r *Registry) Create(params ...GameParams) *Game {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	var raw GameParams
+	if len(params) > 0 {
+		raw = params[0]
+	}
+	normalized, err := normalizeGameParams(raw)
+	if err != nil {
+		panic("registry.Create: " + err.Error())
+	}
+
 	now := r.now()
 	game := &Game{
-		ID:             newID(),
-		Stage:          StageConfiguration,
-		Teams:          defaultTeams(),
-		CreatedAt:      now,
-		LastProgressAt: now,
+		ID:                   newID(),
+		Stage:                StageConfiguration,
+		Teams:                defaultTeams(),
+		CreatedAt:            now,
+		LastProgressAt:       now,
+		TurnDuration:         normalized.TurnDuration,
+		IntermissionDuration: normalized.IntermissionDuration,
 	}
 	// Keep generating until the join code is unique among live games.
 	for {

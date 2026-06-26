@@ -1,4 +1,4 @@
-.PHONY: dev dev-web dev-server build build-web test run clean fmt lint check
+.PHONY: dev dev-web dev-server build build-web test e2e e2e-setup run clean fmt lint check
 
 WEB_DIR := web
 STATIC_DIR := server/static
@@ -21,6 +21,12 @@ build: build-web
 test: build-web
 	cd $(WEB_DIR) && npm ci && npm test
 	go test -cover ./server/...
+
+e2e: build
+	cd $(WEB_DIR) && npm run test:e2e
+
+e2e-setup:
+	cd $(WEB_DIR) && npm run test:e2e:install
 
 run: build
 	./bin/hat

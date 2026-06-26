@@ -34,21 +34,23 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		players = append(players, g.rosterView(player))
 	}
 	return snapshotPayload{
-		ID:                   g.ID,
-		JoinCode:             g.JoinCode,
-		Stage:                g.Stage.String(),
-		HostID:               g.HostID,
-		Teams:                g.teamsWire(),
-		Players:              players,
-		EntriesPerPlayer:     g.entriesPerPlayerForSnapshot(),
-		SubmissionProgress:   g.submissionProgressForSnapshot(),
-		HatSize:              len(g.Hat),
-		Round:                g.Round,
-		Scores:               g.scoresForSnapshot(),
-		Turn:                 g.turnForSnapshot(),
-		RoundScores:          g.roundScoresForSnapshot(),
-		IntermissionDeadline: g.intermissionDeadlineForSnapshot(),
-		Scoreboard:           g.scoreboardForSnapshot(),
+		ID:                      g.ID,
+		JoinCode:                g.JoinCode,
+		Stage:                   g.Stage.String(),
+		HostID:                  g.HostID,
+		Teams:                   g.teamsWire(),
+		Players:                 players,
+		TurnDurationSec:         int(g.TurnDuration.Seconds()),
+		IntermissionDurationSec: int(g.IntermissionDuration.Seconds()),
+		EntriesPerPlayer:        g.entriesPerPlayerForSnapshot(),
+		SubmissionProgress:      g.submissionProgressForSnapshot(),
+		HatSize:                 len(g.Hat),
+		Round:                   g.Round,
+		Scores:                  g.scoresForSnapshot(),
+		Turn:                    g.turnForSnapshot(),
+		RoundScores:             g.roundScoresForSnapshot(),
+		IntermissionDeadline:    g.intermissionDeadlineForSnapshot(),
+		Scoreboard:              g.scoreboardForSnapshot(),
 	}
 }
 

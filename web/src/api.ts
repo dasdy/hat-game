@@ -31,12 +31,24 @@ export interface CreatedGame {
   link: string
 }
 
+/** Optional timing overrides applied when creating a Game. Omitted fields use server defaults. */
+export interface CreateGameOptions {
+  turnDurationSec?: number
+  intermissionDurationSec?: number
+}
+
 /**
  * createGame asks the server to create a new Game and returns its id, join code, and a
  * shareable link embedding the code. The creator becomes the Host when it joins over /ws.
  */
-export async function createGame(): Promise<CreatedGame> {
-  const res = await fetch('/api/games', { method: 'POST' })
+export async function createGame(
+  options?: CreateGameOptions,
+): Promise<CreatedGame> {
+  const res = await fetch('/api/games', {
+    method: 'POST',
+    headers: options ? { 'Content-Type': 'application/json' } : undefined,
+    body: options ? JSON.stringify(options) : undefined,
+  })
   if (!res.ok) {
     throw new ApiError('CREATE_FAILED', { status: res.status })
   }

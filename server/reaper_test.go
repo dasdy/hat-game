@@ -189,7 +189,7 @@ func TestReaperPlayProgressResetsOnTurnEnd(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	endedAt := now.Add(turnDuration + time.Second)
+	endedAt := now.Add(defaultTurnDuration + time.Second)
 	reg.now = func() time.Time { return endedAt }
 	if got := reg.ExpireTurns(endedAt); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d transitions, want 1", len(got))

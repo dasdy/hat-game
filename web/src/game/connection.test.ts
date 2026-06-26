@@ -744,6 +744,8 @@ describe('lobbyStartBlockReason', () => {
     turn: null,
     roundScores: [],
     intermissionDeadline: null,
+    turnDurationSec: 60,
+    intermissionDurationSec: 8,
     scoreboard: null,
     players: [
       {

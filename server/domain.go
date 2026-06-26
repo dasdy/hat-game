@@ -55,6 +55,12 @@ type Game struct {
 	// creation and bumped by every progress event via Registry.RecordProgress.
 	LastProgressAt time.Time
 
+	// TurnDuration is the timed window for one Turn once the Describer taps Start. Set at
+	// creation from game parameters (default 60s; issue 08 will add Host lobby controls).
+	TurnDuration time.Duration
+	// IntermissionDuration is the scoreboard pause between Rounds before the next Round
+	// auto-advances. Set at creation from game parameters (default 8s).
+	IntermissionDuration time.Duration
 	// EntriesPerPlayer is how many Entries each Player may author during Submission (issue 08
 	// makes this Host-configurable; default 5 here).
 	EntriesPerPlayer int

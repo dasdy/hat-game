@@ -69,6 +69,8 @@ function playView(overrides: Partial<GameView>): GameView {
     },
     roundScores: [{ t1: 0, t2: 0 }],
     intermissionDeadline: null,
+    turnDurationSec: 60,
+    intermissionDurationSec: 8,
     scoreboard: null,
     ...overrides,
   }

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 const (
@@ -10,7 +11,61 @@ const (
 	minTeams          = 2
 	maxTeams          = 6
 	minPlayersPerTeam = 2
+
+	// defaultTurnDuration is the timed window for one Turn (CONTEXT.md default 60s).
+	defaultTurnDuration = 60 * time.Second
+	// minTurnDuration allows short durations in automated tests while keeping a sensible floor.
+	minTurnDuration = time.Second
+	// maxTurnDuration matches the upper lobby bound planned in issue 08.
+	maxTurnDuration = 120 * time.Second
+
+	defaultIntermissionDuration = 8 * time.Second
+	minIntermissionDuration     = time.Second
+	maxIntermissionDuration     = 30 * time.Second
+
+	settingsBoundsCode = "SETTINGS_BOUNDS"
 )
+
+// GameParams optional per-Game timing overrides applied at creation. Zero values pick defaults.
+type GameParams struct {
+	TurnDuration         time.Duration
+	IntermissionDuration time.Duration
+}
+
+// normalizeGameParams fills defaults and rejects explicit out-of-bounds overrides.
+func normalizeGameParams(params GameParams) (GameParams, error) {
+	turn := params.TurnDuration
+	if turn == 0 {
+		turn = defaultTurnDuration
+	} else if turn < minTurnDuration || turn > maxTurnDuration {
+		return GameParams{}, commandError{Code: settingsBoundsCode}
+	}
+	intermission := params.IntermissionDuration
+	if intermission == 0 {
+		intermission = defaultIntermissionDuration
+	} else if intermission < minIntermissionDuration || intermission > maxIntermissionDuration {
+		return GameParams{}, commandError{Code: settingsBoundsCode}
+	}
+	return GameParams{TurnDuration: turn, IntermissionDuration: intermission}, nil
+}
+
+// gameParamsFromSeconds converts optional second counts from the create API into GameParams.
+func gameParamsFromSeconds(turnSec, intermissionSec *int) (GameParams, error) {
+	var params GameParams
+	if turnSec != nil {
+		if *turnSec <= 0 {
+			return GameParams{}, commandError{Code: settingsBoundsCode}
+		}
+		params.TurnDuration = time.Duration(*turnSec) * time.Second
+	}
+	if intermissionSec != nil {
+		if *intermissionSec <= 0 {
+			return GameParams{}, commandError{Code: settingsBoundsCode}
+		}
+		params.IntermissionDuration = time.Duration(*intermissionSec) * time.Second
+	}
+	return normalizeGameParams(params)
+}
 
 func defaultTeams() []Team {
 	return []Team{

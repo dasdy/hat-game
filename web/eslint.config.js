@@ -36,7 +36,15 @@ export default defineConfig([
     },
   },
   {
-    files: ['vite.config.ts', 'vitest.config.ts'],
+    files: ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts'],
+    extends: [...typeChecked, eslintConfigPrettier],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions,
+    },
+  },
+  {
+    files: ['e2e/**/*.ts'],
     extends: [...typeChecked, eslintConfigPrettier],
     languageOptions: {
       globals: globals.node,
@@ -52,6 +60,7 @@ export default defineConfig([
   },
   {
     files: ['**/*.{test,spec}.{ts,tsx}', 'src/test-setup.ts'],
+    ignores: ['e2e/**'],
     extends: [...typeChecked, reactRefresh.configs.vite, eslintConfigPrettier],
     languageOptions: {
       globals: {

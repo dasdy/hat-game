@@ -7,14 +7,8 @@ import (
 )
 
 const (
-	// turnDuration is the timed window for one Turn (CONTEXT.md default 60s; issue 08 makes it
-	// Host-configurable). The server owns this clock — clients only render the countdown.
-	turnDuration = 60 * time.Second
 	// totalRounds is the number of Rounds in a Game (Alias → Charades/drawing → one-word Alias).
 	totalRounds = 3
-	// intermissionDuration is the scoreboard pause between Rounds before the next Round
-	// auto-advances (the Host does not gate pacing). The server owns this clock too.
-	intermissionDuration = 8 * time.Second
 )
 
 // startPlayResult is everything a successful StartPlay produces: the new stage, the sealed Hat
@@ -162,7 +156,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 	}
 	now := r.now()
 	game.TurnActive = true
-	game.Deadline = now.Add(turnDuration)
+	game.Deadline = now.Add(game.TurnDuration)
 	game.drawEntry()
 	r.recordProgressLocked(game)
 	return startTurnResult{
@@ -252,7 +246,7 @@ func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
 	// Turn when AdvanceIntermissions fires.
 	game.TurnActive = false
 	game.Deadline = time.Time{}
-	game.IntermissionUntil = now.Add(intermissionDuration)
+	game.IntermissionUntil = now.Add(game.IntermissionDuration)
 	return gotItResult{
 		Boundary:             boundaryRoundEnded,
 		Scores:               game.scoresWire(),
