@@ -619,6 +619,85 @@ describe('GameConnection', () => {
     })
     expect(latest?.scores.t1).toBe(1)
   })
+
+  it('folds the round boundary: roundEnded into intermission, roundStarted, then finished', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'play',
+        hostId: 'p1',
+        round: 1,
+        scores: { t1: 2, t2: 0 },
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [],
+      },
+    })
+
+    // The Hat emptied: Round 1 ends into a scoreboard intermission (no active Turn).
+    socket.receive({
+      seq: 1,
+      type: 'roundEnded',
+      payload: {
+        round: 1,
+        scores: { t1: 2, t2: 0 },
+        roundScores: [{ t1: 2, t2: 0 }],
+        intermissionDeadline: 9999,
+      },
+    })
+    let latest = states.at(-1)
+    expect(latest?.turn).toBeNull()
+    expect(latest?.intermissionDeadline).toBe(9999)
+    expect(latest?.roundScores).toEqual([{ t1: 2, t2: 0 }])
+
+    // The server clock auto-advances: Round 2 starts, the Hat refills, the intermission clears.
+    socket.receive({
+      seq: 2,
+      type: 'roundStarted',
+      payload: {
+        round: 2,
+        hatSize: 2,
+        scores: { t1: 2, t2: 0 },
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+      },
+    })
+    latest = states.at(-1)
+    expect(latest?.round).toBe(2)
+    expect(latest?.intermissionDeadline).toBeNull()
+    expect(latest?.turn).toMatchObject({ phase: 'awaitingStart', teamId: 't2' })
+
+    // The final Round ends the Game: stageChanged carries the scoreboard and clears the Turn.
+    socket.receive({
+      seq: 3,
+      type: 'stageChanged',
+      payload: {
+        stage: 'finished',
+        scores: { t1: 4, t2: 2 },
+        scoreboard: {
+          cumulative: { t1: 4, t2: 2 },
+          perRound: [
+            { t1: 2, t2: 0 },
+            { t1: 0, t2: 2 },
+            { t1: 2, t2: 0 },
+          ],
+          winners: ['t1'],
+        },
+      },
+    })
+    latest = states.at(-1)
+    expect(latest?.stage).toBe('finished')
+    expect(latest?.turn).toBeNull()
+    expect(latest?.intermissionDeadline).toBeNull()
+    expect(latest?.scoreboard?.winners).toEqual(['t1'])
+    expect(latest?.scoreboard?.perRound).toHaveLength(3)
+  })
 })
 
 describe('lobbyStartBlockReason', () => {
@@ -638,6 +717,9 @@ describe('lobbyStartBlockReason', () => {
     round: 0,
     scores: {},
     turn: null,
+    roundScores: [],
+    intermissionDeadline: null,
+    scoreboard: null,
     players: [
       {
         id: 'p1',

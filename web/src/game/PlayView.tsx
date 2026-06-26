@@ -10,8 +10,8 @@ interface PlayViewProps {
   onLeave: () => void
 }
 
-// roundRuleKey maps a Round number to its i18n rule label. Issue 05 plays only Round 1 (Alias);
-// the later Rounds are listed so the banner is correct once issue 06 advances Rounds.
+// roundRuleKeys maps a Round number to its i18n rule label (Alias → Charades → one-word Alias).
+// Rules are honor-system: the banner shows the active rule but nothing is mechanically enforced.
 const roundRuleKeys: Record<number, string> = {
   1: 'flow.play.ruleAlias',
   2: 'flow.play.ruleCharades',
@@ -50,9 +50,10 @@ function useCountdown(deadline: number | undefined): number {
 }
 
 /**
- * PlayView renders one Turn of the play loop (issue 05). The server drives the Turn; this view
- * only renders the role-scoped state: the Describer sees the in-hand Entry and "Got it", guessers
- * and watchers see the countdown and who is describing — never the Entry (ADR 0002).
+ * PlayView renders the play loop: one Turn at a time, plus the between-Rounds scoreboard
+ * intermission (issue 06). The server drives the Turn and the Round clock; this view only renders
+ * the role-scoped state — the Describer sees the in-hand Entry and "Got it", guessers and watchers
+ * see the countdown and who is describing — never the Entry (ADR 0002).
  */
 export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
   const { t } = useTranslation()
@@ -60,6 +61,11 @@ export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
   const remaining = useCountdown(
     turn?.phase === 'inProgress' ? turn.deadline : undefined,
   )
+
+  // Between Rounds the server holds a scoreboard intermission before auto-advancing (issue 06).
+  if (view.intermissionDeadline != null) {
+    return <Intermission view={view} deadline={view.intermissionDeadline} />
+  }
 
   if (!turn) {
     return (
@@ -133,6 +139,54 @@ export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
       >
         {t('flow.lobby.leave')}
       </button>
+    </section>
+  )
+}
+
+/**
+ * Intermission renders the between-Rounds scoreboard (issue 06): the Round that just finished, a
+ * countdown to the auto-advance, and each Team's subtotal for that Round alongside the running
+ * total. The server clock advances the Round; this view only renders the countdown to its deadline.
+ */
+function Intermission({
+  view,
+  deadline,
+}: {
+  view: GameView
+  deadline: number
+}) {
+  const { t } = useTranslation()
+  const remaining = useCountdown(deadline)
+  const finishedRound = view.round
+  const subtotals = view.roundScores[finishedRound - 1] ?? {}
+
+  return (
+    <section className="flex min-h-full flex-col items-center justify-center gap-6 px-8 py-9 text-center">
+      <Pill className="bg-toy-green text-ink text-lg">
+        {t('flow.play.roundDone', { round: finishedRound })}
+      </Pill>
+      <div className="flex flex-col items-center gap-1">
+        <div className="text-6xl font-bold tabular-nums">{remaining}</div>
+        <div className="text-sm font-semibold opacity-55">
+          {t('flow.play.nextRoundIn')}
+        </div>
+      </div>
+      <div className="flex w-full max-w-md flex-col gap-2">
+        {view.teams.map((team) => (
+          <Sticker
+            key={team.id}
+            className="flex items-center justify-between px-5 py-3"
+          >
+            <span className="text-lg font-bold">{team.name}</span>
+            <span className="text-sm font-semibold opacity-60">
+              {t('flow.play.roundPoints', { count: subtotals[team.id] ?? 0 })}
+            </span>
+            <span className="text-2xl font-bold tabular-nums">
+              {view.scores[team.id] ?? 0}
+            </span>
+          </Sticker>
+        ))}
+      </div>
     </section>
   )
 }

@@ -67,6 +67,9 @@ function playView(overrides: Partial<GameView>): GameView {
       deadline: Date.now() + 60000,
       entry: { id: 'e1', text: 'Marie Curie' },
     },
+    roundScores: [{ t1: 0, t2: 0 }],
+    intermissionDeadline: null,
+    scoreboard: null,
     ...overrides,
   }
 }
@@ -136,6 +139,27 @@ describe('PlayView', () => {
     expect(screen.getByText(/Waiting for Mara/)).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Start my turn/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the scoreboard intermission between rounds, never the Entry', () => {
+    // Round 1 ended: an intermission with no active Turn. The view shows the round subtotals and
+    // running totals while it counts down to the auto-advance — and must not leak any Entry.
+    const view = playView({
+      youId: 'p1',
+      round: 1,
+      turn: null,
+      intermissionDeadline: Date.now() + 8000,
+      roundScores: [{ t1: 2, t2: 1 }],
+      scores: { t1: 2, t2: 1 },
+    })
+    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+
+    expect(screen.getByText(/Round 1 done/)).toBeInTheDocument()
+    expect(screen.getByText(/next round starting/)).toBeInTheDocument()
+    expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Got it/ }),
     ).not.toBeInTheDocument()
   })
 })

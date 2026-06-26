@@ -63,6 +63,9 @@ const readyView: GameView = {
   round: 0,
   scores: {},
   turn: null,
+  roundScores: [],
+  intermissionDeadline: null,
+  scoreboard: null,
 }
 
 vi.mock('./useGame', () => ({

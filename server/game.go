@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -72,8 +73,8 @@ type Game struct {
 
 	// --- Play state (issue 05). Zero until StartPlay seals the Hat and sets up Round 1. ---
 
-	// Round is the current Round number within Play (1..3). Issue 05 plays only Round 1 (Alias);
-	// later Rounds and the Finished transition land in issue 06.
+	// Round is the current Round number within Play (1..3): Alias, then Charades/drawing, then
+	// one-word Alias. The Finished transition follows the final Round (issue 06).
 	Round int
 	// TeamOrder is the round-robin order of Team IDs, frozen at StartPlay from the roster's Team
 	// order. Turns cycle through it via ActiveTeamIdx.
@@ -97,6 +98,18 @@ type Game struct {
 	// CurrentEntry is the in-hand Entry, revealed to the Describer alone (hard invariant, ADR
 	// 0002). nil before Start and between Turns.
 	CurrentEntry *hatEntry
+
+	// SealedEntries is the immutable pool sealed at StartPlay. Each Round refills the Hat from
+	// it (the same Entries, same IDs) so Rounds replay the identical set (issue 06).
+	SealedEntries []hatEntry
+	// RoundScores holds each Round's per-Team subtotal, indexed by Round-1 (so RoundScores[0]
+	// is Round 1). Cumulative Scores is the running total; this is the per-Round breakdown the
+	// Finished scoreboard shows (issue 06).
+	RoundScores []map[string]int
+	// IntermissionUntil is the deadline of the between-Rounds scoreboard pause; the next Round
+	// auto-advances once it lapses (server-owned, like the Turn clock). Zero outside an
+	// intermission (issue 06).
+	IntermissionUntil time.Time
 }
 
 // entryDraft is an author-private Entry before the Hat is sealed.
@@ -144,12 +157,21 @@ type turnWire struct {
 	Entry       *entryWire `json:"entry,omitempty"`    // Describer-only
 }
 
+// scoreboardWire is the final tally sent when a Game finishes: each Team's cumulative Score, the
+// per-Round subtotals (indexed by Round-1), and the winning Team IDs (more than one on a tie).
+type scoreboardWire struct {
+	Cumulative map[string]int   `json:"cumulative"`
+	PerRound   []map[string]int `json:"perRound"`
+	Winners    []string         `json:"winners"`
+}
+
 const (
 	turnPhaseAwaitingStart = "awaitingStart"
 	turnPhaseInProgress    = "inProgress"
 
-	turnEndTimeout  = "timeout"  // the clock ran out; in-hand Entry returns to the Hat
-	turnEndHatEmpty = "hatEmpty" // the last Entry was guessed; the Hat is empty
+	// turnEndTimeout is the sole turnEnded reason: the clock ran out and the in-hand Entry
+	// returns to the Hat. Emptying the Hat no longer ends a Turn — it ends a Round (issue 06).
+	turnEndTimeout = "timeout"
 )
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
@@ -343,6 +365,11 @@ const (
 	// turnDuration is the timed window for one Turn (CONTEXT.md default 60s; issue 08 makes it
 	// Host-configurable). The server owns this clock — clients only render the countdown.
 	turnDuration = 60 * time.Second
+	// totalRounds is the number of Rounds in a Game (Alias → Charades/drawing → one-word Alias).
+	totalRounds = 3
+	// intermissionDuration is the scoreboard pause between Rounds before the next Round
+	// auto-advances (the Host does not gate pacing). The server owns this clock too.
+	intermissionDuration = 8 * time.Second
 )
 
 func defaultTeams() []Team {
@@ -603,6 +630,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		}
 	}
 	game.Hat = hat
+	game.SealedEntries = slices.Clone(hat)
 	game.Stage = StagePlay
 	game.Round = 1
 	game.TeamOrder = make([]string, 0, len(game.Teams))
@@ -611,8 +639,10 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		game.TeamOrder = append(game.TeamOrder, team.ID)
 		game.Scores[team.ID] = 0
 	}
+	game.RoundScores = []map[string]int{game.zeroScores()}
 	game.TeamTurns = make(map[string]int, len(game.Teams))
 	game.ActiveTeamIdx = 0
+	game.IntermissionUntil = time.Time{}
 	game.readyNextDescriber()
 	game.LastProgressAt = r.now()
 	return startPlayResult{
@@ -689,6 +719,25 @@ func (g *Game) scoresWire() map[string]int {
 	return out
 }
 
+// zeroScores returns a fresh Team-ID→0 map sized to the roster, used to seed a Round's subtotal.
+func (g *Game) zeroScores() map[string]int {
+	out := make(map[string]int, len(g.TeamOrder))
+	for _, teamID := range g.TeamOrder {
+		out[teamID] = 0
+	}
+	return out
+}
+
+// roundScoresWire returns a deep copy of the per-Round subtotals so callers can fan it out after
+// releasing the registry lock without racing a concurrent mutation.
+func (g *Game) roundScoresWire() []map[string]int {
+	out := make([]map[string]int, len(g.RoundScores))
+	for i, round := range g.RoundScores {
+		out[i] = maps.Clone(round)
+	}
+	return out
+}
+
 // startTurnResult carries the started Turn: the drawn Entry (for the Describer) and the Turn
 // view (in-progress, with the deadline) for the broadcast.
 type startTurnResult struct {
@@ -737,20 +786,35 @@ func (g *Game) drawEntry() {
 	g.CurrentEntry = &entry
 }
 
-// gotItResult carries the outcome of a scored Entry: the updated Scores and Hat size, whether
-// the Turn ended (the Hat emptied), and — when it continues — the next Entry for the Describer.
+// Boundary classifies what a scored Entry did to the game beyond continuing the Turn.
+const (
+	boundaryContinue   = ""           // the Turn continues; the next Entry is in the Describer's hand
+	boundaryRoundEnded = "roundEnded" // the Hat emptied; a scoreboard intermission precedes the next Round
+	boundaryFinished   = "finished"   // the Hat emptied on the final Round; the Game is over
+)
+
+// gotItResult carries the outcome of a scored Entry. Boundary says whether the Turn continues,
+// the Round ended (intermission), or the Game finished; the remaining fields are populated to
+// match. While the Turn continues only NextEntry/Turn/HatSize/Scores are meaningful.
 type gotItResult struct {
-	Scores    map[string]int
-	HatSize   int
-	TurnEnded bool
-	EndReason string
-	NextEntry *entryWire // set only when the Turn continues (Describer-private)
-	Turn      turnWire
+	Boundary string
+	Scores   map[string]int
+	HatSize  int
+	Turn     turnWire
+	// Turn-continues only:
+	NextEntry *entryWire // the next in-hand Entry (Describer-private)
+	// Round-ended only:
+	Round                int              // the Round that just finished
+	RoundScores          []map[string]int // per-Round subtotals through the finished Round
+	IntermissionDeadline int64            // unix millis the next Round auto-advances at
+	// Finished only:
+	Scoreboard *scoreboardWire
 }
 
 // GotIt scores the in-hand Entry (+1 to the active Team) and draws the next. There is no skip.
-// If the Hat empties, the Turn ends immediately (the empty-Hat round boundary, CLAUDE.md);
-// otherwise the next Entry goes to the Describer alone and the clock keeps running.
+// If the Hat empties, the Round is complete (CLAUDE.md round boundary): on Rounds 1–2 the Game
+// enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
+// Otherwise the next Entry goes to the Describer alone and the clock keeps running.
 func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -761,21 +825,37 @@ func (r *Registry) GotIt(gameID, playerID string) (gotItResult, error) {
 	if !game.TurnActive || game.CurrentEntry == nil {
 		return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
 	}
+	now := r.now()
 	game.Scores[game.activeTeamID()]++
-	game.LastProgressAt = r.now()
+	game.RoundScores[game.Round-1][game.activeTeamID()]++
+	game.LastProgressAt = now
 	game.drawEntry()
-	if game.CurrentEntry == nil {
-		// The Hat is empty: this Turn is over. Capture the Scores before the rotation advances.
-		result := gotItResult{Scores: game.scoresWire(), HatSize: 0, TurnEnded: true, EndReason: turnEndHatEmpty}
-		game.endTurn()
-		result.Turn = game.turnWire()
-		return result, nil
+	if game.CurrentEntry != nil {
+		return gotItResult{
+			Boundary:  boundaryContinue,
+			Scores:    game.scoresWire(),
+			HatSize:   len(game.Hat),
+			NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
+			Turn:      game.turnWire(),
+		}, nil
 	}
+	// The Hat is empty: the Round is complete. The final Round ends the Game; otherwise a
+	// scoreboard intermission precedes the auto-advance to the next Round.
+	if game.Round >= totalRounds {
+		game.finish()
+		return gotItResult{
+			Boundary:   boundaryFinished,
+			Scores:     game.scoresWire(),
+			Scoreboard: game.scoreboardWire(),
+		}, nil
+	}
+	game.IntermissionUntil = now.Add(intermissionDuration)
 	return gotItResult{
-		Scores:    game.scoresWire(),
-		HatSize:   len(game.Hat),
-		NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-		Turn:      game.turnWire(),
+		Boundary:             boundaryRoundEnded,
+		Scores:               game.scoresWire(),
+		Round:                game.Round,
+		RoundScores:          game.roundScoresWire(),
+		IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
 	}, nil
 }
 
@@ -816,6 +896,87 @@ func (r *Registry) ExpireTurns(now time.Time) []turnTransition {
 		})
 	}
 	return transitions
+}
+
+// finish advances the Game to Finished. Pointers are left as-is; the final scoreboard reads from
+// the cumulative Scores and per-Round subtotals. The caller must hold the registry lock.
+func (g *Game) finish() {
+	g.Stage = StageFinished
+	g.TurnActive = false
+	g.CurrentEntry = nil
+	g.DescriberID = ""
+	g.Deadline = time.Time{}
+	g.IntermissionUntil = time.Time{}
+}
+
+// scoreboardWire builds the final tally: cumulative Scores, per-Round subtotals, and the winning
+// Team IDs (the Teams sharing the highest cumulative Score — more than one on a tie).
+func (g *Game) scoreboardWire() *scoreboardWire {
+	best := 0
+	for _, score := range g.Scores {
+		if score > best {
+			best = score
+		}
+	}
+	winners := make([]string, 0, 1)
+	// Iterate TeamOrder (not the map) so winners come out in a stable, roster-aligned order.
+	for _, teamID := range g.TeamOrder {
+		if g.Scores[teamID] == best {
+			winners = append(winners, teamID)
+		}
+	}
+	return &scoreboardWire{
+		Cumulative: g.scoresWire(),
+		PerRound:   g.roundScoresWire(),
+		Winners:    winners,
+	}
+}
+
+// roundTransition is a Round the server clock auto-advanced when its intermission lapsed, ready
+// for the hub to broadcast as a roundStarted event. Payload is the Entry-free event body (the
+// opening Turn of the new Round is awaiting Start, so no Entry is in play).
+type roundTransition struct {
+	GameID  string
+	Payload map[string]any
+}
+
+// AdvanceIntermissions starts the next Round of every Game whose scoreboard intermission has
+// lapsed: the Team/Describer pointers carry forward (the next Team comes up), the Hat refills with
+// the sealed Entries, and the Round number ticks. It mirrors ExpireTurns — the server owns this
+// clock too — returning one transition per Round that auto-advanced.
+func (r *Registry) AdvanceIntermissions(now time.Time) []roundTransition {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	transitions := make([]roundTransition, 0)
+	for _, game := range r.games {
+		if game.Stage != StagePlay || game.IntermissionUntil.IsZero() || !now.After(game.IntermissionUntil) {
+			continue
+		}
+		game.startNextRound()
+		game.LastProgressAt = now
+		transitions = append(transitions, roundTransition{
+			GameID: game.ID,
+			Payload: map[string]any{
+				"round":   game.Round,
+				"hatSize": len(game.Hat),
+				"scores":  game.scoresWire(),
+				"turn":    game.turnWire(),
+			},
+		})
+	}
+	return transitions
+}
+
+// startNextRound carries the rotation forward into the next Round: it advances the Team/Describer
+// pointers (so the next Team opens the Round and Turn counts even out across Rounds), refills the
+// Hat from the sealed Entries, ticks the Round, seeds its subtotal, and clears the intermission.
+// The caller must hold the registry lock.
+func (g *Game) startNextRound() {
+	g.endTurn() // pointer carry: next Team up, its Describer armed awaiting Start
+	g.Round++
+	g.RoundScores = append(g.RoundScores, g.zeroScores())
+	g.Hat = slices.Clone(g.SealedEntries)
+	g.IntermissionUntil = time.Time{}
 }
 
 func (g *Game) submissionProgressWire() submissionProgressWire {
@@ -996,18 +1157,21 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		players = append(players, g.rosterView(player))
 	}
 	return snapshotPayload{
-		ID:                 g.ID,
-		JoinCode:           g.JoinCode,
-		Stage:              g.Stage.String(),
-		HostID:             g.HostID,
-		Teams:              g.teamsWire(),
-		Players:            players,
-		EntriesPerPlayer:   g.entriesPerPlayerForSnapshot(),
-		SubmissionProgress: g.submissionProgressForSnapshot(),
-		HatSize:            len(g.Hat),
-		Round:              g.Round,
-		Scores:             g.scoresForSnapshot(),
-		Turn:               g.turnForSnapshot(),
+		ID:                   g.ID,
+		JoinCode:             g.JoinCode,
+		Stage:                g.Stage.String(),
+		HostID:               g.HostID,
+		Teams:                g.teamsWire(),
+		Players:              players,
+		EntriesPerPlayer:     g.entriesPerPlayerForSnapshot(),
+		SubmissionProgress:   g.submissionProgressForSnapshot(),
+		HatSize:              len(g.Hat),
+		Round:                g.Round,
+		Scores:               g.scoresForSnapshot(),
+		Turn:                 g.turnForSnapshot(),
+		RoundScores:          g.roundScoresForSnapshot(),
+		IntermissionDeadline: g.intermissionDeadlineForSnapshot(),
+		Scoreboard:           g.scoreboardForSnapshot(),
 	}
 }
 
@@ -1019,14 +1183,41 @@ func (g *Game) scoresForSnapshot() map[string]int {
 	return g.scoresWire()
 }
 
-// turnForSnapshot returns the base (Entry-free) Turn view during Play, or nil otherwise. The
-// Describer-private Entry is overlaid per-recipient by scopeSnapshot.
+// turnForSnapshot returns the base (Entry-free) Turn view during an active Round, or nil during a
+// between-Rounds intermission and outside Play. The Describer-private Entry is overlaid
+// per-recipient by scopeSnapshot.
 func (g *Game) turnForSnapshot() *turnWire {
-	if g.Stage != StagePlay {
+	if g.Stage != StagePlay || !g.IntermissionUntil.IsZero() {
 		return nil
 	}
 	turn := g.turnWire()
 	return &turn
+}
+
+// roundScoresForSnapshot returns the per-Round subtotals during Play (so a client can render the
+// scoreboard at any point in Play), or nil otherwise.
+func (g *Game) roundScoresForSnapshot() []map[string]int {
+	if g.Stage != StagePlay {
+		return nil
+	}
+	return g.roundScoresWire()
+}
+
+// intermissionDeadlineForSnapshot returns the auto-advance deadline (unix millis) during a
+// between-Rounds intermission, or 0 when no intermission is in flight.
+func (g *Game) intermissionDeadlineForSnapshot() int64 {
+	if g.Stage != StagePlay || g.IntermissionUntil.IsZero() {
+		return 0
+	}
+	return g.IntermissionUntil.UnixMilli()
+}
+
+// scoreboardForSnapshot returns the final tally once the Game is Finished, or nil otherwise.
+func (g *Game) scoreboardForSnapshot() *scoreboardWire {
+	if g.Stage != StageFinished {
+		return nil
+	}
+	return g.scoreboardWire()
 }
 
 func (g *Game) entriesPerPlayerForSnapshot() int {

@@ -58,6 +58,16 @@ export interface TurnWire {
   entry?: EntryWire
 }
 
+/**
+ * The final tally sent when a Game finishes: each Team's cumulative Score, the per-Round subtotals
+ * (index 0 is Round 1), and the winning Team IDs (more than one on a tie — co-winners).
+ */
+export interface Scoreboard {
+  cumulative: Record<string, number>
+  perRound: Record<string, number>[]
+  winners: string[]
+}
+
 /** The scoped full state sent on connect and on a resnapshot request. */
 export interface Snapshot {
   id: string
@@ -73,6 +83,12 @@ export interface Snapshot {
   round?: number
   scores?: Record<string, number>
   turn?: TurnWire
+  /** Per-Round subtotals, present throughout Play so the scoreboard can render at any point. */
+  roundScores?: Record<string, number>[]
+  /** Set during a between-Rounds intermission: the unix-millis deadline the next Round advances at. */
+  intermissionDeadline?: number
+  /** Set only once the Game is Finished: the final tally. */
+  scoreboard?: Scoreboard
 }
 
 /** Every server→client message. `seq` is the per-Game monotonic sequence for gap detection. */
@@ -99,6 +115,8 @@ export type ServerEventType =
   | 'turnStarted'
   | 'entryGuessed'
   | 'turnEnded'
+  | 'roundEnded'
+  | 'roundStarted'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -149,6 +167,8 @@ export interface StageChangedPayload {
   round?: number
   scores?: Record<string, number>
   turn?: TurnWire
+  /** On the transition into Finished: the final tally. */
+  scoreboard?: Scoreboard
 }
 
 /** The Describer tapped Start: the clock is running and (for the Describer) the Entry is in hand. */
@@ -164,12 +184,32 @@ export interface EntryGuessedPayload {
   scores: Record<string, number>
 }
 
-/** The Turn ended — the clock expired (`timeout`) or the Hat emptied (`hatEmpty`). */
+/** The Turn ended because the server clock expired; the in-hand Entry returned to the Hat. */
 export interface TurnEndedPayload {
-  reason: 'timeout' | 'hatEmpty'
+  reason: 'timeout'
   turn: TurnWire
   hatSize: number
   scores: Record<string, number>
+}
+
+/**
+ * A non-final Round completed (the Hat emptied): a scoreboard intermission precedes the
+ * auto-advance to the next Round. `round` is the Round that just finished.
+ */
+export interface RoundEndedPayload {
+  round: number
+  scores: Record<string, number>
+  roundScores: Record<string, number>[]
+  /** Unix-millis deadline the next Round auto-advances at. */
+  intermissionDeadline: number
+}
+
+/** The server clock auto-advanced to the next Round: the Hat is refilled and the next Team is up. */
+export interface RoundStartedPayload {
+  round: number
+  hatSize: number
+  scores: Record<string, number>
+  turn: TurnWire
 }
 
 export interface EntrySubmittedPayload {

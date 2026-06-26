@@ -57,3 +57,35 @@ func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
 		t.Fatalf("turn clock ended a Turn before its deadline")
 	}
 }
+
+func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, _, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck") //nolint:dogsled // only the game id is needed here
+
+	// End Round 1, leaving the Game in a scoreboard intermission.
+	res := playRoundToBoundary(t, reg, gameID)
+	if res.Boundary != boundaryRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+
+	var started []roundTransition
+	clock := newTurnClockAt(reg, now.Add(intermissionDuration+time.Second))
+	clock.OnRoundStarted(func(transition roundTransition) { started = append(started, transition) })
+
+	// Sweeping past the intermission deadline starts Round 2 once and fires the callback.
+	clock.sweep()
+	if len(started) != 1 || started[0].GameID != gameID {
+		t.Fatalf("turn clock fired %v, want one round transition for %q", started, gameID)
+	}
+	if reg.Get(gameID).Round != 2 {
+		t.Fatalf("round after auto-advance = %d, want 2", reg.Get(gameID).Round)
+	}
+	// A second sweep finds nothing — the intermission already cleared.
+	started = nil
+	clock.sweep()
+	if len(started) != 0 {
+		t.Fatalf("turn clock repeated a settled intermission: %v", started)
+	}
+}
