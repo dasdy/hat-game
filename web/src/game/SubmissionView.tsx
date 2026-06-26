@@ -43,22 +43,6 @@ export default function SubmissionView({
     setDraft('')
   }
 
-  if (view.stage === 'play') {
-    return (
-      <section className="flex min-h-full flex-col items-center justify-center gap-5 p-14 text-center">
-        <h1 className="text-3xl font-bold">
-          {t('flow.submission.playStarted')}
-        </h1>
-        <p className="max-w-md text-base font-medium opacity-60">
-          {t('flow.submission.playPlaceholder', { count: view.hatSize })}
-        </p>
-        <ChunkyButton className="py-3" onClick={onLeave}>
-          {t('flow.lobby.leave')}
-        </ChunkyButton>
-      </section>
-    )
-  }
-
   return (
     <section className="min-h-full px-11 py-9">
       <div className="mb-5 text-center">
