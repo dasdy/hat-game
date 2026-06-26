@@ -316,3 +316,154 @@ func TestReclaimSeatDropsOldBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestRemovePlayerDropsSeatFromRoster(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	remote, _ := joinPlayer(t, srv, game.ID, "Iris", host)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: theoID})
+	drainAll(t, eventPlayerRemoved, host, remote)
+
+	if registry.Get(game.ID).playerByID(theoID) != nil {
+		t.Fatal("theo should be gone from roster")
+	}
+	if registry.Get(game.ID).playerByID(hostID) == nil {
+		t.Fatal("host should remain")
+	}
+}
+
+func TestRemovePlayerRejectsHost(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: hostID})
+	env := readEnvelope(t, host)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "CANNOT_REMOVE_HOST" {
+		t.Fatalf("error code = %q, want CANNOT_REMOVE_HOST", code)
+	}
+}
+
+func TestRemovePlayerRejectsRemoteSeat(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, _ := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	_, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: remoteID})
+	env := readEnvelope(t, host)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "NOT_YOUR_SEAT" {
+		t.Fatalf("error code = %q, want NOT_YOUR_SEAT", code)
+	}
+}
+
+func TestRemovePlayerRejectedAfterLock(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	_, guestID := joinPlayer(t, srv, game.ID, "Iris", host)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: theoID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		expect(t, host, eventPlayerTeamChanged)
+	}
+
+	sendCommand(t, host, "lockRoster", struct{}{})
+	expect(t, host, eventStageChanged)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: theoID})
+	env := readEnvelope(t, host)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "ROSTER_LOCKED" {
+		t.Fatalf("error code = %q, want ROSTER_LOCKED", code)
+	}
+}
+
+func TestRemovePlayerReassignsActiveSeat(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	sendCommand(t, host, "activatePlayer", activatePlayerCmd{PlayerID: theoID})
+	expect(t, host, eventSnapshot)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: theoID})
+	expect(t, host, eventPlayerRemoved)
+
+	if registry.Get(game.ID).playerByID(theoID) != nil {
+		t.Fatal("theo should be gone")
+	}
+
+	sendCommand(t, host, "activatePlayer", activatePlayerCmd{PlayerID: theoID})
+	env := readEnvelope(t, host)
+	if env.Type != eventError {
+		t.Fatalf("activate removed seat: message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != "NOT_YOUR_SEAT" {
+		t.Fatalf("error code = %q, want NOT_YOUR_SEAT", code)
+	}
+
+	sendCommand(t, host, "activatePlayer", activatePlayerCmd{PlayerID: hostID})
+	expect(t, host, eventSnapshot)
+}

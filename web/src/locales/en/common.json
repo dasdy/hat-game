@@ -71,7 +71,10 @@
       "submissionPlaceholder": "Entry writing arrives in the next update. You can leave and rejoin with your link.",
       "addPlayerOnDevice": "+ Add player on this device",
       "addPlayerPrompt": "Nickname for this phone",
-      "addPlayerConfirm": "Add seat"
+      "addPlayerConfirm": "Add seat",
+      "onThisDevice": "On this device",
+      "removePlayer": "Remove seat",
+      "removePlayerAria": "Remove {{name}} from this device"
     },
     "handoff": {
       "passTo": "Pass the device to",

@@ -19,6 +19,7 @@ function actions(): GameActions {
     startTurn: vi.fn(),
     gotIt: vi.fn(),
     addPlayer: vi.fn(),
+    removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
   }
 }

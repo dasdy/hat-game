@@ -15,6 +15,7 @@
   "rosterNotReady": "every team needs at least 2 players before starting",
   "nameInvalid": "please enter a valid name",
   "playerNotFound": "player not found",
+  "cannotRemoveHost": "the host cannot be removed",
   "commandFailed": "that action failed — please try again",
   "entryInvalid": "please enter a valid entry",
   "entryLimit": "you've reached the entry limit",
