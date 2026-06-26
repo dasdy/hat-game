@@ -540,14 +540,15 @@ function PlayFormatControl({
 }) {
   const { t } = useTranslation()
 
-  if (pendingFormat) {
-    const messageKey =
-      pendingFormat === 'freeForAll'
-        ? 'flow.lobby.confirmFormatToFFA'
-        : 'flow.lobby.confirmFormatToTeams'
+  // A confirmation is only ever raised for the switch to Free-for-all (it discards Team
+  // assignments). Switching back to Teams discards nothing and applies without a prompt, so
+  // there is no confirm-to-Teams message.
+  if (pendingFormat === 'freeForAll') {
     return (
       <div className="rounded-xl border-3 border-[#ff9f43] bg-[#fff8ef] p-3">
-        <p className="mb-3 text-sm font-medium">{t(messageKey)}</p>
+        <p className="mb-3 text-sm font-medium">
+          {t('flow.lobby.confirmFormatToFFA')}
+        </p>
         <div className="flex flex-wrap gap-2">
           <ChunkyButton className="px-3 py-1.5 text-sm" onClick={onConfirm}>
             {t('flow.lobby.confirmFormatConfirm')}

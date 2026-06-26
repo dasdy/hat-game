@@ -156,7 +156,9 @@ export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
           ) : (
             <DescriberPanel
               entryText={turn.entry?.text ?? ''}
-              onGotIt={actions.gotIt}
+              onGotIt={() => {
+                actions.gotIt()
+              }}
             />
           )
         ) : (

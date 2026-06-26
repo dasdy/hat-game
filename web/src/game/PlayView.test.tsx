@@ -139,6 +139,9 @@ describe('PlayView', () => {
     expect(screen.getByText('Marie Curie')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Got it/ }))
     expect(acts.gotIt).toHaveBeenCalledTimes(1)
+    // Teams credits no individual: the click event must not leak through as a guesser ID,
+    // or the wire payload would carry a non-string guesserId and the server rejects it.
+    expect(acts.gotIt).toHaveBeenCalledWith()
   })
 
   it('never shows the Entry to a guesser', () => {
