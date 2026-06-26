@@ -50,6 +50,36 @@ func (r *Registry) AddPlayer(gameID, nickname string) (joinResult, error) {
 	}, nil
 }
 
+// RemovePlayer permanently drops a Player from the roster during Configuration.
+func (r *Registry) RemovePlayer(gameID, playerID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if game.Stage != StageConfiguration {
+		return commandError{Code: "ROSTER_LOCKED"}
+	}
+	if playerID == "" {
+		return commandError{Code: "PLAYER_NOT_FOUND"}
+	}
+	if playerID == game.HostID {
+		return commandError{Code: "CANNOT_REMOVE_HOST"}
+	}
+	if game.playerByID(playerID) == nil {
+		return commandError{Code: "PLAYER_NOT_FOUND"}
+	}
+	filtered := game.Players[:0]
+	for _, player := range game.Players {
+		if player.ID != playerID {
+			filtered = append(filtered, player)
+		}
+	}
+	game.Players = filtered
+	return nil
+}
+
 // ReclaimByToken restores a held seat identified by its rejoin token, in any stage.
 func (r *Registry) ReclaimByToken(gameID, rejoinToken string) (joinResult, error) {
 	r.mu.Lock()

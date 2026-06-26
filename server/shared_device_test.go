@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -25,6 +26,34 @@ func TestHandoffSafe(t *testing.T) {
 				t.Fatalf("handoffSafe() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestRemovePlayerFromRegistry(t *testing.T) {
+	t.Parallel()
+	reg := withClock(time.Unix(1_700_000_000, 0))
+	game := reg.Create()
+	host := joinPlayers(t, reg, game.ID, "Mara")[0]
+	theo := joinPlayers(t, reg, game.ID, "Theo")[0]
+
+	if err := reg.RemovePlayer(game.ID, theo.Player.ID); err != nil {
+		t.Fatalf("RemovePlayer: %v", err)
+	}
+	stored := reg.Get(game.ID)
+	if stored.playerByID(theo.Player.ID) != nil {
+		t.Fatal("theo should be removed")
+	}
+	if stored.playerByID(host.Player.ID) == nil {
+		t.Fatal("host should remain")
+	}
+
+	if err := reg.RemovePlayer(game.ID, host.Player.ID); err == nil {
+		t.Fatal("RemovePlayer host should fail")
+	} else {
+		var cmdErr commandError
+		if !errors.As(err, &cmdErr) || cmdErr.Code != "CANNOT_REMOVE_HOST" {
+			t.Fatalf("RemovePlayer host err = %v, want CANNOT_REMOVE_HOST", err)
+		}
 	}
 }
 

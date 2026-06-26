@@ -28,6 +28,7 @@ const (
 	eventWelcome            = "welcome"
 	eventError              = "error"
 	eventPlayerJoined       = "playerJoined"
+	eventPlayerRemoved      = "playerRemoved"
 	eventPlayerDisconnected = "playerDisconnected"
 	eventHostChanged        = "hostChanged"
 	eventGameEnded          = "gameEnded"
@@ -113,6 +114,10 @@ type submitEntryCmd struct {
 
 type addPlayerCmd struct {
 	Nickname string `json:"nickname"`
+}
+
+type removePlayerCmd struct {
+	PlayerID string `json:"playerId"`
 }
 
 type activatePlayerCmd struct {

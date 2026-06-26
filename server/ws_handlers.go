@@ -47,6 +47,8 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleGotIt(registry, gameID, conn, cmd.Payload)
 	case "addPlayer":
 		h.handleAddPlayer(registry, gameID, conn, cmd.Payload)
+	case "removePlayer":
+		h.handleRemovePlayer(registry, gameID, conn, cmd.Payload)
 	case "activatePlayer":
 		h.handleActivatePlayer(registry, gameID, conn, cmd.Payload)
 	case "reclaimSeats":
@@ -436,6 +438,39 @@ func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, p
 		"playerId": result.Player.ID, "rejoinToken": result.Token,
 	})
 	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+}
+
+func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body removePlayerCmd
+	if err := json.Unmarshal(payload, &body); err != nil || body.PlayerID == "" {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	h.mu.Lock()
+	if !conn.hasSeatedPlayer(body.PlayerID) {
+		h.mu.Unlock()
+		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
+		return
+	}
+	err := registry.RemovePlayer(gameID, body.PlayerID)
+	if err == nil {
+		delete(h.seatOwner, body.PlayerID)
+		conn.removeSeatedPlayer(body.PlayerID)
+	}
+	h.mu.Unlock()
+	if err != nil {
+		var cmdErr commandError
+		if errors.As(err, &cmdErr) {
+			h.sendError(gameID, conn, cmdErr.Code)
+			return
+		}
+		h.sendError(gameID, conn, "COMMAND_FAILED")
+		return
+	}
+	h.broadcast(gameID, eventPlayerRemoved, map[string]string{"playerId": body.PlayerID})
 }
 
 func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {

@@ -18,6 +18,7 @@ export interface GameActions {
   startTurn: () => void
   gotIt: (guesserId?: string) => void
   addPlayer: (nickname: string) => void
+  removePlayer: (playerId: string) => void
   activatePlayer: (playerId: string) => void
 }
 
@@ -108,6 +109,9 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       },
       addPlayer: (nickname) => {
         connectionRef.current?.addPlayer(nickname)
+      },
+      removePlayer: (playerId) => {
+        connectionRef.current?.removePlayer(playerId)
       },
       activatePlayer: (playerId) => {
         connectionRef.current?.activatePlayer(playerId)
