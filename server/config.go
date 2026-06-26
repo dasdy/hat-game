@@ -114,8 +114,11 @@ func validateTeamName(name string) (string, error) {
 	return trimmed, nil
 }
 
-// canLockRoster reports whether every Player is assigned and every Team has at least two.
+// canLockRoster reports whether the roster meets the start guard for the current Play format.
 func (g *Game) canLockRoster() bool {
+	if g.PlayFormat == PlayFormatFreeForAll {
+		return len(g.Players) >= minPlayersPerTeam
+	}
 	if len(g.Teams) < minTeams {
 		return false
 	}
@@ -132,6 +135,13 @@ func (g *Game) canLockRoster() bool {
 	return true
 }
 
+func (g *Game) requireTeamsFormat() error {
+	if g.PlayFormat != PlayFormatTeams {
+		return commandError{Code: notTeamsFormatCode}
+	}
+	return nil
+}
+
 // PickTeam moves a Player onto a Team during Configuration (self-pick).
 func (r *Registry) PickTeam(gameID, playerID, teamID string) error {
 	r.mu.Lock()
@@ -141,6 +151,9 @@ func (r *Registry) PickTeam(gameID, playerID, teamID string) error {
 		return commandError{Code: "GAME_NOT_FOUND"}
 	}
 	if err := r.requireConfiguration(game); err != nil {
+		return err
+	}
+	if err := game.requireTeamsFormat(); err != nil {
 		return err
 	}
 	if game.playerByID(playerID) == nil {
@@ -169,6 +182,9 @@ func (r *Registry) RenameTeam(gameID, teamID, name string) (string, error) {
 	if err := r.requireConfiguration(game); err != nil {
 		return "", err
 	}
+	if err := game.requireTeamsFormat(); err != nil {
+		return "", err
+	}
 	team := game.teamByID(teamID)
 	if team == nil {
 		return "", commandError{Code: "TEAM_NOT_FOUND"}
@@ -190,6 +206,9 @@ func (r *Registry) AddTeam(gameID, name string) (teamWire, error) {
 		return teamWire{}, commandError{Code: "GAME_NOT_FOUND"}
 	}
 	if err := r.requireConfiguration(game); err != nil {
+		return teamWire{}, err
+	}
+	if err := game.requireTeamsFormat(); err != nil {
 		return teamWire{}, err
 	}
 	if len(game.Teams) >= maxTeams {
@@ -219,6 +238,9 @@ func (r *Registry) RemoveTeam(gameID, teamID string) error {
 		return commandError{Code: "GAME_NOT_FOUND"}
 	}
 	if err := r.requireConfiguration(game); err != nil {
+		return err
+	}
+	if err := game.requireTeamsFormat(); err != nil {
 		return err
 	}
 	if len(game.Teams) <= minTeams {
@@ -262,15 +284,61 @@ func validateLobbyTurnDuration(d time.Duration) error {
 
 // settingsWire is the lobby settings payload broadcast on change and frozen at roster lock.
 type settingsWire struct {
-	EntriesPerPlayer int `json:"entriesPerPlayer"`
-	TurnDurationSec  int `json:"turnDurationSec"`
+	EntriesPerPlayer int    `json:"entriesPerPlayer"`
+	TurnDurationSec  int    `json:"turnDurationSec"`
+	PlayFormat       string `json:"playFormat"`
 }
 
 func (g *Game) settingsWire() settingsWire {
 	return settingsWire{
 		EntriesPerPlayer: g.EntriesPerPlayer,
 		TurnDurationSec:  int(g.TurnDuration.Seconds()),
+		PlayFormat:       g.PlayFormat.String(),
 	}
+}
+
+// setPlayFormatResult carries the updated settings and any Players whose Team assignment was
+// cleared when switching to Free-for-all (for playerTeamChanged fan-out).
+type setPlayFormatResult struct {
+	Settings         settingsWire
+	ClearedPlayerIDs []string
+}
+
+// SetPlayFormat changes the Play format during Configuration (issue 16, ADR 0008).
+func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return setPlayFormatResult{}, commandError{Code: "GAME_NOT_FOUND"}
+	}
+	if err := r.requireConfiguration(game); err != nil {
+		return setPlayFormatResult{}, err
+	}
+	next, err := parsePlayFormat(format)
+	if err != nil {
+		return setPlayFormatResult{}, err
+	}
+	if next == game.PlayFormat {
+		return setPlayFormatResult{Settings: game.settingsWire()}, nil
+	}
+	// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
+	// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
+	// to Teams just needs everyone to pick again — there is nothing to rebuild here.
+	var cleared []string
+	if next == PlayFormatFreeForAll {
+		for _, player := range game.Players {
+			if player.TeamID != "" {
+				player.TeamID = ""
+				cleared = append(cleared, player.ID)
+			}
+		}
+	}
+	game.PlayFormat = next
+	return setPlayFormatResult{
+		Settings:         game.settingsWire(),
+		ClearedPlayerIDs: cleared,
+	}, nil
 }
 
 // UpdateSettings changes Host-configurable lobby knobs during Configuration (issue 08).

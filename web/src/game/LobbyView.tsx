@@ -5,7 +5,7 @@ import { ChunkyButton, Sticker, Stepper } from '../toybox/ui'
 import { canHostCommands, lobbyStartBlockReason } from './connection'
 import FinishedView from './FinishedView'
 import PlayView from './PlayView'
-import type { RosterPlayer, TeamWire } from './protocol'
+import type { PlayFormat, RosterPlayer, TeamWire } from './protocol'
 import SubmissionView from './SubmissionView'
 import { useGame } from './useGame'
 
@@ -55,16 +55,22 @@ export default function LobbyView({
   const [editing, setEditing] = useState<string | null>(null)
   const [addingPlayer, setAddingPlayer] = useState(false)
   const [extraNickname, setExtraNickname] = useState('')
+  const [pendingFormat, setPendingFormat] = useState<PlayFormat | null>(null)
 
   const players = view?.players ?? []
   const teams = view?.teams ?? []
+  const playFormat = view?.playFormat ?? 'teams'
+  const isFFA = playFormat === 'freeForAll'
   const hostControls = view ? canHostCommands(view) : false
   const seatedCount = view
     ? Math.max(view.seatedPlayerIds.length, view.youId ? 1 : 0)
     : 0
   const isSinglePlayerDevice = seatedCount <= 1
   const autoSelectPlayer =
-    view?.stage === 'configuration' && !hostControls && isSinglePlayerDevice
+    view?.stage === 'configuration' &&
+    !hostControls &&
+    isSinglePlayerDevice &&
+    !isFFA
 
   async function copyLink() {
     try {
@@ -184,6 +190,35 @@ export default function LobbyView({
     }
   }
 
+  function formatSwitchNeedsConfirm(next: PlayFormat): boolean {
+    // Only confirm when the switch would discard state: Free-for-all drops existing Team
+    // assignments. Switching back to Teams discards nothing (FFA holds no assignments), so it
+    // applies without a prompt — players simply pick teams again.
+    if (next === 'freeForAll') {
+      return players.some((player) => player.teamId !== '')
+    }
+    return false
+  }
+
+  function requestPlayFormat(next: PlayFormat) {
+    if (next === playFormat) {
+      return
+    }
+    if (formatSwitchNeedsConfirm(next)) {
+      setPendingFormat(next)
+      return
+    }
+    actions.setPlayFormat(next)
+  }
+
+  function confirmPlayFormatSwitch() {
+    if (pendingFormat) {
+      actions.setPlayFormat(pendingFormat)
+      setPendingFormat(null)
+      setPicked(null)
+    }
+  }
+
   return (
     <section className="min-h-full px-11 py-9">
       <div className="mb-5 flex items-start justify-between gap-4">
@@ -192,11 +227,13 @@ export default function LobbyView({
           <p className="mt-1 text-base font-medium opacity-60">
             {status === 'closed'
               ? t('flow.lobby.disconnected')
-              : pickedPlayer && !autoSelectPlayer
-                ? t('flow.lobby.hintMoving', { name: pickedPlayer.nickname })
-                : autoSelectPlayer
-                  ? t('flow.lobby.hintPickTeam')
-                  : t('flow.lobby.hintIdle')}
+              : isFFA
+                ? t('flow.lobby.hintFFA')
+                : pickedPlayer && !autoSelectPlayer
+                  ? t('flow.lobby.hintMoving', { name: pickedPlayer.nickname })
+                  : autoSelectPlayer
+                    ? t('flow.lobby.hintPickTeam')
+                    : t('flow.lobby.hintIdle')}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -217,7 +254,7 @@ export default function LobbyView({
         </div>
       </div>
 
-      {unassigned.length > 0 && (
+      {!isFFA && unassigned.length > 0 && (
         <Sticker className="mb-5 p-4">
           <p className="mb-2 text-sm font-semibold opacity-60">
             {t('flow.lobby.unassigned')}
@@ -270,66 +307,103 @@ export default function LobbyView({
 
       <div className="flex items-start gap-5">
         <div className="flex flex-1 flex-wrap content-start gap-[18px]">
-          {teams.map((team, index) => (
-            <TeamColumn
-              key={team.id}
-              team={team}
-              color={TEAM_COLORS[index % TEAM_COLORS.length]}
-              players={playersOnTeam(team.id)}
-              youId={gameView.youId}
-              seatedIds={gameView.seatedPlayerIds}
-              hostControls={hostControls}
-              autoSelectPlayer={autoSelectPlayer}
-              yourTeamId={yourPlayer?.teamId ?? ''}
-              picked={picked}
-              pickedPlayerName={
-                autoSelectPlayer
-                  ? (yourPlayer?.nickname ?? '')
-                  : (pickedPlayer?.nickname ?? '')
-              }
-              editing={editing}
-              canRemove={
-                hostControls &&
-                teams.length > 2 &&
-                playersOnTeam(team.id).length === 0
-              }
-              onPickPlayer={pickPlayer}
-              onDrop={() => {
-                assignToTeam(team.id)
-              }}
-              onStartRename={() => {
-                setEditing(team.id)
-              }}
-              onRename={(name) => {
-                actions.renameTeam(team.id, name)
-              }}
-              onEndRename={() => {
-                setEditing(null)
-              }}
-              onRemove={() => {
-                actions.removeTeam(team.id)
-              }}
-            />
-          ))}
-          {hostControls && (
-            <button
-              type="button"
-              onClick={() => {
-                actions.addTeam()
-              }}
-              className="text-ink flex min-h-[232px] min-w-[240px] flex-[1_1_240px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border-[5px] border-dashed border-[#b9b09a] bg-white/40"
-              style={{ maxWidth: 360 }}
-            >
-              <span className="text-[34px] leading-none">＋</span>
-              <span className="text-[17px] font-bold">
-                {t('flow.lobby.addTeam')}
-              </span>
-            </button>
+          {isFFA ? (
+            <Sticker className="min-h-[232px] min-w-[240px] flex-[1_1_240px] p-4">
+              <p className="mb-3 text-sm font-semibold opacity-60">
+                {t('flow.lobby.roster')}
+              </p>
+              <div className="flex flex-col gap-2.5">
+                {players.map((player) => (
+                  <PlayerChip
+                    key={player.id}
+                    player={player}
+                    youId={gameView.youId}
+                    seatedIds={gameView.seatedPlayerIds}
+                    isPicked={false}
+                    canPick={false}
+                  />
+                ))}
+                {players.length === 0 && (
+                  <div className="px-0.5 py-1 text-sm font-medium opacity-50">
+                    {t('flow.lobby.noPlayers')}
+                  </div>
+                )}
+              </div>
+            </Sticker>
+          ) : (
+            <>
+              {teams.map((team, index) => (
+                <TeamColumn
+                  key={team.id}
+                  team={team}
+                  color={TEAM_COLORS[index % TEAM_COLORS.length]}
+                  players={playersOnTeam(team.id)}
+                  youId={gameView.youId}
+                  seatedIds={gameView.seatedPlayerIds}
+                  hostControls={hostControls}
+                  autoSelectPlayer={autoSelectPlayer}
+                  yourTeamId={yourPlayer?.teamId ?? ''}
+                  picked={picked}
+                  pickedPlayerName={
+                    autoSelectPlayer
+                      ? (yourPlayer?.nickname ?? '')
+                      : (pickedPlayer?.nickname ?? '')
+                  }
+                  editing={editing}
+                  canRemove={
+                    hostControls &&
+                    teams.length > 2 &&
+                    playersOnTeam(team.id).length === 0
+                  }
+                  onPickPlayer={pickPlayer}
+                  onDrop={() => {
+                    assignToTeam(team.id)
+                  }}
+                  onStartRename={() => {
+                    setEditing(team.id)
+                  }}
+                  onRename={(name) => {
+                    actions.renameTeam(team.id, name)
+                  }}
+                  onEndRename={() => {
+                    setEditing(null)
+                  }}
+                  onRemove={() => {
+                    actions.removeTeam(team.id)
+                  }}
+                />
+              ))}
+              {hostControls && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    actions.addTeam()
+                  }}
+                  className="text-ink flex min-h-[232px] min-w-[240px] flex-[1_1_240px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border-[5px] border-dashed border-[#b9b09a] bg-white/40"
+                  style={{ maxWidth: 360 }}
+                >
+                  <span className="text-[34px] leading-none">＋</span>
+                  <span className="text-[17px] font-bold">
+                    {t('flow.lobby.addTeam')}
+                  </span>
+                </button>
+              )}
+            </>
           )}
         </div>
 
         <Sticker className="flex w-[290px] flex-none flex-col gap-4 p-[18px]">
           <div className="text-xl font-bold">{t('flow.lobby.settings')}</div>
+          <PlayFormatControl
+            playFormat={playFormat}
+            hostControls={hostControls}
+            pendingFormat={pendingFormat}
+            onRequest={requestPlayFormat}
+            onConfirm={confirmPlayFormatSwitch}
+            onCancel={() => {
+              setPendingFormat(null)
+            }}
+          />
           <Stepper
             label={t('flow.lobby.entriesEach')}
             value={String(gameView.entriesPerPlayer)}
@@ -397,18 +471,20 @@ export default function LobbyView({
               !hostControls || gameView.turnDurationSec >= MAX_TURN_DURATION_SEC
             }
           />
-          <div>
-            <div className="mb-1.5 text-sm font-semibold opacity-60">
-              {t('flow.lobby.teamCount')}
+          {!isFFA && (
+            <div>
+              <div className="mb-1.5 text-sm font-semibold opacity-60">
+                {t('flow.lobby.teamCount')}
+              </div>
+              <div className="text-3xl font-bold">{teams.length}</div>
+              <p className="mt-1 text-xs font-medium opacity-50">
+                {t('flow.lobby.teamCountHint', {
+                  min: MIN_TEAMS,
+                  max: MAX_TEAMS,
+                })}
+              </p>
             </div>
-            <div className="text-3xl font-bold">{teams.length}</div>
-            <p className="mt-1 text-xs font-medium opacity-50">
-              {t('flow.lobby.teamCountHint', {
-                min: MIN_TEAMS,
-                max: MAX_TEAMS,
-              })}
-            </p>
-          </div>
+          )}
           {hostControls ? (
             <>
               {startBlock && (
@@ -444,6 +520,94 @@ export default function LobbyView({
         </button>
       </div>
     </section>
+  )
+}
+
+function PlayFormatControl({
+  playFormat,
+  hostControls,
+  pendingFormat,
+  onRequest,
+  onConfirm,
+  onCancel,
+}: {
+  playFormat: PlayFormat
+  hostControls: boolean
+  pendingFormat: PlayFormat | null
+  onRequest: (format: PlayFormat) => void
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation()
+
+  // A confirmation is only ever raised for the switch to Free-for-all (it discards Team
+  // assignments). Switching back to Teams discards nothing and applies without a prompt, so
+  // there is no confirm-to-Teams message.
+  if (pendingFormat === 'freeForAll') {
+    return (
+      <div className="rounded-xl border-3 border-[#ff9f43] bg-[#fff8ef] p-3">
+        <p className="mb-3 text-sm font-medium">
+          {t('flow.lobby.confirmFormatToFFA')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <ChunkyButton className="px-3 py-1.5 text-sm" onClick={onConfirm}>
+            {t('flow.lobby.confirmFormatConfirm')}
+          </ChunkyButton>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="text-sm font-semibold underline opacity-60"
+          >
+            {t('flow.lobby.confirmFormatCancel')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-1.5 text-sm font-semibold opacity-60">
+        {t('flow.lobby.playFormat')}
+      </div>
+      <div className="flex gap-2">
+        {(['teams', 'freeForAll'] as const).map((format) => {
+          const active = playFormat === format
+          const labelKey =
+            format === 'teams'
+              ? 'flow.lobby.playFormatTeams'
+              : 'flow.lobby.playFormatFreeForAll'
+          if (hostControls) {
+            return (
+              <button
+                key={format}
+                type="button"
+                onClick={() => {
+                  onRequest(format)
+                }}
+                className={`flex-1 rounded-xl border-3 px-2 py-2 text-sm font-bold ${
+                  active
+                    ? 'border-ink bg-toy-yellow'
+                    : 'border-ink/30 bg-white opacity-70'
+                }`}
+              >
+                {t(labelKey)}
+              </button>
+            )
+          }
+          return (
+            <span
+              key={format}
+              className={`flex-1 rounded-xl border-3 px-2 py-2 text-center text-sm font-bold ${
+                active ? 'border-ink bg-white' : 'border-transparent opacity-40'
+              }`}
+            >
+              {t(labelKey)}
+            </span>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -607,7 +771,7 @@ function PlayerChip({
   seatedIds: string[]
   isPicked: boolean
   canPick: boolean
-  onPick: () => void
+  onPick?: () => void
 }) {
   const { t } = useTranslation()
   const isYou = player.id === youId
@@ -618,7 +782,7 @@ function PlayerChip({
     <button
       type="button"
       disabled={!canPick}
-      onClick={onPick}
+      onClick={canPick ? onPick : undefined}
       className={`flex w-full items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-lg ${isYou ? 'font-bold' : 'font-semibold'} ${
         isPicked
           ? 'border-[3px] border-[#3d8bff] bg-[#e8f2ff] shadow-[0_0_0_2px_rgba(61,139,255,0.25)]'

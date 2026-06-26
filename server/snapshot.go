@@ -38,6 +38,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		JoinCode:                g.JoinCode,
 		Stage:                   g.Stage.String(),
 		HostID:                  g.HostID,
+		PlayFormat:              g.PlayFormat.String(),
 		Teams:                   g.teamsWire(),
 		Players:                 players,
 		TurnDurationSec:         int(g.TurnDuration.Seconds()),

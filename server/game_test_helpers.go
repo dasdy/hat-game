@@ -102,7 +102,7 @@ func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) gotItResult
 		t.Fatalf("StartTurn: %v", err)
 	}
 	for {
-		res, err := reg.GotIt(gameID, describer)
+		res, err := reg.GotIt(gameID, describer, "")
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
