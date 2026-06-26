@@ -1,0 +1,14 @@
+# Optional override when using a local cloudflared config instead of TUNNEL_TOKEN.
+# Usage:
+#   cp docker-compose.cloudflared-config.yml.example docker-compose.override.yml
+#   cp cloudflared/config.yml.example cloudflared/config.yml
+#   # add cloudflared/credentials.json from the Cloudflare dashboard
+#   docker compose up --build
+
+services:
+  cloudflared:
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    environment: {}
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared/credentials.json:/etc/cloudflared/credentials.json:ro

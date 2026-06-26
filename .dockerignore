@@ -1,0 +1,16 @@
+.git
+.github
+bin/
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/blob-report
+docs/
+.env
+.env.*
+!.env.example
+*.md
+LICENSE
+.pre-commit-config.yaml
+.golangci.yml
