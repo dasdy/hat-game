@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
 import type { GameView } from './connection'
+import HandoffSplash from './HandoffSplash'
 import type { GameActions } from './useGame'
 
 interface PlayViewProps {
@@ -77,16 +78,38 @@ export default function PlayView({ view, actions, onLeave }: PlayViewProps) {
 
   const youId = view.youId
   const isDescriber = turn.describerId === youId
+  const describerName =
+    view.players.find((player) => player.id === turn.describerId)?.nickname ??
+    ''
+  const ruleKey = roundRuleKeys[view.round] ?? roundRuleKeys[1]
+  const seatedIds = view.seatedPlayerIds
+  const describerOnDevice =
+    seatedIds.length > 1 && seatedIds.includes(turn.describerId)
+  const needsDescriberHandoff =
+    describerOnDevice &&
+    turn.phase === 'awaitingStart' &&
+    !isDescriber &&
+    view.hatSize > 0
+
+  if (needsDescriberHandoff) {
+    return (
+      <HandoffSplash
+        playerName={describerName}
+        context={`${t('flow.play.roundBanner', { round: view.round })} · ${t(ruleKey)}`}
+        actionLabel={t('flow.play.startTurn')}
+        onConfirm={() => {
+          actions.activatePlayer(turn.describerId)
+        }}
+      />
+    )
+  }
+
   const me = view.players.find((player) => player.id === youId)
   const myTeamId = me?.teamId ?? ''
   const onActiveTeam = myTeamId !== '' && myTeamId === turn.teamId
   const isGuesser = onActiveTeam && !isDescriber
 
-  const describerName =
-    view.players.find((player) => player.id === turn.describerId)?.nickname ??
-    ''
   const activeTeam = view.teams.find((team) => team.id === turn.teamId)
-  const ruleKey = roundRuleKeys[view.round] ?? roundRuleKeys[1]
 
   return (
     <section className="flex min-h-full flex-col items-center gap-6 px-8 py-9">

@@ -10,6 +10,7 @@ function finishedView(overrides: Partial<GameView>): GameView {
     stage: 'finished',
     hostId: 'p1',
     youId: 'p1',
+    seatedPlayerIds: [],
     teams: [
       { id: 't1', name: 'Reds' },
       { id: 't2', name: 'Blues' },

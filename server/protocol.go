@@ -43,6 +43,7 @@ const (
 	eventTurnEnded          = "turnEnded"
 	eventRoundEnded         = "roundEnded"
 	eventRoundStarted       = "roundStarted"
+	eventSeatsReclaimed     = "seatsReclaimed"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -98,6 +99,19 @@ type updateSettingsCmd struct {
 
 type submitEntryCmd struct {
 	Text string `json:"text"`
+}
+
+type addPlayerCmd struct {
+	Nickname string `json:"nickname"`
+}
+
+type activatePlayerCmd struct {
+	PlayerID string `json:"playerId"`
+}
+
+type reclaimSeatsCmd struct {
+	RejoinTokens   []string `json:"rejoinTokens"`
+	ActivePlayerID string   `json:"activePlayerId,omitempty"`
 }
 
 // upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
