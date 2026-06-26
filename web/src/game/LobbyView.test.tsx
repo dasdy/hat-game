@@ -18,6 +18,7 @@ const mockActions = {
   startTurn: vi.fn(),
   gotIt: vi.fn(),
   addPlayer: vi.fn(),
+  removePlayer: vi.fn(),
   activatePlayer: vi.fn(),
 }
 
@@ -237,5 +238,52 @@ describe('LobbyView', () => {
 
     expect(mockActions.assignTeam).toHaveBeenCalledWith('p1', 't1')
     expect(mockActions.pickTeam).not.toHaveBeenCalled()
+  })
+
+  it('shows remove control for non-host device seats only', () => {
+    mockView = {
+      ...readyView,
+      youId: 'p1',
+      seatedPlayerIds: ['p1', 'p2'],
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        ...readyView.players.slice(2),
+      ],
+    }
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('On this device')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Remove Theo from this device' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Remove Mara from this device' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Theo from this device' }),
+    )
+    expect(mockActions.removePlayer).toHaveBeenCalledWith('p2')
   })
 })

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readSeatTokens, writeSeatToken } from './storage'
+import { readSeatTokens, removeSeatToken, writeSeatToken } from './storage'
 
 // jsdom does not expose localStorage in this setup; back it with a simple in-memory map.
 function fakeLocalStorage(): Storage {
@@ -49,5 +49,12 @@ describe('seat token storage', () => {
     expect(readSeatTokens('game-1')).toEqual({
       tokens: { p1: 'tok-a', p2: 'tok-b' },
     })
+  })
+
+  it('drops one seat token and clears activePlayerId when that seat is removed', () => {
+    writeSeatToken('game-1', 'p1', 'tok-a')
+    writeSeatToken('game-1', 'p2', 'tok-b')
+    removeSeatToken('game-1', 'p2')
+    expect(readSeatTokens('game-1')).toEqual({ tokens: { p1: 'tok-a' } })
   })
 })

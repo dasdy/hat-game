@@ -58,7 +58,10 @@
       "submissionPlaceholder": "Написання слів з'явиться в наступному оновленні. Можете вийти й повернутися за посиланням.",
       "addPlayerOnDevice": "+ Додати гравця на цьому пристрої",
       "addPlayerPrompt": "Псевдонім на цьому телефоні",
-      "addPlayerConfirm": "Додати місце"
+      "addPlayerConfirm": "Додати місце",
+      "onThisDevice": "На цьому пристрої",
+      "removePlayer": "Прибрати місце",
+      "removePlayerAria": "Прибрати {{name}} з цього пристрою"
     },
     "handoff": {
       "passTo": "Передайте пристрій",
