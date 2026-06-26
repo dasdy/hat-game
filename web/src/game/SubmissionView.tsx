@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Sticker } from '../toybox/ui'
-import type { GameView } from './connection'
+import { canHostCommands, type GameView } from './connection'
+import HandoffSplash from './HandoffSplash'
 import type { GameActions } from './useGame'
 
 interface SubmissionViewProps {
@@ -17,7 +18,7 @@ export default function SubmissionView({
 }: SubmissionViewProps) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState('')
-  const isHost = view.youId === view.hostId
+  const hostControls = canHostCommands(view)
   const limit = view.entriesPerPlayer
   const myCount = view.myEntries.length
   const canAddMore = myCount < limit
@@ -33,6 +34,22 @@ export default function SubmissionView({
   const waitingName =
     waitingOn &&
     view.players.find((player) => player.id === waitingOn.playerId)?.nickname
+
+  const submissionHandoffId = submissionHandoffTarget(view)
+  if (submissionHandoffId) {
+    const name =
+      view.players.find((player) => player.id === submissionHandoffId)
+        ?.nickname ?? ''
+    return (
+      <HandoffSplash
+        playerName={name}
+        context={t('flow.submission.title', { count: limit })}
+        onConfirm={() => {
+          actions.activatePlayer(submissionHandoffId)
+        }}
+      />
+    )
+  }
 
   function submitDraft() {
     const text = draft.trim()
@@ -144,7 +161,7 @@ export default function SubmissionView({
             </Sticker>
           )}
 
-          {isHost && (
+          {hostControls && (
             <ChunkyButton
               className="rounded-2xl border-4 py-3.5 text-xl"
               onClick={() => {
@@ -168,4 +185,26 @@ export default function SubmissionView({
       </div>
     </section>
   )
+}
+
+function submissionHandoffTarget(view: GameView): string | null {
+  if (view.seatedPlayerIds.length <= 1 || !view.submissionProgress) {
+    return null
+  }
+  const active = view.youId
+  const activeProgress = view.submissionProgress.players.find(
+    (player) => player.playerId === active,
+  )
+  if (!activeProgress?.done) {
+    return null
+  }
+  for (const playerId of view.seatedPlayerIds) {
+    const progress = view.submissionProgress.players.find(
+      (player) => player.playerId === playerId,
+    )
+    if (progress && !progress.done && playerId !== active) {
+      return playerId
+    }
+  }
+  return null
 }

@@ -36,6 +36,7 @@
       "leave": "Leave",
       "unassigned": "Pick a team",
       "hintIdle": "Tap a player, then tap another team to move them · need 2+ per team",
+      "hintPickTeam": "Tap a team to join · need 2+ per team",
       "hintMoving": "Moving {{name}} — tap a team's “move here”, or tap the chip again to cancel",
       "moveHere": "⬇ move {{name}} here",
       "noPlayers": "No players yet",
@@ -49,11 +50,22 @@
       "teamCountHint": "Use + team to add or × to remove ({{min}}–{{max}})",
       "lockStart": "Lock & start ▶",
       "moving": "moving…",
+      "selected": "selected",
       "startBlockedUnassigned": "{{count}} player(s) still need a team",
       "startBlockedTeam": "{{team}} needs at least 2 players (has {{count}})",
       "startBlockedWaiting": "Waiting for players to join…",
       "rosterLocked": "Roster locked",
-      "submissionPlaceholder": "Entry writing arrives in the next update. You can leave and rejoin with your link."
+      "submissionPlaceholder": "Entry writing arrives in the next update. You can leave and rejoin with your link.",
+      "addPlayerOnDevice": "+ Add player on this device",
+      "addPlayerPrompt": "Nickname for this phone",
+      "addPlayerConfirm": "Add seat"
+    },
+    "handoff": {
+      "passTo": "Pass the device to",
+      "youreUp": "{{name}} — you're up",
+      "confirm": "I'm {{name}} — continue ▶",
+      "tapWhenHolding": "Tap only when {{name}} is holding the device",
+      "pickTeam": "Pick a team for {{name}}"
     },
     "submission": {
       "title": "Toss in your {{count}} entries",

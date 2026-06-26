@@ -1,5 +1,7 @@
-import { readRejoinToken, writeRejoinToken } from '../storage'
+import { readSeatTokens, writeActivePlayerId, writeSeatToken } from '../storage'
 import type {
+  ActivatePlayerPayload,
+  AddPlayerPayload,
   AddTeamPayload,
   AssignTeamPayload,
   Command,
@@ -14,12 +16,14 @@ import type {
   PlayerDisconnectedPayload,
   PlayerJoinedPayload,
   PlayerTeamChangedPayload,
+  ReclaimSeatsPayload,
   RemoveTeamPayload,
   RenameTeamPayload,
   RosterPlayer,
   RoundEndedPayload,
   RoundStartedPayload,
   Scoreboard,
+  SeatsReclaimedPayload,
   SettingsChangedPayload,
   Snapshot,
   Stage,
@@ -44,7 +48,10 @@ export interface GameView {
   teams: TeamWire[]
   players: RosterPlayer[]
   hostId: string
+  /** Active Player on this device (issue 10); drives scoped views and commands. */
   youId: string | null
+  /** Every Player seat on this WebSocket (issue 10). */
+  seatedPlayerIds: string[]
   entriesPerPlayer: number
   myEntries: EntryWire[]
   submissionProgress: SubmissionProgress | null
@@ -81,6 +88,7 @@ const emptyView: GameView = {
   players: [],
   hostId: '',
   youId: null,
+  seatedPlayerIds: [],
   entriesPerPlayer: 5,
   myEntries: [],
   submissionProgress: null,
@@ -133,6 +141,21 @@ export function lobbyStartBlockReason(
   return null
 }
 
+/** Whether this client may send Host commands (ADR 0007 shared-device Host seat). */
+export function canHostCommands(view: GameView): boolean {
+  if (!view.hostId) {
+    return false
+  }
+  if (view.youId === view.hostId) {
+    return true
+  }
+  return view.seatedPlayerIds.includes(view.hostId)
+}
+
+// Error codes only handleActivatePlayer emits, used to attribute a server error to an in-flight
+// activatePlayer so unrelated errors do not roll back the optimistic Active Player (issue 10).
+const ACTIVATE_REJECTION_CODES = new Set(['NOT_HANDOFF_SAFE', 'NOT_YOUR_SEAT'])
+
 /**
  * GameConnection owns a single WebSocket to one Game. It folds the scoped snapshot and the
  * sequence-numbered event stream into a local GameView, detects gaps via the per-Game sequence
@@ -149,6 +172,10 @@ export class GameConnection {
   private stopped = false
   private reconnectAttempts = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  // The seat that was Active before an in-flight activatePlayer (issue 10). activatePlayer flips
+  // youId optimistically; if the server rejects the switch we restore this so the scoped view does
+  // not drift from the server's Active Player. Cleared once a snapshot confirms the new scope.
+  private pendingActivation: { previousYouId: string | null } | null = null
   private readonly gameId: string
   private readonly nickname: string
   private readonly handlers: ConnectionHandlers
@@ -233,19 +260,58 @@ export class GameConnection {
     this.send({ type: 'gotIt' })
   }
 
+  addPlayer(nickname: string): void {
+    this.send({
+      type: 'addPlayer',
+      payload: { nickname } satisfies AddPlayerPayload,
+    })
+  }
+
+  activatePlayer(playerId: string): void {
+    this.pendingActivation = { previousYouId: this.view.youId }
+    writeActivePlayerId(this.gameId, playerId)
+    this.view = { ...this.view, youId: playerId }
+    this.emit()
+    this.send({
+      type: 'activatePlayer',
+      payload: { playerId } satisfies ActivatePlayerPayload,
+    })
+  }
+
+  // sendJoin re-seats this connection with a single stored token (or as a fresh Player when none
+  // matches). It is the fallback for both the single-seat reconnect and a multi-seat reclaim that
+  // bound nothing, so a shared device never strands on an empty roster.
+  private sendJoin(): void {
+    const seats = readSeatTokens(this.gameId)
+    const tokens = seats ? Object.values(seats.tokens) : []
+    this.send({
+      type: 'join',
+      payload: {
+        nickname: this.nickname,
+        rejoinToken: tokens[0] ?? undefined,
+      } satisfies JoinPayload,
+    })
+  }
+
   private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
     const socket = new WebSocket(url)
     this.socket = socket
     socket.addEventListener('open', () => {
-      this.send({
-        type: 'join',
-        payload: {
-          nickname: this.nickname,
-          rejoinToken: readRejoinToken(this.gameId) ?? undefined,
-        } satisfies JoinPayload,
-      })
+      const seats = readSeatTokens(this.gameId)
+      const tokens = seats ? Object.values(seats.tokens) : []
+      if (tokens.length > 1) {
+        this.send({
+          type: 'reclaimSeats',
+          payload: {
+            rejoinTokens: tokens,
+            activePlayerId: seats?.activePlayerId,
+          } satisfies ReclaimSeatsPayload,
+        })
+        return
+      }
+      this.sendJoin()
     })
     socket.addEventListener('message', (event) => {
       this.handleMessage(event.data as string)
@@ -291,14 +357,33 @@ export class GameConnection {
     const env = JSON.parse(data) as Envelope
     switch (env.type) {
       case 'snapshot':
+        // The server re-scopes to the Active Player on every snapshot, so an activatePlayer that
+        // produced this snapshot is now confirmed; drop the rollback we were holding.
+        this.pendingActivation = null
         this.applySnapshot(env)
+        if (this.view.youId) {
+          this.reconnectAttempts = 0
+        }
         break
       case 'welcome':
         this.applyWelcome(env.payload as WelcomePayload)
         break
-      case 'error':
-        this.handlers.onError((env.payload as ErrorPayload).code)
+      case 'seatsReclaimed':
+        this.applySeatsReclaimed(env.payload as SeatsReclaimedPayload)
         break
+      case 'error': {
+        const code = (env.payload as ErrorPayload).code
+        // Only roll back an optimistic activatePlayer when this error is that command's own
+        // rejection. The server processes a connection's commands in order, so an error from an
+        // earlier in-flight command can arrive while an activation is pending; reverting on it
+        // would strand youId on the old seat once the activate snapshot (which preserves youId)
+        // lands. NOT_HANDOFF_SAFE and NOT_YOUR_SEAT are unique to handleActivatePlayer.
+        if (ACTIVATE_REJECTION_CODES.has(code)) {
+          this.revertPendingActivation()
+        }
+        this.handlers.onError(code)
+        break
+      }
       case 'playerJoined':
       case 'playerDisconnected':
       case 'hostChanged':
@@ -359,8 +444,57 @@ export class GameConnection {
   // successful seat also means the connection is healthy again, so reset the reconnect backoff.
   private applyWelcome(payload: WelcomePayload): void {
     this.reconnectAttempts = 0
-    writeRejoinToken(this.gameId, payload.rejoinToken)
-    this.view = { ...this.view, youId: payload.playerId }
+    writeSeatToken(this.gameId, payload.playerId, payload.rejoinToken)
+    const seated = this.view.seatedPlayerIds.includes(payload.playerId)
+      ? this.view.seatedPlayerIds
+      : [...this.view.seatedPlayerIds, payload.playerId]
+    const isFirstSeat = this.view.youId === null
+    this.view = {
+      ...this.view,
+      seatedPlayerIds: seated,
+      youId: isFirstSeat ? payload.playerId : this.view.youId,
+    }
+    this.emit()
+  }
+
+  private applySeatsReclaimed(payload: SeatsReclaimedPayload): void {
+    if (payload.bound.length === 0) {
+      // Every seat token was rejected — the Game was reaped or never existed. Fall back to a fresh
+      // join (re-seats in Configuration, otherwise surfaces the same error a single-seat client
+      // gets) and leave the reconnect backoff intact so a truly gone Game still ends the session.
+      this.sendJoin()
+      return
+    }
+    this.reconnectAttempts = 0
+    const seated = payload.bound.map((seat) => seat.playerId)
+    for (const seat of payload.bound) {
+      writeSeatToken(this.gameId, seat.playerId, seat.rejoinToken)
+    }
+    const active = payload.activePlayerId || seated[0] || null
+    if (active) {
+      writeActivePlayerId(this.gameId, active)
+    }
+    this.view = {
+      ...this.view,
+      youId: active,
+      seatedPlayerIds: seated,
+    }
+    this.emit()
+  }
+
+  // Undo an optimistic activatePlayer the server rejected (e.g. the Turn started mid-handoff), so
+  // youId tracks the server's Active Player again instead of stranding the scoped view on a seat
+  // the server never activated (issue 10).
+  private revertPendingActivation(): void {
+    if (!this.pendingActivation) {
+      return
+    }
+    const { previousYouId } = this.pendingActivation
+    this.pendingActivation = null
+    if (previousYouId) {
+      writeActivePlayerId(this.gameId, previousYouId)
+    }
+    this.view = { ...this.view, youId: previousYouId }
     this.emit()
   }
 

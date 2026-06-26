@@ -36,42 +36,42 @@ splash tap — while a third Player on their own phone sees a normal roster.
 
 ### Multi-seat connection
 
-- [ ] `join` seats the first Player on a client; a second `join` on the same connection is rejected
-- [ ] `addPlayer { nickname }` seats another Player on the same connection during Configuration only; each seat receives a private welcome with its own rejoin token
-- [ ] After roster lock, `addPlayer` is rejected; the client may only `activatePlayer` among seats already on it
-- [ ] A Player may be bound to at most one client; reclaiming a seat on a new client drops the old binding
+- [x] `join` seats the first Player on a client; a second `join` on the same connection is rejected
+- [x] `addPlayer { nickname }` seats another Player on the same connection during Configuration only; each seat receives a private welcome with its own rejoin token
+- [x] After roster lock, `addPlayer` is rejected; the client may only `activatePlayer` among seats already on it
+- [x] A Player may be bound to at most one client; reclaiming a seat on a new client drops the old binding
 
 ### Handoff & scoping
 
-- [ ] `activatePlayer { playerId }` switches the Active Player; rejected when `playerId` is not seated on this client or the Game is not at a Handoff-safe point (mid-Turn rejected)
-- [ ] Snapshots and live events are scoped to the Active Player (per ADR 0002)
-- [ ] Ready splash before a Turn requires an explicit tap to `activatePlayer` before Describer-scoped data is delivered
-- [ ] Submission and Configuration Handoffs use the same explicit-tap pattern where author-private data exists
+- [x] `activatePlayer { playerId }` switches the Active Player; rejected when `playerId` is not seated on this client or the Game is not at a Handoff-safe point (mid-Turn rejected)
+- [x] Snapshots and live events are scoped to the Active Player (per ADR 0002)
+- [x] Ready splash before a Turn requires an explicit tap to `activatePlayer` before Describer-scoped data is delivered
+- [x] Submission and Configuration Handoffs use the same explicit-tap pattern where author-private data exists
 
 ### Host on shared device
 
-- [ ] When the Host seat is on a client, Host commands are accepted from that client regardless of Active Player and are executed as the Host Player
-- [ ] Non-Host commands from a shared device are rejected unless issued while the correct Player is Active (e.g. a non-Active seated Player cannot `startTurn`)
+- [x] When the Host seat is on a client, Host commands are accepted from that client regardless of Active Player and are executed as the Host Player
+- [x] Non-Host commands from a shared device are rejected unless issued while the correct Player is Active (e.g. a non-Active seated Player cannot `startTurn`)
 
 ### Disconnect & reconnect
 
-- [ ] Dropping a shared device's WebSocket marks every Player seated on that client disconnected (each enters the grace window independently)
-- [ ] `reclaimSeats { rejoinTokens, activePlayerId? }` re-binds valid seats to the client; invalid tokens are reported without blocking valid ones from binding
-- [ ] Client persists a per-game map of `playerId → rejoinToken` plus last `activePlayerId`
+- [x] Dropping a shared device's WebSocket marks every Player seated on that client disconnected (each enters the grace window independently)
+- [x] `reclaimSeats { rejoinTokens, activePlayerId? }` re-binds valid seats to the client; invalid tokens are reported without blocking valid ones from binding
+- [x] Client persists a per-game map of `playerId → rejoinToken` plus last `activePlayerId`
 
 ### Client UX
 
-- [ ] Configuration lobby offers "add player on this device" after the first seat
-- [ ] Handoff screen (ready splash) shows who should take the phone and requires a tap to confirm
-- [ ] No roster indicator that multiple Players share a device (invisible to others)
+- [x] Configuration lobby offers "add player on this device" after the first seat
+- [x] Handoff screen (ready splash) shows who should take the phone and requires a tap to confirm
+- [x] No roster indicator that multiple Players share a device (invisible to others)
 
 ### Tests
 
-- [ ] `addPlayer` seats multiple Players on one connection; post-lock `addPlayer` rejected
-- [ ] `activatePlayer` scoping: Describer secret visible only after activation on ready splash
-- [ ] Host command accepted from shared device while a non-Host Player is Active
-- [ ] Disconnect marks all seated Players disconnected; `reclaimSeats` partial success binds valid tokens and reports failures
-- [ ] `activatePlayer` rejected mid-Turn
+- [x] `addPlayer` seats multiple Players on one connection; post-lock `addPlayer` rejected
+- [x] `activatePlayer` scoping: Describer secret visible only after activation on ready splash
+- [x] Host command accepted from shared device while a non-Host Player is Active
+- [x] Disconnect marks all seated Players disconnected; `reclaimSeats` partial success binds valid tokens and reports failures
+- [x] `activatePlayer` rejected mid-Turn
 
 ## Blocked by
 

@@ -43,6 +43,12 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleStartTurn(registry, gameID, conn)
 	case "gotIt":
 		h.handleGotIt(registry, gameID, conn)
+	case "addPlayer":
+		h.handleAddPlayer(registry, gameID, conn, cmd.Payload)
+	case "activatePlayer":
+		h.handleActivatePlayer(registry, gameID, conn, cmd.Payload)
+	case "reclaimSeats":
+		h.handleReclaimSeats(registry, gameID, conn, cmd.Payload)
 	default:
 		h.sendError(gameID, conn, "UNKNOWN_COMMAND")
 	}
@@ -57,7 +63,7 @@ func (h *Hub) sendError(gameID string, conn *wsConn, code string) {
 // broadcasts the roster addition. A connection may join only once; a domain rejection comes
 // back as a stable error code.
 func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	if conn.playerID != "" {
+	if conn.joined() {
 		h.sendError(gameID, conn, "ALREADY_JOINED")
 		return
 	}
@@ -92,7 +98,7 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 }
 
 func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
-	if conn.playerID == "" {
+	if !conn.joined() {
 		h.sendError(gameID, conn, "NOT_JOINED")
 		return false
 	}
@@ -365,4 +371,139 @@ func turnEventPayload(
 		payload["scores"] = scores
 	}
 	return payload
+}
+
+func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body addPlayerCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	h.mu.Lock()
+	result, err := registry.AddPlayer(gameID, body.Nickname)
+	if err == nil {
+		h.claimSeatLocked(conn, result.Player.ID)
+	}
+	h.mu.Unlock()
+	if err != nil {
+		var cmdErr commandError
+		if errors.As(err, &cmdErr) {
+			h.sendError(gameID, conn, cmdErr.Code)
+			return
+		}
+		h.sendError(gameID, conn, "COMMAND_FAILED")
+		return
+	}
+	h.sendDirect(gameID, conn, eventWelcome, map[string]string{
+		"playerId": result.Player.ID, "rejoinToken": result.Token,
+	})
+	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+}
+
+func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body activatePlayerCmd
+	if err := json.Unmarshal(payload, &body); err != nil || body.PlayerID == "" {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	// Hold the hub lock across the seat check and the switch so a concurrent reclaim cannot evict
+	// the seat between them (which would strand the Active Player on a seat this client lost).
+	h.mu.Lock()
+	if !conn.hasSeatedPlayer(body.PlayerID) {
+		h.mu.Unlock()
+		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
+		return
+	}
+	game := registry.Get(gameID)
+	if game == nil {
+		h.mu.Unlock()
+		h.sendError(gameID, conn, "GAME_NOT_FOUND")
+		return
+	}
+	if !handoffSafe(game) {
+		h.mu.Unlock()
+		h.sendError(gameID, conn, "NOT_HANDOFF_SAFE")
+		return
+	}
+	conn.setActivePlayer(body.PlayerID)
+	h.mu.Unlock()
+	h.sendSnapshot(registry, gameID, conn)
+}
+
+type boundSeat struct {
+	PlayerID    string `json:"playerId"`
+	RejoinToken string `json:"rejoinToken"`
+}
+
+type failedSeat struct {
+	Token string `json:"token"`
+	Code  string `json:"code"`
+}
+
+type reclaimBatch struct {
+	bound       []boundSeat
+	failed      []failedSeat
+	reconnected []joinResult
+}
+
+func reclaimErrorCode(err error) string {
+	var cmdErr commandError
+	if errors.As(err, &cmdErr) {
+		return cmdErr.Code
+	}
+	return "INVALID_TOKEN"
+}
+
+// reclaimBatchLocked re-binds each token to conn under the hub lock (issue 10).
+func (h *Hub) reclaimBatchLocked(registry *Registry, gameID string, conn *wsConn, tokens []string) reclaimBatch {
+	batch := reclaimBatch{
+		bound:       make([]boundSeat, 0, len(tokens)),
+		failed:      make([]failedSeat, 0),
+		reconnected: make([]joinResult, 0, len(tokens)),
+	}
+	for _, token := range tokens {
+		result, err := registry.ReclaimByToken(gameID, token)
+		if err != nil {
+			batch.failed = append(batch.failed, failedSeat{Token: token, Code: reclaimErrorCode(err)})
+			continue
+		}
+		h.claimSeatLocked(conn, result.Player.ID)
+		batch.bound = append(batch.bound, boundSeat{PlayerID: result.Player.ID, RejoinToken: result.Token})
+		batch.reconnected = append(batch.reconnected, result)
+	}
+	return batch
+}
+
+func (h *Hub) handleReclaimSeats(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if conn.joined() {
+		h.sendError(gameID, conn, "ALREADY_JOINED")
+		return
+	}
+	var body reclaimSeatsCmd
+	if err := json.Unmarshal(payload, &body); err != nil || len(body.RejoinTokens) == 0 {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	h.mu.Lock()
+	batch := h.reclaimBatchLocked(registry, gameID, conn, body.RejoinTokens)
+	if body.ActivePlayerID != "" && conn.hasSeatedPlayer(body.ActivePlayerID) {
+		conn.setActivePlayer(body.ActivePlayerID)
+	}
+	h.mu.Unlock()
+	activePlayerID := conn.recipientPlayerID()
+	h.sendDirect(gameID, conn, eventSeatsReclaimed, map[string]any{
+		"bound": batch.bound, "failed": batch.failed, "activePlayerId": activePlayerID,
+	})
+	for _, result := range batch.reconnected {
+		h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+	}
+	if len(batch.bound) > 0 {
+		h.sendSnapshot(registry, gameID, conn)
+	}
 }

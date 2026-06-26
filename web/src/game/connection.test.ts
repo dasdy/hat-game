@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  canHostCommands,
   GameConnection,
   lobbyStartBlockReason,
   type GameView,
@@ -151,7 +152,9 @@ describe('GameConnection', () => {
     ])
     expect(latest?.hostId).toBe('p1')
     // The rejoin token is persisted so a reconnect can reclaim this seat.
-    expect(localStorage.getItem('hat.rejoin.game-1')).toBe('tok')
+    expect(localStorage.getItem('hat.rejoin.game-1')).toBe(
+      JSON.stringify({ tokens: { p1: 'tok' } }),
+    )
   })
 
   it('holds a disconnected seat in place and transfers host on hostChanged', () => {
@@ -762,6 +765,119 @@ describe('GameConnection', () => {
     expect(latest?.scoreboard?.winners).toEqual(['t1'])
     expect(latest?.scoreboard?.perRound).toHaveLength(3)
   })
+
+  it('reclaims multiple seats on reconnect when several tokens are stored', () => {
+    localStorage.setItem(
+      'hat.rejoin.game-1',
+      JSON.stringify({
+        tokens: { p1: 'tok-a', p2: 'tok-b' },
+        activePlayerId: 'p2',
+      }),
+    )
+    const { socket } = connect()
+    socket.open()
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'reclaimSeats',
+      payload: { rejoinTokens: ['tok-a', 'tok-b'], activePlayerId: 'p2' },
+    })
+  })
+
+  it('falls back to a fresh join when a seat reclaim binds nothing', () => {
+    localStorage.setItem(
+      'hat.rejoin.game-1',
+      JSON.stringify({ tokens: { p1: 'tok-a', p2: 'tok-b' } }),
+    )
+    const { socket } = connect()
+    socket.open()
+    expect(socket.sent.at(-1)?.type).toBe('reclaimSeats')
+
+    // Every token was rejected (Game reaped): the device must re-seat, not strand empty.
+    socket.receive({
+      seq: 0,
+      type: 'seatsReclaimed',
+      payload: {
+        bound: [],
+        failed: [
+          { token: 'tok-a', code: 'INVALID_TOKEN' },
+          { token: 'tok-b', code: 'INVALID_TOKEN' },
+        ],
+        activePlayerId: '',
+      },
+    })
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'join',
+      payload: { nickname: 'Mara', rejoinToken: 'tok-a' },
+    })
+  })
+
+  // Seats two Players (p1 active, p2 added) on one connection, then optimistically activates p2.
+  function activateSecondSeat() {
+    const ctx = connect()
+    ctx.socket.open()
+    ctx.socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [],
+      },
+    })
+    ctx.socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok-a' },
+    })
+    ctx.socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p2', rejoinToken: 'tok-b' },
+    })
+    ctx.connection.activatePlayer('p2')
+    expect(ctx.states.at(-1)?.youId).toBe('p2')
+    return ctx
+  }
+
+  function activationSnapshot(seq: number) {
+    return {
+      seq,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [],
+      },
+    }
+  }
+
+  it('keeps the optimistic Active Player when an unrelated error precedes the activation snapshot', () => {
+    const { socket, states } = activateSecondSeat()
+
+    // An error from a different in-flight command lands before the activate snapshot. It must not
+    // roll back the optimistic Active Player, or the scoped view would drift from the server's.
+    socket.receive({ seq: 0, type: 'error', payload: { code: 'NOT_HOST' } })
+    socket.receive(activationSnapshot(1))
+
+    expect(states.at(-1)?.youId).toBe('p2')
+  })
+
+  it('reverts the optimistic Active Player when the server rejects the activation', () => {
+    const { socket, states } = activateSecondSeat()
+
+    socket.receive({
+      seq: 0,
+      type: 'error',
+      payload: { code: 'NOT_HANDOFF_SAFE' },
+    })
+
+    expect(states.at(-1)?.youId).toBe('p1')
+  })
 })
 
 describe('lobbyStartBlockReason', () => {
@@ -770,6 +886,7 @@ describe('lobbyStartBlockReason', () => {
     stage: 'configuration',
     hostId: 'p1',
     youId: 'p1',
+    seatedPlayerIds: [],
     teams: [
       { id: 't1', name: 'Team 1' },
       { id: 't2', name: 'Team 2' },
@@ -840,5 +957,54 @@ describe('lobbyStartBlockReason', () => {
       ),
     }
     expect(lobbyStartBlockReason(ready)).toBeNull()
+  })
+})
+
+describe('canHostCommands', () => {
+  const base: GameView = {
+    joinCode: 'HATX7',
+    stage: 'configuration',
+    hostId: 'p1',
+    youId: 'p1',
+    seatedPlayerIds: ['p1'],
+    teams: [],
+    players: [],
+    entriesPerPlayer: 5,
+    myEntries: [],
+    submissionProgress: null,
+    hatSize: 0,
+    round: 0,
+    scores: {},
+    turn: null,
+    roundScores: [],
+    intermissionDeadline: null,
+    turnDurationSec: 60,
+    intermissionDurationSec: 8,
+    scoreboard: null,
+  }
+
+  it('is true when the active player is the host', () => {
+    expect(canHostCommands(base)).toBe(true)
+  })
+
+  it('is true when the host seat is on the device but another player is active', () => {
+    expect(
+      canHostCommands({
+        ...base,
+        youId: 'p2',
+        seatedPlayerIds: ['p1', 'p2'],
+      }),
+    ).toBe(true)
+  })
+
+  it('is false when the host is on another client', () => {
+    expect(
+      canHostCommands({
+        ...base,
+        youId: 'p2',
+        hostId: 'p1',
+        seatedPlayerIds: ['p2'],
+      }),
+    ).toBe(false)
   })
 })

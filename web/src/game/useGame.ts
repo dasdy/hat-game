@@ -16,6 +16,8 @@ export interface GameActions {
   startPlay: () => void
   startTurn: () => void
   gotIt: () => void
+  addPlayer: (nickname: string) => void
+  activatePlayer: (playerId: string) => void
 }
 
 export interface UseGameResult {
@@ -99,6 +101,12 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       },
       gotIt: () => {
         connectionRef.current?.gotIt()
+      },
+      addPlayer: (nickname) => {
+        connectionRef.current?.addPlayer(nickname)
+      },
+      activatePlayer: (playerId) => {
+        connectionRef.current?.activatePlayer(playerId)
       },
     }),
     [],

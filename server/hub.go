@@ -14,8 +14,13 @@ import (
 // seatedPlayerIDs and activePlayerID support shared-device multi-seat (issue 10); until
 // addPlayer lands, join seats exactly one Player via seatPlayer.
 type wsConn struct {
-	ws              *websocket.Conn
-	send            chan envelope
+	ws   *websocket.Conn
+	send chan envelope
+	// seatMu guards playerID, seatedPlayerIDs, and activePlayerID. These are written under the
+	// hub lock (claimSeatLocked/releaseSeat), but a connection may have a seat evicted by another
+	// connection's reclaim, so its own readPump goroutine cannot read them lock-free. seatMu makes
+	// every accessor safe regardless of the hub lock; lock order is always hub→seatMu.
+	seatMu          sync.RWMutex
 	playerID        string
 	seatedPlayerIDs []string
 	activePlayerID  string
@@ -178,6 +183,15 @@ func (h *Hub) scopedBroadcast(gameID, eventType string, scope *gameScope, build 
 // ownership claim are atomic against a concurrent releaseSeat, and so the seat fields a fan-out
 // reads (via recipientView) are never written without that lock.
 func (h *Hub) seatLocked(conn *wsConn, playerID string) {
+	h.claimSeatLocked(conn, playerID)
+}
+
+// claimSeatLocked binds playerID to conn, evicting the seat from any other connection. The caller
+// must hold the hub lock.
+func (h *Hub) claimSeatLocked(conn *wsConn, playerID string) {
+	if old := h.seatOwner[playerID]; old != nil && old != conn {
+		old.removeSeatedPlayer(playerID)
+	}
 	conn.seatPlayer(playerID)
 	h.seatOwner[playerID] = conn
 }
@@ -226,7 +240,7 @@ func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload 
 // unregisters the connection (ADR 0002: a dropped seat survives and is reclaimed by its token).
 func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 	defer func() {
-		if conn.playerID != "" {
+		if len(conn.seatedPlayers()) > 0 {
 			h.releaseSeat(registry, gameID, conn)
 		}
 		h.unregister(gameID, conn)
@@ -246,23 +260,27 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 	}
 }
 
-// releaseSeat holds this connection's seat disconnected when the connection drops, unless a
-// fresher connection has already reclaimed it (the auto-reconnect race). The supersession check
-// AND the Disconnect run under one hub-lock hold, so they cannot interleave with a concurrent
-// reclaim (handleJoin claims ownership and reconnects the seat under the same lock): the seat is
+// releaseSeat holds every seat on this connection disconnected when it drops, unless a fresher
+// connection has already reclaimed a seat (the auto-reconnect race). The supersession check AND
+// the Disconnect run under one hub-lock hold, so they cannot interleave with a concurrent
+// reclaim (handleJoin claims ownership and reconnects the seat under the same lock): a seat is
 // only marked disconnected when this connection is still its owner. Lock order is hub→registry,
-// matching sendSnapshot; the broadcast runs after the lock to avoid re-entering it.
+// matching sendSnapshot; broadcasts run after the lock to avoid re-entering it.
 func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
 	h.mu.Lock()
-	if h.seatOwner[conn.playerID] != conn {
-		h.mu.Unlock()
-		return // a newer connection owns this seat now; leave it connected
+	var dropped []string
+	for _, playerID := range conn.seatedPlayers() {
+		if h.seatOwner[playerID] != conn {
+			continue
+		}
+		delete(h.seatOwner, playerID)
+		if registry.Disconnect(gameID, playerID) {
+			dropped = append(dropped, playerID)
+		}
 	}
-	delete(h.seatOwner, conn.playerID)
-	dropped := registry.Disconnect(gameID, conn.playerID)
 	h.mu.Unlock()
-	if dropped {
-		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": conn.playerID})
+	for _, playerID := range dropped {
+		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": playerID})
 	}
 }
 
