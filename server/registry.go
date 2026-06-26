@@ -71,6 +71,23 @@ func (r *Registry) Get(id string) *Game {
 	return r.games[id]
 }
 
+// PlayerConnected reports a Player's live connection flag under the registry lock, so a reader
+// is ordered against the concurrent Disconnect/reconnect writes (which also hold the lock). The
+// second result reports whether the Player was found.
+func (r *Registry) PlayerConnected(gameID, playerID string) (bool, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	game, ok := r.games[gameID]
+	if !ok {
+		return false, false
+	}
+	player := game.playerByID(playerID)
+	if player == nil {
+		return false, false
+	}
+	return player.Connected, true
+}
+
 // GetByJoinCode resolves a human-entered join code to its Game ID. The lookup is
 // case-insensitive (codes are uppercase); it returns "" and false when no live Game matches.
 func (r *Registry) GetByJoinCode(code string) (string, bool) {

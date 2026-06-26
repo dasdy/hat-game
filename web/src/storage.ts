@@ -6,6 +6,9 @@ import { hasLocalStorage } from './safeStorage'
 
 const NICKNAME_KEY = 'hat.nickname'
 const REJOIN_PREFIX = 'hat.rejoin.'
+// Placeholder key for a migrated legacy single-token string, before the Player id is known. It is
+// dropped as soon as a real seat is written so it cannot masquerade as a second seat (issue 10).
+const LEGACY_SEAT_KEY = '_'
 
 export interface SeatTokens {
   tokens: Record<string, string>
@@ -33,7 +36,7 @@ function parseSeatTokens(raw: string | null): SeatTokens | null {
   } catch {
     // Legacy single-token string — migrated on read.
   }
-  return { tokens: { _: raw } }
+  return { tokens: { [LEGACY_SEAT_KEY]: raw } }
 }
 
 export function readNickname(): string {
@@ -67,6 +70,11 @@ export function writeSeatToken(
     return
   }
   const existing = readSeatTokens(gameId) ?? { tokens: {} }
+  // Once the server hands us a real Player id, retire the legacy placeholder so a single-seat
+  // device is never miscounted as multi-seat on the next reconnect.
+  existing.tokens = Object.fromEntries(
+    Object.entries(existing.tokens).filter(([id]) => id !== LEGACY_SEAT_KEY),
+  )
   existing.tokens[playerId] = token
   localStorage.setItem(rejoinKey(gameId), JSON.stringify(existing))
 }

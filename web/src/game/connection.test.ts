@@ -765,6 +765,50 @@ describe('GameConnection', () => {
     expect(latest?.scoreboard?.winners).toEqual(['t1'])
     expect(latest?.scoreboard?.perRound).toHaveLength(3)
   })
+
+  it('reclaims multiple seats on reconnect when several tokens are stored', () => {
+    localStorage.setItem(
+      'hat.rejoin.game-1',
+      JSON.stringify({
+        tokens: { p1: 'tok-a', p2: 'tok-b' },
+        activePlayerId: 'p2',
+      }),
+    )
+    const { socket } = connect()
+    socket.open()
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'reclaimSeats',
+      payload: { rejoinTokens: ['tok-a', 'tok-b'], activePlayerId: 'p2' },
+    })
+  })
+
+  it('falls back to a fresh join when a seat reclaim binds nothing', () => {
+    localStorage.setItem(
+      'hat.rejoin.game-1',
+      JSON.stringify({ tokens: { p1: 'tok-a', p2: 'tok-b' } }),
+    )
+    const { socket } = connect()
+    socket.open()
+    expect(socket.sent.at(-1)?.type).toBe('reclaimSeats')
+
+    // Every token was rejected (Game reaped): the device must re-seat, not strand empty.
+    socket.receive({
+      seq: 0,
+      type: 'seatsReclaimed',
+      payload: {
+        bound: [],
+        failed: [
+          { token: 'tok-a', code: 'INVALID_TOKEN' },
+          { token: 'tok-b', code: 'INVALID_TOKEN' },
+        ],
+        activePlayerId: '',
+      },
+    })
+    expect(socket.sent.at(-1)).toEqual({
+      type: 'join',
+      payload: { nickname: 'Mara', rejoinToken: 'tok-a' },
+    })
+  })
 })
 
 describe('lobbyStartBlockReason', () => {

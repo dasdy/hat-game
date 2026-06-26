@@ -63,7 +63,7 @@ func (h *Hub) sendError(gameID string, conn *wsConn, code string) {
 // broadcasts the roster addition. A connection may join only once; a domain rejection comes
 // back as a stable error code.
 func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	if conn.playerID != "" {
+	if conn.joined() {
 		h.sendError(gameID, conn, "ALREADY_JOINED")
 		return
 	}
@@ -98,7 +98,7 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 }
 
 func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
-	if conn.playerID == "" {
+	if !conn.joined() {
 		h.sendError(gameID, conn, "NOT_JOINED")
 		return false
 	}
@@ -412,21 +412,26 @@ func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsCo
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
+	// Hold the hub lock across the seat check and the switch so a concurrent reclaim cannot evict
+	// the seat between them (which would strand the Active Player on a seat this client lost).
+	h.mu.Lock()
 	if !conn.hasSeatedPlayer(body.PlayerID) {
+		h.mu.Unlock()
 		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
 		return
 	}
 	game := registry.Get(gameID)
 	if game == nil {
+		h.mu.Unlock()
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
 		return
 	}
 	if !handoffSafe(game) {
+		h.mu.Unlock()
 		h.sendError(gameID, conn, "NOT_HANDOFF_SAFE")
 		return
 	}
-	h.mu.Lock()
-	conn.activePlayerID = body.PlayerID
+	conn.setActivePlayer(body.PlayerID)
 	h.mu.Unlock()
 	h.sendSnapshot(registry, gameID, conn)
 }
@@ -476,7 +481,7 @@ func (h *Hub) reclaimBatchLocked(registry *Registry, gameID string, conn *wsConn
 }
 
 func (h *Hub) handleReclaimSeats(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
-	if conn.playerID != "" {
+	if conn.joined() {
 		h.sendError(gameID, conn, "ALREADY_JOINED")
 		return
 	}
@@ -488,7 +493,7 @@ func (h *Hub) handleReclaimSeats(registry *Registry, gameID string, conn *wsConn
 	h.mu.Lock()
 	batch := h.reclaimBatchLocked(registry, gameID, conn, body.RejoinTokens)
 	if body.ActivePlayerID != "" && conn.hasSeatedPlayer(body.ActivePlayerID) {
-		conn.activePlayerID = body.ActivePlayerID
+		conn.setActivePlayer(body.ActivePlayerID)
 	}
 	h.mu.Unlock()
 	activePlayerID := conn.recipientPlayerID()

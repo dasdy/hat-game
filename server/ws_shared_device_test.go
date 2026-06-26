@@ -174,14 +174,24 @@ func TestDisconnectMarksAllSeatedPlayers(t *testing.T) {
 	_ = theoID
 
 	_ = shared.Close()
-	time.Sleep(50 * time.Millisecond)
 
 	for _, id := range []string{hostID, theoID} {
-		p := registry.Get(game.ID).playerByID(id)
-		if p == nil || p.Connected {
-			t.Fatalf("player %s should be disconnected", id)
-		}
+		waitDisconnected(t, registry, game.ID, id)
 	}
+}
+
+// waitDisconnected polls until a Player is marked disconnected, tolerating the async grace
+// handling that runs on the dropped connection's read pump (a fixed sleep is racy under -race).
+func waitDisconnected(t *testing.T, registry *Registry, gameID, playerID string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if connected, found := registry.PlayerConnected(gameID, playerID); found && !connected {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("player %s should be disconnected", playerID)
 }
 
 func TestReclaimSeatsPartialSuccess(t *testing.T) {
@@ -224,8 +234,8 @@ func TestReclaimSeatsPartialSuccess(t *testing.T) {
 	expect(t, conn, eventPlayerJoined)
 	expect(t, conn, eventSnapshot)
 
-	p := registry.Get(game.ID).playerByID(hostID)
-	if p == nil || !p.Connected {
+	connected, found := registry.PlayerConnected(game.ID, hostID)
+	if !found || !connected {
 		t.Fatal("host should be reconnected")
 	}
 }

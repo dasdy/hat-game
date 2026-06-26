@@ -274,6 +274,21 @@ export class GameConnection {
     })
   }
 
+  // sendJoin re-seats this connection with a single stored token (or as a fresh Player when none
+  // matches). It is the fallback for both the single-seat reconnect and a multi-seat reclaim that
+  // bound nothing, so a shared device never strands on an empty roster.
+  private sendJoin(): void {
+    const seats = readSeatTokens(this.gameId)
+    const tokens = seats ? Object.values(seats.tokens) : []
+    this.send({
+      type: 'join',
+      payload: {
+        nickname: this.nickname,
+        rejoinToken: tokens[0] ?? undefined,
+      } satisfies JoinPayload,
+    })
+  }
+
   private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
@@ -292,13 +307,7 @@ export class GameConnection {
         })
         return
       }
-      this.send({
-        type: 'join',
-        payload: {
-          nickname: this.nickname,
-          rejoinToken: tokens[0] ?? undefined,
-        } satisfies JoinPayload,
-      })
+      this.sendJoin()
     })
     socket.addEventListener('message', (event) => {
       this.handleMessage(event.data as string)
@@ -436,6 +445,13 @@ export class GameConnection {
   }
 
   private applySeatsReclaimed(payload: SeatsReclaimedPayload): void {
+    if (payload.bound.length === 0) {
+      // Every seat token was rejected — the Game was reaped or never existed. Fall back to a fresh
+      // join (re-seats in Configuration, otherwise surfaces the same error a single-seat client
+      // gets) and leave the reconnect backoff intact so a truly gone Game still ends the session.
+      this.sendJoin()
+      return
+    }
     this.reconnectAttempts = 0
     const seated = payload.bound.map((seat) => seat.playerId)
     for (const seat of payload.bound) {

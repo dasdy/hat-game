@@ -1,5 +1,7 @@
 package main
 
+import "slices"
+
 // Recipient scoping for ADR 0002 (per-recipient snapshots and events) and ADR 0007
 // (shared-device Host authority). Gameplay issues 05 and 10 build on these helpers rather
 // than scoping by conn.playerID alone.
@@ -29,19 +31,26 @@ func (c *wsConn) recipientPlayerID() string {
 	if c == nil {
 		return ""
 	}
+	c.seatMu.RLock()
+	defer c.seatMu.RUnlock()
 	if c.activePlayerID != "" {
 		return c.activePlayerID
 	}
 	return c.playerID
 }
 
-// seatedPlayers returns every Player ID seated on this connection (issue 10 multi-seat).
+// seatedPlayers returns a copy of every Player ID seated on this connection (issue 10
+// multi-seat). The copy keeps callers safe from a concurrent reseat mutating the slice.
 func (c *wsConn) seatedPlayers() []string {
 	if c == nil {
 		return nil
 	}
+	c.seatMu.RLock()
+	defer c.seatMu.RUnlock()
 	if len(c.seatedPlayerIDs) > 0 {
-		return c.seatedPlayerIDs
+		out := make([]string, len(c.seatedPlayerIDs))
+		copy(out, c.seatedPlayerIDs)
+		return out
 	}
 	if c.playerID != "" {
 		return []string{c.playerID}
@@ -50,16 +59,39 @@ func (c *wsConn) seatedPlayers() []string {
 }
 
 func (c *wsConn) hasSeatedPlayer(playerID string) bool {
-	for _, id := range c.seatedPlayers() {
-		if id == playerID {
-			return true
-		}
+	if c == nil {
+		return false
 	}
-	return false
+	c.seatMu.RLock()
+	defer c.seatMu.RUnlock()
+	if len(c.seatedPlayerIDs) > 0 {
+		return slices.Contains(c.seatedPlayerIDs, playerID)
+	}
+	return c.playerID != "" && c.playerID == playerID
+}
+
+// joined reports whether a primary Player has been seated on this connection yet.
+func (c *wsConn) joined() bool {
+	if c == nil {
+		return false
+	}
+	c.seatMu.RLock()
+	defer c.seatMu.RUnlock()
+	return c.playerID != ""
+}
+
+// setActivePlayer switches the Active Player on this connection (issue 10 Handoff). Callers
+// hold the hub lock so the membership check and this write cannot straddle a concurrent eviction.
+func (c *wsConn) setActivePlayer(playerID string) {
+	c.seatMu.Lock()
+	c.activePlayerID = playerID
+	c.seatMu.Unlock()
 }
 
 // seatPlayer records a Player on this connection and makes them Active when none is set.
 func (c *wsConn) seatPlayer(playerID string) {
+	c.seatMu.Lock()
+	defer c.seatMu.Unlock()
 	if c.playerID == "" {
 		c.playerID = playerID
 	}
@@ -75,6 +107,8 @@ func (c *wsConn) removeSeatedPlayer(playerID string) {
 	if c == nil {
 		return
 	}
+	c.seatMu.Lock()
+	defer c.seatMu.Unlock()
 	next := make([]string, 0, len(c.seatedPlayerIDs))
 	for _, id := range c.seatedPlayerIDs {
 		if id != playerID {

@@ -14,8 +14,13 @@ import (
 // seatedPlayerIDs and activePlayerID support shared-device multi-seat (issue 10); until
 // addPlayer lands, join seats exactly one Player via seatPlayer.
 type wsConn struct {
-	ws              *websocket.Conn
-	send            chan envelope
+	ws   *websocket.Conn
+	send chan envelope
+	// seatMu guards playerID, seatedPlayerIDs, and activePlayerID. These are written under the
+	// hub lock (claimSeatLocked/releaseSeat), but a connection may have a seat evicted by another
+	// connection's reclaim, so its own readPump goroutine cannot read them lock-free. seatMu makes
+	// every accessor safe regardless of the hub lock; lock order is always hub→seatMu.
+	seatMu          sync.RWMutex
 	playerID        string
 	seatedPlayerIDs []string
 	activePlayerID  string
