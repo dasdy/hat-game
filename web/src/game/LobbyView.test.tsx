@@ -84,7 +84,6 @@ vi.mock('./useGame', () => ({
     view: mockView,
     errorCode: null,
     actions: mockActions,
-    isSharedDevice: mockView.seatedPlayerIds.length > 1,
   }),
 }))
 

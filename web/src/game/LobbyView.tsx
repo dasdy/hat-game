@@ -672,11 +672,7 @@ function PlayerChip({
         <span className="border-ink bg-toy-yellow rounded-lg border-2 px-2 py-px text-[13px] font-semibold">
           {t('flow.lobby.host')}
         </span>
-      ) : isYou ? (
-        <span className="text-[13px] font-semibold opacity-55">
-          {t('flow.lobby.you')}
-        </span>
-      ) : isOnDevice ? (
+      ) : isYou || isOnDevice ? (
         <span className="text-[13px] font-semibold opacity-55">
           {t('flow.lobby.you')}
         </span>

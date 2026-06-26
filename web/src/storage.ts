@@ -58,16 +58,6 @@ export function readSeatTokens(gameId: string): SeatTokens | null {
   return parseSeatTokens(localStorage.getItem(rejoinKey(gameId)))
 }
 
-/** Primary rejoin token for single-seat reconnect (first seated Player). */
-export function readRejoinToken(gameId: string): string | null {
-  const seats = readSeatTokens(gameId)
-  if (!seats) {
-    return null
-  }
-  const tokens = Object.values(seats.tokens)
-  return tokens[0] ?? null
-}
-
 export function writeSeatToken(
   gameId: string,
   playerId: string,
@@ -88,21 +78,4 @@ export function writeActivePlayerId(gameId: string, playerId: string): void {
   const existing = readSeatTokens(gameId) ?? { tokens: {} }
   existing.activePlayerId = playerId
   localStorage.setItem(rejoinKey(gameId), JSON.stringify(existing))
-}
-
-export function allRejoinTokens(gameId: string): string[] {
-  const seats = readSeatTokens(gameId)
-  if (!seats) {
-    return []
-  }
-  return Object.values(seats.tokens)
-}
-
-export function readStoredActivePlayerId(gameId: string): string | undefined {
-  return readSeatTokens(gameId)?.activePlayerId
-}
-
-/** @deprecated Use writeSeatToken — kept for callers that only know one seat. */
-export function writeRejoinToken(gameId: string, token: string): void {
-  writeSeatToken(gameId, '_legacy', token)
 }

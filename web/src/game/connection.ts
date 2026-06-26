@@ -168,6 +168,10 @@ export class GameConnection {
   private stopped = false
   private reconnectAttempts = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  // The seat that was Active before an in-flight activatePlayer (issue 10). activatePlayer flips
+  // youId optimistically; if the server rejects the switch we restore this so the scoped view does
+  // not drift from the server's Active Player. Cleared once a snapshot confirms the new scope.
+  private pendingActivation: { previousYouId: string | null } | null = null
   private readonly gameId: string
   private readonly nickname: string
   private readonly handlers: ConnectionHandlers
@@ -260,6 +264,7 @@ export class GameConnection {
   }
 
   activatePlayer(playerId: string): void {
+    this.pendingActivation = { previousYouId: this.view.youId }
     writeActivePlayerId(this.gameId, playerId)
     this.view = { ...this.view, youId: playerId }
     this.emit()
@@ -339,6 +344,9 @@ export class GameConnection {
     const env = JSON.parse(data) as Envelope
     switch (env.type) {
       case 'snapshot':
+        // The server re-scopes to the Active Player on every snapshot, so an activatePlayer that
+        // produced this snapshot is now confirmed; drop the rollback we were holding.
+        this.pendingActivation = null
         this.applySnapshot(env)
         if (this.view.youId) {
           this.reconnectAttempts = 0
@@ -351,6 +359,7 @@ export class GameConnection {
         this.applySeatsReclaimed(env.payload as SeatsReclaimedPayload)
         break
       case 'error':
+        this.revertPendingActivation()
         this.handlers.onError((env.payload as ErrorPayload).code)
         break
       case 'playerJoined':
@@ -444,9 +453,20 @@ export class GameConnection {
     this.emit()
   }
 
-  /** Whether this device seats more than one Player (issue 10). */
-  isSharedDevice(): boolean {
-    return this.view.seatedPlayerIds.length > 1
+  // Undo an optimistic activatePlayer the server rejected (e.g. the Turn started mid-handoff), so
+  // youId tracks the server's Active Player again instead of stranding the scoped view on a seat
+  // the server never activated (issue 10).
+  private revertPendingActivation(): void {
+    if (!this.pendingActivation) {
+      return
+    }
+    const { previousYouId } = this.pendingActivation
+    this.pendingActivation = null
+    if (previousYouId) {
+      writeActivePlayerId(this.gameId, previousYouId)
+    }
+    this.view = { ...this.view, youId: previousYouId }
+    this.emit()
   }
 
   // A roster delta only applies when it is exactly the next expected sequence number; a gap
