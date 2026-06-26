@@ -358,6 +358,31 @@ describe('GameConnection', () => {
     }
   })
 
+  it('handles gameEnded by stopping reconnect and calling onEnded', () => {
+    vi.useFakeTimers()
+    try {
+      const onEnded = vi.fn()
+      const connection = new GameConnection('game-1', 'Mara', {
+        onState: vi.fn(),
+        onError: vi.fn(),
+        onEnded,
+        onClosed: vi.fn(),
+      })
+      connection.connect()
+      const socket = FakeWebSocket.instances[0]
+      socket.open()
+      socket.receive({ seq: 1, type: 'gameEnded', payload: null })
+      expect(onEnded).toHaveBeenCalledTimes(1)
+
+      const settled = FakeWebSocket.instances.length
+      socket.close()
+      vi.advanceTimersByTime(60000)
+      expect(FakeWebSocket.instances).toHaveLength(settled)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('folds team and stage deltas', () => {
     const { socket, states } = connect()
     socket.open()
