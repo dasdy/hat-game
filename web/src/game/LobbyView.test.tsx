@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
 import type { GameView } from './connection'
+import type { GameStatus } from './useGame'
 import LobbyView from './LobbyView'
 
 const mockActions = {
@@ -68,9 +69,11 @@ const readyView: GameView = {
   scoreboard: null,
 }
 
+let mockStatus: GameStatus = 'joined'
+
 vi.mock('./useGame', () => ({
   useGame: () => ({
-    status: 'joined',
+    status: mockStatus,
     view: readyView,
     errorCode: null,
     actions: mockActions,
@@ -83,6 +86,7 @@ afterEach(() => {
 })
 
 beforeEach(async () => {
+  mockStatus = 'joined'
   await i18n.changeLanguage('en')
 })
 
@@ -100,5 +104,20 @@ describe('LobbyView', () => {
 
     const startButton = screen.getByRole('button', { name: /Lock & start/ })
     expect(startButton).not.toBeDisabled()
+  })
+
+  it('shows ended message when the game was reaped', () => {
+    mockStatus = 'ended'
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('This game has ended.')).toBeInTheDocument()
   })
 })
