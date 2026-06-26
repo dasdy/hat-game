@@ -81,7 +81,18 @@
       "describing": "{{name}} is describing",
       "youGuessFor": "Guess for {{team}} — shout it out!",
       "youWatch": "{{team}} is up — watch and wait",
-      "hatEmpty": "The hat is empty — the round is done."
+      "hatEmpty": "The hat is empty — the round is done.",
+      "roundDone": "Round {{round}} done!",
+      "nextRoundIn": "next round starting…",
+      "roundPoints": "+{{count}} this round"
+    },
+    "finished": {
+      "title": "Game over",
+      "winner": "{{team}} wins! 🏆",
+      "coWinners": "{{teams}} tie for the win! 🏆",
+      "team": "Team",
+      "roundShort": "R{{round}}",
+      "total": "Total"
     }
   },
   "toybox": {

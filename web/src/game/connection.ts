@@ -17,6 +17,9 @@ import type {
   RemoveTeamPayload,
   RenameTeamPayload,
   RosterPlayer,
+  RoundEndedPayload,
+  RoundStartedPayload,
+  Scoreboard,
   Snapshot,
   Stage,
   StageChangedPayload,
@@ -47,6 +50,12 @@ export interface GameView {
   round: number
   scores: Record<string, number>
   turn: TurnWire | null
+  /** Per-Round subtotals (index 0 is Round 1); drives the scoreboard during Play. */
+  roundScores: Record<string, number>[]
+  /** Unix-millis deadline during a between-Rounds intermission, or null when a Round is active. */
+  intermissionDeadline: number | null
+  /** The final tally, set only once the Game is Finished. */
+  scoreboard: Scoreboard | null
 }
 
 export interface LobbyStartBlockReason {
@@ -75,6 +84,9 @@ const emptyView: GameView = {
   round: 0,
   scores: {},
   turn: null,
+  roundScores: [],
+  intermissionDeadline: null,
+  scoreboard: null,
 }
 
 // Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
@@ -289,6 +301,8 @@ export class GameConnection {
       case 'turnStarted':
       case 'entryGuessed':
       case 'turnEnded':
+      case 'roundEnded':
+      case 'roundStarted':
         this.applyDelta(env)
         break
       case 'gameEnded':
@@ -318,6 +332,9 @@ export class GameConnection {
       round: snapshot.round ?? 0,
       scores: snapshot.scores ?? {},
       turn: snapshot.turn ?? null,
+      roundScores: snapshot.roundScores ?? [],
+      intermissionDeadline: snapshot.intermissionDeadline ?? null,
+      scoreboard: snapshot.scoreboard ?? null,
     }
     this.reconcileHost()
     this.emit()
@@ -377,6 +394,7 @@ export class GameConnection {
         break
       case 'stageChanged': {
         const payload = env.payload as StageChangedPayload
+        const finished = payload.stage === 'finished'
         this.view = {
           ...this.view,
           stage: payload.stage,
@@ -390,7 +408,12 @@ export class GameConnection {
           myEntries: payload.stage === 'play' ? [] : this.view.myEntries,
           round: payload.round ?? this.view.round,
           scores: payload.scores ?? this.view.scores,
-          turn: payload.turn ?? this.view.turn,
+          // Finished clears the active Turn and any intermission and reveals the final scoreboard.
+          turn: finished ? null : (payload.turn ?? this.view.turn),
+          intermissionDeadline: finished
+            ? null
+            : this.view.intermissionDeadline,
+          scoreboard: payload.scoreboard ?? this.view.scoreboard,
         }
         if (payload.stage === 'submission' && !this.view.submissionProgress) {
           if (!this.snapshotRequested) {
@@ -429,6 +452,32 @@ export class GameConnection {
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
+        }
+        break
+      }
+      case 'roundEnded': {
+        // The Round is over: enter the scoreboard intermission (no active Turn) and record the
+        // finished Round's subtotals; the server clock will fan out roundStarted when it lapses.
+        const payload = env.payload as RoundEndedPayload
+        this.view = {
+          ...this.view,
+          turn: null,
+          scores: payload.scores,
+          roundScores: payload.roundScores,
+          intermissionDeadline: payload.intermissionDeadline,
+        }
+        break
+      }
+      case 'roundStarted': {
+        // The next Round auto-advanced: clear the intermission and arm the opening Turn.
+        const payload = env.payload as RoundStartedPayload
+        this.view = {
+          ...this.view,
+          round: payload.round,
+          hatSize: payload.hatSize,
+          scores: payload.scores,
+          turn: payload.turn,
+          intermissionDeadline: null,
         }
         break
       }

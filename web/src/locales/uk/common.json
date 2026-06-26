@@ -81,7 +81,18 @@
       "describing": "{{name}} описує",
       "youGuessFor": "Відгадуйте за {{team}} — гукайте вголос!",
       "youWatch": "Хід команди {{team}} — спостерігайте",
-      "hatEmpty": "Шляпа порожня — раунд завершено."
+      "hatEmpty": "Шляпа порожня — раунд завершено.",
+      "roundDone": "Раунд {{round}} завершено!",
+      "nextRoundIn": "наступний раунд починається…",
+      "roundPoints": "+{{count}} цього раунду"
+    },
+    "finished": {
+      "title": "Гру завершено",
+      "winner": "Перемагає {{team}}! 🏆",
+      "coWinners": "{{teams}} ділять перемогу! 🏆",
+      "team": "Команда",
+      "roundShort": "Р{{round}}",
+      "total": "Усього"
     }
   },
   "toybox": {

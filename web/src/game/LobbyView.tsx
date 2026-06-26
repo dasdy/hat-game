@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { translateErrorCode } from '../i18n/translateApiError'
 import { ChunkyButton, Sticker } from '../toybox/ui'
 import { lobbyStartBlockReason } from './connection'
+import FinishedView from './FinishedView'
 import PlayView from './PlayView'
 import type { RosterPlayer, TeamWire } from './protocol'
 import SubmissionView from './SubmissionView'
@@ -87,6 +88,10 @@ export default function LobbyView({
 
   if (view?.stage === 'play') {
     return <PlayView view={view} actions={actions} onLeave={onLeave} />
+  }
+
+  if (view?.stage === 'finished') {
+    return <FinishedView view={view} onLeave={onLeave} />
   }
 
   const players = view?.players ?? []
