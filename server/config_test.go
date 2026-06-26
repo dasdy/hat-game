@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestCreateHasDefaultTeams(t *testing.T) {
@@ -14,6 +15,44 @@ func TestCreateHasDefaultTeams(t *testing.T) {
 	}
 	if game.Teams[0].Name == "" || game.Teams[1].Name == "" {
 		t.Fatalf("default teams missing names: %+v", game.Teams)
+	}
+}
+
+func TestCreateAppliesDefaultTimings(t *testing.T) {
+	t.Parallel()
+	game := NewRegistry().Create()
+	if game.TurnDuration != defaultTurnDuration {
+		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, defaultTurnDuration)
+	}
+	if game.IntermissionDuration != defaultIntermissionDuration {
+		t.Fatalf("IntermissionDuration = %v, want %v", game.IntermissionDuration, defaultIntermissionDuration)
+	}
+}
+
+func TestCreateHonorsCustomTimings(t *testing.T) {
+	t.Parallel()
+	game := NewRegistry().Create(GameParams{
+		TurnDuration:         3 * time.Second,
+		IntermissionDuration: 2 * time.Second,
+	})
+	if game.TurnDuration != 3*time.Second {
+		t.Fatalf("TurnDuration = %v, want 3s", game.TurnDuration)
+	}
+	if game.IntermissionDuration != 2*time.Second {
+		t.Fatalf("IntermissionDuration = %v, want 2s", game.IntermissionDuration)
+	}
+}
+
+func TestGameParamsRejectsOutOfBounds(t *testing.T) {
+	t.Parallel()
+	_, err := normalizeGameParams(GameParams{TurnDuration: 500 * time.Millisecond})
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != settingsBoundsCode {
+		t.Fatalf("normalize short turn = %v, want %s", err, settingsBoundsCode)
+	}
+	_, err = normalizeGameParams(GameParams{IntermissionDuration: 45 * time.Second})
+	if !errors.As(err, &cmdErr) || cmdErr.Code != settingsBoundsCode {
+		t.Fatalf("normalize long intermission = %v, want %s", err, settingsBoundsCode)
 	}
 }
 

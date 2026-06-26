@@ -54,6 +54,8 @@ export interface GameView {
   roundScores: Record<string, number>[]
   /** Unix-millis deadline during a between-Rounds intermission, or null when a Round is active. */
   intermissionDeadline: number | null
+  turnDurationSec: number
+  intermissionDurationSec: number
   /** The final tally, set only once the Game is Finished. */
   scoreboard: Scoreboard | null
 }
@@ -86,6 +88,8 @@ const emptyView: GameView = {
   turn: null,
   roundScores: [],
   intermissionDeadline: null,
+  turnDurationSec: 60,
+  intermissionDurationSec: 8,
   scoreboard: null,
 }
 
@@ -334,6 +338,9 @@ export class GameConnection {
       turn: snapshot.turn ?? null,
       roundScores: snapshot.roundScores ?? [],
       intermissionDeadline: snapshot.intermissionDeadline ?? null,
+      turnDurationSec: snapshot.turnDurationSec ?? this.view.turnDurationSec,
+      intermissionDurationSec:
+        snapshot.intermissionDurationSec ?? this.view.intermissionDurationSec,
       scoreboard: snapshot.scoreboard ?? null,
     }
     this.reconcileHost()

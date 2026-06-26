@@ -76,6 +76,10 @@ export interface Snapshot {
   hostId: string
   teams: TeamWire[]
   players: RosterPlayer[]
+  /** Seconds allowed for one Turn once the Describer taps Start. */
+  turnDurationSec?: number
+  /** Seconds of scoreboard pause between Rounds. */
+  intermissionDurationSec?: number
   entriesPerPlayer?: number
   myEntries?: EntryWire[]
   submissionProgress?: SubmissionProgress

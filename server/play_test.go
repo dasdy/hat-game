@@ -23,11 +23,33 @@ func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
 		t.Fatalf("turn phase = %q, want inProgress", result.Turn.Phase)
 	}
 	stored := reg.Get(gameID)
-	if !stored.Deadline.Equal(now.Add(turnDuration)) {
-		t.Fatalf("deadline = %v, want %v (server-owned)", stored.Deadline, now.Add(turnDuration))
+	if !stored.Deadline.Equal(now.Add(defaultTurnDuration)) {
+		t.Fatalf("deadline = %v, want %v (server-owned)", stored.Deadline, now.Add(defaultTurnDuration))
 	}
 	if len(stored.Hat) != 1 {
 		t.Fatalf("hat size after draw = %d, want 1", len(stored.Hat))
+	}
+}
+
+func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	game := reg.Create(GameParams{TurnDuration: 3 * time.Second})
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
+		t.Fatalf("SubmitEntry: %v", err)
+	}
+	if _, err := reg.StartPlay(game.ID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if got := reg.Get(game.ID).Deadline; !got.Equal(now.Add(3 * time.Second)) {
+		t.Fatalf("deadline = %v, want %v", got, now.Add(3*time.Second))
 	}
 }
 
@@ -100,12 +122,12 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	}
 
 	// Within the window nothing expires.
-	if got := reg.ExpireTurns(now.Add(turnDuration)); len(got) != 0 {
+	if got := reg.ExpireTurns(now.Add(defaultTurnDuration)); len(got) != 0 {
 		t.Fatalf("turn expired at the deadline boundary: %v", got)
 	}
 	// Past the deadline the Turn ends: the in-hand Entry returns to the Hat (no steal) and the
 	// Turn passes to the next Team.
-	transitions := reg.ExpireTurns(now.Add(turnDuration + time.Second))
+	transitions := reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
 	if len(transitions) != 1 || transitions[0].GameID != gameID {
 		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
 	}
@@ -143,7 +165,7 @@ func TestDescriberRotatesAcrossTurns(t *testing.T) {
 		if _, err := reg.StartTurn(gameID, describerID); err != nil {
 			t.Fatalf("turn %d StartTurn: %v", turn, err)
 		}
-		deadline = deadline.Add(turnDuration + time.Second)
+		deadline = deadline.Add(defaultTurnDuration + time.Second)
 		reg.ExpireTurns(deadline)
 	}
 }
@@ -172,7 +194,7 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 		t.Fatalf("intermission advanced early: %d transitions", len(got))
 	}
 	// After the deadline, Round 2 auto-advances.
-	transitions := reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second))
+	transitions := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 	if len(transitions) != 1 {
 		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(transitions))
 	}
@@ -193,6 +215,30 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	}
 	if stored.TeamTurns[teamA] != 1 {
 		t.Fatalf("teamA Turn count = %d, want 1 (carried forward)", stored.TeamTurns[teamA])
+	}
+}
+
+func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	game := reg.Create(GameParams{IntermissionDuration: 2 * time.Second})
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	for _, text := range []string{"Marie Curie", "Rubber duck"} {
+		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, text); err != nil {
+			t.Fatalf("SubmitEntry %q: %v", text, err)
+		}
+	}
+	if _, err := reg.StartPlay(game.ID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != boundaryRoundEnded {
+		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
+	}
+	if got := reg.Get(game.ID).IntermissionUntil; !got.Equal(now.Add(2 * time.Second)) {
+		t.Fatalf("intermission until = %v, want %v", got, now.Add(2*time.Second))
 	}
 }
 
@@ -227,7 +273,7 @@ func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
 	}
 
 	// The intermission still auto-advances exactly once, to the next Team.
-	if got := reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second)); len(got) != 1 {
+	if got := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second)); len(got) != 1 {
 		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(got))
 	}
 	stored = reg.Get(gameID)
@@ -248,12 +294,12 @@ func TestPlayThroughAllRoundsFinishes(t *testing.T) {
 	if r1.Boundary != boundaryRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", r1.Boundary)
 	}
-	reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second))
+	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 	r2 := playRoundToBoundary(t, reg, gameID)
 	if r2.Boundary != boundaryRoundEnded {
 		t.Fatalf("Round 2 boundary = %q, want roundEnded", r2.Boundary)
 	}
-	reg.AdvanceIntermissions(now.Add(intermissionDuration + time.Second))
+	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 
 	// Round 3 (teamA again) ends the Game directly — no trailing intermission.
 	round3 := playRoundToBoundary(t, reg, gameID)

@@ -61,19 +61,21 @@ type teamWire struct {
 // the lobby roster today and will grow with teams, turn, and—only for the Describer—the secret
 // Entry as the domain is built; Registry.ScopedSnapshot is the per-recipient scoping seam.
 type snapshotPayload struct {
-	ID                 string                  `json:"id"`
-	JoinCode           string                  `json:"joinCode"`
-	Stage              string                  `json:"stage"`
-	HostID             string                  `json:"hostId"`
-	Teams              []teamWire              `json:"teams"`
-	Players            []rosterPlayer          `json:"players"`
-	EntriesPerPlayer   int                     `json:"entriesPerPlayer,omitempty"`
-	MyEntries          []entryWire             `json:"myEntries,omitempty"`
-	SubmissionProgress *submissionProgressWire `json:"submissionProgress,omitempty"`
-	HatSize            int                     `json:"hatSize,omitempty"`
-	Round              int                     `json:"round,omitempty"`
-	Scores             map[string]int          `json:"scores,omitempty"`
-	Turn               *turnWire               `json:"turn,omitempty"`
+	ID                      string                  `json:"id"`
+	JoinCode                string                  `json:"joinCode"`
+	Stage                   string                  `json:"stage"`
+	HostID                  string                  `json:"hostId"`
+	Teams                   []teamWire              `json:"teams"`
+	Players                 []rosterPlayer          `json:"players"`
+	TurnDurationSec         int                     `json:"turnDurationSec,omitempty"`
+	IntermissionDurationSec int                     `json:"intermissionDurationSec,omitempty"`
+	EntriesPerPlayer        int                     `json:"entriesPerPlayer,omitempty"`
+	MyEntries               []entryWire             `json:"myEntries,omitempty"`
+	SubmissionProgress      *submissionProgressWire `json:"submissionProgress,omitempty"`
+	HatSize                 int                     `json:"hatSize,omitempty"`
+	Round                   int                     `json:"round,omitempty"`
+	Scores                  map[string]int          `json:"scores,omitempty"`
+	Turn                    *turnWire               `json:"turn,omitempty"`
 	// RoundScores and IntermissionDeadline are set during a between-Rounds intermission so a
 	// reconnecting client renders the scoreboard and its auto-advance countdown (issue 06).
 	RoundScores          []map[string]int `json:"roundScores,omitempty"`

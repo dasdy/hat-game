@@ -23,7 +23,7 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	}
 
 	var ended []turnTransition
-	clock := newTurnClockAt(reg, now.Add(turnDuration+time.Second))
+	clock := newTurnClockAt(reg, now.Add(defaultTurnDuration+time.Second))
 	clock.OnTurnEnded(func(transition turnTransition) { ended = append(ended, transition) })
 
 	// Sweeping past the deadline ends the Turn once and fires the callback the hub wires to.
@@ -52,7 +52,7 @@ func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
 	}
 
 	// Within the window the clock leaves the Turn running.
-	clock := newTurnClockAt(reg, now.Add(turnDuration))
+	clock := newTurnClockAt(reg, now.Add(defaultTurnDuration))
 	clock.sweep()
 	if !reg.Get(gameID).TurnActive {
 		t.Fatalf("turn clock ended a Turn before its deadline")
@@ -93,7 +93,7 @@ func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
 	}
 
 	var started []roundTransition
-	clock := newTurnClockAt(reg, now.Add(intermissionDuration+time.Second))
+	clock := newTurnClockAt(reg, now.Add(defaultIntermissionDuration+time.Second))
 	clock.OnRoundStarted(func(transition roundTransition) { started = append(started, transition) })
 
 	// Sweeping past the intermission deadline starts Round 2 once and fires the callback.

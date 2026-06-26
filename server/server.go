@@ -3,6 +3,9 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -50,15 +53,48 @@ func handleHealth(writer http.ResponseWriter, _ *http.Request) {
 // embeds the join code. The creator becomes the Host when it joins over /ws (the first joiner
 // is the Host). Create is a one-shot bootstrap that precedes any sync stream, so it is a plain
 // HTTP request/response; everything inside a game flows over /ws (ADR 0002).
+type createGameRequest struct {
+	TurnDurationSec         *int `json:"turnDurationSec"`
+	IntermissionDurationSec *int `json:"intermissionDurationSec"`
+}
+
 func handleCreateGame(registry *Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
-		game := registry.Create()
+		params, err := parseCreateGameRequest(request)
+		if err != nil {
+			var cmdErr commandError
+			if errors.As(err, &cmdErr) {
+				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
+				return
+			}
+			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
+			return
+		}
+		game := registry.Create(params)
 		writeJSON(writer, http.StatusOK, map[string]string{
 			"id":       game.ID,
 			"joinCode": game.JoinCode,
 			"link":     shareLink(request, game.JoinCode),
 		})
 	}
+}
+
+func parseCreateGameRequest(request *http.Request) (GameParams, error) {
+	if request.Body == nil {
+		return GameParams{}, nil
+	}
+	body, err := io.ReadAll(request.Body)
+	if err != nil {
+		return GameParams{}, fmt.Errorf("read create body: %w", err)
+	}
+	if len(body) == 0 {
+		return GameParams{}, nil
+	}
+	var req createGameRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		return GameParams{}, fmt.Errorf("parse create body: %w", err)
+	}
+	return gameParamsFromSeconds(req.TurnDurationSec, req.IntermissionDurationSec)
 }
 
 // handleResolveCode maps a human-entered join code (?code=) to its Game id so a second client

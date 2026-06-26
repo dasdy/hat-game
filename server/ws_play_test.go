@@ -272,7 +272,7 @@ func TestWSTurnEndedOnClockSweep(t *testing.T) {
 	conn := dialGame(t, srv, gameID)
 	expect(t, conn, eventSnapshot)
 
-	clock := newTurnClockAt(registry, now.Add(turnDuration+time.Second))
+	clock := newTurnClockAt(registry, now.Add(defaultTurnDuration+time.Second))
 	clock.OnTurnEnded(hub.TurnEnded)
 	clock.sweep()
 
@@ -296,7 +296,7 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 
 	gameID, conns, all := reachPlayWS(t, srv, registry)
 
-	clock := newTurnClockAt(registry, now.Add(intermissionDuration+time.Second))
+	clock := newTurnClockAt(registry, now.Add(defaultIntermissionDuration+time.Second))
 	clock.OnRoundStarted(hub.RoundStarted)
 
 	// Rounds 1 and 2 each end with a scoreboard intermission the clock auto-advances.
