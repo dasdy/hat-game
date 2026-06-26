@@ -77,6 +77,6 @@ the first commit. Hooks run formatters and linters; re-stage if they auto-fix fi
 
 ## Status
 
-Scaffold in place (`server/`, `web/`, CI, lifecycle reapers, WebSocket transport). Create,
-join, lobby, and submission are done (issues 01–04); play loop and rounds are tracked in
+Scaffold in place (`server/`, `web/`, CI). Online core (issues 01–09) is done — see
+`[docs/issues/done/](./docs/issues/done/)`. Open slices live in
 `[docs/issues/](./docs/issues/)`.

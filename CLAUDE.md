@@ -8,7 +8,8 @@ canonical docs; this file captures agent-critical constraints only.
 - **`docs/adr/`** — load-bearing decisions; read before architectural changes. New ADR
   for hard-to-reverse trade-offs.
 - **`README.md`** — player-facing rules and tech overview.
-- **`docs/issues/`** — implementation slices and current progress.
+- **`docs/issues/`** — open implementation slices; **`docs/issues/done/`** — completed
+  slices (all checkboxes checked).
 
 ## Stack (details in ADRs)
 
@@ -43,6 +44,17 @@ per-recipient-scoped event sync (ADR 0002). **Local games:** client-owned timer 
 
 Pre-play: reach Play within **15 min** or reaped. During Play: **5 min** no-progress
 clock (reset by turn/round progress); reaping frees memory and emits `gameEnded`.
+
+## Feature development
+
+One feature at a time:
+
+1. Pick the next open slice in `docs/issues/` (not `done/`).
+2. Branch from `main` for that slice only.
+3. Implement; check off acceptance criteria in the issue file as they land.
+4. Open a PR for review.
+5. When the PR merges and every checkbox is checked, move the issue file to
+   `docs/issues/done/`.
 
 ## Git
 
