@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/rand/v2"
 	"strings"
 	"sync"
 	"time"
@@ -14,16 +15,18 @@ import (
 // registry write lock (via a mutating Registry method). For consistent reads, use
 // ScopedSnapshot or ScopeOf, which hold RLock for the full read.
 type Registry struct {
-	mu    sync.RWMutex
-	games map[string]*Game
-	now   func() time.Time
+	mu      sync.RWMutex
+	games   map[string]*Game
+	now     func() time.Time
+	shuffle func(n int, swap func(i, j int))
 }
 
 // NewRegistry returns an empty Registry using the wall clock.
 func NewRegistry() *Registry {
 	return &Registry{
-		games: make(map[string]*Game),
-		now:   time.Now,
+		games:   make(map[string]*Game),
+		now:     time.Now,
+		shuffle: rand.Shuffle,
 	}
 }
 
