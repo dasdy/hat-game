@@ -98,7 +98,7 @@ func TestLockRosterAdvancesToSubmission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
-	if stage != "submission" {
+	if stage != stageSubmission {
 		t.Fatalf("stage = %q, want submission", stage)
 	}
 	if entriesPerPlayer != defaultEntriesPerPlayer {
@@ -275,7 +275,7 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
-	if stage != "submission" || entriesPerPlayer != wantN {
+	if stage != stageSubmission || entriesPerPlayer != wantN {
 		t.Fatalf("lock result stage=%q entries=%d, want submission %d", stage, entriesPerPlayer, wantN)
 	}
 	stored := reg.Get(game.ID)
