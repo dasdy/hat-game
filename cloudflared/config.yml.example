@@ -1,0 +1,13 @@
+# Alternative to TUNNEL_TOKEN: copy credentials from Cloudflare, then run cloudflared with
+# this config mounted (see docker-compose.cloudflared-config.yml.example).
+#
+#   cp cloudflared/config.yml.example cloudflared/config.yml
+#   # place credentials JSON at cloudflared/credentials.json
+
+tunnel: YOUR_TUNNEL_ID
+credentials-file: /etc/cloudflared/credentials.json
+
+ingress:
+  - hostname: hat.example.com
+    service: http://hat:8080
+  - service: http_status:404
