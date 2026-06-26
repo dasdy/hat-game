@@ -526,3 +526,70 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 	}
 	expect(t, guest, eventStageChanged)
 }
+
+// TestWSTurnStartedScopesEntryToDescriber is the protocol-level proof of the Entry-secrecy
+// invariant (ADR 0002): when the Describer taps Start, only the Describer's turnStarted event
+// carries the Entry text; a guesser/watcher on the same Game receives the Turn without it.
+func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest, other)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	// hostID + guestID describe-team A so the Describer (host) and a guesser (guest) share a Team;
+	// otherID/fourthID watch from Team B.
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamA},
+		{PlayerID: otherID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		expect(t, host, eventPlayerTeamChanged)
+		expect(t, guest, eventPlayerTeamChanged)
+		expect(t, other, eventPlayerTeamChanged)
+	}
+
+	// Lock the roster into Submission, then seed one Entry and start Play; everyone drains each
+	// stage delta in turn.
+	sendCommand(t, host, "lockRoster", struct{}{})
+	expect(t, host, eventStageChanged)
+	expect(t, guest, eventStageChanged)
+	expect(t, other, eventStageChanged)
+
+	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "Marie Curie"})
+	expect(t, host, eventEntrySubmitted)
+	expect(t, guest, eventEntrySubmitted)
+	expect(t, other, eventEntrySubmitted)
+	sendCommand(t, host, "startPlay", struct{}{})
+	expect(t, host, eventStageChanged)
+	expect(t, guest, eventStageChanged)
+	expect(t, other, eventStageChanged)
+
+	// The host is the opening Describer; tapping Start reveals the Entry to the host alone.
+	sendCommand(t, host, "startTurn", struct{}{})
+	describerTurn := asObject(t, payloadMap(t, expect(t, host, eventTurnStarted))["turn"])
+	if describerTurn["entry"] == nil {
+		t.Fatalf("describer turnStarted missing the Entry: %v", describerTurn)
+	}
+	entry := asObject(t, describerTurn["entry"])
+	if entry["text"] != "Marie Curie" {
+		t.Fatalf("describer Entry text = %v, want Marie Curie", entry["text"])
+	}
+
+	// The guesser and watcher must receive the Turn without the Entry — the hard invariant.
+	for _, observer := range []*websocket.Conn{guest, other} {
+		turn := asObject(t, payloadMap(t, expect(t, observer, eventTurnStarted))["turn"])
+		if _, leaked := turn["entry"]; leaked {
+			t.Fatalf("Entry leaked to a non-describer: %v", turn)
+		}
+	}
+}

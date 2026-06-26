@@ -41,6 +41,23 @@ export interface SubmissionProgress {
   players: SubmissionPlayerProgress[]
 }
 
+/** The phase of the current Turn during Play. */
+export type TurnPhase = 'awaitingStart' | 'inProgress'
+
+/**
+ * The current Turn. `entry` is the in-hand Entry and is present only in the Describer's
+ * snapshot and events — never sent to guessers or watchers (hard invariant, ADR 0002).
+ */
+export interface TurnWire {
+  phase: TurnPhase
+  teamId: string
+  describerId: string
+  /** Server-owned deadline as unix milliseconds; present only while `inProgress`. */
+  deadline?: number
+  /** Describer-only: the Entry to convey this Turn. */
+  entry?: EntryWire
+}
+
 /** The scoped full state sent on connect and on a resnapshot request. */
 export interface Snapshot {
   id: string
@@ -53,6 +70,9 @@ export interface Snapshot {
   myEntries?: EntryWire[]
   submissionProgress?: SubmissionProgress
   hatSize?: number
+  round?: number
+  scores?: Record<string, number>
+  turn?: TurnWire
 }
 
 /** Every server→client message. `seq` is the per-Game monotonic sequence for gap detection. */
@@ -76,6 +96,9 @@ export type ServerEventType =
   | 'playerTeamChanged'
   | 'stageChanged'
   | 'entrySubmitted'
+  | 'turnStarted'
+  | 'entryGuessed'
+  | 'turnEnded'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -122,6 +145,31 @@ export interface StageChangedPayload {
   hatSize?: number
   /** The per-player Entry quota, sent on the lock into Submission so the writer UI never flashes a 0 limit. */
   entriesPerPlayer?: number
+  /** On the lock into Play: the opening Round, zeroed Scores, and the first Turn (awaiting Start). */
+  round?: number
+  scores?: Record<string, number>
+  turn?: TurnWire
+}
+
+/** The Describer tapped Start: the clock is running and (for the Describer) the Entry is in hand. */
+export interface TurnStartedPayload {
+  turn: TurnWire
+  hatSize: number
+}
+
+/** "Got it": +1 to the active Team and the next Entry drawn (Describer-only) while the Turn runs. */
+export interface EntryGuessedPayload {
+  turn: TurnWire
+  hatSize: number
+  scores: Record<string, number>
+}
+
+/** The Turn ended — the clock expired (`timeout`) or the Hat emptied (`hatEmpty`). */
+export interface TurnEndedPayload {
+  reason: 'timeout' | 'hatEmpty'
+  turn: TurnWire
+  hatSize: number
+  scores: Record<string, number>
 }
 
 export interface EntrySubmittedPayload {
@@ -152,6 +200,8 @@ export type ClientCommandType =
   | 'lockRoster'
   | 'submitEntry'
   | 'startPlay'
+  | 'startTurn'
+  | 'gotIt'
 
 export interface JoinPayload {
   nickname: string

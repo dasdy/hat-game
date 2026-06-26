@@ -1,0 +1,141 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from '../i18n'
+import type { GameView } from './connection'
+import PlayView from './PlayView'
+import type { GameActions } from './useGame'
+
+function actions(): GameActions {
+  return {
+    pickTeam: vi.fn(),
+    assignTeam: vi.fn(),
+    renameTeam: vi.fn(),
+    addTeam: vi.fn(),
+    removeTeam: vi.fn(),
+    lockRoster: vi.fn(),
+    submitEntry: vi.fn(),
+    startPlay: vi.fn(),
+    startTurn: vi.fn(),
+    gotIt: vi.fn(),
+  }
+}
+
+// A two-team game mid-play: p1 (Team 1) is the Describer, p2 (Team 1) guesses, p3 (Team 2) watches.
+function playView(overrides: Partial<GameView>): GameView {
+  return {
+    joinCode: 'HATX7',
+    stage: 'play',
+    hostId: 'p1',
+    youId: 'p1',
+    teams: [
+      { id: 't1', name: 'Reds' },
+      { id: 't2', name: 'Blues' },
+    ],
+    players: [
+      {
+        id: 'p1',
+        nickname: 'Mara',
+        teamId: 't1',
+        isHost: true,
+        connected: true,
+      },
+      {
+        id: 'p2',
+        nickname: 'Theo',
+        teamId: 't1',
+        isHost: false,
+        connected: true,
+      },
+      {
+        id: 'p3',
+        nickname: 'Iris',
+        teamId: 't2',
+        isHost: false,
+        connected: true,
+      },
+    ],
+    entriesPerPlayer: 0,
+    myEntries: [],
+    submissionProgress: null,
+    hatSize: 3,
+    round: 1,
+    scores: { t1: 0, t2: 0 },
+    turn: {
+      phase: 'inProgress',
+      teamId: 't1',
+      describerId: 'p1',
+      deadline: Date.now() + 60000,
+      entry: { id: 'e1', text: 'Marie Curie' },
+    },
+    ...overrides,
+  }
+}
+
+afterEach(() => {
+  cleanup()
+})
+
+beforeEach(async () => {
+  await i18n.changeLanguage('en')
+})
+
+describe('PlayView', () => {
+  it('shows the Entry and scores it for the Describer', () => {
+    const acts = actions()
+    render(
+      <PlayView
+        view={playView({ youId: 'p1' })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Marie Curie')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Got it/ }))
+    expect(acts.gotIt).toHaveBeenCalledTimes(1)
+  })
+
+  it('never shows the Entry to a guesser', () => {
+    // The same Turn, but seen from p2 (a guesser on the active Team). The scoped server view
+    // would carry no entry; even given one defensively, the guesser branch must not render it.
+    const view = playView({
+      youId: 'p2',
+      turn: {
+        phase: 'inProgress',
+        teamId: 't1',
+        describerId: 'p1',
+        deadline: Date.now() + 60000,
+      },
+    })
+    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+
+    expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
+    expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
+    expect(screen.getByText(/Guess for Reds/)).toBeInTheDocument()
+  })
+
+  it('lets the Describer start an awaiting turn', () => {
+    const acts = actions()
+    const view = playView({
+      youId: 'p1',
+      turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+    })
+    render(<PlayView view={view} actions={acts} onLeave={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Start my turn/ }))
+    expect(acts.startTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a watcher to wait for the describer to start', () => {
+    const view = playView({
+      youId: 'p3',
+      turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+    })
+    render(<PlayView view={view} actions={actions()} onLeave={vi.fn()} />)
+
+    expect(screen.getByText(/Waiting for Mara/)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Start my turn/ }),
+    ).not.toBeInTheDocument()
+  })
+})
