@@ -97,6 +97,10 @@ type updateSettingsCmd struct {
 	TurnDurationSec  *int `json:"turnDurationSec,omitempty"`
 }
 
+type setPlayFormatCmd struct {
+	PlayFormat string `json:"playFormat"`
+}
+
 type submitEntryCmd struct {
 	Text string `json:"text"`
 }

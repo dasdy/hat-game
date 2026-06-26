@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameConnection, type GameView } from './connection'
-import type { UpdateSettingsPayload } from './protocol'
+import type { PlayFormat, UpdateSettingsPayload } from './protocol'
 
 export type GameStatus = 'connecting' | 'joined' | 'error' | 'ended' | 'closed'
 
@@ -11,6 +11,7 @@ export interface GameActions {
   addTeam: (name?: string) => void
   removeTeam: (teamId: string) => void
   updateSettings: (payload: UpdateSettingsPayload) => void
+  setPlayFormat: (playFormat: PlayFormat) => void
   lockRoster: () => void
   submitEntry: (text: string) => void
   startPlay: () => void
@@ -86,6 +87,9 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       },
       updateSettings: (payload) => {
         connectionRef.current?.updateSettings(payload)
+      },
+      setPlayFormat: (playFormat) => {
+        connectionRef.current?.setPlayFormat(playFormat)
       },
       lockRoster: () => {
         connectionRef.current?.lockRoster()

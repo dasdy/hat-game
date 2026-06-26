@@ -1,0 +1,78 @@
+package main
+
+import (
+	"net/http/httptest"
+	"testing"
+)
+
+func TestWSSetPlayFormatBroadcastsSettings(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host, _ := joinPlayer(t, srv, game.ID, "Mara")
+	guest := dialGame(t, srv, game.ID)
+	expect(t, guest, eventSnapshot)
+	sendCommand(t, guest, "join", joinCmd{Nickname: "Theo"})
+	expect(t, guest, eventWelcome)
+	expect(t, guest, eventPlayerJoined)
+	expect(t, host, eventPlayerJoined)
+
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
+	settings := payloadMap(t, expect(t, host, eventSettingsChanged))
+	if settings["playFormat"] != playFormatFreeForAll {
+		t.Fatalf("settings playFormat = %v, want %q", settings["playFormat"], playFormatFreeForAll)
+	}
+	guestSettings := payloadMap(t, expect(t, guest, eventSettingsChanged))
+	if guestSettings["playFormat"] != playFormatFreeForAll {
+		t.Fatalf("guest settings playFormat = %v, want %q", guestSettings["playFormat"], playFormatFreeForAll)
+	}
+}
+
+func TestWSSetPlayFormatRejectedForNonHost(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host, _ := joinPlayer(t, srv, game.ID, "Mara")
+	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
+
+	sendCommand(t, guest, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
+	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != "NOT_HOST" {
+		t.Fatalf("error code = %v, want NOT_HOST", payload["code"])
+	}
+}
+
+func TestWSSetPlayFormatClearsTeamAssignments(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+
+	teamID := game.Teams[0].ID
+	sendCommand(t, host, "assignTeam", assignTeamCmd{PlayerID: hostID, TeamID: teamID})
+	expect(t, host, eventPlayerTeamChanged)
+	expect(t, guest, eventPlayerTeamChanged)
+	sendCommand(t, host, "assignTeam", assignTeamCmd{PlayerID: guestID, TeamID: teamID})
+	expect(t, host, eventPlayerTeamChanged)
+	expect(t, guest, eventPlayerTeamChanged)
+
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
+	expect(t, host, eventSettingsChanged)
+	expect(t, guest, eventSettingsChanged)
+	for range 2 {
+		cleared := payloadMap(t, expect(t, host, eventPlayerTeamChanged))
+		if cleared["teamId"] != "" {
+			t.Fatalf("cleared teamId = %v, want empty", cleared["teamId"])
+		}
+		expect(t, guest, eventPlayerTeamChanged)
+	}
+}

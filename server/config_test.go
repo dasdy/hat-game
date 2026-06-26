@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const wrongStageCode = "WRONG_STAGE"
+
 func TestCreateHasDefaultTeams(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -255,8 +257,8 @@ func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 	wantN := 8
 	_, err := reg.UpdateSettings(game.ID, &wantN, nil)
 	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != "WRONG_STAGE" {
-		t.Fatalf("UpdateSettings after lock = %v, want WRONG_STAGE", err)
+	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
+		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
 	}
 }
 
@@ -303,5 +305,103 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 	}
 	if _, err := reg.SubmitEntry(game.ID, playerID, "one too many"); err == nil {
 		t.Fatal("SubmitEntry past configured N should fail")
+	}
+}
+
+func TestCreateDefaultsToTeamsFormat(t *testing.T) {
+	t.Parallel()
+	game := NewRegistry().Create()
+	if game.PlayFormat != PlayFormatTeams {
+		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
+	}
+}
+
+func TestSetPlayFormatClearsAssignments(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	result, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll)
+	if err != nil {
+		t.Fatalf("SetPlayFormat: %v", err)
+	}
+	if result.Settings.PlayFormat != playFormatFreeForAll {
+		t.Fatalf("wire format = %q, want %q", result.Settings.PlayFormat, playFormatFreeForAll)
+	}
+	if len(result.ClearedPlayerIDs) != 2 {
+		t.Fatalf("cleared = %v, want both players", result.ClearedPlayerIDs)
+	}
+	stored := reg.Get(game.ID)
+	if stored.PlayFormat != PlayFormatFreeForAll {
+		t.Fatalf("stored format = %v, want FFA", stored.PlayFormat)
+	}
+	for _, player := range stored.Players {
+		if player.TeamID != "" {
+			t.Fatalf("player %q still on team %q", player.Nickname, player.TeamID)
+		}
+	}
+}
+
+func TestPickTeamRejectedInFFA(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
+	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+		t.Fatalf("SetPlayFormat: %v", err)
+	}
+	err := reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != notTeamsFormatCode {
+		t.Fatalf("PickTeam in FFA = %v, want %s", err, notTeamsFormatCode)
+	}
+}
+
+func TestLockRosterFFARequiresTwoPlayers(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	joinPlayers(t, reg, game.ID, "Mara")
+	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+		t.Fatalf("SetPlayFormat: %v", err)
+	}
+	_, _, err := reg.LockRoster(game.ID)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "ROSTER_NOT_READY" {
+		t.Fatalf("LockRoster with 1 player = %v, want ROSTER_NOT_READY", err)
+	}
+}
+
+func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	joinPlayers(t, reg, game.ID, "Mara", "Theo")
+	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+		t.Fatalf("SetPlayFormat: %v", err)
+	}
+	stage, _, err := reg.LockRoster(game.ID)
+	if err != nil {
+		t.Fatalf("LockRoster: %v", err)
+	}
+	if stage != stageSubmission {
+		t.Fatalf("stage = %q, want submission", stage)
+	}
+}
+
+func TestSetPlayFormatFrozenAfterLock(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+	joinPlayers(t, reg, game.ID, "Mara", "Theo")
+	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+		t.Fatalf("SetPlayFormat: %v", err)
+	}
+	lockRosterOK(t, reg, game.ID)
+	_, err := reg.SetPlayFormat(game.ID, playFormatTeams)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
+		t.Fatalf("SetPlayFormat after lock = %v, want %s", err, wrongStageCode)
 	}
 }

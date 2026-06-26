@@ -9,7 +9,7 @@ import (
 // handleCommand validates and dispatches one inbound command. Unparseable frames and unknown
 // types are answered with a stable error code rather than dropping the connection.
 //
-//nolint:cyclop // wire-command router dispatches one handler per command type
+//nolint:cyclop,funlen // wire-command router dispatches one handler per command type
 func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, data []byte) {
 	var cmd command
 	if err := json.Unmarshal(data, &cmd); err != nil {
@@ -33,6 +33,8 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		h.handleRemoveTeam(registry, gameID, conn, cmd.Payload)
 	case "updateSettings":
 		h.handleUpdateSettings(registry, gameID, conn, cmd.Payload)
+	case "setPlayFormat":
+		h.handleSetPlayFormat(registry, gameID, conn, cmd.Payload)
 	case "lockRoster":
 		h.handleLockRoster(registry, gameID, conn)
 	case "submitEntry":
@@ -239,6 +241,29 @@ func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsCo
 		return
 	}
 	h.broadcast(gameID, eventSettingsChanged, settings)
+}
+
+func (h *Hub) handleSetPlayFormat(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	var body setPlayFormatCmd
+	if err := json.Unmarshal(payload, &body); err != nil {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	if body.PlayFormat == "" {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	result, err := registry.SetPlayFormat(gameID, body.PlayFormat)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventSettingsChanged, result.Settings)
+	for _, playerID := range result.ClearedPlayerIDs {
+		h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": playerID, "teamId": ""})
+	}
 }
 
 func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn) {

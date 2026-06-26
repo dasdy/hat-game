@@ -13,6 +13,7 @@ function actions(): GameActions {
     addTeam: vi.fn(),
     removeTeam: vi.fn(),
     updateSettings: vi.fn(),
+    setPlayFormat: vi.fn(),
     lockRoster: vi.fn(),
     submitEntry: vi.fn(),
     startPlay: vi.fn(),
@@ -76,6 +77,7 @@ function playView(overrides: Partial<GameView>): GameView {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
+    playFormat: 'teams',
     ...overrides,
   }
 }

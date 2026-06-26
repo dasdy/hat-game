@@ -27,6 +27,7 @@ function finishedView(overrides: Partial<GameView>): GameView {
     intermissionDeadline: null,
     turnDurationSec: 60,
     intermissionDurationSec: 8,
+    playFormat: 'teams',
     scoreboard: {
       cumulative: { t1: 4, t2: 2 },
       perRound: [

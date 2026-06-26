@@ -903,6 +903,7 @@ describe('lobbyStartBlockReason', () => {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
+    playFormat: 'teams',
     players: [
       {
         id: 'p1',
@@ -958,6 +959,75 @@ describe('lobbyStartBlockReason', () => {
     }
     expect(lobbyStartBlockReason(ready)).toBeNull()
   })
+
+  it('blocks FFA when fewer than two players are seated', () => {
+    const view: GameView = {
+      ...baseView,
+      playFormat: 'freeForAll',
+      players: [baseView.players[0]],
+    }
+    expect(lobbyStartBlockReason(view)?.key).toBe('flow.lobby.startBlockedFFA')
+  })
+
+  it('allows FFA start with two or more players', () => {
+    const view: GameView = {
+      ...baseView,
+      playFormat: 'freeForAll',
+      players: baseView.players.slice(0, 2).map((player) => ({
+        ...player,
+        teamId: '',
+      })),
+    }
+    expect(lobbyStartBlockReason(view)).toBeNull()
+  })
+
+  it('folds playFormat from settingsChanged', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        playFormat: 'teams',
+        teams: [],
+        players: [],
+      },
+    })
+    socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok' },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'playerJoined',
+      payload: {
+        player: {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        hostId: 'p1',
+      },
+    })
+    socket.receive({
+      seq: 2,
+      type: 'settingsChanged',
+      payload: {
+        entriesPerPlayer: 5,
+        turnDurationSec: 60,
+        playFormat: 'freeForAll',
+      },
+    })
+
+    expect(states.at(-1)?.playFormat).toBe('freeForAll')
+  })
 })
 
 describe('canHostCommands', () => {
@@ -981,6 +1051,7 @@ describe('canHostCommands', () => {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
+    playFormat: 'teams',
   }
 
   it('is true when the active player is the host', () => {
