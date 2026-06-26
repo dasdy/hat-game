@@ -29,10 +29,10 @@ only.
 
 ## Acceptance criteria
 
-- [ ] `Registry` uses `sync.RWMutex`; read-only methods use `RLock`, mutating methods use `Lock`
-- [ ] Concurrent read-only registry calls (e.g. multiple `RosterSnapshot` / `Get` in parallel) do not block each other
-- [ ] No data race on the games map or returned `*Game` pointers under the `-race` detector
-- [ ] Tests cover concurrent reads (and at least one read/write overlap) for the registry
+- [x] `Registry` uses `sync.RWMutex`; read-only methods use `RLock`, mutating methods use `Lock`
+- [x] Concurrent read-only registry calls (e.g. multiple `ScopedSnapshot` / `Get` in parallel) do not block each other
+- [x] No data race on the games map or returned `*Game` pointers under the `-race` detector
+- [x] Tests cover concurrent reads (and at least one read/write overlap) for the registry
 
 ## Blocked by
 
