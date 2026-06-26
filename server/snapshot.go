@@ -5,8 +5,8 @@ package main
 // roster (buildSnapshot) and applying the per-recipient overlay (scopeSnapshot) must share one
 // lock hold; doing them separately reintroduces the race a hub-side scopeSnapshot would create.
 func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (snapshotPayload, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	game, exists := r.games[gameID]
 	if !exists {
 		return snapshotPayload{}, false
@@ -18,8 +18,8 @@ func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (snapshotPay
 // so the hub never reads the live Game during a broadcast (ADR 0002). It returns false for an
 // unknown Game.
 func (r *Registry) ScopeOf(gameID string) (gameScope, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	game, exists := r.games[gameID]
 	if !exists {
 		return gameScope{}, false
