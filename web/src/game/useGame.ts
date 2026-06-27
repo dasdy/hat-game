@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { setCurrentGameId } from '../observability'
 import {
   bindGameActions,
   GameConnection,
@@ -41,6 +42,13 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [canvas, setCanvas] = useState<CanvasView>(emptyCanvas)
   const connectionRef = useRef<GameConnection | null>(null)
+
+  useEffect(() => {
+    setCurrentGameId(gameId)
+    return () => {
+      setCurrentGameId(null)
+    }
+  }, [gameId])
 
   useEffect(() => {
     const connection = new GameConnection(gameId, nickname, {

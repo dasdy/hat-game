@@ -26,11 +26,11 @@ Production behavior:
 
 ## Acceptance criteria
 
-- [ ] `reportError` POSTs to server ingest endpoint; includes `gameId` when known, never Entry text
-- [ ] Connection lifecycle events logged in dev; suppressed in production builds
-- [ ] Error boundary renders translated fallback UI and reports the error
-- [ ] Vitest tests for `reportError` (mock fetch) and dev-gated connection logging
-- [ ] E2E unaffected; no new user-visible noise during normal play
+- [x] `reportError` POSTs to server ingest endpoint; includes `gameId` when known, never Entry text
+- [x] Connection lifecycle events logged in dev; suppressed in production builds
+- [x] Error boundary renders translated fallback UI and reports the error
+- [x] Vitest tests for `reportError` (mock fetch) and dev-gated connection logging
+- [x] E2E unaffected; no new user-visible noise during normal play
 
 ## Blocked by
 
