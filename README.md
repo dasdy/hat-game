@@ -78,6 +78,11 @@ make lint     # golangci-lint, ESLint, TypeScript
 make check    # lint + format check (CI gate)
 ```
 
+`server/static/` is build output only (gitignored). Go commands that compile the server
+(`make lint`, `make dev`, bare `go test ./server/...`) need a frontend build first — use
+`make build-web` or rely on `ensure-static` (run automatically by `make dev`, `make lint`,
+and `make test`).
+
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
 the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.
 
