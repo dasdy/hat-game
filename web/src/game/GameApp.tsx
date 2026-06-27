@@ -3,7 +3,7 @@ import { createGame, resolveCode } from '../api'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { translateApiError } from '../i18n/translateApiError'
 import { readNickname, writeNickname } from '../storage'
-import LobbyView from './LobbyView'
+import GameRouter from './GameRouter'
 import NicknameView from './NicknameView'
 import SplashView from './SplashView'
 
@@ -27,7 +27,7 @@ function codeFromUrl(): string {
 
 /**
  * GameApp is the real, server-wired flow: Splash → Nickname → Lobby. It owns the pre-connection
- * steps (create / resolve a code) and hands a confirmed identity to the lobby, which opens the
+ * steps (create / resolve a code) and hands a confirmed identity to GameRouter, which opens the
  * WebSocket. In dev, the Toybox design showcase is at `/toybox`; it is not included in
  * production builds.
  */
@@ -118,7 +118,7 @@ export default function GameApp() {
       )}
 
       {phase.name === 'lobby' && (
-        <LobbyView
+        <GameRouter
           gameId={phase.gameId}
           joinCode={phase.joinCode}
           link={phase.link}

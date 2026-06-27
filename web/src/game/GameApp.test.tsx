@@ -10,13 +10,13 @@ const { createGame, resolveCode } = vi.hoisted(() => ({
 }))
 
 // Keep the real ApiError (translateApiError relies on instanceof) and stub only the two calls
-// GameApp drives. LobbyView is stubbed so routing can be asserted without opening a WebSocket.
+// GameApp drives. GameRouter is stubbed so routing can be asserted without opening a WebSocket.
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api')
   return { ...actual, createGame, resolveCode }
 })
 
-vi.mock('./LobbyView', () => ({
+vi.mock('./GameRouter', () => ({
   default: ({ gameId, nickname }: { gameId: string; nickname: string }) => (
     <div data-testid="lobby">
       lobby {gameId} {nickname}
