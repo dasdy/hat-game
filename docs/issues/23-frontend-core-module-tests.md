@@ -20,13 +20,13 @@ so reconnect/handoff/setup UX is protected against regressions:
 
 ## Acceptance criteria
 
-- [x] `useGame` test drives connection callbacks and asserts each status transition and that actions dispatch correctly (mocked `GameConnection`)
-- [x] `SubmissionView` test covers entry submission, the progress panel, and per-device handoff target selection
-- [x] `GameApp` test asserts phase routing across Splash/Nickname/Lobby
-- [x] `HandoffSplash` test covers the handoff prompt/confirm path
-- [x] `api` test covers success and `ApiError` failure paths for create/resolve
-- [x] `translateApiError` test maps known error codes to keys and falls back gracefully on unknown codes
-- [x] New coverage is reflected in the `test:coverage` report
+- [ ] `useGame` test drives connection callbacks and asserts each status transition and that actions dispatch correctly (mocked `GameConnection`)
+- [ ] `SubmissionView` test covers entry submission, the progress panel, and per-device handoff target selection
+- [ ] `GameApp` test asserts phase routing across Splash/Nickname/Lobby
+- [ ] `HandoffSplash` test covers the handoff prompt/confirm path
+- [ ] `api` test covers success and `ApiError` failure paths for create/resolve
+- [ ] `translateApiError` test maps known error codes to keys and falls back gracefully on unknown codes
+- [ ] New coverage is reflected in the `test:coverage` report
 
 ## Blocked by
 
@@ -35,6 +35,3 @@ so reconnect/handoff/setup UX is protected against regressions:
 ## Notes
 
 - Use the existing Testing Library patterns in `LobbyView.test.tsx` / `PlayView.test.tsx`.
-- The new modules land at 100% coverage. vitest's `text` reporter hides fully-covered
-  files by default, so the coverage config sets `skipFull: false` to keep them visible in
-  the `test:coverage` summary.
