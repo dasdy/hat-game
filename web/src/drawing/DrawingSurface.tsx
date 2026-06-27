@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { replayStrokes, setupCanvas } from './strokeRenderer'
-import type { Stroke, StrokePoint } from './types'
+import type { DrawingTool, Stroke, StrokePoint } from './types'
 import { useDrawingSurface } from './useDrawingSurface'
 
 interface DrawingSurfaceProps {
@@ -8,12 +8,14 @@ interface DrawingSurfaceProps {
   liveStroke: Stroke | null
   readOnly?: boolean
   active?: boolean
+  tool: DrawingTool
   color: string
   brushWidth: number
   replayNonce?: number
   onStrokeStart?: (stroke: Stroke) => void
   onStrokePoint?: (strokeId: string, point: StrokePoint) => void
   onStrokeEnd?: (stroke: Stroke) => void
+  onFill?: (stroke: Stroke) => void
   className?: string
 }
 
@@ -22,12 +24,14 @@ export default function DrawingSurface({
   liveStroke,
   readOnly = false,
   active = true,
+  tool,
   color,
   brushWidth,
   replayNonce = 0,
   onStrokeStart,
   onStrokePoint,
   onStrokeEnd,
+  onFill,
   className = '',
 }: DrawingSurfaceProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -69,12 +73,21 @@ export default function DrawingSurface({
   useDrawingSurface({
     canvasRef,
     active: active && !readOnly,
+    tool,
     color,
     brushWidth,
     onStrokeStart,
     onStrokePoint,
     onStrokeEnd,
+    onFill,
   })
+
+  const cursorClass =
+    tool === 'fill'
+      ? 'cursor-cell'
+      : tool === 'eraser'
+        ? 'cursor-grab'
+        : 'cursor-crosshair'
 
   return (
     <div ref={containerRef} className={`relative min-h-0 flex-1 ${className}`}>
@@ -84,7 +97,7 @@ export default function DrawingSurface({
           readOnly
             ? 'pointer-events-none'
             : active
-              ? 'cursor-crosshair touch-none'
+              ? `${cursorClass} touch-none`
               : 'pointer-events-none opacity-60'
         }`}
       />

@@ -103,6 +103,7 @@ export default function DrawingDemo() {
                 strokes={strokeBuffer}
                 liveStroke={liveStroke}
                 active={inProgress}
+                tool="pen"
                 color={selectedColor}
                 brushWidth={MEDIUM_BRUSH_WIDTH}
                 onStrokeStart={handleStrokeStart}
@@ -179,6 +180,7 @@ export default function DrawingDemo() {
               liveStroke={liveStroke}
               readOnly
               active={inProgress}
+              tool="pen"
               color={selectedColor}
               brushWidth={MEDIUM_BRUSH_WIDTH}
               replayNonce={watcherReplayNonce}

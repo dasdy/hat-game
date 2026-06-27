@@ -126,18 +126,23 @@ func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn,
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	stroke := strokeWire{ID: body.ID, Color: body.Color, Width: body.Width, Points: []strokePoint{body.Point}}
+	stroke := strokeWire{
+		ID: body.ID, Tool: body.Tool, Color: body.Color, Width: body.Width,
+		Points: []strokePoint{body.Point},
+	}
 	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
 		return
 	}
-	// Relay the command shape (singular point), not the internal strokeWire buffer shape (points
-	// array). Watchers' clients fold strokeStarted via payload.point (issue 11).
-	h.relayStroke(gameID, conn, eventStrokeStarted, map[string]any{
+	relay := map[string]any{
 		"id":    body.ID,
 		"color": body.Color,
 		"width": body.Width,
 		"point": body.Point,
-	})
+	}
+	if body.Tool != "" {
+		relay["tool"] = body.Tool
+	}
+	h.relayStroke(gameID, conn, eventStrokeStarted, relay)
 }
 
 func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -145,10 +150,11 @@ func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	if !registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points) {
+	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points)
+	if len(relayPts) == 0 {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{"id": body.ID, "points": body.Points})
+	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{"id": body.ID, "points": relayPts})
 }
 
 func (h *Hub) handleStrokeEnd(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -160,4 +166,36 @@ func (h *Hub) handleStrokeEnd(registry *Registry, gameID string, conn *wsConn, p
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeEnded, map[string]any{"id": body.ID})
+}
+
+func (h *Hub) handleStrokeFill(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	var body strokeFillCmd
+	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
+		return
+	}
+	stroke := strokeWire{
+		ID:     body.ID,
+		Color:  body.Color,
+		Points: []strokePoint{body.Point},
+	}
+	if !registry.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokeFilled, map[string]any{
+		"id":    body.ID,
+		"color": body.Color,
+		"point": body.Point,
+		"tool":  "fill",
+	})
+}
+
+func (h *Hub) handleStrokeUndo(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	strokeID, ok := registry.StrokeUndo(gameID, conn.recipientPlayerID())
+	if !ok {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokeUndone, map[string]any{"id": strokeID})
 }

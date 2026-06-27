@@ -42,8 +42,12 @@ import type {
   Stage,
   StageChangedPayload,
   StrokeEndedPayload,
+  StrokeFilledPayload,
+  StrokeFillPayload,
   StrokePointsPayload,
   StrokeStartedPayload,
+  StrokeStartPayload,
+  StrokeUndonePayload,
   SubmissionProgress,
   SubmitEntryPayload,
   TeamAddedPayload,
@@ -331,15 +335,16 @@ export class GameConnection {
   strokeStart(stroke: Stroke): void {
     this.liveStroke = stroke
     this.emitCanvas()
-    this.send({
-      type: 'strokeStart',
-      payload: {
-        id: stroke.id,
-        color: stroke.color,
-        width: stroke.width,
-        point: stroke.points[0],
-      },
-    })
+    const payload: StrokeStartPayload = {
+      id: stroke.id,
+      color: stroke.color,
+      width: stroke.width,
+      point: stroke.points[0],
+    }
+    if (stroke.tool && stroke.tool !== 'pen') {
+      payload.tool = stroke.tool
+    }
+    this.send({ type: 'strokeStart', payload })
   }
 
   strokePoint(strokeId: string, point: StrokePoint): void {
@@ -365,6 +370,28 @@ export class GameConnection {
       this.emitCanvas()
     }
     this.send({ type: 'strokeEnd', payload: { id: stroke.id } })
+  }
+
+  strokeFill(stroke: Stroke): void {
+    this.strokes = [...this.strokes, stroke]
+    this.emitCanvas()
+    this.send({
+      type: 'strokeFill',
+      payload: {
+        id: stroke.id,
+        color: stroke.color,
+        point: stroke.points[0],
+      } satisfies StrokeFillPayload,
+    })
+  }
+
+  strokeUndo(): void {
+    if (this.strokes.length === 0 || this.liveStroke !== null) {
+      return
+    }
+    this.strokes = this.strokes.slice(0, -1)
+    this.emitCanvas()
+    this.send({ type: 'strokeUndo' })
   }
 
   addPlayer(nickname: string): void {
@@ -534,6 +561,12 @@ export class GameConnection {
       case 'strokeEnded':
         this.applyStrokeEnded(env.payload as StrokeEndedPayload)
         break
+      case 'strokeFilled':
+        this.applyStrokeFilled(env.payload as StrokeFilledPayload)
+        break
+      case 'strokeUndone':
+        this.applyStrokeUndone(env.payload as StrokeUndonePayload)
+        break
       case 'gameEnded':
         // The game is gone; stop so the imminent socket close does not trigger a reconnect.
         this.stopped = true
@@ -549,6 +582,7 @@ export class GameConnection {
   private applyStrokeStarted(payload: StrokeStartedPayload): void {
     this.liveStroke = {
       id: payload.id,
+      tool: payload.tool,
       color: payload.color,
       width: payload.width,
       points: [payload.point],
@@ -573,6 +607,25 @@ export class GameConnection {
     }
     this.strokes = [...this.strokes, this.liveStroke]
     this.liveStroke = null
+    this.emitCanvas()
+  }
+
+  private applyStrokeFilled(payload: StrokeFilledPayload): void {
+    this.strokes = [
+      ...this.strokes,
+      {
+        id: payload.id,
+        tool: 'fill',
+        color: payload.color,
+        width: 0,
+        points: [payload.point],
+      },
+    ]
+    this.emitCanvas()
+  }
+
+  private applyStrokeUndone(payload: StrokeUndonePayload): void {
+    this.strokes = this.strokes.filter((stroke) => stroke.id !== payload.id)
     this.emitCanvas()
   }
 
@@ -1000,6 +1053,8 @@ const GAME_COMMAND_METHODS = [
   'strokeStart',
   'strokePoint',
   'strokeEnd',
+  'strokeFill',
+  'strokeUndo',
 ] as const
 
 export type GameCommandMethod = (typeof GAME_COMMAND_METHODS)[number]

@@ -5,7 +5,7 @@
 // work in issues 14–15. When adding events or commands, update Go and TypeScript in the same
 // change and mirror acceptance tests in both engines.
 
-import type { Stroke, StrokePoint } from '../drawing/types'
+import type { DrawingTool, Stroke, StrokePoint } from '../drawing/types'
 
 export type Stage = 'configuration' | 'submission' | 'play' | 'finished'
 
@@ -141,6 +141,8 @@ export type ServerEventType =
   | 'strokeStarted'
   | 'strokePoints'
   | 'strokeEnded'
+  | 'strokeFilled'
+  | 'strokeUndone'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -197,6 +199,7 @@ export interface SettingsChangedPayload {
 /** A relayed stroke open: the first sample renders immediately so a tap shows as a dot (issue 11). */
 export interface StrokeStartedPayload {
   id: string
+  tool?: DrawingTool
   color: string
   width: number
   point: StrokePoint
@@ -210,6 +213,17 @@ export interface StrokePointsPayload {
 
 /** A relayed stroke close (issue 11). The samples are already applied, so only the id is sent. */
 export interface StrokeEndedPayload {
+  id: string
+}
+
+export interface StrokeFilledPayload {
+  id: string
+  tool: 'fill'
+  color: string
+  point: StrokePoint
+}
+
+export interface StrokeUndonePayload {
   id: string
 }
 
@@ -306,6 +320,8 @@ export type ClientCommandType =
   | 'strokeStart'
   | 'strokePoints'
   | 'strokeEnd'
+  | 'strokeFill'
+  | 'strokeUndo'
 
 export interface JoinPayload {
   nickname: string
@@ -345,6 +361,7 @@ export interface UpdateSettingsPayload {
 /** Client→server drawing-canvas frames (issue 11). Only the active Drawing Describer's are honored. */
 export interface StrokeStartPayload {
   id: string
+  tool?: DrawingTool
   color: string
   width: number
   point: StrokePoint
@@ -357,6 +374,12 @@ export interface StrokePointsCommandPayload {
 
 export interface StrokeEndPayload {
   id: string
+}
+
+export interface StrokeFillPayload {
+  id: string
+  color: string
+  point: StrokePoint
 }
 
 export interface SetPlayFormatPayload {

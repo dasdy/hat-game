@@ -25,6 +25,8 @@ function actions(): GameActions {
     strokeStart: vi.fn(),
     strokePoint: vi.fn(),
     strokeEnd: vi.fn(),
+    strokeFill: vi.fn(),
+    strokeUndo: vi.fn(),
   }
 }
 
@@ -414,8 +416,12 @@ describe('PlayView Round 2 Drawing', () => {
     expect(screen.getByText(/Mara, you describe/)).toBeInTheDocument()
     expect(screen.getByText('Marie Curie')).toBeInTheDocument()
     expect(screen.getByText(/Draw — no letters or numbers/)).toBeInTheDocument()
-    // The fixed palette is four pens; the Describer still scores with Got it.
-    expect(screen.getAllByRole('button', { name: /pen/ })).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Pen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Eraser' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /brush/i })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(4)
     expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
   })
 
@@ -431,7 +437,10 @@ describe('PlayView Round 2 Drawing', () => {
       />,
     )
 
-    expect(screen.queryAllByRole('button', { name: /pen/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: /pen/i })).toHaveLength(0)
+    expect(
+      screen.queryByRole('button', { name: 'Undo' }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByText(/Draw — no letters or numbers/),
     ).not.toBeInTheDocument()
@@ -450,7 +459,10 @@ describe('PlayView Round 2 Drawing', () => {
       />,
     )
 
-    expect(screen.queryAllByRole('button', { name: /pen/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: /pen/i })).toHaveLength(0)
+    expect(
+      screen.queryByRole('button', { name: 'Undo' }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByText(/Draw — no letters or numbers/),
     ).not.toBeInTheDocument()
@@ -472,6 +484,9 @@ describe('PlayView Round 2 Drawing', () => {
     )
 
     expect(screen.getByText(/act it out — no words/)).toBeInTheDocument()
-    expect(screen.queryAllByRole('button', { name: /pen/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: /pen/i })).toHaveLength(0)
+    expect(
+      screen.queryByRole('button', { name: 'Undo' }),
+    ).not.toBeInTheDocument()
   })
 })

@@ -122,6 +122,22 @@
       "ruleDrawingHint": "намалюйте — без літер і цифр",
       "drawHonor": "Малюйте — без літер і цифр",
       "pickColor": "Пензель кольору {{color}}",
+      "undo": "Скасувати",
+      "drawTool": {
+        "pen": "Пензель",
+        "eraser": "Гумка",
+        "fill": "Заливка"
+      },
+      "brushSize": {
+        "small": "Тонкий пензель",
+        "medium": "Середній пензель",
+        "large": "Товстий пензель"
+      },
+      "brushSizeShort": {
+        "small": "S",
+        "medium": "M",
+        "large": "L"
+      },
       "ruleOneWord": "Алаяс одним словом",
       "ruleOneWordHint": "лише одне слово",
       "secondsLeft": "секунд лишилось",

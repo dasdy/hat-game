@@ -453,6 +453,8 @@ function DrawingPlayLayout({
         onStrokeStart={actions.strokeStart}
         onStrokePoint={actions.strokePoint}
         onStrokeEnd={actions.strokeEnd}
+        onFill={actions.strokeFill}
+        onUndo={actions.strokeUndo}
       />
       {isDescriber && (
         <p className="max-w-md text-center text-sm font-medium opacity-55">

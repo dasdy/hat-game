@@ -1,3 +1,4 @@
+import { floodFillAt } from './floodFill'
 import type { Stroke, StrokePoint } from './types'
 
 export function denormalizePoint(
@@ -39,7 +40,16 @@ export function drawStrokePath(
     return
   }
 
-  ctx.strokeStyle = stroke.color
+  const isEraser = stroke.tool === 'eraser'
+  const previousComposite = ctx.globalCompositeOperation
+  if (isEraser) {
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.strokeStyle = 'rgba(0,0,0,1)'
+  } else {
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.strokeStyle = stroke.color
+  }
+
   ctx.lineWidth = stroke.width
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -70,6 +80,7 @@ export function drawStrokePath(
   }
 
   ctx.stroke()
+  ctx.globalCompositeOperation = previousComposite
 }
 
 export function replayStrokes(
@@ -81,9 +92,15 @@ export function replayStrokes(
 ): void {
   ctx.clearRect(0, 0, width, height)
   for (const stroke of strokes) {
-    drawStrokePath(ctx, stroke, width, height)
+    if (stroke.tool === 'fill') {
+      if (stroke.points[0]) {
+        floodFillAt(ctx, stroke.points[0], stroke.color, width, height)
+      }
+    } else {
+      drawStrokePath(ctx, stroke, width, height)
+    }
   }
-  if (liveStroke) {
+  if (liveStroke && liveStroke.tool !== 'fill') {
     drawStrokePath(ctx, liveStroke, width, height)
   }
 }

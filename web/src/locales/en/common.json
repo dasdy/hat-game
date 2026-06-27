@@ -122,6 +122,22 @@
       "ruleDrawingHint": "draw it — no letters or numbers",
       "drawHonor": "Draw — no letters or numbers",
       "pickColor": "Use the {{color}} pen",
+      "undo": "Undo",
+      "drawTool": {
+        "pen": "Pen",
+        "eraser": "Eraser",
+        "fill": "Fill"
+      },
+      "brushSize": {
+        "small": "Small brush",
+        "medium": "Medium brush",
+        "large": "Large brush"
+      },
+      "brushSizeShort": {
+        "small": "S",
+        "medium": "M",
+        "large": "L"
+      },
       "ruleOneWord": "One-word Alias",
       "ruleOneWordHint": "one word only",
       "secondsLeft": "seconds left",
