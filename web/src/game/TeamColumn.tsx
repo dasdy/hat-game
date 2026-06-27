@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { RosterPlayer, TeamWire } from './protocol'
+import { useLobbySelectionContext } from './useLobbySelectionContext'
+import PlayerChip from './PlayerChip'
+
+interface TeamColumnProps {
+  team: TeamWire
+  color: string
+  players: RosterPlayer[]
+  hostControls: boolean
+  editing: string | null
+  canRemove: boolean
+  onStartRename: () => void
+  onRename: (name: string) => void
+  onEndRename: () => void
+  onRemove: () => void
+}
+
+export default function TeamColumn({
+  team,
+  color,
+  players,
+  hostControls,
+  editing,
+  canRemove,
+  onStartRename,
+  onRename,
+  onEndRename,
+  onRemove,
+}: TeamColumnProps) {
+  const { t } = useTranslation()
+  const { assignToTeam, pickedPlayerName, showDropTarget } =
+    useLobbySelectionContext()
+  const [draftName, setDraftName] = useState(team.name)
+
+  function startRename() {
+    setDraftName(team.name)
+    onStartRename()
+  }
+
+  function commitRename() {
+    const trimmed = draftName.trim()
+    if (trimmed && trimmed !== team.name) {
+      onRename(trimmed)
+    } else {
+      setDraftName(team.name)
+    }
+    onEndRename()
+  }
+
+  return (
+    <div
+      className="border-ink min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e]"
+      style={{ background: color, maxWidth: 360 }}
+    >
+      <div className="mb-3.5 flex items-center justify-between gap-2 text-white">
+        {editing === team.id ? (
+          <input
+            value={draftName}
+            // Focus is user-initiated (they just clicked to rename this team),
+            // not an on-load focus grab, so the a11y concern doesn't apply here.
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus
+            onChange={(e) => {
+              setDraftName(e.target.value)
+            }}
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                commitRename()
+              }
+            }}
+            className="border-ink text-ink min-w-0 flex-1 rounded-[10px] border-[3px] bg-white px-2.5 py-1 text-xl font-bold"
+          />
+        ) : hostControls ? (
+          <button
+            type="button"
+            onClick={startRename}
+            className="flex cursor-pointer items-center gap-2 text-[22px] font-bold text-white"
+          >
+            {team.name} <span className="text-sm opacity-60">✎</span>
+          </button>
+        ) : (
+          <span className="text-[22px] font-bold text-white">{team.name}</span>
+        )}
+        <div className="flex items-center gap-1.5">
+          {canRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={t('flow.lobby.removeTeam')}
+              className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/20 text-lg font-bold text-white"
+            >
+              ×
+            </button>
+          )}
+          <span className="rounded-full bg-white/25 px-3 py-px text-lg font-bold">
+            {players.length}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {players.map((player) => (
+          <PlayerChip key={player.id} player={player} teamId={team.id} />
+        ))}
+        {showDropTarget(team.id) && (
+          <button
+            type="button"
+            onClick={() => {
+              assignToTeam(team.id)
+            }}
+            className="cursor-pointer rounded-[14px] border-[3px] border-dashed border-white bg-white/20 px-3.5 py-2.5 text-left text-base font-bold text-white transition-colors hover:bg-white/35"
+          >
+            {t('flow.lobby.moveHere', { name: pickedPlayerName || 'player' })}
+          </button>
+        )}
+        {players.length === 0 && (
+          <div className="px-0.5 py-1 text-sm font-medium text-white/70">
+            {t('flow.lobby.noPlayers')}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

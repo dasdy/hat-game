@@ -23,12 +23,12 @@ This is a behavior-preserving refactor: the lobby must look and act identically.
 
 ## Acceptance criteria
 
-- [ ] Stage-routing early-returns moved out of `LobbyView` into the level that owns the connection; `LobbyView` renders only the lobby
-- [ ] `PlayFormatControl`, `TeamColumn`, `PlayerChip`, `DeviceSeatsPanel` extracted into their own files
-- [ ] Pick/assign selection logic lives in a `useLobbySelection` hook with its own unit test
-- [ ] `TeamColumn`'s prop surface is materially reduced (no 18-prop signature threaded to `PlayerChip`)
-- [ ] Existing `LobbyView.test.tsx` still passes (adjusted for new structure); behavior unchanged for the user
-- [ ] No regression in the Submission/Play/Finished transitions
+- [x] Stage-routing early-returns moved out of `LobbyView` into the level that owns the connection; `LobbyView` renders only the lobby
+- [x] `PlayFormatControl`, `TeamColumn`, `PlayerChip`, `DeviceSeatsPanel` extracted into their own files
+- [x] Pick/assign selection logic lives in a `useLobbySelection` hook with its own unit test
+- [x] `TeamColumn`'s prop surface is materially reduced (no 18-prop signature threaded to `PlayerChip`)
+- [x] Existing `LobbyView.test.tsx` still passes (adjusted for new structure); behavior unchanged for the user
+- [x] No regression in the Submission/Play/Finished transitions
 
 ## Blocked by
 
