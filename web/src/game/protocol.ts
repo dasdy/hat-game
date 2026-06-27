@@ -143,6 +143,7 @@ export type ServerEventType =
   | 'strokeEnded'
   | 'strokeFilled'
   | 'strokeUndone'
+  | 'strokeCleared'
 
 /** Private ack delivered only to the joining connection; carries the secret rejoin token. */
 export interface WelcomePayload {
@@ -322,6 +323,7 @@ export type ClientCommandType =
   | 'strokeEnd'
   | 'strokeFill'
   | 'strokeUndo'
+  | 'strokeClear'
 
 export interface JoinPayload {
   nickname: string

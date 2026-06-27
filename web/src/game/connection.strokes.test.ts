@@ -204,6 +204,69 @@ describe('GameConnection drawing canvas', () => {
     expect(last(canvases).liveStroke).toBeNull()
   })
 
+  it('relays batched strokePoints in one WebSocket frame', () => {
+    const { connection, socket, canvases } = connect()
+    socket.receive(drawingSnapshot())
+    socket.sent.length = 0
+
+    connection.strokeStart({
+      id: 'batch',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    connection.strokePoints('batch', [
+      { x: 0.2, y: 0.2 },
+      { x: 0.3, y: 0.3 },
+      { x: 0.4, y: 0.4 },
+    ])
+    expect(socket.sent).toHaveLength(2)
+    expect(socket.sent[1]).toEqual({
+      type: 'strokePoints',
+      payload: {
+        id: 'batch',
+        points: [
+          { x: 0.2, y: 0.2 },
+          { x: 0.3, y: 0.3 },
+          { x: 0.4, y: 0.4 },
+        ],
+      },
+    })
+    expect(last(canvases).liveStroke?.points).toHaveLength(4)
+  })
+
+  it('tracks stroke traffic snapshots for dev overlay', () => {
+    const traffic: import('../drawing/strokeTraffic').StrokeTrafficSnapshot[] =
+      []
+    const canvases: CanvasView[] = []
+    const connection = new GameConnection('game-1', 'Mara', {
+      onState: vi.fn(),
+      onError: vi.fn(),
+      onEnded: vi.fn(),
+      onClosed: vi.fn(),
+      onSuperseded: vi.fn(),
+      onCanvas: (canvas) => canvases.push(canvas),
+      onStrokeTraffic: (snapshot) => traffic.push(snapshot),
+    })
+    connection.connect()
+    const socket = FakeWebSocket.instances[0]
+    socket.open()
+    socket.receive(drawingSnapshot())
+
+    connection.strokeStart({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    connection.recordStrokeBaselineSample('s1', { x: 0.2, y: 0.2 })
+    connection.strokePoints('s1', [{ x: 0.2, y: 0.2 }])
+
+    const lastTraffic = traffic[traffic.length - 1]
+    expect(lastTraffic.actual.messages).toBe(1)
+    expect(lastTraffic.baseline.messages).toBe(1)
+  })
+
   it('optimistically applies the Describer’s own strokes and relays them', () => {
     const { connection, socket, canvases } = connect()
     socket.receive(drawingSnapshot())
@@ -312,6 +375,46 @@ describe('GameConnection drawing canvas', () => {
     connection.strokeUndo()
     expect(last(canvases).strokes).toHaveLength(0)
     expect(socket.sent[1]).toEqual({ type: 'strokeUndo' })
+  })
+
+  it('clears the canvas on strokeCleared relay', () => {
+    const { socket, canvases } = connect()
+    socket.receive(drawingSnapshot())
+    socket.receive({
+      seq: 5,
+      type: 'strokeStarted',
+      payload: { id: 's1', color: '#000', width: 5, point: { x: 0.1, y: 0.1 } },
+    })
+    socket.receive({ seq: 5, type: 'strokeEnded', payload: { id: 's1' } })
+    expect(last(canvases).strokes).toHaveLength(1)
+
+    socket.receive({ seq: 5, type: 'strokeCleared', payload: {} })
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(last(canvases).liveStroke).toBeNull()
+  })
+
+  it('optimistically clears the Describer canvas and sends strokeClear', () => {
+    const { connection, socket, canvases } = connect()
+    socket.receive(drawingSnapshot())
+    connection.strokeStart({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    connection.strokeEnd({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    socket.sent.length = 0
+
+    connection.strokeClear()
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(last(canvases).liveStroke).toBeNull()
+    expect(last(canvases).clearNonce).toBe(1)
+    expect(socket.sent[0]).toEqual({ type: 'strokeClear' })
   })
 
   it('relays eraser tool on strokeStart', () => {
