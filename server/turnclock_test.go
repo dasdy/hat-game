@@ -88,7 +88,7 @@ func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
 
 	// End Round 1, leaving the Game in a scoreboard intermission.
 	res := playRoundToBoundary(t, reg, gameID)
-	if res.Boundary != boundaryRoundEnded {
+	if res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 

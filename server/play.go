@@ -195,18 +195,20 @@ func (g *Game) drawEntry() {
 	g.CurrentEntry = &entry
 }
 
-// Boundary classifies what a scored Entry did to the game beyond continuing the Turn.
+// gotItBoundary classifies what a scored Entry did to the game beyond continuing the Turn.
+type gotItBoundary int
+
 const (
-	boundaryContinue   = ""           // the Turn continues; the next Entry is in the Describer's hand
-	boundaryRoundEnded = "roundEnded" // the Hat emptied; a scoreboard intermission precedes the next Round
-	boundaryFinished   = "finished"   // the Hat emptied on the final Round; the Game is over
+	gotItContinue   gotItBoundary = iota // the Turn continues; the next Entry is in the Describer's hand
+	gotItRoundEnded                      // the Hat emptied; a scoreboard intermission precedes the next Round
+	gotItFinished                        // the Hat emptied on the final Round; the Game is over
 )
 
 // gotItResult carries the outcome of a scored Entry. Boundary says whether the Turn continues,
 // the Round ended (intermission), or the Game finished; the remaining fields are populated to
 // match. While the Turn continues only NextEntry/Turn/HatSize/Scores are meaningful.
 type gotItResult struct {
-	Boundary string
+	Boundary gotItBoundary
 	Scores   map[string]int
 	HatSize  int
 	Turn     turnWire
@@ -260,7 +262,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		game.drawEntry()
 		if game.CurrentEntry != nil {
 			return gotItResult{
-				Boundary:  boundaryContinue,
+				Boundary:  gotItContinue,
 				Scores:    game.scoresWire(),
 				HatSize:   len(game.Hat),
 				NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
@@ -272,7 +274,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		if game.Round >= totalRounds {
 			game.finish()
 			return gotItResult{
-				Boundary:   boundaryFinished,
+				Boundary:   gotItFinished,
 				Scores:     game.scoresWire(),
 				Scoreboard: game.scoreboardWire(),
 			}, nil
@@ -284,7 +286,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		game.Deadline = time.Time{}
 		game.IntermissionUntil = now.Add(game.IntermissionDuration)
 		return gotItResult{
-			Boundary:             boundaryRoundEnded,
+			Boundary:             gotItRoundEnded,
 			Scores:               game.scoresWire(),
 			Round:                game.Round,
 			RoundScores:          game.roundScoresWire(),

@@ -53,7 +53,7 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 		t.Fatalf("Round 1 hat order = %q, want shuffled gamma,beta,alpha", got)
 	}
 
-	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != boundaryRoundEnded {
+	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	transitions := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
