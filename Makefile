@@ -1,4 +1,4 @@
-.PHONY: dev dev-web dev-server build build-web test e2e e2e-setup run clean fmt lint check
+.PHONY: dev dev-web dev-server build build-web ensure-static test e2e e2e-setup run clean fmt lint check
 
 WEB_DIR := web
 STATIC_DIR := server/static
@@ -9,7 +9,10 @@ dev:
 dev-web:
 	cd $(WEB_DIR) && npm run dev
 
-dev-server:
+ensure-static:
+	@test -f $(STATIC_DIR)/index.html || (cd $(WEB_DIR) && npm run build)
+
+dev-server: ensure-static
 	cd server && go run .
 
 build-web:
@@ -34,13 +37,13 @@ run: build
 clean:
 	rm -rf bin/
 	rm -rf $(WEB_DIR)/node_modules $(WEB_DIR)/dist
-	find $(STATIC_DIR) -mindepth 1 ! -name 'index.html' -delete 2>/dev/null || true
+	rm -rf $(STATIC_DIR)
 
 fmt:
 	golangci-lint fmt ./server/...
 	cd $(WEB_DIR) && npm run format
 
-lint:
+lint: ensure-static
 	golangci-lint run ./server/...
 	cd $(WEB_DIR) && npm run lint && npm run typecheck
 

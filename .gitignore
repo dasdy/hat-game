@@ -42,9 +42,8 @@ web/blob-report/
 bin/
 server/server
 
-# Embedded static assets (keep placeholder index.html)
-server/static/*
-!server/static/index.html
+# Embedded static assets (built by `make build-web` from web/)
+server/static/
 
 # Editor/IDE
 # .idea/

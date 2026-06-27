@@ -14,7 +14,7 @@ repos:
         entry: golangci-lint fmt ./server/...
         files: ^server/.*\.go$
       - id: golangci-lint
-        entry: golangci-lint run ./server/...
+        entry: bash -c 'make ensure-static && golangci-lint run ./server/...'
         files: ^server/.*\.go$
         pass_filenames: false
 
