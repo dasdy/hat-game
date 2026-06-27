@@ -21,10 +21,10 @@ that asserts agreement).
 
 ## Acceptance criteria
 
-- [ ] Lobby bound constants have a single authoritative definition; the client no longer hard-codes its own copies
-- [ ] Changing a bound in one place propagates to both client and server (verified by test or by construction)
-- [ ] Client roster-readiness reasons remain localized and instant, but a test asserts they agree with the server's accept/reject decision for representative rosters
-- [ ] Existing lobby behavior (stepper limits, start-block messaging) is unchanged for the user
+- [x] Lobby bound constants have a single authoritative definition; the client no longer hard-codes its own copies
+- [x] Changing a bound in one place propagates to both client and server (verified by test or by construction)
+- [x] Client roster-readiness reasons remain localized and instant, but a test asserts they agree with the server's accept/reject decision for representative rosters
+- [x] Existing lobby behavior (stepper limits, start-block messaging) is unchanged for the user
 
 ## Blocked by
 

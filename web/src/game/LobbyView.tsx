@@ -5,6 +5,15 @@ import { translateErrorCode } from '../i18n/translateApiError'
 import { ChunkyButton, Sticker, Stepper } from '../toybox/ui'
 import { canHostCommands, lobbyStartBlockReason } from './connection'
 import FinishedView from './FinishedView'
+import {
+  MAX_ENTRIES_PER_PLAYER,
+  MAX_TEAMS,
+  MAX_TURN_DURATION_SEC,
+  MIN_ENTRIES_PER_PLAYER,
+  MIN_TEAMS,
+  MIN_TURN_DURATION_SEC,
+  TURN_DURATION_STEP_SEC,
+} from './lobbyBounds'
 import PlayView from './PlayView'
 import type { PlayFormat, Round2Mode, RosterPlayer, TeamWire } from './protocol'
 import SubmissionView from './SubmissionView'
@@ -26,14 +35,6 @@ const TEAM_COLORS = [
   '#ff9f43',
   '#00b8d4',
 ]
-
-const MIN_ENTRIES_PER_PLAYER = 3
-const MAX_ENTRIES_PER_PLAYER = 10
-const MIN_TURN_DURATION_SEC = 30
-const MAX_TURN_DURATION_SEC = 120
-const TURN_DURATION_STEP_SEC = 15
-const MIN_TEAMS = 2
-const MAX_TEAMS = 6
 
 /**
  * The live lobby: team columns that update as Players pick teams and the Host reassigns.
@@ -382,7 +383,7 @@ export default function LobbyView({
                   editing={editing}
                   canRemove={
                     hostControls &&
-                    teams.length > 2 &&
+                    teams.length > MIN_TEAMS &&
                     playersOnTeam(team.id).length === 0
                   }
                   onPickPlayer={pickPlayer}

@@ -1,4 +1,5 @@
 import type { Stroke, StrokePoint } from '../drawing/types'
+import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
 import {
   readOrCreateClientKey,
   readSeatTokens,
@@ -157,7 +158,7 @@ export function lobbyStartBlockReason(
     return null
   }
   if (view.playFormat === 'freeForAll') {
-    if (view.players.length < 2) {
+    if (view.players.length < MIN_PLAYERS_PER_TEAM) {
       return {
         key: 'flow.lobby.startBlockedFFA',
         params: { count: view.players.length },
@@ -176,7 +177,7 @@ export function lobbyStartBlockReason(
     const count = view.players.filter(
       (player) => player.teamId === team.id,
     ).length
-    if (count < 2) {
+    if (count < MIN_PLAYERS_PER_TEAM) {
       return {
         key: 'flow.lobby.startBlockedTeam',
         params: { team: team.name, count },
