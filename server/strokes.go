@@ -140,8 +140,10 @@ func filterStrokePointsForBuffer(points []strokePoint, lastStored *strokePoint, 
 	return out
 }
 
+// filterIncomingStrokePoints drops sub-ε samples against the last stored point. The caller
+// (appendStrokePoints) has already guaranteed g.LiveStroke != nil.
 func (g *Game) filterIncomingStrokePoints(points []strokePoint) []strokePoint {
-	if !strokeCompressionEnabled || g.LiveStroke == nil {
+	if !strokeCompressionEnabled {
 		return points
 	}
 	var last *strokePoint

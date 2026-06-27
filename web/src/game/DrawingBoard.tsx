@@ -11,7 +11,7 @@ import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { DrawingTool, Stroke, StrokePoint } from '../drawing/types'
 import { Sticker } from '../toybox/ui'
 
-const PALETTE_ROWS = 4
+const PALETTE_SWATCHES_PER_ROW = 4
 
 interface DrawingBoardProps {
   /** The active Describer draws; everyone else sees the canvas read-only (ADR 0005). */
@@ -65,7 +65,9 @@ export default function DrawingBoard({
   const canUndo = isDescriber && strokes.length > 0 && liveStroke === null
   const canClear = isDescriber && (strokes.length > 0 || liveStroke !== null)
   const showTrafficOverlay = import.meta.env.DEV && isDescriber
-  const paletteRows = Math.ceil(DRAWING_PALETTE.length / PALETTE_ROWS)
+  const paletteRows = Math.ceil(
+    DRAWING_PALETTE.length / PALETTE_SWATCHES_PER_ROW,
+  )
 
   return (
     <div className="flex w-full max-w-xl flex-col items-center gap-3">
@@ -167,8 +169,9 @@ export default function DrawingBoard({
               {Array.from({ length: paletteRows }, (_, rowIndex) => (
                 <div key={rowIndex} className="flex justify-center gap-2">
                   {DRAWING_PALETTE.slice(
-                    rowIndex * PALETTE_ROWS,
-                    rowIndex * PALETTE_ROWS + PALETTE_ROWS,
+                    rowIndex * PALETTE_SWATCHES_PER_ROW,
+                    rowIndex * PALETTE_SWATCHES_PER_ROW +
+                      PALETTE_SWATCHES_PER_ROW,
                   ).map((swatch) => (
                     <button
                       key={swatch}

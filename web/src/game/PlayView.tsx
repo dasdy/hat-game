@@ -464,7 +464,9 @@ function DrawingPlayLayout({
         onFill={actions.strokeFill}
         onUndo={actions.strokeUndo}
         onClear={actions.strokeClear}
-        onRawSample={actions.recordStrokeBaselineSample}
+        onRawSample={
+          import.meta.env.DEV ? actions.recordStrokeBaselineSample : undefined
+        }
       />
       {isDescriber && (
         <p className="max-w-md text-center text-sm font-medium opacity-55">

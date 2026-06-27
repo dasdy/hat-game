@@ -381,6 +381,9 @@ export class GameConnection {
 
   /** Dev observability: counterfactual single-point message per raw rAF sample. */
   recordStrokeBaselineSample(strokeId: string, point: StrokePoint): void {
+    if (!import.meta.env.DEV) {
+      return
+    }
     this.strokeTraffic.baseline.messages += 1
     this.strokeTraffic.baseline.points += 1
     this.strokeTraffic.baseline.bytes += estimateStrokePointsPayloadBytes(
@@ -729,6 +732,9 @@ export class GameConnection {
     points: StrokePoint[],
     bytes: number,
   ): void {
+    if (!import.meta.env.DEV) {
+      return
+    }
     this.strokeTraffic.actual.messages += 1
     this.strokeTraffic.actual.points += points.length
     this.strokeTraffic.actual.bytes += bytes
@@ -736,6 +742,9 @@ export class GameConnection {
   }
 
   private recordActualInbound(strokeId: string, points: StrokePoint[]): void {
+    if (!import.meta.env.DEV) {
+      return
+    }
     const bytes = estimateStrokePointsPayloadBytes(strokeId, points)
     this.strokeTraffic.actual.messages += 1
     this.strokeTraffic.actual.points += points.length
