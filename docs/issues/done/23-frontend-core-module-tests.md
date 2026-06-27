@@ -20,13 +20,13 @@ so reconnect/handoff/setup UX is protected against regressions:
 
 ## Acceptance criteria
 
-- [ ] `useGame` test drives connection callbacks and asserts each status transition and that actions dispatch correctly (mocked `GameConnection`)
-- [ ] `SubmissionView` test covers entry submission, the progress panel, and per-device handoff target selection
-- [ ] `GameApp` test asserts phase routing across Splash/Nickname/Lobby
-- [ ] `HandoffSplash` test covers the handoff prompt/confirm path
-- [ ] `api` test covers success and `ApiError` failure paths for create/resolve
-- [ ] `translateApiError` test maps known error codes to keys and falls back gracefully on unknown codes
-- [ ] New coverage is reflected in the `test:coverage` report
+- [x] `useGame` test drives connection callbacks and asserts each status transition and that actions dispatch correctly (mocked `GameConnection`)
+- [x] `SubmissionView` test covers entry submission, the progress panel, and per-device handoff target selection
+- [x] `GameApp` test asserts phase routing across Splash/Nickname/Lobby
+- [x] `HandoffSplash` test covers the handoff prompt/confirm path
+- [x] `api` test covers success and `ApiError` failure paths for create/resolve
+- [x] `translateApiError` test maps known error codes to keys and falls back gracefully on unknown codes
+- [x] New coverage is reflected in the `test:coverage` report
 
 ## Blocked by
 
@@ -35,3 +35,4 @@ so reconnect/handoff/setup UX is protected against regressions:
 ## Notes
 
 - Use the existing Testing Library patterns in `LobbyView.test.tsx` / `PlayView.test.tsx`.
+- Implemented in PR #19. **Baseline (2026-06-28):** Statements 77.46%, Branches 68.09%, Functions 80.68%, Lines 77.28% (167 tests, 21 files). Target modules: `useGame.ts`, `api.ts`, `HandoffSplash.tsx`, `translateApiError.ts` at 100%; `GameApp.tsx` 92.85%; `SubmissionView.tsx` 95.45%.
