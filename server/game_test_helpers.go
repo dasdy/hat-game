@@ -48,7 +48,7 @@ func joinPlayers(t *testing.T, reg *Registry, gameID string, names ...string) []
 	t.Helper()
 	results := make([]joinResult, 0, len(names))
 	for _, name := range names {
-		result, err := reg.Join(gameID, name, "")
+		result, err := reg.Join(gameID, name, "", "")
 		if err != nil {
 			t.Fatalf("join %q: %v", name, err)
 		}

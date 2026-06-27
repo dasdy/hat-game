@@ -310,6 +310,8 @@ export type ClientCommandType =
 export interface JoinPayload {
   nickname: string
   rejoinToken?: string
+  /** Per-browser dedupe key for the first-join race (issue 19); see readOrCreateClientKey. */
+  clientKey?: string
 }
 
 export interface PickTeamPayload {

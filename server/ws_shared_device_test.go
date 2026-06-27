@@ -292,7 +292,6 @@ func TestReclaimSeatDropsOldBinding(t *testing.T) {
 	game := registry.Create()
 	oldConn, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	token := registry.Get(game.ID).playerByID(hostID).RejoinToken
-	_ = token
 
 	newConn := dialGame(t, srv, game.ID)
 	expect(t, newConn, eventSnapshot)
@@ -301,20 +300,58 @@ func TestReclaimSeatDropsOldBinding(t *testing.T) {
 	expect(t, newConn, eventPlayerJoined)
 	expect(t, newConn, eventSnapshot)
 
-	sendCommand(t, oldConn, "pickTeam", teamIDCmd{TeamID: registry.Get(game.ID).Teams[0].ID})
-	for {
-		env := readEnvelope(t, oldConn)
-		if env.Type == eventError {
-			code := asString(t, payloadMap(t, env)["code"])
-			if code != "NOT_JOINED" && code != "NOT_YOUR_PLAYER" {
-				t.Fatalf("error code = %q, want NOT_JOINED or NOT_YOUR_PLAYER", code)
-			}
-			return
-		}
-		if env.Type != eventPlayerJoined {
-			t.Fatalf("unexpected message %q before error", env.Type)
-		}
+	// The old tab shares the seat's token, so the reclaim supersedes it (issue 19): the server
+	// pushes a terminal SUPERSEDED error and closes the stale socket, so it stops instead of
+	// lingering in limbo (its socket never dropped, so it would never reconnect on its own).
+	env := expect(t, oldConn, eventError)
+	if code := asString(t, payloadMap(t, env)["code"]); code != "SUPERSEDED" {
+		t.Fatalf("error code = %q, want SUPERSEDED", code)
 	}
+}
+
+func TestJoinSupersedesDuplicateTab(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	defer srv.Close()
+
+	game := registry.Create()
+	tabA, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	token := registry.Get(game.ID).playerByID(hostID).RejoinToken
+
+	// Tab B opens the same join link; sharing localStorage it presents the same rejoin token and
+	// reclaims the seat. The newest tab wins: Tab A is superseded and closed (issue 19).
+	tabB := dialGame(t, srv, game.ID)
+	expect(t, tabB, eventSnapshot)
+	sendCommand(t, tabB, "join", joinCmd{Nickname: "Mara", RejoinToken: token})
+	expect(t, tabB, eventWelcome)
+	expect(t, tabB, eventPlayerJoined)
+
+	env := expect(t, tabA, eventError)
+	if code := asString(t, payloadMap(t, env)["code"]); code != "SUPERSEDED" {
+		t.Fatalf("error code = %q, want SUPERSEDED", code)
+	}
+
+	// Opening the duplicate tab neither disconnects the seat nor starts a Host hand-off: the seat
+	// stays live behind the surviving tab and the Host is unchanged.
+	if connected, found := registry.PlayerConnected(game.ID, hostID); !found || !connected {
+		t.Fatal("seat should stay connected behind the surviving tab")
+	}
+	if registry.Get(game.ID).HostID != hostID {
+		t.Fatalf("host changed to %q, want %q (no hand-off on duplicate tab)", registry.Get(game.ID).HostID, hostID)
+	}
+
+	// Closing the superseded tab must not disconnect the live seat — it is no longer the owner.
+	_ = tabA.Close()
+	time.Sleep(50 * time.Millisecond)
+	if connected, _ := registry.PlayerConnected(game.ID, hostID); !connected {
+		t.Fatal("closing the superseded tab must not disconnect the live seat")
+	}
+
+	// Closing the surviving owner is a genuine disconnect: exactly one live socket per seat.
+	_ = tabB.Close()
+	waitDisconnected(t, registry, game.ID, hostID)
 }
 
 func TestRemovePlayerDropsSeatFromRoster(t *testing.T) {

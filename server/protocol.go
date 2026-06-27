@@ -75,6 +75,10 @@ type command struct {
 type joinCmd struct {
 	Nickname    string `json:"nickname"`
 	RejoinToken string `json:"rejoinToken"`
+	// ClientKey dedupes the first-join race (issue 19): a per-browser id, stable before any
+	// RejoinToken exists, so two racing tabs land on one seat. Reclaim by RejoinToken takes
+	// precedence; ClientKey is consulted only when no token matches.
+	ClientKey string `json:"clientKey"`
 }
 
 type teamIDCmd struct {

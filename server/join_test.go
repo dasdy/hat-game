@@ -11,7 +11,7 @@ func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
 	reg := NewRegistry()
 	game := reg.Create()
 
-	first, err := reg.Join(game.ID, "Mara", "")
+	first, err := reg.Join(game.ID, "Mara", "", "")
 	if err != nil {
 		t.Fatalf("first join: %v", err)
 	}
@@ -25,7 +25,7 @@ func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
 		t.Fatalf("first join issued an empty rejoin token")
 	}
 
-	second, err := reg.Join(game.ID, "Theo", "")
+	second, err := reg.Join(game.ID, "Theo", "", "")
 	if err != nil {
 		t.Fatalf("second join: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestJoinRejections(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := reg.Join(testCase.gameID, testCase.nickname, "")
+			_, err := reg.Join(testCase.gameID, testCase.nickname, "", "")
 			var cmdErr commandError
 			if !errors.As(err, &cmdErr) || cmdErr.Code != testCase.wantCode {
 				t.Fatalf("join error = %v, want %s", err, testCase.wantCode)
@@ -71,7 +71,7 @@ func TestDisconnectHoldsSeat(t *testing.T) {
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara", "")
+	host, _ := reg.Join(game.ID, "Mara", "", "")
 
 	// Disconnect marks the seat held, not removed: the Player stays in the roster, the Host
 	// title is untouched, and the drop is timestamped.
@@ -106,11 +106,11 @@ func TestJoinReclaimsSeatByToken(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara", "")
+	host, _ := reg.Join(game.ID, "Mara", "", "")
 	reg.Get(game.ID).Stage = StagePlay // reclaim must work in any stage, not just Configuration
 	reg.Disconnect(game.ID, host.Player.ID)
 
-	again, err := reg.Join(game.ID, "Mara", host.Token)
+	again, err := reg.Join(game.ID, "Mara", host.Token, "")
 	if err != nil {
 		t.Fatalf("reclaim join: %v", err)
 	}
@@ -134,8 +134,47 @@ func TestJoinReclaimsSeatByToken(t *testing.T) {
 	}
 
 	// An unknown token in Play falls through to the new-seat path and is rejected by stage.
-	if _, err := reg.Join(game.ID, "Theo", "stale-token"); err == nil {
+	if _, err := reg.Join(game.ID, "Theo", "stale-token", ""); err == nil {
 		t.Fatalf("stale token mid-Play should fall through to a rejected new join")
+	}
+}
+
+func TestJoinDedupesFirstJoinRaceByClientKey(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := reg.Create()
+
+	mustJoin := func(nick, token, key string) joinResult {
+		t.Helper()
+		result, err := reg.Join(game.ID, nick, token, key)
+		if err != nil {
+			t.Fatalf("join %q: %v", nick, err)
+		}
+		return result
+	}
+
+	// Two tabs of one browser race to first-join before either holds a rejoin token, but they
+	// share the same client key. The second join must reclaim the first's seat (issue 19), not
+	// mint a duplicate roster seat.
+	first := mustJoin("Mara", "", "browser-1")
+	second := mustJoin("Mara", "", "browser-1")
+	if second.Player.ID != first.Player.ID || !second.Reconnected {
+		t.Fatalf("racing join = %+v, want a reclaim of seat %q", second, first.Player.ID)
+	}
+	if got := len(reg.Get(game.ID).Players); got != 1 {
+		t.Fatalf("first-join race inflated the roster to %d, want 1", got)
+	}
+
+	// A different browser (different client key) is a genuinely new seat; an empty key never
+	// dedupes, so keyless guests each get their own seat.
+	third := mustJoin("Theo", "", "browser-2")
+	if third.Player.ID == first.Player.ID {
+		t.Fatalf("a different client key must mint a new seat")
+	}
+	mustJoin("Iris", "", "")
+	mustJoin("Jonas", "", "")
+	if got := len(reg.Get(game.ID).Players); got != 4 {
+		t.Fatalf("roster = %d, want 4 (distinct and keyless joins each seat)", got)
 	}
 }
 
@@ -144,8 +183,8 @@ func TestSweepGraceTransfersHostAfterWindow(t *testing.T) {
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara", "")
-	guest, _ := reg.Join(game.ID, "Theo", "")
+	host, _ := reg.Join(game.ID, "Mara", "", "")
+	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
 
 	// Within the grace window the Host is retained.
@@ -175,8 +214,8 @@ func TestSweepGraceKeepsHostWhenNoConnectedSuccessor(t *testing.T) {
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara", "")
-	guest, _ := reg.Join(game.ID, "Theo", "")
+	host, _ := reg.Join(game.ID, "Mara", "", "")
+	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
 	reg.Disconnect(game.ID, guest.Player.ID)
 
@@ -194,13 +233,13 @@ func TestJoinReclaimAfterTransferReturnsAsPlainPlayer(t *testing.T) {
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara", "")
-	guest, _ := reg.Join(game.ID, "Theo", "")
+	host, _ := reg.Join(game.ID, "Mara", "", "")
+	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
 	reg.SweepGrace(dropped.Add(graceWindow + time.Second)) // guest is Host now
 
 	// The original Host returns after losing the role: reclaim restores the seat but not the title.
-	again, err := reg.Join(game.ID, "Mara", host.Token)
+	again, err := reg.Join(game.ID, "Mara", host.Token, "")
 	if err != nil {
 		t.Fatalf("reclaim after transfer: %v", err)
 	}

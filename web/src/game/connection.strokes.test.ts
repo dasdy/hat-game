@@ -80,6 +80,7 @@ function connect() {
     onError: vi.fn(),
     onEnded: vi.fn(),
     onClosed: vi.fn(),
+    onSuperseded: vi.fn(),
     onCanvas: (canvas) => canvases.push(canvas),
   })
   connection.connect()
@@ -233,6 +234,7 @@ describe('GameConnection drawing canvas', () => {
       onError: vi.fn(),
       onEnded: vi.fn(),
       onClosed: vi.fn(),
+      onSuperseded: vi.fn(),
       onCanvas: vi.fn(),
     })
     connection.connect()
