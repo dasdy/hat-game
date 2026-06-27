@@ -48,10 +48,8 @@ export default function LobbyView({
   onLeave,
 }: LobbyViewProps) {
   const { t } = useTranslation()
-  const { status, view, errorCode, actions, canvas, takeOver } = useGame(
-    gameId,
-    nickname,
-  )
+  const { status, view, errorCode, actions, canvas, strokeTraffic, takeOver } =
+    useGame(gameId, nickname)
   const [copied, setCopied] = useState(false)
   const [picked, setPicked] = useState<{
     teamId: string
@@ -142,6 +140,7 @@ export default function LobbyView({
         view={view}
         actions={actions}
         canvas={canvas}
+        strokeTraffic={strokeTraffic}
         onLeave={onLeave}
       />
     )

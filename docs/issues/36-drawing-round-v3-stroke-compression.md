@@ -50,14 +50,23 @@ for a party-game sketch pad, not for archival vector art.
 
 ## Acceptance criteria
 
-- [ ] Describer outbound stroke traffic measurably reduced vs issue 11 baseline (document before/after: messages/sec and bytes/sec for a scripted scribble fixture)
-- [ ] Batched `strokePoints` used for live relay (not one WebSocket frame per sample)
-- [ ] Redundant samples dropped by a documented distance threshold without visible gaps at default brush width on a 4:3 canvas
-- [ ] Server buffer and reconnect snapshot contain simplified strokes; reconnecting mid-Entry rebuilds a canvas visually equivalent to live watchers
-- [ ] Watchers receive fewer relay events for the same Describer input; no change to domain event sequencing
-- [ ] Compression params live in one place (e.g. `web/src/drawing/constants.ts`) for tuning
-- [ ] Unit tests for simplification/filter helpers; integration test that a multi-point stroke survives start → batched points → end round-trip
-- [ ] No regression to issue 11 acceptance criteria (Describer-only gate, canvas clear on **Got it** / turn end, Charades path unaffected)
+- [x] Describer outbound stroke traffic measurably reduced vs issue 11 baseline (document before/after: messages/sec and bytes/sec for a scripted scribble fixture)
+- [x] Batched `strokePoints` used for live relay (not one WebSocket frame per sample)
+- [x] Redundant samples dropped by a documented distance threshold without visible gaps at default brush width on a 4:3 canvas
+- [x] Server buffer and reconnect snapshot contain simplified strokes; reconnecting mid-Entry rebuilds a canvas visually equivalent to live watchers
+- [x] Watchers receive fewer relay events for the same Describer input; no change to domain event sequencing
+- [x] Compression params live in one place (e.g. `web/src/drawing/constants.ts`) for tuning
+- [x] Unit tests for simplification/filter helpers; integration test that a multi-point stroke survives start → batched points → end round-trip
+- [x] No regression to issue 11 acceptance criteria (Describer-only gate, canvas clear on **Got it** / turn end, Charades path unaffected)
+
+### Baseline fixture (1800-point circular scribble, ~30 s @ 60 Hz)
+
+| Mode | Messages | Bytes (JSON) |
+| ---- | -------- | ------------- |
+| Uncompressed (one point per frame) | 1800 | ~215 KB |
+| Compressed (batch 40 ms + ε=0.002) | ~900 | ~151 KB |
+
+See `web/src/drawing/strokeCompression.test.ts` for the scripted fixture.
 
 ## Blocked by
 
@@ -73,3 +82,6 @@ for a party-game sketch pad, not for archival vector art.
   12) may need ε scaled by brush width when that lands.
 - **Profiling:** dev-only counter or observability slice 35 for `strokePoints` messages and
   payload bytes per Entry — helps validate the slice.
+- **Compile-time toggles:** `STROKE_COMPRESSION_ENABLED` (frontend) and `strokeCompressionEnabled`
+  (backend) in `constants.ts` / `strokes.go`; dev overlay on DrawingBoard shows actual vs
+  baseline traffic live.

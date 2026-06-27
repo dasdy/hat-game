@@ -150,6 +150,7 @@ func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
+	logStrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
 	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points)
 	if len(relayPts) == 0 {
 		return
@@ -198,4 +199,14 @@ func (h *Hub) handleStrokeUndo(registry *Registry, gameID string, conn *wsConn, 
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeUndone, map[string]any{"id": strokeID})
+}
+
+func (h *Hub) handleStrokeClear(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	if !registry.StrokeClear(gameID, conn.recipientPlayerID()) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokeCleared, map[string]any{})
 }

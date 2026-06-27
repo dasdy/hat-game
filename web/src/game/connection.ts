@@ -1,5 +1,11 @@
 import type { Stroke, StrokePoint } from '../drawing/types'
-import { logConnection } from '../observability'
+import { STROKE_COMPRESSION_ENABLED } from '../drawing/constants'
+import { estimateStrokePointsPayloadBytes } from '../drawing/strokeCompression'
+import {
+  emptyStrokeTrafficSnapshot,
+  type StrokeTrafficSnapshot,
+} from '../drawing/strokeTraffic'
+import { logConnection, logStrokeTraffic } from '../observability'
 import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
 import {
   readOrCreateClientKey,
@@ -103,6 +109,8 @@ export interface GameView {
 export interface CanvasView {
   strokes: Stroke[]
   liveStroke: Stroke | null
+  /** Bumps when the canvas is wiped (clear command or Entry boundary); forces surface replay. */
+  clearNonce: number
 }
 
 export interface LobbyStartBlockReason {
@@ -119,6 +127,8 @@ export interface ConnectionHandlers {
   onSuperseded: () => void
   /** The live Drawing canvas changed (issue 11); separate from onState to keep stroke churn cheap. */
   onCanvas: (canvas: CanvasView) => void
+  /** Dev-only stroke traffic counters (issue 36). */
+  onStrokeTraffic?: (snapshot: StrokeTrafficSnapshot) => void
 }
 
 const emptyView: GameView = {
@@ -222,6 +232,8 @@ export class GameConnection {
   // event stream and emitted on its own channel so high-frequency strokes don't churn GameView.
   private strokes: Stroke[] = []
   private liveStroke: Stroke | null = null
+  private clearNonce = 0
+  private strokeTraffic = emptyStrokeTrafficSnapshot()
   // stopped is set once the connection is finished for good (deliberate close or game ended) so
   // a closing socket does not trigger another reconnect attempt.
   private stopped = false
@@ -348,29 +360,49 @@ export class GameConnection {
     this.send({ type: 'strokeStart', payload })
   }
 
-  strokePoint(strokeId: string, point: StrokePoint): void {
+  strokePoints(strokeId: string, points: StrokePoint[]): void {
+    if (points.length === 0) {
+      return
+    }
     if (this.liveStroke?.id === strokeId) {
       this.liveStroke = {
         ...this.liveStroke,
-        points: [...this.liveStroke.points, point],
+        points: [...this.liveStroke.points, ...points],
       }
       this.emitCanvas()
     }
-    this.send({
-      type: 'strokePoints',
-      payload: { id: strokeId, points: [point] },
-    })
+    const command = {
+      type: 'strokePoints' as const,
+      payload: { id: strokeId, points },
+    }
+    this.recordActualOutbound(strokeId, points, JSON.stringify(command).length)
+    this.send(command)
+  }
+
+  /** Dev observability: counterfactual single-point message per raw rAF sample. */
+  recordStrokeBaselineSample(strokeId: string, point: StrokePoint): void {
+    if (!import.meta.env.DEV) {
+      return
+    }
+    this.strokeTraffic.baseline.messages += 1
+    this.strokeTraffic.baseline.points += 1
+    this.strokeTraffic.baseline.bytes += estimateStrokePointsPayloadBytes(
+      strokeId,
+      [point],
+    )
+    this.emitStrokeTraffic()
   }
 
   strokeEnd(stroke: Stroke): void {
     if (this.liveStroke?.id === stroke.id) {
       // Commit the authoritative full stroke from the surface (it carries the final sample the
-      // per-frame strokePoint relay may not have flushed yet).
+      // per-frame strokePoints relay may not have flushed yet).
       this.strokes = [...this.strokes, stroke]
       this.liveStroke = null
       this.emitCanvas()
     }
     this.send({ type: 'strokeEnd', payload: { id: stroke.id } })
+    logStrokeTraffic('outbound', this.strokeTraffic)
   }
 
   strokeFill(stroke: Stroke): void {
@@ -393,6 +425,24 @@ export class GameConnection {
     this.strokes = this.strokes.slice(0, -1)
     this.emitCanvas()
     this.send({ type: 'strokeUndo' })
+  }
+
+  strokeClear(): void {
+    if (this.strokes.length === 0 && this.liveStroke === null) {
+      return
+    }
+    if (
+      this.strokeTraffic.actual.messages > 0 ||
+      this.strokeTraffic.baseline.messages > 0
+    ) {
+      logStrokeTraffic('outbound', this.strokeTraffic)
+    }
+    this.clearNonce += 1
+    this.strokes = []
+    this.liveStroke = null
+    this.resetStrokeTraffic()
+    this.emitCanvas()
+    this.send({ type: 'strokeClear' })
   }
 
   addPlayer(nickname: string): void {
@@ -580,6 +630,9 @@ export class GameConnection {
       case 'strokeUndone':
         this.applyStrokeUndone(env.payload as StrokeUndonePayload)
         break
+      case 'strokeCleared':
+        this.applyStrokeCleared()
+        break
       case 'gameEnded':
         // The game is gone; stop so the imminent socket close does not trigger a reconnect.
         this.stopped = true
@@ -612,6 +665,7 @@ export class GameConnection {
       ...this.liveStroke,
       points: [...this.liveStroke.points, ...payload.points],
     }
+    this.recordActualInbound(payload.id, payload.points)
     this.emitCanvas()
   }
 
@@ -643,21 +697,87 @@ export class GameConnection {
     this.emitCanvas()
   }
 
+  private applyStrokeCleared(): void {
+    if (this.strokes.length === 0 && this.liveStroke === null) {
+      return
+    }
+    this.clearNonce += 1
+    this.strokes = []
+    this.liveStroke = null
+    this.resetStrokeTraffic()
+    this.emitCanvas()
+  }
+
   // clearCanvas blanks the canvas when the in-hand Entry leaves play (the server wipes its buffer at
   // the same boundaries). It is a no-op emit when already empty so non-Drawing Rounds stay cheap.
   private clearCanvas(): void {
     if (this.strokes.length === 0 && this.liveStroke === null) {
       return
     }
+    if (
+      this.strokeTraffic.actual.messages > 0 ||
+      this.strokeTraffic.baseline.messages > 0
+    ) {
+      logStrokeTraffic('outbound', this.strokeTraffic)
+    }
+    this.clearNonce += 1
     this.strokes = []
     this.liveStroke = null
+    this.resetStrokeTraffic()
     this.emitCanvas()
+  }
+
+  private recordActualOutbound(
+    _strokeId: string,
+    points: StrokePoint[],
+    bytes: number,
+  ): void {
+    if (!import.meta.env.DEV) {
+      return
+    }
+    this.strokeTraffic.actual.messages += 1
+    this.strokeTraffic.actual.points += points.length
+    this.strokeTraffic.actual.bytes += bytes
+    this.emitStrokeTraffic()
+  }
+
+  private recordActualInbound(strokeId: string, points: StrokePoint[]): void {
+    if (!import.meta.env.DEV) {
+      return
+    }
+    const bytes = estimateStrokePointsPayloadBytes(strokeId, points)
+    this.strokeTraffic.actual.messages += 1
+    this.strokeTraffic.actual.points += points.length
+    this.strokeTraffic.actual.bytes += bytes
+    for (const point of points) {
+      this.strokeTraffic.baseline.messages += 1
+      this.strokeTraffic.baseline.points += 1
+      this.strokeTraffic.baseline.bytes += estimateStrokePointsPayloadBytes(
+        strokeId,
+        [point],
+      )
+    }
+    this.emitStrokeTraffic()
+  }
+
+  private resetStrokeTraffic(): void {
+    this.strokeTraffic = emptyStrokeTrafficSnapshot()
+    this.emitStrokeTraffic()
+  }
+
+  private emitStrokeTraffic(): void {
+    this.handlers.onStrokeTraffic?.({
+      actual: { ...this.strokeTraffic.actual },
+      baseline: { ...this.strokeTraffic.baseline },
+      compressionEnabled: STROKE_COMPRESSION_ENABLED,
+    })
   }
 
   private emitCanvas(): void {
     this.handlers.onCanvas({
       strokes: this.strokes,
       liveStroke: this.liveStroke,
+      clearNonce: this.clearNonce,
     })
   }
 
@@ -1075,19 +1195,22 @@ const GAME_COMMAND_METHODS = [
   'removePlayer',
   'activatePlayer',
   'strokeStart',
-  'strokePoint',
+  'strokePoints',
   'strokeEnd',
   'strokeFill',
   'strokeUndo',
+  'strokeClear',
 ] as const
 
 export type GameCommandMethod = (typeof GAME_COMMAND_METHODS)[number]
-export type GameActions = Pick<GameConnection, GameCommandMethod>
+export type GameActions = Pick<GameConnection, GameCommandMethod> & {
+  recordStrokeBaselineSample: GameConnection['recordStrokeBaselineSample']
+}
 
 export function bindGameActions(connectionRef: {
   current: GameConnection | null
 }): GameActions {
-  return Object.fromEntries(
+  const bound = Object.fromEntries(
     GAME_COMMAND_METHODS.map((method) => [
       method,
       (...args: unknown[]) => {
@@ -1101,5 +1224,11 @@ export function bindGameActions(connectionRef: {
         }
       },
     ]),
-  ) as GameActions
+  ) as Pick<GameConnection, GameCommandMethod>
+  return {
+    ...bound,
+    recordStrokeBaselineSample: (strokeId, point) => {
+      connectionRef.current?.recordStrokeBaselineSample(strokeId, point)
+    },
+  }
 }

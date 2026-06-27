@@ -1,6 +1,9 @@
 package main
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // Drawing-canvas stroke relay and per-Entry buffer (issue 11, ADR 0005). Strokes are a parallel,
 // non-sequenced channel on the existing WebSocket: the server relays them Describer → all other
@@ -16,6 +19,11 @@ const (
 	strokePointRate = 120.0
 	// strokePointBurst is the bucket capacity (allows short bursts above the steady rate).
 	strokePointBurst = 180.0
+	// strokeCompressionEnabled mirrors the frontend toggle (issue 36): when true, min-distance
+	// dedup runs on ingest before the flood bucket; when false, points append verbatim.
+	strokeCompressionEnabled = true
+	// strokeMinDistance is the normalized Euclidean ε for server-side dedup (mirrors frontend).
+	strokeMinDistance = 0.002
 )
 
 // strokePoint is one sample of a stroke in canvas-normalized [0,1] coordinates, so a stroke
@@ -108,10 +116,51 @@ func pointsEqual(a, b strokePoint) bool {
 	return a.X == b.X && a.Y == b.Y
 }
 
+func strokeDistance(a, b strokePoint) float64 {
+	dx := a.X - b.X
+	dy := a.Y - b.Y
+	return math.Hypot(dx, dy)
+}
+
+func filterStrokePointsForBuffer(points []strokePoint, lastStored *strokePoint, minDistance float64) []strokePoint {
+	if len(points) == 0 {
+		return nil
+	}
+	out := make([]strokePoint, 0, len(points))
+	var cursor *strokePoint
+	if lastStored != nil {
+		cursor = lastStored
+	}
+	for _, point := range points {
+		if cursor == nil || strokeDistance(point, *cursor) >= minDistance {
+			out = append(out, point)
+			cursor = &out[len(out)-1]
+		}
+	}
+	return out
+}
+
+// filterIncomingStrokePoints drops sub-ε samples against the last stored point. The caller
+// (appendStrokePoints) has already guaranteed g.LiveStroke != nil.
+func (g *Game) filterIncomingStrokePoints(points []strokePoint) []strokePoint {
+	if !strokeCompressionEnabled {
+		return points
+	}
+	var last *strokePoint
+	if n := len(g.LiveStroke.Points); n > 0 {
+		last = &g.LiveStroke.Points[n-1]
+	}
+	return filterStrokePointsForBuffer(points, last, strokeMinDistance)
+}
+
 // appendStrokePoints folds incoming samples into LiveStroke under the token bucket. It returns the
 // subset to relay (may be smaller than the input when throttled, or a single coalesced point).
 func (g *Game) appendStrokePoints(points []strokePoint, now time.Time) []strokePoint {
 	if len(points) == 0 || g.LiveStroke == nil {
+		return nil
+	}
+	points = g.filterIncomingStrokePoints(points)
+	if len(points) == 0 {
 		return nil
 	}
 	granted := g.consumeStrokePoints(len(points), now)
@@ -205,6 +254,22 @@ func (r *Registry) StrokeFill(gameID, playerID string, stroke strokeWire) bool {
 	}
 	stroke.Tool = "fill"
 	game.Strokes = append(game.Strokes, stroke)
+	return true
+}
+
+// StrokeClear wipes the canvas buffer for the current Entry. It returns false when the sender is
+// not the active Drawing Describer or the buffer is already empty.
+func (r *Registry) StrokeClear(gameID, playerID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists || !game.requireDrawingDescriber(playerID) {
+		return false
+	}
+	if len(game.Strokes) == 0 && game.LiveStroke == nil {
+		return false
+	}
+	game.clearStrokes()
 	return true
 }
 

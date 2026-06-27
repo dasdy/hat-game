@@ -128,6 +128,7 @@
       "drawHonor": "Draw — no letters or numbers",
       "pickColor": "Use the {{color}} pen",
       "undo": "Undo",
+      "clear": "Clear",
       "drawTool": {
         "pen": "Pen",
         "eraser": "Eraser",
