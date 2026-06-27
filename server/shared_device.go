@@ -28,79 +28,61 @@ func handoffSafe(game *Game) bool {
 
 // AddPlayer seats a fresh Player during Configuration. Roster lock rejects new seats.
 func (r *Registry) AddPlayer(gameID, nickname string) (joinResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return joinResult{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if game.Stage != StageConfiguration {
-		return joinResult{}, commandError{Code: "ROSTER_LOCKED"}
-	}
-	name := strings.TrimSpace(nickname)
-	if name == "" || len([]rune(name)) > maxNicknameLen {
-		return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
-	}
-	player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
-	game.Players = append(game.Players, player)
-	return joinResult{
-		Player: game.rosterView(player),
-		Token:  player.RejoinToken,
-		HostID: game.HostID,
-	}, nil
+	return mutateLocked(r, gameID, func(game *Game) (joinResult, error) {
+		name := strings.TrimSpace(nickname)
+		if name == "" || len([]rune(name)) > maxNicknameLen {
+			return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
+		}
+		player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
+		game.Players = append(game.Players, player)
+		return joinResult{
+			Player: game.rosterView(player),
+			Token:  player.RejoinToken,
+			HostID: game.HostID,
+		}, nil
+	}, guardConfigurationRoster)
 }
 
 // RemovePlayer permanently drops a Player from the roster during Configuration.
 func (r *Registry) RemovePlayer(gameID, playerID string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if game.Stage != StageConfiguration {
-		return commandError{Code: "ROSTER_LOCKED"}
-	}
-	if playerID == "" {
-		return commandError{Code: "PLAYER_NOT_FOUND"}
-	}
-	if playerID == game.HostID {
-		return commandError{Code: "CANNOT_REMOVE_HOST"}
-	}
-	if game.playerByID(playerID) == nil {
-		return commandError{Code: "PLAYER_NOT_FOUND"}
-	}
-	filtered := game.Players[:0]
-	for _, player := range game.Players {
-		if player.ID != playerID {
-			filtered = append(filtered, player)
+	return r.mutateLockedVoid(gameID, func(game *Game) error {
+		if playerID == "" {
+			return commandError{Code: "PLAYER_NOT_FOUND"}
 		}
-	}
-	game.Players = filtered
-	return nil
+		if playerID == game.HostID {
+			return commandError{Code: "CANNOT_REMOVE_HOST"}
+		}
+		if game.playerByID(playerID) == nil {
+			return commandError{Code: "PLAYER_NOT_FOUND"}
+		}
+		filtered := game.Players[:0]
+		for _, player := range game.Players {
+			if player.ID != playerID {
+				filtered = append(filtered, player)
+			}
+		}
+		game.Players = filtered
+		return nil
+	}, guardConfigurationRoster)
 }
 
 // ReclaimByToken restores a held seat identified by its rejoin token, in any stage.
 func (r *Registry) ReclaimByToken(gameID, rejoinToken string) (joinResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return joinResult{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if rejoinToken == "" {
-		return joinResult{}, commandError{Code: "INVALID_TOKEN"}
-	}
-	player := game.playerByToken(rejoinToken)
-	if player == nil {
-		return joinResult{}, commandError{Code: "INVALID_TOKEN"}
-	}
-	player.Connected = true
-	player.DisconnectedAt = time.Time{}
-	return joinResult{
-		Player:      game.rosterView(player),
-		Token:       player.RejoinToken,
-		HostID:      game.HostID,
-		Reconnected: true,
-	}, nil
+	return mutateLocked(r, gameID, func(game *Game) (joinResult, error) {
+		if rejoinToken == "" {
+			return joinResult{}, commandError{Code: "INVALID_TOKEN"}
+		}
+		player := game.playerByToken(rejoinToken)
+		if player == nil {
+			return joinResult{}, commandError{Code: "INVALID_TOKEN"}
+		}
+		player.Connected = true
+		player.DisconnectedAt = time.Time{}
+		return joinResult{
+			Player:      game.rosterView(player),
+			Token:       player.RejoinToken,
+			HostID:      game.HostID,
+			Reconnected: true,
+		}, nil
+	})
 }
