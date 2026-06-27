@@ -1,6 +1,11 @@
 {
   "appTitle": "Hat",
   "tagline": "A transient multiplayer party game.",
+  "error": {
+    "unexpectedTitle": "Something went wrong",
+    "unexpectedBody": "Please refresh the page and try again.",
+    "reload": "Reload"
+  },
   "healthServer": "Server: {{status}}",
   "demo": {
     "drawing": {

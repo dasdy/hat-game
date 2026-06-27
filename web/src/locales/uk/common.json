@@ -1,6 +1,11 @@
 {
   "appTitle": "Шляпа",
   "tagline": "Тимчасова багатокористувацька вечіркова гра.",
+  "error": {
+    "unexpectedTitle": "Щось пішло не так",
+    "unexpectedBody": "Оновіть сторінку та спробуйте знову.",
+    "reload": "Оновити"
+  },
   "healthServer": "Сервер: {{status}}",
   "demo": {
     "drawing": {
