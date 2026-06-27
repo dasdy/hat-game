@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { replayStrokes, setupCanvas } from './strokeRenderer'
+import {
+  drawStrokePath,
+  ensureCanvas,
+  replayStroke,
+  replayStrokes,
+} from './strokeRenderer'
 import type { DrawingTool, Stroke, StrokePoint } from './types'
 import { useDrawingSurface } from './useDrawingSurface'
 
@@ -36,6 +41,10 @@ export default function DrawingSurface({
 }: DrawingSurfaceProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const committedCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const renderedStrokeCountRef = useRef(0)
+  const lastSizeRef = useRef({ width: 0, height: 0 })
+  const lastReplayNonceRef = useRef(replayNonce)
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current
@@ -48,9 +57,54 @@ export default function DrawingSurface({
     if (width === 0 || height === 0) {
       return
     }
-    const ctx = setupCanvas(canvas, width, height)
-    replayStrokes(ctx, strokes, liveStroke, width, height)
-  }, [liveStroke, strokes])
+
+    committedCanvasRef.current ??= document.createElement('canvas')
+    const committedCanvas = committedCanvasRef.current
+
+    const sizeChanged =
+      lastSizeRef.current.width !== width ||
+      lastSizeRef.current.height !== height
+    const replayForced = replayNonce !== lastReplayNonceRef.current
+    if (replayForced) {
+      lastReplayNonceRef.current = replayNonce
+    }
+    const needsFullReplay =
+      sizeChanged ||
+      replayForced ||
+      strokes.length < renderedStrokeCountRef.current
+
+    const { ctx: committedCtx, resized: committedResized } = ensureCanvas(
+      committedCanvas,
+      width,
+      height,
+    )
+    if (sizeChanged) {
+      lastSizeRef.current = { width, height }
+    }
+
+    if (needsFullReplay) {
+      if (!committedResized) {
+        committedCtx.clearRect(0, 0, width, height)
+      }
+      replayStrokes(committedCtx, strokes, null, width, height)
+      renderedStrokeCountRef.current = strokes.length
+    } else if (strokes.length > renderedStrokeCountRef.current) {
+      for (
+        let index = renderedStrokeCountRef.current;
+        index < strokes.length;
+        index += 1
+      ) {
+        replayStroke(committedCtx, strokes[index], width, height)
+      }
+      renderedStrokeCountRef.current = strokes.length
+    }
+
+    const { ctx: mainCtx } = ensureCanvas(canvas, width, height)
+    mainCtx.drawImage(committedCanvas, 0, 0, width, height)
+    if (liveStroke && liveStroke.tool !== 'fill') {
+      drawStrokePath(mainCtx, liveStroke, width, height)
+    }
+  }, [liveStroke, replayNonce, strokes])
 
   useEffect(() => {
     redraw()

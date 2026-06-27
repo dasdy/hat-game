@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DRAWING_PALETTE } from '../drawing/constants'
 import i18n from '../i18n'
 import type { GameView } from './connection'
 import PlayView from './PlayView'
@@ -421,7 +422,9 @@ describe('PlayView Round 2 Drawing', () => {
     expect(screen.getByRole('button', { name: 'Fill' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /brush/i })).toHaveLength(3)
-    expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(4)
+    expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(
+      DRAWING_PALETTE.length,
+    )
     expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
   })
 

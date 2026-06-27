@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { floodFillImageData } from './floodFill'
+import { describe, expect, it, vi } from 'vitest'
+import { floodFillAt, floodFillImageData } from './floodFill'
 
 function rgba(
   width: number,
@@ -58,5 +58,46 @@ describe('floodFillImageData', () => {
     const outer = (0 * width + 0) * 4
     expect(filled[inner + 2]).toBe(255)
     expect(filled[outer + 2]).toBe(0)
+  })
+})
+
+describe('floodFillAt', () => {
+  it('reads and writes using the canvas backing-store dimensions', () => {
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        width: number
+        height: number
+        data: Uint8ClampedArray
+        constructor(data: Uint8ClampedArray, width: number, height: number) {
+          this.data = data
+          this.width = width
+          this.height = height
+        }
+      },
+    )
+
+    const getImageData = vi.fn(() => ({
+      width: 800,
+      height: 600,
+      data: new Uint8ClampedArray(800 * 600 * 4).fill(255),
+    }))
+    const putImageData = vi.fn()
+    const ctx = {
+      canvas: { width: 800, height: 600 },
+      getImageData,
+      putImageData,
+    } as unknown as CanvasRenderingContext2D
+
+    floodFillAt(ctx, { x: 0.5, y: 0.5 }, '#ff0000')
+
+    expect(getImageData).toHaveBeenCalledWith(0, 0, 800, 600)
+    expect(putImageData).toHaveBeenCalledWith(
+      expect.objectContaining({ width: 800, height: 600 }),
+      0,
+      0,
+    )
+
+    vi.unstubAllGlobals()
   })
 })

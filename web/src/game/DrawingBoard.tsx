@@ -15,6 +15,10 @@ interface DrawingBoardProps {
   /** The shared canvas for the in-hand Entry: completed strokes + the one being drawn. */
   strokes: Stroke[]
   liveStroke: Stroke | null
+  /** When false, the canvas and Describer tools are inactive (e.g. before Start). */
+  active?: boolean
+  /** Bumps canvas replay — used by the dev demo to simulate reconnect snapshot restore. */
+  replayNonce?: number
   onStrokeStart: (stroke: Stroke) => void
   onStrokePoint: (strokeId: string, point: StrokePoint) => void
   onStrokeEnd: (stroke: Stroke) => void
@@ -30,6 +34,8 @@ export default function DrawingBoard({
   isDescriber,
   strokes,
   liveStroke,
+  active = true,
+  replayNonce,
   onStrokeStart,
   onStrokePoint,
   onStrokeEnd,
@@ -56,7 +62,8 @@ export default function DrawingBoard({
           strokes={strokes}
           liveStroke={liveStroke}
           readOnly={!isDescriber}
-          active
+          active={active}
+          replayNonce={replayNonce}
           tool={tool}
           color={color}
           brushWidth={brushWidth}
@@ -74,10 +81,13 @@ export default function DrawingBoard({
                 key={item}
                 type="button"
                 aria-pressed={tool === item}
+                disabled={!active}
                 onClick={() => {
                   setTool(item)
                 }}
-                className={`border-ink cursor-pointer rounded-full border-[3px] px-3 py-1 text-sm font-bold transition-transform ${
+                className={`border-ink rounded-full border-[3px] px-3 py-1 text-sm font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? 'cursor-pointer' : ''
+                } ${
                   tool === item
                     ? 'bg-toy-yellow ring-toy-purple scale-105 ring-2 ring-offset-2'
                     : 'bg-white'
@@ -94,11 +104,13 @@ export default function DrawingBoard({
                 type="button"
                 aria-label={t(`flow.play.brushSize.${size}`)}
                 aria-pressed={brushSize === size}
-                disabled={tool === 'fill'}
+                disabled={!active || tool === 'fill'}
                 onClick={() => {
                   setBrushSize(size)
                 }}
-                className={`border-ink flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-[3px] font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={`border-ink flex h-8 w-8 items-center justify-center rounded-full border-[3px] font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? 'cursor-pointer' : ''
+                } ${
                   brushSize === size
                     ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
                     : ''
@@ -110,9 +122,11 @@ export default function DrawingBoard({
             <button
               type="button"
               aria-label={t('flow.play.undo')}
-              disabled={!canUndo}
+              disabled={!active || !canUndo}
               onClick={onUndo}
-              className="border-ink cursor-pointer rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40"
+              className={`border-ink rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
+                active ? 'cursor-pointer' : ''
+              }`}
             >
               {t('flow.play.undo')}
             </button>
@@ -125,10 +139,13 @@ export default function DrawingBoard({
                   type="button"
                   aria-label={t('flow.play.pickColor', { color: swatch })}
                   aria-pressed={color === swatch}
+                  disabled={!active}
                   onClick={() => {
                     setColor(swatch)
                   }}
-                  className={`border-ink h-8 w-8 cursor-pointer rounded-full border-[3px] transition-transform ${
+                  className={`border-ink h-8 w-8 rounded-full border-[3px] transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                    active ? 'cursor-pointer' : ''
+                  } ${
                     color === swatch
                       ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
                       : ''

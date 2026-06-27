@@ -98,22 +98,26 @@ export function floodFillAt(
   ctx: CanvasRenderingContext2D,
   seed: StrokePoint,
   fillColor: string,
-  width: number,
-  height: number,
 ): void {
-  const seedX = seed.x * width
-  const seedY = seed.y * height
-  const imageData = ctx.getImageData(0, 0, width, height)
+  const canvas = ctx.canvas
+  const deviceWidth = canvas.width
+  const deviceHeight = canvas.height
+  if (deviceWidth === 0 || deviceHeight === 0) {
+    return
+  }
+  const seedX = seed.x * deviceWidth
+  const seedY = seed.y * deviceHeight
+  const imageData = ctx.getImageData(0, 0, deviceWidth, deviceHeight)
   const filled = floodFillImageData(
     imageData.data,
-    width,
-    height,
+    deviceWidth,
+    deviceHeight,
     seedX,
     seedY,
     fillColor,
   )
   ctx.putImageData(
-    new ImageData(new Uint8ClampedArray(filled), width, height),
+    new ImageData(new Uint8ClampedArray(filled), deviceWidth, deviceHeight),
     0,
     0,
   )

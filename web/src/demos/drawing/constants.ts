@@ -1,6 +1,5 @@
-// Demo-only constants for the standalone /drawing-demo. The reusable palette and brush size live
-// in the shared module (web/src/drawing/constants.ts); these mock Entries and the demo clock are
-// not part of real play.
+// Demo-only constants for the standalone /drawing-demo. Mock Entries and the demo clock are not
+// part of real play.
 
 export const MOCK_ENTRIES = [
   'Marie Curie',
