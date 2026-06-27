@@ -1,4 +1,5 @@
 import type { Stroke, StrokePoint } from '../drawing/types'
+import { logConnection } from '../observability'
 import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
 import {
   readOrCreateClientKey,
@@ -414,6 +415,7 @@ export class GameConnection {
     const socket = new WebSocket(url)
     this.socket = socket
     socket.addEventListener('open', () => {
+      logConnection('open', { gameId: this.gameId })
       const seats = readSeatTokens(this.gameId)
       const tokens = seats ? Object.values(seats.tokens) : []
       if (tokens.length > 1) {
@@ -432,6 +434,7 @@ export class GameConnection {
       this.handleMessage(event.data as string)
     })
     socket.addEventListener('close', () => {
+      logConnection('close', { gameId: this.gameId })
       this.handlers.onClosed()
       if (!this.stopped) {
         this.scheduleReconnect()
@@ -448,6 +451,10 @@ export class GameConnection {
     // UI stops claiming it is still recovering.
     if (this.reconnectAttempts >= maxReconnectAttempts) {
       this.stopped = true
+      logConnection('reconnect_give_up', {
+        gameId: this.gameId,
+        attempts: this.reconnectAttempts,
+      })
       this.handlers.onEnded()
       return
     }
@@ -456,12 +463,18 @@ export class GameConnection {
       minReconnectDelayMs * 2 ** this.reconnectAttempts,
     )
     this.reconnectAttempts++
+    const delayMs = Math.random() * ceiling
+    logConnection('reconnect', {
+      gameId: this.gameId,
+      attempt: this.reconnectAttempts,
+      delayMs: Math.round(delayMs),
+    })
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
       if (!this.stopped) {
         this.openSocket()
       }
-    }, Math.random() * ceiling)
+    }, delayMs)
   }
 
   private send(command: Command): void {
@@ -537,6 +550,7 @@ export class GameConnection {
       case 'gameEnded':
         // The game is gone; stop so the imminent socket close does not trigger a reconnect.
         this.stopped = true
+        logConnection('game_ended', { gameId: this.gameId })
         this.handlers.onEnded()
         break
     }
@@ -700,8 +714,14 @@ export class GameConnection {
     if (env.seq > expected) {
       // One resnapshot recovers the whole gap; suppress further requests until it arrives so a
       // burst of higher-seq deltas can't fan out into a snapshot-request storm.
+      logConnection('gap', {
+        gameId: this.gameId,
+        expected,
+        received: env.seq,
+      })
       if (!this.snapshotRequested) {
         this.snapshotRequested = true
+        logConnection('resnapshot', { gameId: this.gameId, reason: 'gap' })
         this.send({ type: 'requestSnapshot' })
       }
       return
@@ -772,6 +792,10 @@ export class GameConnection {
         if (payload.stage === 'submission' && !this.view.submissionProgress) {
           if (!this.snapshotRequested) {
             this.snapshotRequested = true
+            logConnection('resnapshot', {
+              gameId: this.gameId,
+              reason: 'submission',
+            })
             this.send({ type: 'requestSnapshot' })
           }
         }
