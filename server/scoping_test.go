@@ -42,6 +42,13 @@ func TestMayExecuteHostCommand(t *testing.T) {
 	if !mayExecuteHostCommand(conn, "host") {
 		t.Fatal("expected Host commands while guest is Active when Host is seated (ADR 0007)")
 	}
+	// Guard branch: a nil connection or an empty Host id is never authorized.
+	if mayExecuteHostCommand(nil, "host") {
+		t.Fatal("expected nil conn to be rejected")
+	}
+	if mayExecuteHostCommand(conn, "") {
+		t.Fatal("expected empty hostID to be rejected")
+	}
 }
 
 func TestMayExecuteAsPlayer(t *testing.T) {
@@ -55,6 +62,13 @@ func TestMayExecuteAsPlayer(t *testing.T) {
 	}
 	if mayExecuteAsPlayer(conn, "alice") {
 		t.Fatal("expected non-Active seated Player to be rejected")
+	}
+	// Guard branch: a nil connection or an empty Player id is never authorized.
+	if mayExecuteAsPlayer(nil, "bob") {
+		t.Fatal("expected nil conn to be rejected")
+	}
+	if mayExecuteAsPlayer(conn, "") {
+		t.Fatal("expected empty playerID to be rejected")
 	}
 }
 
