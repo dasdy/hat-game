@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -23,11 +24,16 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	}
 
 	var ended []turnTransition
+	buf, restore := testLogBuffer(t)
+	defer restore()
 	clock := newTurnClockAt(reg, now.Add(defaultTurnDuration+time.Second))
 	clock.OnTurnEnded(func(transition turnTransition) { ended = append(ended, transition) })
 
 	// Sweeping past the deadline ends the Turn once and fires the callback the hub wires to.
 	clock.sweep()
+	if !strings.Contains(buf.String(), "turn expired") {
+		t.Fatalf("turn clock log = %q, want turn expired", buf.String())
+	}
 	if len(ended) != 1 || ended[0].GameID != gameID {
 		t.Fatalf("turn clock fired %v, want one transition for %q", ended, gameID)
 	}
@@ -93,11 +99,16 @@ func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
 	}
 
 	var started []roundTransition
+	buf, restore := testLogBuffer(t)
+	defer restore()
 	clock := newTurnClockAt(reg, now.Add(defaultIntermissionDuration+time.Second))
 	clock.OnRoundStarted(func(transition roundTransition) { started = append(started, transition) })
 
 	// Sweeping past the intermission deadline starts Round 2 once and fires the callback.
 	clock.sweep()
+	if !strings.Contains(buf.String(), "round auto-started") {
+		t.Fatalf("intermission log = %q, want round auto-started", buf.String())
+	}
 	if len(started) != 1 || started[0].GameID != gameID {
 		t.Fatalf("turn clock fired %v, want one round transition for %q", started, gameID)
 	}

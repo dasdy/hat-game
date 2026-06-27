@@ -37,7 +37,9 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		game.SealedEntries = slices.Clone(hat)
 		r.shuffleHat(hat)
 		game.Hat = hat
+		from := game.Stage
 		game.Stage = StagePlay
+		logStageChange(gameID, from, StagePlay)
 		game.Round = 1
 		game.TeamOrder = game.rotationUnitIDs()
 		game.Scores = make(map[string]int, len(game.TeamOrder))
@@ -272,7 +274,9 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		// The Hat is empty: the Round is complete. The final Round ends the Game; otherwise a
 		// scoreboard intermission precedes the auto-advance to the next Round.
 		if game.Round >= totalRounds {
+			from := game.Stage
 			game.finish()
+			logStageChange(gameID, from, StageFinished)
 			return gotItResult{
 				Boundary:   gotItFinished,
 				Scores:     game.scoresWire(),
@@ -300,6 +304,8 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 // body (the next Turn is awaiting Start, so no Entry is in play).
 type turnTransition struct {
 	GameID  string
+	Round   int
+	TeamID  string
 	Payload map[string]any
 }
 
@@ -319,10 +325,14 @@ func (r *Registry) ExpireTurns(now time.Time) []turnTransition {
 			// The timed-out Entry goes back into the Hat (no steal); it can come out again later.
 			game.Hat = append(game.Hat, *game.CurrentEntry)
 		}
+		round := game.Round
+		teamID := game.activeTeamID()
 		game.endTurn()
 		r.recordProgressLocked(game)
 		transitions = append(transitions, turnTransition{
 			GameID: game.ID,
+			Round:  round,
+			TeamID: teamID,
 			Payload: map[string]any{
 				"reason":  turnEndTimeout,
 				"scores":  game.scoresWire(),

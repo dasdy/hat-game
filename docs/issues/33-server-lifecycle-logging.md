@@ -23,10 +23,10 @@ relay volume.
 
 ## Acceptance criteria
 
-- [ ] Each event above emits one structured log line at `Info` with the listed attrs
-- [ ] No log path includes Entry text, submitted words, or Describer-only snapshot fields
-- [ ] Reaper `reason` distinguishes pre-play vs in-play expiry
-- [ ] Tests in `reaper_test.go` / `turnclock_test.go` capture log output for at least reaper and turn-clock events
+- [x] Each event above emits one structured log line at `Info` with the listed attrs
+- [x] No log path includes Entry text, submitted words, or Describer-only snapshot fields
+- [x] Reaper `reason` distinguishes pre-play vs in-play expiry
+- [x] Tests in `reaper_test.go` / `turnclock_test.go` capture log output for at least reaper and turn-clock events
 
 ## Blocked by
 

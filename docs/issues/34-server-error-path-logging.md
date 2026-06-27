@@ -19,11 +19,11 @@ Centralize rejection logging:
 
 ## Acceptance criteria
 
-- [ ] Every `sendError` call produces a server log with the wire error code
-- [ ] WS upgrade failure and unknown-game connect attempts are logged
-- [ ] Client error ingest endpoint exists, validates input size, logs structured attrs, never stores PII beyond what the client sends
-- [ ] Table-driven test: representative deny-paths (`NOT_HOST`, `WRONG_STAGE`, `BAD_COMMAND`) assert log lines appear
-- [ ] No Entry text in any error log path
+- [x] Every `sendError` call produces a server log with the wire error code
+- [x] WS upgrade failure and unknown-game connect attempts are logged
+- [x] Client error ingest endpoint exists, validates input size, logs structured attrs, never stores PII beyond what the client sends
+- [x] Table-driven test: representative deny-paths (`NOT_HOST`, `WRONG_STAGE`, `BAD_COMMAND`) assert log lines appear
+- [x] No Entry text in any error log path
 
 ## Blocked by
 

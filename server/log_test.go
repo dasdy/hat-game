@@ -1,0 +1,74 @@
+package main
+
+import (
+	"bytes"
+	"log/slog"
+	"os"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	initLogger()
+	os.Exit(m.Run())
+}
+
+func TestParseLogLevel(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		raw  string
+		want slog.Level
+	}{
+		{"debug", slog.LevelDebug},
+		{"DEBUG", slog.LevelDebug},
+		{"info", slog.LevelInfo},
+		{"", slog.LevelInfo},
+		{"warn", slog.LevelWarn},
+		{"error", slog.LevelError},
+		{"unknown", slog.LevelInfo},
+	}
+	for _, tc := range tests {
+		if got := parseLogLevel(tc.raw); got != tc.want {
+			t.Errorf("parseLogLevel(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+}
+
+func TestParseLogFormat(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{"json", logFormatJSON},
+		{"JSON", logFormatJSON},
+		{"", "text"},
+		{"text", "text"},
+	}
+	for _, tc := range tests {
+		if got := parseLogFormat(tc.raw); got != tc.want {
+			t.Errorf("parseLogFormat(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+}
+
+func testLogBuffer(t *testing.T) (*bytes.Buffer, func()) {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := logger
+	setLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	return &buf, func() {
+		setLogger(prev)
+	}
+}
+func TestSetLogger(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	testLogger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	setLogger(testLogger)
+	t.Cleanup(func() { initLogger() })
+
+	withGame("game-1").Info("test message", "key", "value")
+	if buf.Len() == 0 {
+		t.Fatal("expected log output in buffer")
+	}
+}

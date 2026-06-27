@@ -112,8 +112,9 @@ func (r *Registry) Disconnect(gameID, playerID string) bool {
 // hostChange records that a Game's Host role moved to a new connected Player. SweepGrace
 // returns these so the caller (the reaper) can broadcast the transfer.
 type hostChange struct {
-	GameID string
-	HostID string
+	GameID    string
+	OldHostID string
+	HostID    string
 }
 
 // SweepGrace hands off any Host whose grace window has lapsed to the earliest-joined connected
@@ -135,8 +136,9 @@ func (r *Registry) SweepGrace(now time.Time) []hostChange {
 		if successor == nil {
 			continue // nobody connected to take over; leave the role with the absent Host
 		}
+		oldHostID := game.HostID
 		game.HostID = successor.ID
-		changes = append(changes, hostChange{GameID: game.ID, HostID: game.HostID})
+		changes = append(changes, hostChange{GameID: game.ID, OldHostID: oldHostID, HostID: game.HostID})
 	}
 	return changes
 }

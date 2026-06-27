@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,8 +20,10 @@ const (
 )
 
 func main() {
+	initLogger()
 	if err := run(); err != nil {
-		log.Fatal(err)
+		logger.Error("fatal", "err", err)
+		os.Exit(1)
 	}
 }
 
@@ -64,7 +65,7 @@ func run() error {
 
 	serverErr := make(chan error, 1)
 	go func() {
-		log.Printf("listening on %s", addr)
+		logger.Info("listening", "addr", addr)
 		serverErr <- server.ListenAndServe()
 	}()
 
@@ -77,7 +78,7 @@ func run() error {
 	case <-ctx.Done():
 		// Signal received: stop accepting connections and drain in flight requests. The
 		// reaper goroutine observes the same cancelled ctx and returns.
-		log.Print("shutting down")
+		logger.Info("shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {

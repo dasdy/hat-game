@@ -1,0 +1,95 @@
+package main
+
+import (
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+)
+
+var logger *slog.Logger
+
+const logFormatJSON = "json"
+
+func initLogger() {
+	level := parseLogLevel(os.Getenv("LOG_LEVEL"))
+	opts := &slog.HandlerOptions{Level: level}
+	var handler slog.Handler
+	if parseLogFormat(os.Getenv("LOG_FORMAT")) == logFormatJSON {
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+	} else {
+		handler = slog.NewTextHandler(os.Stdout, opts)
+	}
+	logger = slog.New(handler)
+}
+
+func parseLogLevel(raw string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
+func parseLogFormat(raw string) string {
+	if strings.ToLower(strings.TrimSpace(raw)) == logFormatJSON {
+		return logFormatJSON
+	}
+	return "text"
+}
+
+func withGame(gameID string) *slog.Logger {
+	return logger.With("game_id", gameID)
+}
+
+// setLogger swaps the package logger; tests use slog.New(slog.NewTextHandler(&buf, …)).
+func setLogger(l *slog.Logger) {
+	logger = l
+}
+
+func logStageChange(gameID string, from, to Stage) {
+	withGame(gameID).Info("stage changed", "from", from.String(), "to", to.String())
+}
+
+func logGameReaped(gameID, reason string, stage Stage, age time.Duration) {
+	withGame(gameID).Info("game reaped",
+		"reason", reason,
+		"stage", stage.String(),
+		"age", age.String(),
+	)
+}
+
+func logHostTransfer(gameID, oldHostID, newHostID string) {
+	withGame(gameID).Info("host transfer finalized",
+		"old_host_id", oldHostID,
+		"new_host_id", newHostID,
+	)
+}
+
+func logTurnExpired(gameID string, round int, teamID string) {
+	withGame(gameID).Info("turn expired", "round", round, "team_id", teamID)
+}
+
+func logRoundAutoStarted(gameID string, round int) {
+	withGame(gameID).Info("round auto-started", "round", round)
+}
+
+func logCommandRejected(gameID, playerID, command, errorCode string) {
+	attrs := []any{"error_code", errorCode}
+	if command != "" {
+		attrs = append(attrs, "command", command)
+	}
+	if playerID != "" {
+		attrs = append(attrs, "player_id", playerID)
+	}
+	lg := logger
+	if gameID != "" {
+		lg = withGame(gameID)
+	}
+	lg.Warn("command rejected", attrs...)
+}
