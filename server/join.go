@@ -23,7 +23,7 @@ type joinResult struct {
 // fresh seat: the first Player to join becomes the Host, and new seats are only valid in the
 // Configuration stage. Every rejection is a stable commandError code the client translates
 // (ADR 0004).
-func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error) {
+func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (joinResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
@@ -36,16 +36,16 @@ func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error
 	// has already lost it to SweepGrace, and comes back as an ordinary connected Player.
 	if rejoinToken != "" {
 		if player := game.playerByToken(rejoinToken); player != nil {
-			player.Connected = true
-			player.DisconnectedAt = time.Time{}
-			return joinResult{
-				Player:      game.rosterView(player),
-				Token:       player.RejoinToken,
-				HostID:      game.HostID,
-				Reconnected: true,
-			}, nil
+			return r.reclaimLocked(game, player), nil
 		}
-		// Fall through to fresh-seat path when the token does not match (ignored).
+		// Fall through to the client-key / fresh-seat path when the token does not match (ignored).
+	}
+
+	// First-join-race dedupe (issue 19): before a fresh seat exists the client has no RejoinToken,
+	// only its ClientKey. A second tab presenting the same key reclaims the seat the first tab made
+	// rather than minting a duplicate roster seat.
+	if player := game.playerByClientKey(clientKey); player != nil {
+		return r.reclaimLocked(game, player), nil
 	}
 
 	name := strings.TrimSpace(nickname)
@@ -56,7 +56,13 @@ func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error
 		return joinResult{}, commandError{Code: "WRONG_STAGE"}
 	}
 
-	player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
+	player := &Player{
+		ID:          newPlayerID(),
+		Nickname:    name,
+		RejoinToken: newRejoinToken(),
+		ClientKey:   clientKey,
+		Connected:   true,
+	}
 	game.Players = append(game.Players, player)
 	if game.HostID == "" {
 		game.HostID = player.ID
@@ -66,6 +72,20 @@ func (r *Registry) Join(gameID, nickname, rejoinToken string) (joinResult, error
 		Token:  player.RejoinToken,
 		HostID: game.HostID,
 	}, nil
+}
+
+// reclaimLocked restores a held seat to connected and builds its joinResult. The Host title is
+// left untouched — a Host who returns after the grace window already lost it to SweepGrace and
+// comes back an ordinary connected Player. The caller holds the registry lock.
+func (r *Registry) reclaimLocked(game *Game, player *Player) joinResult {
+	player.Connected = true
+	player.DisconnectedAt = time.Time{}
+	return joinResult{
+		Player:      game.rosterView(player),
+		Token:       player.RejoinToken,
+		HostID:      game.HostID,
+		Reconnected: true,
+	}
 }
 
 // Disconnect marks a Player's seat as held-but-disconnected without removing it: identity,

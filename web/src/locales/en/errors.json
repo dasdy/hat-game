@@ -22,5 +22,6 @@
   "notDescriber": "only the describer can do that",
   "turnAlreadyActive": "the turn is already underway",
   "turnNotActive": "the turn hasn't started yet",
-  "hatEmpty": "the Hat is empty — this round is done"
+  "hatEmpty": "the Hat is empty — this round is done",
+  "superseded": "this game is open in another tab"
 }

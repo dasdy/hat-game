@@ -87,9 +87,9 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 	// old owner *after* this connection has reconnected the seat — which would otherwise mark the
 	// live seat disconnected. Lock order is hub→registry, matching sendSnapshot.
 	h.mu.Lock()
-	result, err := registry.Join(gameID, body.Nickname, body.RejoinToken)
+	result, err := registry.Join(gameID, body.Nickname, body.RejoinToken, body.ClientKey)
 	if err == nil {
-		h.seatLocked(conn, result.Player.ID)
+		h.seatLocked(gameID, conn, result.Player.ID)
 	}
 	h.mu.Unlock()
 	if err != nil {
@@ -485,7 +485,7 @@ func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, p
 	h.mu.Lock()
 	result, err := registry.AddPlayer(gameID, body.Nickname)
 	if err == nil {
-		h.claimSeatLocked(conn, result.Player.ID)
+		h.claimSeatLocked(gameID, conn, result.Player.ID)
 	}
 	h.mu.Unlock()
 	if err != nil {
@@ -606,7 +606,7 @@ func (h *Hub) reclaimBatchLocked(registry *Registry, gameID string, conn *wsConn
 			batch.failed = append(batch.failed, failedSeat{Token: token, Code: reclaimErrorCode(err)})
 			continue
 		}
-		h.claimSeatLocked(conn, result.Player.ID)
+		h.claimSeatLocked(gameID, conn, result.Player.ID)
 		batch.bound = append(batch.bound, boundSeat{PlayerID: result.Player.ID, RejoinToken: result.Token})
 		batch.reconnected = append(batch.reconnected, result)
 	}

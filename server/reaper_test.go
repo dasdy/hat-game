@@ -224,8 +224,8 @@ func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
 	game := reg.Create()
-	host, _ := reg.Join(game.ID, "Mara", "")
-	guest, _ := reg.Join(game.ID, "Theo", "")
+	host, _ := reg.Join(game.ID, "Mara", "", "")
+	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
 
 	var changes []hostChange

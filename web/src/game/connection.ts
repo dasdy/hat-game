@@ -1,5 +1,6 @@
 import type { Stroke, StrokePoint } from '../drawing/types'
 import {
+  readOrCreateClientKey,
   readSeatTokens,
   removeSeatToken,
   writeActivePlayerId,
@@ -108,6 +109,8 @@ export interface ConnectionHandlers {
   onError: (code: string) => void
   onEnded: () => void
   onClosed: () => void
+  /** This seat was reclaimed by another tab of the same browser (issue 19): stop and offer takeover. */
+  onSuperseded: () => void
   /** The live Drawing canvas changed (issue 11); separate from onState to keep stroke churn cheap. */
   onCanvas: (canvas: CanvasView) => void
 }
@@ -232,8 +235,12 @@ export class GameConnection {
     this.handlers = handlers
   }
 
+  // connect opens the socket. It doubles as the "take over here" entry point after this tab was
+  // superseded (issue 19): it clears the stopped flag and resets the backoff so the takeover gets a
+  // fresh round of reconnect attempts. Reclaiming the seat here in turn supersedes the other tab.
   connect(): void {
     this.stopped = false
+    this.reconnectAttempts = 0
     this.openSocket()
   }
 
@@ -395,6 +402,7 @@ export class GameConnection {
       payload: {
         nickname: this.nickname,
         rejoinToken: tokens[0] ?? undefined,
+        clientKey: readOrCreateClientKey(this.gameId),
       } satisfies JoinPayload,
     })
   }
@@ -479,6 +487,14 @@ export class GameConnection {
         break
       case 'error': {
         const code = (env.payload as ErrorPayload).code
+        if (code === 'SUPERSEDED') {
+          // Another tab of this browser reclaimed the seat (issue 19). Stop so the imminent socket
+          // close does not reconnect (which would supersede that tab right back, ping-ponging the
+          // seat); surface a takeover screen instead of a generic error.
+          this.stopped = true
+          this.handlers.onSuperseded()
+          break
+        }
         // Only roll back an optimistic activatePlayer when this error is that command's own
         // rejection. The server processes a connection's commands in order, so an error from an
         // earlier in-flight command can arrive while an activation is pending; reverting on it
