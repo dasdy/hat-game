@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// updateGolden rewrites generated golden files in place instead of asserting against them
-// (run: go test ./server -run TestLobbyBoundsTSInSync -update).
+// updateGolden rewrites generated golden files in place instead of asserting against them.
+// Run: go test ./server -run TestLobbyBoundsTSInSync -update.
 var updateGolden = flag.Bool("update", false, "rewrite generated golden files (e.g. lobbyBounds.ts)")
 
 // lobbyBound is one named numeric bound the client lobby needs (stepper limits, the team-count

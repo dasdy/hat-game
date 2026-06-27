@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { GameView } from './connection'
 import { lobbyStartBlockReason } from './connection'
 import type { PlayFormat } from './protocol'
-// The shared fixture (repo-root testdata/) is consumed at test time by both this test and the
-// server (server.TestRosterLockMatchesFixture). lobbyStartBlockReason is a localized UX
-// affordance, but it must accept exactly the rosters the authoritative server rule
-// (canLockRoster) accepts, so a case added here is checked on both sides.
-import rosterCases from '../../../testdata/lobby_roster_cases.json'
+import fixtureRaw from '../../../testdata/lobby_roster_cases.json?raw'
 
+// The shared fixture is read at test time by both this test and the server
+// (server.TestRosterLockMatchesFixture). lobbyStartBlockReason is a localized UX affordance, but
+// it must accept exactly the rosters the authoritative server rule (canLockRoster) accepts.
 interface RosterLockCase {
   name: string
   playFormat: PlayFormat
@@ -17,18 +16,22 @@ interface RosterLockCase {
   canLock: boolean
 }
 
+const fixture = JSON.parse(fixtureRaw) as {
+  cases: RosterLockCase[]
+}
+
 // A configuration-stage GameView holding only the fields lobbyStartBlockReason reads; everything
 // else takes a neutral default so the helper stays focused on the roster shape under test.
-function viewFromCase(c: RosterLockCase): GameView {
+function viewFromCase(rosterCase: RosterLockCase): GameView {
   return {
     joinCode: '',
     stage: 'configuration',
-    teams: c.teams.map((id) => ({ id, name: id })),
-    players: c.players.map((teamId, i) => ({
-      id: `p${String(i)}`,
-      nickname: `p${String(i)}`,
+    teams: rosterCase.teams.map((id) => ({ id, name: id })),
+    players: rosterCase.players.map((teamId, index) => ({
+      id: `p${String(index)}`,
+      nickname: `p${String(index)}`,
       teamId,
-      isHost: i === 0,
+      isHost: index === 0,
       connected: true,
     })),
     hostId: 'p0',
@@ -46,20 +49,16 @@ function viewFromCase(c: RosterLockCase): GameView {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
-    playFormat: c.playFormat,
+    playFormat: rosterCase.playFormat,
     round2Mode: 'charades',
   }
 }
 
 describe('lobbyStartBlockReason agrees with server canLockRoster', () => {
-  for (const raw of rosterCases.cases) {
-    const c: RosterLockCase = {
-      ...raw,
-      playFormat: raw.playFormat as PlayFormat,
-    }
-    it(c.name, () => {
-      const canLock = lobbyStartBlockReason(viewFromCase(c)) === null
-      expect(canLock).toBe(c.canLock)
+  for (const rosterCase of fixture.cases) {
+    it(rosterCase.name, () => {
+      const canLock = lobbyStartBlockReason(viewFromCase(rosterCase)) === null
+      expect(canLock).toBe(rosterCase.canLock)
     })
   }
 })
