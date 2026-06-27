@@ -6,6 +6,9 @@ import { hasLocalStorage } from './safeStorage'
 
 const NICKNAME_KEY = 'hat.nickname'
 const REJOIN_PREFIX = 'hat.rejoin.'
+// Per-browser key minted before the first join, sent on every join so a second tab racing the
+// first (before either holds a rejoin token) lands on one seat instead of two (issue 19).
+const CLIENT_PREFIX = 'hat.client.'
 // Placeholder key for a migrated legacy single-token string, before the Player id is known. It is
 // dropped as soon as a real seat is written so it cannot masquerade as a second seat (issue 10).
 const LEGACY_SEAT_KEY = '_'
@@ -17,6 +20,36 @@ export interface SeatTokens {
 
 function rejoinKey(gameId: string): string {
   return REJOIN_PREFIX + gameId
+}
+
+function clientKeyKey(gameId: string): string {
+  return CLIENT_PREFIX + gameId
+}
+
+function randomClientKey(): string {
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * Returns this browser's stable client key for a Game, minting and persisting one on first call.
+ * Sent with every join so two tabs racing to first-join — before either has a rejoin token —
+ * present the same key and the server dedupes them onto one seat (issue 19). When localStorage is
+ * unavailable the key cannot persist, so a fresh ephemeral one is returned each call (the multi-tab
+ * race needs shared storage to occur at all, so this degrades safely).
+ */
+export function readOrCreateClientKey(gameId: string): string {
+  if (!hasLocalStorage()) {
+    return randomClientKey()
+  }
+  const existing = localStorage.getItem(clientKeyKey(gameId))
+  if (existing) {
+    return existing
+  }
+  const key = randomClientKey()
+  localStorage.setItem(clientKeyKey(gameId), key)
+  return key
 }
 
 function parseSeatTokens(raw: string | null): SeatTokens | null {

@@ -135,18 +135,32 @@ Player is still open; Host grace runs only when all tabs for that Player are gon
   be conflated with multi-**tab** (one Player, many sockets). Terminology in UI/docs should
   keep these separate.
 
-## Acceptance criteria (once an option is chosen)
+## Chosen approach
 
-_To be filled when we pick an approach. Likely includes:_
+**Option A, server-side, newest-tab-wins** (ADR 0011). When a connection reclaims a seat another
+**live** connection still owns, the server supersedes the old one: it sends a terminal `SUPERSEDED`
+error and closes it. The superseded client stops reconnecting and shows a takeover screen
+("open in another tab — Play here"); tapping it reconnects and reclaims (superseding the other tab).
+This keeps exactly **one live socket per seat**, so Host grace only runs when no tab is live — no
+limbo, no spurious Host transfer. No `BroadcastChannel`/leader election (works in every WebView).
 
-- [ ] Only one connection per Player may be `seatOwner` at a time; supersession is explicit
-- [ ] Closing any single tab does not mark the Player disconnected while another tab for
-      the same Player remains open
-- [ ] Host grace does not run while any tab for the Host Player is still connected
-- [ ] Second-tab UX is explicit (block, mirror, or takeover) — no silent limbo
-- [ ] First-join race: either prevented or surfaced with a clear error
-- [ ] Tests: two tabs same token → supersession; close owner with sibling tab open → seat
-      stays connected; Host retained without refresh
+The **first-join race** is deduped with a per-browser **client key** the client mints and persists
+before its first `join`; a fresh join whose key matches an existing seat reclaims it.
+
+## Acceptance criteria
+
+- [x] Only one connection per Player may be `seatOwner` at a time; supersession is explicit
+      (`claimSeatLocked` sends `SUPERSEDED` and closes the superseded socket)
+- [x] Closing a superseded tab does not mark the Player disconnected while the live tab for the
+      same Player remains open (the superseded tab is no longer `seatOwner`)
+- [x] Host grace does not run while a tab for the Host Player is still connected (one live socket
+      per seat, so grace starts only when that socket closes)
+- [x] Second-tab UX is explicit: takeover screen with a "Play here" button — no silent limbo
+- [x] First-join race: prevented via the per-browser client key
+- [x] Tests: two tabs same token → supersession (`TestJoinSupersedesDuplicateTab`,
+      `TestReclaimSeatDropsOldBinding`); closing the superseded tab leaves the seat connected and
+      Host retained without refresh; client `SUPERSEDED` → takeover, no reconnect; first-join race
+      dedupe (`TestJoinDedupesFirstJoinRaceByClientKey`)
 
 ## Blocked by
 

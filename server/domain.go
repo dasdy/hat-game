@@ -245,9 +245,15 @@ type Team struct {
 // the seat is held without a live WebSocket; DisconnectedAt timestamps the drop and is only
 // meaningful while !Connected (it drives the Host grace window in SweepGrace).
 type Player struct {
-	ID             string
-	Nickname       string
-	RejoinToken    string
+	ID          string
+	Nickname    string
+	RejoinToken string
+	// ClientKey is a per-browser identifier the client mints and stores synchronously before its
+	// first join (issue 19). It dedupes the first-join race: two tabs opening the same game before
+	// either holds a RejoinToken both present the same ClientKey, so the second join reclaims the
+	// first's seat instead of minting a second roster seat. Empty for seats added on a shared
+	// device (those reclaim by RejoinToken, never by a fresh join).
+	ClientKey      string
 	TeamID         string // "" until the Player picks or is assigned a Team
 	Connected      bool
 	DisconnectedAt time.Time
@@ -296,6 +302,22 @@ func (g *Game) playerByID(id string) *Player {
 func (g *Game) playerByToken(token string) *Player {
 	for _, p := range g.Players {
 		if p.RejoinToken == token {
+			return p
+		}
+	}
+	return nil
+}
+
+// playerByClientKey returns the Player a browser created with the given client key, or nil. It
+// backs the first-join-race dedupe (issue 19): a fresh join carrying a known client key reclaims
+// that seat rather than creating a duplicate. An empty key never matches (added shared-device
+// seats carry none).
+func (g *Game) playerByClientKey(clientKey string) *Player {
+	if clientKey == "" {
+		return nil
+	}
+	for _, p := range g.Players {
+		if p.ClientKey == clientKey {
 			return p
 		}
 	}

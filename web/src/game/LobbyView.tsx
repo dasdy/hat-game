@@ -46,7 +46,10 @@ export default function LobbyView({
   onLeave,
 }: LobbyViewProps) {
   const { t } = useTranslation()
-  const { status, view, errorCode, actions, canvas } = useGame(gameId, nickname)
+  const { status, view, errorCode, actions, canvas, takeOver } = useGame(
+    gameId,
+    nickname,
+  )
   const [copied, setCopied] = useState(false)
   const [picked, setPicked] = useState<{
     teamId: string
@@ -102,6 +105,25 @@ export default function LobbyView({
       <Centered>
         <p className="text-xl font-bold">{t('flow.lobby.ended')}</p>
         <ChunkyButton className="py-3" onClick={onLeave}>
+          {t('flow.lobby.leave')}
+        </ChunkyButton>
+      </Centered>
+    )
+  }
+
+  if (status === 'superseded') {
+    return (
+      <Centered>
+        <p role="alert" className="text-xl font-bold">
+          {t('flow.lobby.supersededTitle')}
+        </p>
+        <p className="text-base font-medium opacity-60">
+          {t('flow.lobby.supersededBody')}
+        </p>
+        <ChunkyButton variant="green" className="py-3" onClick={takeOver}>
+          {t('flow.lobby.supersededAction')}
+        </ChunkyButton>
+        <ChunkyButton variant="yellow" className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
       </Centered>

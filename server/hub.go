@@ -203,15 +203,30 @@ func (h *Hub) relayStroke(gameID string, sender *wsConn, eventType string, paylo
 // reclaimed. The caller must hold the hub lock so the reclaim that produced playerID and this
 // ownership claim are atomic against a concurrent releaseSeat, and so the seat fields a fan-out
 // reads (via recipientView) are never written without that lock.
-func (h *Hub) seatLocked(conn *wsConn, playerID string) {
-	h.claimSeatLocked(conn, playerID)
+func (h *Hub) seatLocked(gameID string, conn *wsConn, playerID string) {
+	h.claimSeatLocked(gameID, conn, playerID)
 }
 
 // claimSeatLocked binds playerID to conn, evicting the seat from any other connection. The caller
 // must hold the hub lock.
-func (h *Hub) claimSeatLocked(conn *wsConn, playerID string) {
+//
+// Multi-tab supersession (issue 19): a second tab shares localStorage, so it reclaims the same
+// seat and supersedes the first. The newest connection wins. When evicting the seat leaves the old
+// connection holding none, it is a stale tab for this Player alone: send it a terminal SUPERSEDED
+// error and close it so it stops (rather than lingering in limbo — its socket never dropped, so it
+// would never reconnect on its own — or spuriously starting the Host grace clock when later
+// closed). A shared device that still holds other seats on the old connection is left open. The
+// SUPERSEDED enqueue precedes removing it from the broadcast set, and that removal precedes close,
+// so the message flushes (buffered sends drain before a closed channel is observed) and no later
+// broadcast can enqueue onto the now-closed send channel.
+func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
 	if old := h.seatOwner[playerID]; old != nil && old != conn {
 		old.removeSeatedPlayer(playerID)
+		if len(old.seatedPlayers()) == 0 {
+			old.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: map[string]string{"code": "SUPERSEDED"}})
+			delete(h.conns[gameID], old)
+			old.close()
+		}
 	}
 	conn.seatPlayer(playerID)
 	h.seatOwner[playerID] = conn

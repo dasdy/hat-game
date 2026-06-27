@@ -5,7 +5,7 @@ import {
   lobbyStartBlockReason,
   type GameView,
 } from './connection'
-import type { Command } from './protocol'
+import type { Command, JoinPayload } from './protocol'
 
 // A minimal WebSocket stand-in: it records sent frames and lets the test drive open/message
 // events, since jsdom has no WebSocket implementation.
@@ -81,25 +81,67 @@ afterEach(() => {
 function connect() {
   const states: GameView[] = []
   const errors: string[] = []
+  const onSuperseded = vi.fn()
   const connection = new GameConnection('game-1', 'Mara', {
     onState: (view) => states.push(view),
     onError: (code) => errors.push(code),
     onEnded: vi.fn(),
     onClosed: vi.fn(),
+    onSuperseded,
     onCanvas: vi.fn(),
   })
   connection.connect()
   const socket = FakeWebSocket.instances[0]
-  return { connection, socket, states, errors }
+  return { connection, socket, states, errors, onSuperseded }
 }
 
 describe('GameConnection', () => {
   it('sends a join command on open', () => {
     const { socket } = connect()
     socket.open()
+    const clientKey = localStorage.getItem('hat.client.game-1')
+    expect(clientKey).toBeTruthy()
     expect(socket.sent).toEqual([
-      { type: 'join', payload: { nickname: 'Mara', rejoinToken: undefined } },
+      {
+        type: 'join',
+        payload: { nickname: 'Mara', rejoinToken: undefined, clientKey },
+      },
     ])
+  })
+
+  it('includes a stable per-browser client key on join and persists it', () => {
+    const { socket } = connect()
+    socket.open()
+    const join = socket.sent.find((cmd) => cmd.type === 'join')
+    const clientKey = (join?.payload as JoinPayload | undefined)?.clientKey
+    expect(typeof clientKey).toBe('string')
+    expect(clientKey).toBeTruthy()
+    // Persisted so a second tab racing the first-join presents the same key and the server
+    // dedupes both onto one seat (issue 19).
+    expect(localStorage.getItem('hat.client.game-1')).toBe(clientKey)
+  })
+
+  it('stops without reconnecting when superseded, then reconnects on takeover', () => {
+    vi.useFakeTimers()
+    try {
+      const { connection, socket, onSuperseded } = connect()
+      socket.open()
+
+      // Another tab of this browser reclaimed the seat: the server pushes a terminal SUPERSEDED.
+      socket.receive({ seq: 0, type: 'error', payload: { code: 'SUPERSEDED' } })
+      expect(onSuperseded).toHaveBeenCalledTimes(1)
+
+      // The imminent close must not schedule a reconnect (that would supersede the other tab back).
+      socket.close()
+      vi.advanceTimersByTime(60000)
+      expect(FakeWebSocket.instances).toHaveLength(1)
+
+      // Taking over reconnects this tab, which reclaims the seat (superseding the other tab).
+      connection.connect()
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('folds snapshot, welcome, and roster deltas into a view', () => {
@@ -370,9 +412,10 @@ describe('GameConnection', () => {
 
       const reopened = FakeWebSocket.instances[1]
       reopened.open()
+      const clientKey = localStorage.getItem('hat.client.game-1')
       expect(reopened.sent).toContainEqual({
         type: 'join',
-        payload: { nickname: 'Mara', rejoinToken: undefined },
+        payload: { nickname: 'Mara', rejoinToken: undefined, clientKey },
       })
 
       // A deliberate close halts the reconnect loop: no new socket appears.
@@ -393,6 +436,7 @@ describe('GameConnection', () => {
         onError: vi.fn(),
         onEnded,
         onClosed: vi.fn(),
+        onSuperseded: vi.fn(),
         onCanvas: vi.fn(),
       })
       connection.connect()
@@ -427,6 +471,7 @@ describe('GameConnection', () => {
         onError: vi.fn(),
         onEnded,
         onClosed: vi.fn(),
+        onSuperseded: vi.fn(),
         onCanvas: vi.fn(),
       })
       connection.connect()
@@ -864,7 +909,11 @@ describe('GameConnection', () => {
     })
     expect(socket.sent.at(-1)).toEqual({
       type: 'join',
-      payload: { nickname: 'Mara', rejoinToken: 'tok-a' },
+      payload: {
+        nickname: 'Mara',
+        rejoinToken: 'tok-a',
+        clientKey: localStorage.getItem('hat.client.game-1'),
+      },
     })
   })
 

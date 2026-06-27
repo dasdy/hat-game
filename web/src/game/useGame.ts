@@ -3,7 +3,13 @@ import type { Stroke, StrokePoint } from '../drawing/types'
 import { GameConnection, type CanvasView, type GameView } from './connection'
 import type { PlayFormat, UpdateSettingsPayload } from './protocol'
 
-export type GameStatus = 'connecting' | 'joined' | 'error' | 'ended' | 'closed'
+export type GameStatus =
+  | 'connecting'
+  | 'joined'
+  | 'error'
+  | 'ended'
+  | 'closed'
+  | 'superseded'
 
 export interface GameActions {
   pickTeam: (teamId: string) => void
@@ -36,6 +42,8 @@ export interface UseGameResult {
   actions: GameActions
   /** The live Drawing canvas for the in-hand Entry (issue 11). Empty outside a Drawing Turn. */
   canvas: CanvasView
+  /** Reconnect this tab after it was superseded by another tab (issue 19); reclaims the seat here. */
+  takeOver: () => void
 }
 
 /**
@@ -69,6 +77,9 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
         setStatus((prev) =>
           prev === 'connecting' || prev === 'joined' ? 'closed' : prev,
         )
+      },
+      onSuperseded: () => {
+        setStatus('superseded')
       },
       onCanvas: setCanvas,
     })
@@ -140,5 +151,13 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
     [],
   )
 
-  return { status, view, errorCode, actions, canvas }
+  const takeOver = useMemo(
+    () => () => {
+      setStatus('connecting')
+      connectionRef.current?.connect()
+    },
+    [],
+  )
+
+  return { status, view, errorCode, actions, canvas, takeOver }
 }

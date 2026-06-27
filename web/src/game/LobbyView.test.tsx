@@ -82,6 +82,8 @@ const readyView: GameView = {
 let mockStatus: GameStatus = 'joined'
 let mockView: GameView = readyView
 
+const mockTakeOver = vi.fn()
+
 vi.mock('./useGame', () => ({
   useGame: () => ({
     status: mockStatus,
@@ -89,6 +91,7 @@ vi.mock('./useGame', () => ({
     errorCode: null,
     actions: mockActions,
     canvas: { strokes: [], liveStroke: null },
+    takeOver: mockTakeOver,
   }),
 }))
 
@@ -132,6 +135,25 @@ describe('LobbyView', () => {
     )
 
     expect(screen.getByText('This game has ended.')).toBeInTheDocument()
+  })
+
+  it('offers a takeover screen when the seat was opened in another tab', () => {
+    mockStatus = 'superseded'
+    render(
+      <LobbyView
+        gameId="g1"
+        joinCode="HATX7"
+        link="http://localhost/?code=HATX7"
+        nickname="Mara"
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByText('This game is open in another tab'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Play here/ }))
+    expect(mockTakeOver).toHaveBeenCalledTimes(1)
   })
 
   it('shows host controls on a shared device when the host seat is seated here', () => {
