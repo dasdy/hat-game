@@ -120,17 +120,20 @@ func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
 		if registry.Get(gameID) == nil {
+			logger.Warn("ws connect rejected", "game_id", gameID, "reason", "unknown_game")
 			http.Error(writer, "unknown game", http.StatusNotFound)
 			return
 		}
 
 		socket, err := upgrader.Upgrade(writer, request, nil)
 		if err != nil {
+			withGame(gameID).Warn("ws upgrade failed", "err", err)
 			return // Upgrade already wrote the error response.
 		}
 
 		conn := &wsConn{ws: socket, send: make(chan envelope, sendBuffer)}
 		h.register(gameID, conn)
+		withGame(gameID).Info("ws connected")
 
 		// Register before snapshotting so a join landing right now is queued as a delta rather
 		// than lost. sendSnapshot then reads the roster and the sequence cursor under a single
@@ -340,6 +343,7 @@ func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
 	}
 	h.mu.Unlock()
 	for _, playerID := range dropped {
+		withGame(gameID).Info("ws disconnected", "player_id", playerID)
 		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": playerID})
 	}
 }

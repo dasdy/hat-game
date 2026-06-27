@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"time"
 )
 
 var logger *slog.Logger
@@ -49,4 +50,46 @@ func withGame(gameID string) *slog.Logger {
 // setLogger swaps the package logger; tests use slog.New(slog.NewTextHandler(&buf, …)).
 func setLogger(l *slog.Logger) {
 	logger = l
+}
+
+func logStageChange(gameID string, from, to Stage) {
+	withGame(gameID).Info("stage changed", "from", from.String(), "to", to.String())
+}
+
+func logGameReaped(gameID, reason string, stage Stage, age time.Duration) {
+	withGame(gameID).Info("game reaped",
+		"reason", reason,
+		"stage", stage.String(),
+		"age", age.String(),
+	)
+}
+
+func logHostTransfer(gameID, oldHostID, newHostID string) {
+	withGame(gameID).Info("host transfer finalized",
+		"old_host_id", oldHostID,
+		"new_host_id", newHostID,
+	)
+}
+
+func logTurnExpired(gameID string, round int, teamID string) {
+	withGame(gameID).Info("turn expired", "round", round, "team_id", teamID)
+}
+
+func logRoundAutoStarted(gameID string, round int) {
+	withGame(gameID).Info("round auto-started", "round", round)
+}
+
+func logCommandRejected(gameID, playerID, command, errorCode string) {
+	attrs := []any{"error_code", errorCode}
+	if command != "" {
+		attrs = append(attrs, "command", command)
+	}
+	if playerID != "" {
+		attrs = append(attrs, "player_id", playerID)
+	}
+	lg := logger
+	if gameID != "" {
+		lg = withGame(gameID)
+	}
+	lg.Warn("command rejected", attrs...)
 }

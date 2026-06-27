@@ -31,12 +31,16 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 	if err != nil {
 		var cmdErr commandError
 		if errors.As(err, &cmdErr) {
-			h.sendError(gameID, conn, cmdErr.Code)
+			h.sendError(gameID, conn, cmdErr.Code, "join")
 			return
 		}
-		h.sendError(gameID, conn, "JOIN_FAILED")
+		h.sendError(gameID, conn, "JOIN_FAILED", "join")
 		return
 	}
+	withGame(gameID).Info("player joined",
+		"player_id", result.Player.ID,
+		"rejoin", result.Reconnected,
+	)
 	// The welcome carries the secret rejoin token, so it goes only to this connection — never
 	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
 	h.sendDirect(gameID, conn, eventWelcome, map[string]string{"playerId": result.Player.ID, "rejoinToken": result.Token})

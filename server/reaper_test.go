@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,9 +30,14 @@ func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 	}
 
 	// Past the deadline: reaped.
+	buf, restore := testLogBuffer(t)
+	defer restore()
 	rpLate := newReaperAt(reg, created.Add(preplayTTL+time.Second))
 	if n := rpLate.sweep(); n != 1 {
 		t.Fatalf("reaped %d past pre-play TTL, want 1", n)
+	}
+	if !strings.Contains(buf.String(), "game reaped") || !strings.Contains(buf.String(), "preplay_expired") {
+		t.Fatalf("reap log = %q, want preplay_expired game reaped", buf.String())
 	}
 	if reg.Get(game.ID) != nil {
 		t.Fatalf("pre-play game past TTL was not reaped")
@@ -60,9 +66,14 @@ func TestReaperReapsInPlayNoProgress(t *testing.T) {
 	}
 
 	// No progress past the TTL: reaped.
+	buf, restore := testLogBuffer(t)
+	defer restore()
 	rpStale := newReaperAt(reg, progress.Add(noProgressTTL+time.Second))
 	if n := rpStale.sweep(); n != 1 {
 		t.Fatalf("reaped %d in-play past no-progress TTL, want 1", n)
+	}
+	if !strings.Contains(buf.String(), "game reaped") || !strings.Contains(buf.String(), "no_progress") {
+		t.Fatalf("reap log = %q, want no_progress game reaped", buf.String())
 	}
 	if reg.Get(game.ID) != nil {
 		t.Fatalf("stalled in-play game was not reaped")

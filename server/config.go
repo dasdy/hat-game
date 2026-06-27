@@ -343,7 +343,9 @@ func (r *Registry) LockRoster(gameID string) (string, int, error) {
 		if !game.canLockRoster() {
 			return result{}, commandError{Code: "ROSTER_NOT_READY"}
 		}
+		from := game.Stage
 		game.Stage = StageSubmission
+		logStageChange(gameID, from, StageSubmission)
 		if game.EntriesPerPlayer == 0 {
 			game.EntriesPerPlayer = defaultEntriesPerPlayer
 		}

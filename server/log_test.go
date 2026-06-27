@@ -3,8 +3,14 @@ package main
 import (
 	"bytes"
 	"log/slog"
+	"os"
 	"testing"
 )
+
+func TestMain(m *testing.M) {
+	initLogger()
+	os.Exit(m.Run())
+}
 
 func TestParseLogLevel(t *testing.T) {
 	t.Parallel()
@@ -45,6 +51,15 @@ func TestParseLogFormat(t *testing.T) {
 	}
 }
 
+func testLogBuffer(t *testing.T) (*bytes.Buffer, func()) {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := logger
+	setLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	return &buf, func() {
+		setLogger(prev)
+	}
+}
 func TestSetLogger(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
