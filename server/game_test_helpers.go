@@ -106,7 +106,7 @@ func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) gotItResult
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
-		if res.Boundary != boundaryContinue {
+		if res.Boundary != gotItContinue {
 			return res
 		}
 	}

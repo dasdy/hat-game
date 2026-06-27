@@ -41,7 +41,7 @@ func playFFARoundCrediting(t *testing.T, reg *Registry, gameID, guesserID string
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
-		if res.Boundary != boundaryContinue {
+		if res.Boundary != gotItContinue {
 			return res
 		}
 	}
@@ -82,7 +82,7 @@ func TestFFAGotItCreditsDescriberAndGuesser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != boundaryContinue {
+	if res.Boundary != gotItContinue {
 		t.Fatalf("boundary = %q, want continue (one Entry still in Hat)", res.Boundary)
 	}
 	if res.Scores[describer] != 2 {
@@ -152,7 +152,7 @@ func TestFFARoundBoundaryResumesNextPlayer(t *testing.T) {
 	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo", "Iris"}, "a")
 
 	res := playFFARoundCrediting(t, reg, gameID, players[1].Player.ID)
-	if res.Boundary != boundaryRoundEnded {
+	if res.Boundary != gotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 	transitions := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
@@ -184,7 +184,7 @@ func TestFFAScoreboardRanksPlayers(t *testing.T) {
 	// Round 3: Mara describes again, credits Theo (Mara +4, Theo +2) → Game finishes.
 	final := playFFARoundCrediting(t, reg, gameID, theo)
 
-	if final.Boundary != boundaryFinished {
+	if final.Boundary != gotItFinished {
 		t.Fatalf("boundary = %q, want finished", final.Boundary)
 	}
 	if final.Scoreboard == nil {
