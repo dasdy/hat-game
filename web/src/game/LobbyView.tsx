@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import Centered from '../components/Centered'
 import { translateErrorCode } from '../i18n/translateApiError'
 import { ChunkyButton, Sticker, Stepper } from '../toybox/ui'
 import { canHostCommands, lobbyStartBlockReason } from './connection'
@@ -1023,13 +1024,5 @@ function DeviceSeatsPanel({
         </button>
       )}
     </Sticker>
-  )
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-5 p-14 text-center">
-      {children}
-    </section>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import Centered from '../components/Centered'
 import TimerDial from '../components/TimerDial'
 import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
 import type { CanvasView, GameView } from './connection'
@@ -717,13 +718,5 @@ function AwaitingStart({
             team: teamName,
           })}
     </p>
-  )
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-5 p-14 text-center">
-      {children}
-    </section>
   )
 }

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import Centered from '../components/Centered'
 import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
 import type { GameView } from './connection'
 
@@ -101,14 +102,6 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
       <ChunkyButton variant="yellow" className="px-10 py-3" onClick={onLeave}>
         {t('flow.lobby.leave')}
       </ChunkyButton>
-    </section>
-  )
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-5 p-14 text-center">
-      {children}
     </section>
   )
 }
