@@ -27,44 +27,37 @@ type startPlayResult struct {
 // the first Team's first member opens as Describer; in Free-for-all the units are the Players and
 // each Player describes their own Turn (ADR 0008, issue 17). The opening Turn awaits Start.
 func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return startPlayResult{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if game.Stage != StageSubmission {
-		return startPlayResult{}, commandError{Code: "WRONG_STAGE"}
-	}
-	hat := make([]hatEntry, 0)
-	for _, player := range game.Players {
-		for _, draft := range game.Submissions[player.ID] {
-			hat = append(hat, hatEntry{ID: newEntryID(), Text: draft.Text})
+	return mutateLocked(r, gameID, func(game *Game) (startPlayResult, error) {
+		hat := make([]hatEntry, 0)
+		for _, player := range game.Players {
+			for _, draft := range game.Submissions[player.ID] {
+				hat = append(hat, hatEntry{ID: newEntryID(), Text: draft.Text})
+			}
 		}
-	}
-	game.SealedEntries = slices.Clone(hat)
-	r.shuffleHat(hat)
-	game.Hat = hat
-	game.Stage = StagePlay
-	game.Round = 1
-	game.TeamOrder = game.rotationUnitIDs()
-	game.Scores = make(map[string]int, len(game.TeamOrder))
-	for _, unitID := range game.TeamOrder {
-		game.Scores[unitID] = 0
-	}
-	game.RoundScores = []map[string]int{game.zeroScores()}
-	game.TeamTurns = make(map[string]int, len(game.TeamOrder))
-	game.ActiveTeamIdx = 0
-	game.IntermissionUntil = time.Time{}
-	game.readyNextDescriber()
-	r.recordProgressLocked(game)
-	return startPlayResult{
-		Stage:   game.Stage.String(),
-		HatSize: len(game.Hat),
-		Round:   game.Round,
-		Scores:  game.scoresWire(),
-		Turn:    game.turnWire(),
-	}, nil
+		game.SealedEntries = slices.Clone(hat)
+		r.shuffleHat(hat)
+		game.Hat = hat
+		game.Stage = StagePlay
+		game.Round = 1
+		game.TeamOrder = game.rotationUnitIDs()
+		game.Scores = make(map[string]int, len(game.TeamOrder))
+		for _, unitID := range game.TeamOrder {
+			game.Scores[unitID] = 0
+		}
+		game.RoundScores = []map[string]int{game.zeroScores()}
+		game.TeamTurns = make(map[string]int, len(game.TeamOrder))
+		game.ActiveTeamIdx = 0
+		game.IntermissionUntil = time.Time{}
+		game.readyNextDescriber()
+		r.recordProgressLocked(game)
+		return startPlayResult{
+			Stage:   game.Stage.String(),
+			HatSize: len(game.Hat),
+			Round:   game.Round,
+			Scores:  game.scoresWire(),
+			Turn:    game.turnWire(),
+		}, nil
+	}, guardSubmission)
 }
 
 // rotationUnitIDs lists the Turn-rotation units for the current Play format: one ID per Team in
@@ -167,28 +160,24 @@ type startTurnResult struct {
 // into the Describer's hand. The Entry stays hidden from everyone else (ADR 0002). It rejects a
 // Turn already in progress and an empty Hat (nothing to describe).
 func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, err := r.requireDescriberTurn(gameID, playerID)
-	if err != nil {
-		return startTurnResult{}, err
-	}
-	if game.TurnActive {
-		return startTurnResult{}, commandError{Code: "TURN_ALREADY_ACTIVE"}
-	}
-	if len(game.Hat) == 0 {
-		return startTurnResult{}, commandError{Code: "HAT_EMPTY"}
-	}
-	now := r.now()
-	game.TurnActive = true
-	game.Deadline = now.Add(game.TurnDuration)
-	game.drawEntry()
-	r.recordProgressLocked(game)
-	return startTurnResult{
-		Entry:   entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-		HatSize: len(game.Hat),
-		Turn:    game.turnWire(),
-	}, nil
+	return mutateLocked(r, gameID, func(game *Game) (startTurnResult, error) {
+		if game.TurnActive {
+			return startTurnResult{}, commandError{Code: "TURN_ALREADY_ACTIVE"}
+		}
+		if len(game.Hat) == 0 {
+			return startTurnResult{}, commandError{Code: "HAT_EMPTY"}
+		}
+		now := r.now()
+		game.TurnActive = true
+		game.Deadline = now.Add(game.TurnDuration)
+		game.drawEntry()
+		r.recordProgressLocked(game)
+		return startTurnResult{
+			Entry:   entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
+			HatSize: len(game.Hat),
+			Turn:    game.turnWire(),
+		}, nil
+	}, guardDescriberTurn(playerID))
 }
 
 // drawEntry pops the next Entry from the Hat into the Describer's hand, or clears the hand when
@@ -259,53 +248,49 @@ func (g *Game) creditEntry(describerID, guesserID string) error {
 // the Game enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
 // Otherwise the next Entry goes to the Describer alone and the clock keeps running.
 func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, err := r.requireDescriberTurn(gameID, playerID)
-	if err != nil {
-		return gotItResult{}, err
-	}
-	if !game.TurnActive || game.CurrentEntry == nil {
-		return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
-	}
-	if err := game.creditEntry(playerID, guesserID); err != nil {
-		return gotItResult{}, err
-	}
-	now := r.now()
-	r.recordProgressLocked(game)
-	game.drawEntry()
-	if game.CurrentEntry != nil {
+	return mutateLocked(r, gameID, func(game *Game) (gotItResult, error) {
+		if !game.TurnActive || game.CurrentEntry == nil {
+			return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
+		}
+		if err := game.creditEntry(playerID, guesserID); err != nil {
+			return gotItResult{}, err
+		}
+		now := r.now()
+		r.recordProgressLocked(game)
+		game.drawEntry()
+		if game.CurrentEntry != nil {
+			return gotItResult{
+				Boundary:  boundaryContinue,
+				Scores:    game.scoresWire(),
+				HatSize:   len(game.Hat),
+				NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
+				Turn:      game.turnWire(),
+			}, nil
+		}
+		// The Hat is empty: the Round is complete. The final Round ends the Game; otherwise a
+		// scoreboard intermission precedes the auto-advance to the next Round.
+		if game.Round >= totalRounds {
+			game.finish()
+			return gotItResult{
+				Boundary:   boundaryFinished,
+				Scores:     game.scoresWire(),
+				Scoreboard: game.scoreboardWire(),
+			}, nil
+		}
+		// Close the Turn before the intermission so the lapsed Turn deadline can't trip ExpireTurns
+		// mid-intermission (which would double-advance the rotation). The next Round arms a fresh
+		// Turn when AdvanceIntermissions fires.
+		game.TurnActive = false
+		game.Deadline = time.Time{}
+		game.IntermissionUntil = now.Add(game.IntermissionDuration)
 		return gotItResult{
-			Boundary:  boundaryContinue,
-			Scores:    game.scoresWire(),
-			HatSize:   len(game.Hat),
-			NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-			Turn:      game.turnWire(),
+			Boundary:             boundaryRoundEnded,
+			Scores:               game.scoresWire(),
+			Round:                game.Round,
+			RoundScores:          game.roundScoresWire(),
+			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
 		}, nil
-	}
-	// The Hat is empty: the Round is complete. The final Round ends the Game; otherwise a
-	// scoreboard intermission precedes the auto-advance to the next Round.
-	if game.Round >= totalRounds {
-		game.finish()
-		return gotItResult{
-			Boundary:   boundaryFinished,
-			Scores:     game.scoresWire(),
-			Scoreboard: game.scoreboardWire(),
-		}, nil
-	}
-	// Close the Turn before the intermission so the lapsed Turn deadline can't trip ExpireTurns
-	// mid-intermission (which would double-advance the rotation). The next Round arms a fresh
-	// Turn when AdvanceIntermissions fires.
-	game.TurnActive = false
-	game.Deadline = time.Time{}
-	game.IntermissionUntil = now.Add(game.IntermissionDuration)
-	return gotItResult{
-		Boundary:             boundaryRoundEnded,
-		Scores:               game.scoresWire(),
-		Round:                game.Round,
-		RoundScores:          game.roundScoresWire(),
-		IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
-	}, nil
+	}, guardDescriberTurn(playerID))
 }
 
 // turnTransition is a Turn that the server clock ended on its own (the deadline lapsed), ready

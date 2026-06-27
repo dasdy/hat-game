@@ -153,29 +153,6 @@ func (r *Registry) recordProgressLocked(game *Game) {
 	game.LastProgressAt = r.now()
 }
 
-func (r *Registry) requireConfiguration(game *Game) error {
-	if game.Stage != StageConfiguration {
-		return commandError{Code: "WRONG_STAGE"}
-	}
-	return nil
-}
-
-// requireDescriberTurn validates a Turn command from playerID: the Game must be in Play and
-// playerID must be the current Describer. It returns the live Game for the caller to act on.
-func (r *Registry) requireDescriberTurn(gameID, playerID string) (*Game, error) {
-	game, exists := r.games[gameID]
-	if !exists {
-		return nil, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if game.Stage != StagePlay {
-		return nil, commandError{Code: "WRONG_STAGE"}
-	}
-	if playerID == "" || playerID != game.DescriberID {
-		return nil, commandError{Code: "NOT_DESCRIBER"}
-	}
-	return game, nil
-}
-
 func (r *Registry) joinCodeTakenLocked(code string) bool {
 	for _, g := range r.games {
 		if g.JoinCode == code {
