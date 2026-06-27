@@ -15,34 +15,27 @@ type submitEntryResult struct {
 
 // SubmitEntry appends one author-private Entry during Submission.
 func (r *Registry) SubmitEntry(gameID, playerID, text string) (submitEntryResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return submitEntryResult{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if game.Stage != StageSubmission {
-		return submitEntryResult{}, commandError{Code: "WRONG_STAGE"}
-	}
-	if game.playerByID(playerID) == nil {
-		return submitEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
-	}
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" || len([]rune(trimmed)) > maxEntryLen {
-		return submitEntryResult{}, commandError{Code: "ENTRY_INVALID"}
-	}
-	drafts := game.Submissions[playerID]
-	if len(drafts) >= game.EntriesPerPlayer {
-		return submitEntryResult{}, commandError{Code: "ENTRY_LIMIT"}
-	}
-	entry := entryDraft{ID: newEntryID(), Text: trimmed}
-	game.Submissions[playerID] = append(drafts, entry)
-	count := len(game.Submissions[playerID])
-	return submitEntryResult{
-		EntryID: entry.ID,
-		Count:   count,
-		Done:    count >= game.EntriesPerPlayer,
-	}, nil
+	return mutateLocked(r, gameID, func(game *Game) (submitEntryResult, error) {
+		if game.playerByID(playerID) == nil {
+			return submitEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
+		}
+		trimmed := strings.TrimSpace(text)
+		if trimmed == "" || len([]rune(trimmed)) > maxEntryLen {
+			return submitEntryResult{}, commandError{Code: "ENTRY_INVALID"}
+		}
+		drafts := game.Submissions[playerID]
+		if len(drafts) >= game.EntriesPerPlayer {
+			return submitEntryResult{}, commandError{Code: "ENTRY_LIMIT"}
+		}
+		entry := entryDraft{ID: newEntryID(), Text: trimmed}
+		game.Submissions[playerID] = append(drafts, entry)
+		count := len(game.Submissions[playerID])
+		return submitEntryResult{
+			EntryID: entry.ID,
+			Count:   count,
+			Done:    count >= game.EntriesPerPlayer,
+		}, nil
+	}, guardSubmission)
 }
 
 func (g *Game) submissionProgressWire() submissionProgressWire {

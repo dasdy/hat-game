@@ -15,11 +15,11 @@ complexity fix — the per-method logic is already simple.
 
 ## Acceptance criteria
 
-- [ ] A shared helper encapsulates lock + game-lookup + guard + not-found handling
-- [ ] The repetitive registry methods are refactored onto the helper; the duplicated preamble is gone
-- [ ] Locking discipline is unchanged (same lock held over the same critical section); `go test ./... -race` is clean
-- [ ] All existing registry/config/play tests pass unchanged; no behavior change
-- [ ] Error codes for not-found / wrong-stage / wrong-format are identical to today
+- [x] A shared helper encapsulates lock + game-lookup + guard + not-found handling
+- [x] The repetitive registry methods are refactored onto the helper; the duplicated preamble is gone
+- [x] Locking discipline is unchanged (same lock held over the same critical section); `go test ./... -race` is clean
+- [x] All existing registry/config/play tests pass unchanged; no behavior change
+- [x] Error codes for not-found / wrong-stage / wrong-format are identical to today
 
 ## Blocked by
 

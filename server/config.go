@@ -144,26 +144,16 @@ func (g *Game) requireTeamsFormat() error {
 
 // PickTeam moves a Player onto a Team during Configuration (self-pick).
 func (r *Registry) PickTeam(gameID, playerID, teamID string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if err := r.requireConfiguration(game); err != nil {
-		return err
-	}
-	if err := game.requireTeamsFormat(); err != nil {
-		return err
-	}
-	if game.playerByID(playerID) == nil {
-		return commandError{Code: "PLAYER_NOT_FOUND"}
-	}
-	if err := game.requireTeam(teamID); err != nil {
-		return err
-	}
-	game.playerByID(playerID).TeamID = teamID
-	return nil
+	return r.mutateLockedVoid(gameID, func(game *Game) error {
+		if game.playerByID(playerID) == nil {
+			return commandError{Code: "PLAYER_NOT_FOUND"}
+		}
+		if err := game.requireTeam(teamID); err != nil {
+			return err
+		}
+		game.playerByID(playerID).TeamID = teamID
+		return nil
+	}, guardConfiguration, guardTeamsFormat)
 }
 
 // AssignTeam moves any Player onto a Team during Configuration (Host override).
@@ -173,93 +163,63 @@ func (r *Registry) AssignTeam(gameID, playerID, teamID string) error {
 
 // RenameTeam changes a Team's display name during Configuration.
 func (r *Registry) RenameTeam(gameID, teamID, name string) (string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return "", commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if err := r.requireConfiguration(game); err != nil {
-		return "", err
-	}
-	if err := game.requireTeamsFormat(); err != nil {
-		return "", err
-	}
-	team := game.teamByID(teamID)
-	if team == nil {
-		return "", commandError{Code: "TEAM_NOT_FOUND"}
-	}
-	validName, err := validateTeamName(name)
-	if err != nil {
-		return "", err
-	}
-	team.Name = validName
-	return validName, nil
+	return mutateLocked(r, gameID, func(game *Game) (string, error) {
+		team := game.teamByID(teamID)
+		if team == nil {
+			return "", commandError{Code: "TEAM_NOT_FOUND"}
+		}
+		validName, err := validateTeamName(name)
+		if err != nil {
+			return "", err
+		}
+		team.Name = validName
+		return validName, nil
+	}, guardConfiguration, guardTeamsFormat)
 }
 
 // AddTeam appends an empty Team during Configuration.
 func (r *Registry) AddTeam(gameID, name string) (teamWire, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return teamWire{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if err := r.requireConfiguration(game); err != nil {
-		return teamWire{}, err
-	}
-	if err := game.requireTeamsFormat(); err != nil {
-		return teamWire{}, err
-	}
-	if len(game.Teams) >= maxTeams {
-		return teamWire{}, commandError{Code: "TEAM_BOUNDS"}
-	}
-	teamName := strings.TrimSpace(name)
-	if teamName == "" {
-		teamName = game.nextDefaultTeamName()
-	} else {
-		validName, err := validateTeamName(name)
-		if err != nil {
-			return teamWire{}, err
+	return mutateLocked(r, gameID, func(game *Game) (teamWire, error) {
+		if len(game.Teams) >= maxTeams {
+			return teamWire{}, commandError{Code: "TEAM_BOUNDS"}
 		}
-		teamName = validName
-	}
-	team := Team{ID: newTeamID(), Name: teamName}
-	game.Teams = append(game.Teams, team)
-	return game.teamWire(team), nil
+		teamName := strings.TrimSpace(name)
+		if teamName == "" {
+			teamName = game.nextDefaultTeamName()
+		} else {
+			validName, err := validateTeamName(name)
+			if err != nil {
+				return teamWire{}, err
+			}
+			teamName = validName
+		}
+		team := Team{ID: newTeamID(), Name: teamName}
+		game.Teams = append(game.Teams, team)
+		return game.teamWire(team), nil
+	}, guardConfiguration, guardTeamsFormat)
 }
 
 // RemoveTeam deletes an empty Team during Configuration.
 func (r *Registry) RemoveTeam(gameID, teamID string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if err := r.requireConfiguration(game); err != nil {
-		return err
-	}
-	if err := game.requireTeamsFormat(); err != nil {
-		return err
-	}
-	if len(game.Teams) <= minTeams {
-		return commandError{Code: "TEAM_BOUNDS"}
-	}
-	if game.teamByID(teamID) == nil {
-		return commandError{Code: "TEAM_NOT_FOUND"}
-	}
-	if game.teamPlayerCount(teamID) > 0 {
-		return commandError{Code: "TEAM_NOT_EMPTY"}
-	}
-	filtered := game.Teams[:0]
-	for _, team := range game.Teams {
-		if team.ID != teamID {
-			filtered = append(filtered, team)
+	return r.mutateLockedVoid(gameID, func(game *Game) error {
+		if len(game.Teams) <= minTeams {
+			return commandError{Code: "TEAM_BOUNDS"}
 		}
-	}
-	game.Teams = filtered
-	return nil
+		if game.teamByID(teamID) == nil {
+			return commandError{Code: "TEAM_NOT_FOUND"}
+		}
+		if game.teamPlayerCount(teamID) > 0 {
+			return commandError{Code: "TEAM_NOT_EMPTY"}
+		}
+		filtered := game.Teams[:0]
+		for _, team := range game.Teams {
+			if team.ID != teamID {
+				filtered = append(filtered, team)
+			}
+		}
+		game.Teams = filtered
+		return nil
+	}, guardConfiguration, guardTeamsFormat)
 }
 
 // validateEntriesPerPlayer rejects out-of-bounds Entry quotas (issue 08).
@@ -308,39 +268,32 @@ type setPlayFormatResult struct {
 
 // SetPlayFormat changes the Play format during Configuration (issue 16, ADR 0008).
 func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return setPlayFormatResult{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if err := r.requireConfiguration(game); err != nil {
-		return setPlayFormatResult{}, err
-	}
-	next, err := parsePlayFormat(format)
-	if err != nil {
-		return setPlayFormatResult{}, err
-	}
-	if next == game.PlayFormat {
-		return setPlayFormatResult{Settings: game.settingsWire()}, nil
-	}
-	// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
-	// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
-	// to Teams just needs everyone to pick again — there is nothing to rebuild here.
-	var cleared []string
-	if next == PlayFormatFreeForAll {
-		for _, player := range game.Players {
-			if player.TeamID != "" {
-				player.TeamID = ""
-				cleared = append(cleared, player.ID)
+	return mutateLocked(r, gameID, func(game *Game) (setPlayFormatResult, error) {
+		next, err := parsePlayFormat(format)
+		if err != nil {
+			return setPlayFormatResult{}, err
+		}
+		if next == game.PlayFormat {
+			return setPlayFormatResult{Settings: game.settingsWire()}, nil
+		}
+		// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
+		// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
+		// to Teams just needs everyone to pick again — there is nothing to rebuild here.
+		var cleared []string
+		if next == PlayFormatFreeForAll {
+			for _, player := range game.Players {
+				if player.TeamID != "" {
+					player.TeamID = ""
+					cleared = append(cleared, player.ID)
+				}
 			}
 		}
-	}
-	game.PlayFormat = next
-	return setPlayFormatResult{
-		Settings:         game.settingsWire(),
-		ClearedPlayerIDs: cleared,
-	}, nil
+		game.PlayFormat = next
+		return setPlayFormatResult{
+			Settings:         game.settingsWire(),
+			ClearedPlayerIDs: cleared,
+		}, nil
+	}, guardConfiguration)
 }
 
 // UpdateSettings changes Host-configurable lobby knobs during Configuration (issues 08, 11).
@@ -350,64 +303,55 @@ func (r *Registry) UpdateSettings(
 	turnDurationSec *int,
 	round2Mode *string,
 ) (settingsWire, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return settingsWire{}, commandError{Code: "GAME_NOT_FOUND"}
-	}
-	if err := r.requireConfiguration(game); err != nil {
-		return settingsWire{}, err
-	}
-	if entriesPerPlayer != nil {
-		if err := validateEntriesPerPlayer(*entriesPerPlayer); err != nil {
-			return settingsWire{}, err
+	return mutateLocked(r, gameID, func(game *Game) (settingsWire, error) {
+		if entriesPerPlayer != nil {
+			if err := validateEntriesPerPlayer(*entriesPerPlayer); err != nil {
+				return settingsWire{}, err
+			}
+			game.EntriesPerPlayer = *entriesPerPlayer
 		}
-		game.EntriesPerPlayer = *entriesPerPlayer
-	}
-	if turnDurationSec != nil {
-		if *turnDurationSec <= 0 {
-			return settingsWire{}, commandError{Code: settingsBoundsCode}
+		if turnDurationSec != nil {
+			if *turnDurationSec <= 0 {
+				return settingsWire{}, commandError{Code: settingsBoundsCode}
+			}
+			d := time.Duration(*turnDurationSec) * time.Second
+			if err := validateLobbyTurnDuration(d); err != nil {
+				return settingsWire{}, err
+			}
+			game.TurnDuration = d
 		}
-		d := time.Duration(*turnDurationSec) * time.Second
-		if err := validateLobbyTurnDuration(d); err != nil {
-			return settingsWire{}, err
+		if round2Mode != nil {
+			mode, err := parseRound2Mode(*round2Mode)
+			if err != nil {
+				return settingsWire{}, err
+			}
+			game.Round2Mode = mode
 		}
-		game.TurnDuration = d
-	}
-	if round2Mode != nil {
-		mode, err := parseRound2Mode(*round2Mode)
-		if err != nil {
-			return settingsWire{}, err
-		}
-		game.Round2Mode = mode
-	}
-	return game.settingsWire(), nil
+		return game.settingsWire(), nil
+	}, guardConfiguration)
 }
 
 // LockRoster advances a Game from Configuration to Submission when every Team is ready. It
 // returns the new stage and the per-player Entry quota so the stageChanged broadcast can carry
 // the quota immediately, sparing clients a transient "0 entries" view until the next snapshot.
 func (r *Registry) LockRoster(gameID string) (string, int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	game, exists := r.games[gameID]
-	if !exists {
-		return "", 0, commandError{Code: "GAME_NOT_FOUND"}
+	type result struct {
+		stage string
+		quota int
 	}
-	if err := r.requireConfiguration(game); err != nil {
-		return "", 0, err
-	}
-	if !game.canLockRoster() {
-		return "", 0, commandError{Code: "ROSTER_NOT_READY"}
-	}
-	game.Stage = StageSubmission
-	if game.EntriesPerPlayer == 0 {
-		game.EntriesPerPlayer = defaultEntriesPerPlayer
-	}
-	if game.Submissions == nil {
-		game.Submissions = make(map[string][]entryDraft)
-	}
-	game.LastProgressAt = r.now()
-	return game.Stage.String(), game.EntriesPerPlayer, nil
+	out, err := mutateLocked(r, gameID, func(game *Game) (result, error) {
+		if !game.canLockRoster() {
+			return result{}, commandError{Code: "ROSTER_NOT_READY"}
+		}
+		game.Stage = StageSubmission
+		if game.EntriesPerPlayer == 0 {
+			game.EntriesPerPlayer = defaultEntriesPerPlayer
+		}
+		if game.Submissions == nil {
+			game.Submissions = make(map[string][]entryDraft)
+		}
+		game.LastProgressAt = r.now()
+		return result{stage: game.Stage.String(), quota: game.EntriesPerPlayer}, nil
+	}, guardConfiguration)
+	return out.stage, out.quota, err
 }
