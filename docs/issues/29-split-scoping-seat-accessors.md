@@ -17,10 +17,10 @@ re-organization to make the seam explicit.
 
 ## Acceptance criteria
 
-- [ ] `wsConn` seat-mutation accessors live in their own file alongside the hub
-- [ ] `scoping.go` contains only the recipient-scoping and authorization logic
-- [ ] No exported behavior change; all existing tests pass unchanged
-- [ ] `go build` and `go test ./... -race` green
+- [x] `wsConn` seat-mutation accessors live in their own file alongside the hub
+- [x] `scoping.go` contains only the recipient-scoping and authorization logic
+- [x] No exported behavior change; all existing tests pass unchanged
+- [x] `go build` and `go test ./... -race` green
 
 ## Blocked by
 
