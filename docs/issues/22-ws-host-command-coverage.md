@@ -19,16 +19,23 @@ holes, both on the integrity-critical host-authority surface (ADR 0007):
 
 ### updateSettings
 
-- [ ] WS test sends `updateSettings` as Host and asserts the resulting settings delta/broadcast
-- [ ] WS test asserts `updateSettings` from a non-host is rejected with the correct error code
-- [ ] WS test asserts `updateSettings` outside Configuration is rejected with the correct error code
+- [x] WS test sends `updateSettings` as Host and asserts the resulting settings delta/broadcast
+      (`TestWSUpdateSettingsBroadcastsDelta`)
+- [x] WS test asserts `updateSettings` from a non-host is rejected with the correct error code
+      (`TestWSUpdateSettingsRejectedForNonHost` → `NOT_HOST`)
+- [x] WS test asserts `updateSettings` outside Configuration is rejected with the correct error code
+      (`TestWSUpdateSettingsRejectedOutsideConfiguration` → `WRONG_STAGE`)
 
 ### Authorization deny-paths
 
-- [ ] Table-driven negative tests: for each host-only command, a non-host actor receives the correct error code and no state mutation occurs
-- [ ] Player-scoped commands reject actors who are not the active describer / not seated, with the correct error code
-- [ ] `mayExecuteHostCommand` / `mayExecuteAsPlayer` rejection branches are exercised
-- [ ] Coverage of `ws_handlers.go` host handlers and `scoping.go` authorization helpers rises measurably above today's 55–67%
+- [x] Table-driven negative tests: for each host-only command, a non-host actor receives the correct error code and no state mutation occurs
+      (`TestWSHostCommandsRejectNonHost` — all host commands → `NOT_HOST`, live-Game no-mutation assertions)
+- [x] Player-scoped commands reject actors who are not the active describer / not seated, with the correct error code
+      (`TestWSPlayerTurnCommandsRejectNonDescriber` → `NOT_DESCRIBER`; `TestWSCommandsRejectedBeforeJoin` → `NOT_JOINED`)
+- [x] `mayExecuteHostCommand` / `mayExecuteAsPlayer` rejection branches are exercised
+      (guard-branch cases added in `scoping_test.go`; both helpers now at 100%)
+- [x] Coverage of `ws_handlers.go` host handlers and `scoping.go` authorization helpers rises measurably above today's 55–67%
+      (`handleUpdateSettings` 0%→84.6%, auth helpers →100%, `requireHost` →80%, team handlers 77–83%; package total 82.4%→84.4%)
 
 ## Blocked by
 
