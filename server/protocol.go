@@ -51,6 +51,8 @@ const (
 	eventStrokeStarted = "strokeStarted"
 	eventStrokePoints  = "strokePoints"
 	eventStrokeEnded   = "strokeEnded"
+	eventStrokeFilled  = "strokeFilled"
+	eventStrokeUndone  = "strokeUndone"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game
@@ -113,6 +115,7 @@ type updateSettingsCmd struct {
 // renders immediately; subsequent samples ride strokePointsCmd.
 type strokeStartCmd struct {
 	ID    string      `json:"id"`
+	Tool  string      `json:"tool,omitempty"`
 	Color string      `json:"color"`
 	Width float64     `json:"width"`
 	Point strokePoint `json:"point"`
@@ -128,6 +131,12 @@ type strokePointsCmd struct {
 // only the id is needed.
 type strokeEndCmd struct {
 	ID string `json:"id"`
+}
+
+type strokeFillCmd struct {
+	ID    string      `json:"id"`
+	Color string      `json:"color"`
+	Point strokePoint `json:"point"`
 }
 
 type setPlayFormatCmd struct {

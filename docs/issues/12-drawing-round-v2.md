@@ -15,10 +15,10 @@ Drawing slice.
 
 ## Acceptance criteria
 
-- [ ] Server throttles stroke commands from the Describer; excess strokes dropped or coalesced without affecting legitimate drawing
-- [ ] Eraser, fill bucket, and undo available to the Describer during Drawing Turns
-- [ ] At least one additional brush size beyond medium
-- [ ] Tests cover throttling under flood, tool switching, and that undo/eraser do not leak Entry text
+- [x] Server throttles stroke commands from the Describer; excess strokes dropped or coalesced without affecting legitimate drawing
+- [x] Eraser, fill bucket, and undo available to the Describer during Drawing Turns
+- [x] At least one additional brush size beyond medium
+- [x] Tests cover throttling under flood, tool switching, and that undo/eraser do not leak Entry text
 
 ## Blocked by
 
