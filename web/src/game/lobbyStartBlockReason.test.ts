@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import type { GameView } from './connection'
+import { lobbyStartBlockReason } from './connection'
+import type { PlayFormat } from './protocol'
+import fixtureRaw from '../../../testdata/lobby_roster_cases.json?raw'
+
+// The shared fixture is read at test time by both this test and the server
+// (server.TestRosterLockMatchesFixture). lobbyStartBlockReason is a localized UX affordance, but
+// it must accept exactly the rosters the authoritative server rule (canLockRoster) accepts.
+interface RosterLockCase {
+  name: string
+  playFormat: PlayFormat
+  teams: string[]
+  /** Each Player's Team ID, or '' for an unassigned Player. */
+  players: string[]
+  canLock: boolean
+}
+
+const fixture = JSON.parse(fixtureRaw) as {
+  cases: RosterLockCase[]
+}
+
+// A configuration-stage GameView holding only the fields lobbyStartBlockReason reads; everything
+// else takes a neutral default so the helper stays focused on the roster shape under test.
+function viewFromCase(rosterCase: RosterLockCase): GameView {
+  return {
+    joinCode: '',
+    stage: 'configuration',
+    teams: rosterCase.teams.map((id) => ({ id, name: id })),
+    players: rosterCase.players.map((teamId, index) => ({
+      id: `p${String(index)}`,
+      nickname: `p${String(index)}`,
+      teamId,
+      isHost: index === 0,
+      connected: true,
+    })),
+    hostId: 'p0',
+    youId: 'p0',
+    seatedPlayerIds: [],
+    entriesPerPlayer: 5,
+    myEntries: [],
+    submissionProgress: null,
+    hatSize: 0,
+    round: 0,
+    scores: {},
+    turn: null,
+    roundScores: [],
+    intermissionDeadline: null,
+    turnDurationSec: 60,
+    intermissionDurationSec: 8,
+    scoreboard: null,
+    playFormat: rosterCase.playFormat,
+    round2Mode: 'charades',
+  }
+}
+
+describe('lobbyStartBlockReason agrees with server canLockRoster', () => {
+  for (const rosterCase of fixture.cases) {
+    it(rosterCase.name, () => {
+      const canLock = lobbyStartBlockReason(viewFromCase(rosterCase)) === null
+      expect(canLock).toBe(rosterCase.canLock)
+    })
+  }
+})

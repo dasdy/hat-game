@@ -1,0 +1,75 @@
+{
+  "description": "Representative lobby rosters and whether they are ready to start. Read at test time by both the server (server.TestRosterLockMatchesFixture -> canLockRoster) and the client (lobbyStartBlockReason.test -> lobbyStartBlockReason). The two roster-readiness implementations are kept separately (one for UX, one authoritative) but must agree on every case here, so neither can silently drift. Cases cover only reachable rosters: teams always start at MIN_TEAMS and a Team is only removable while empty, so single-team and ghost-team assignments are not represented.",
+  "cases": [
+    {
+      "name": "teams: two full teams",
+      "playFormat": "teams",
+      "teams": ["A", "B"],
+      "players": ["A", "A", "B", "B"],
+      "canLock": true
+    },
+    {
+      "name": "teams: three full teams",
+      "playFormat": "teams",
+      "teams": ["A", "B", "C"],
+      "players": ["A", "A", "B", "B", "C", "C"],
+      "canLock": true
+    },
+    {
+      "name": "teams: uneven but every team has the minimum",
+      "playFormat": "teams",
+      "teams": ["A", "B"],
+      "players": ["A", "A", "A", "B", "B"],
+      "canLock": true
+    },
+    {
+      "name": "teams: an unassigned player blocks the start",
+      "playFormat": "teams",
+      "teams": ["A", "B"],
+      "players": ["A", "A", "B", "B", ""],
+      "canLock": false
+    },
+    {
+      "name": "teams: a team with a single player is short",
+      "playFormat": "teams",
+      "teams": ["A", "B"],
+      "players": ["A", "A", "B"],
+      "canLock": false
+    },
+    {
+      "name": "teams: an empty team blocks the start",
+      "playFormat": "teams",
+      "teams": ["A", "B"],
+      "players": ["A", "A"],
+      "canLock": false
+    },
+    {
+      "name": "teams: no players yet",
+      "playFormat": "teams",
+      "teams": ["A", "B"],
+      "players": [],
+      "canLock": false
+    },
+    {
+      "name": "freeForAll: two players are enough",
+      "playFormat": "freeForAll",
+      "teams": [],
+      "players": ["", ""],
+      "canLock": true
+    },
+    {
+      "name": "freeForAll: a single player is not enough",
+      "playFormat": "freeForAll",
+      "teams": [],
+      "players": [""],
+      "canLock": false
+    },
+    {
+      "name": "freeForAll: no players",
+      "playFormat": "freeForAll",
+      "teams": [],
+      "players": [],
+      "canLock": false
+    }
+  ]
+}
