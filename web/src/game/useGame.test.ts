@@ -27,6 +27,8 @@ const methods = {
   strokeStart: vi.fn(),
   strokePoint: vi.fn(),
   strokeEnd: vi.fn(),
+  strokeFill: vi.fn(),
+  strokeUndo: vi.fn(),
 }
 
 const construct = vi.fn()

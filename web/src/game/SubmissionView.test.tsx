@@ -25,6 +25,8 @@ function actions(): GameActions {
     strokeStart: vi.fn(),
     strokePoint: vi.fn(),
     strokeEnd: vi.fn(),
+    strokeFill: vi.fn(),
+    strokeUndo: vi.fn(),
   }
 }
 

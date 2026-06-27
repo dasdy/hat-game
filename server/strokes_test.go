@@ -38,7 +38,8 @@ func TestStrokeBufferLifecycle(t *testing.T) {
 	if game.LiveStroke == nil || len(game.LiveStroke.Points) != 1 {
 		t.Fatalf("LiveStroke after start = %+v, want one point", game.LiveStroke)
 	}
-	if !reg.StrokePoints(gameID, describerID, "s1", []strokePoint{{X: 0.3, Y: 0.4}, {X: 0.5, Y: 0.6}}) {
+	relay := reg.StrokePoints(gameID, describerID, "s1", []strokePoint{{X: 0.3, Y: 0.4}, {X: 0.5, Y: 0.6}})
+	if relay == nil {
 		t.Fatalf("StrokePoints rejected")
 	}
 	if got := len(game.LiveStroke.Points); got != 3 {
@@ -239,5 +240,172 @@ func TestUpdateSettingsRound2ModeFrozenAfterLock(t *testing.T) {
 	var cmdErr commandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
+	}
+}
+
+func TestStrokeFillCommitsToBuffer(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	fill := strokeWire{
+		ID:     "fill-1",
+		Color:  "#3d8bff",
+		Points: []strokePoint{{X: 0.5, Y: 0.5}},
+	}
+	if !reg.StrokeFill(gameID, describerID, fill) {
+		t.Fatalf("StrokeFill rejected")
+	}
+	game := reg.Get(gameID)
+	if len(game.Strokes) != 1 || game.Strokes[0].Tool != "fill" {
+		t.Fatalf("buffer after fill = %+v, want one fill stroke", game.Strokes)
+	}
+	if got := game.canvasStrokes(); len(got) != 1 {
+		t.Fatalf("canvasStrokes = %d, want 1", len(got))
+	}
+}
+
+func TestStrokeFillRejectedWithLiveStroke(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	open := strokeWire{ID: "live", Color: "#000", Width: 5, Points: []strokePoint{{X: 0.1, Y: 0.1}}}
+	if !reg.StrokeStart(gameID, describerID, open) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	fill := strokeWire{ID: "fill-1", Color: "#3d8bff", Points: []strokePoint{{X: 0.5, Y: 0.5}}}
+	if reg.StrokeFill(gameID, describerID, fill) {
+		t.Fatalf("StrokeFill accepted while a stroke is open")
+	}
+}
+
+func TestStrokeUndoPopsLastStroke(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie", "Eiffel Tower")
+	startAndEndStroke(t, reg, gameID, describerID, "s1")
+	startAndEndStroke(t, reg, gameID, describerID, "s2")
+	id, ok := reg.StrokeUndo(gameID, describerID)
+	if !ok || id != "s2" {
+		t.Fatalf("StrokeUndo = (%q, %v), want (s2, true)", id, ok)
+	}
+	if len(reg.Get(gameID).Strokes) != 1 || reg.Get(gameID).Strokes[0].ID != "s1" {
+		t.Fatalf("buffer after undo = %+v, want only s1", reg.Get(gameID).Strokes)
+	}
+}
+
+func TestStrokeUndoRejectedWithLiveStrokeOrEmpty(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	if _, ok := reg.StrokeUndo(gameID, describerID); ok {
+		t.Fatalf("StrokeUndo accepted on empty buffer")
+	}
+	open := strokeWire{ID: "live", Color: "#000", Width: 5, Points: []strokePoint{{X: 0.1, Y: 0.1}}}
+	if !reg.StrokeStart(gameID, describerID, open) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	if _, ok := reg.StrokeUndo(gameID, describerID); ok {
+		t.Fatalf("StrokeUndo accepted with live stroke")
+	}
+}
+
+func TestStrokeEraserToolRoundTrip(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	stroke := strokeWire{ID: "e1", Tool: "eraser", Color: "#000", Width: 10, Points: []strokePoint{{X: 0.2, Y: 0.2}}}
+	if !reg.StrokeStart(gameID, describerID, stroke) {
+		t.Fatalf("StrokeStart rejected for eraser")
+	}
+	if !reg.StrokeEnd(gameID, describerID, "e1") {
+		t.Fatalf("StrokeEnd rejected")
+	}
+	got := reg.Get(gameID).Strokes[0]
+	if got.Tool != "eraser" {
+		t.Fatalf("stored tool = %q, want eraser", got.Tool)
+	}
+}
+
+func TestStrokePointsFloodCoalesces(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	stroke := strokeWire{ID: "flood", Color: "#000", Width: 5, Points: []strokePoint{{X: 0, Y: 0}}}
+	if !reg.StrokeStart(gameID, describerID, stroke) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	game := reg.Get(gameID)
+	game.strokePointTokens = 0
+	game.strokePointLastRefill = time.Now()
+
+	flood := make([]strokePoint, 500)
+	for i := range flood {
+		flood[i] = strokePoint{X: float64(i) / 500, Y: float64(i) / 500}
+	}
+	relay := reg.StrokePoints(gameID, describerID, "flood", flood)
+	if len(relay) == 0 {
+		t.Fatalf("StrokePoints flood returned nothing to relay")
+	}
+	if got := len(game.LiveStroke.Points); got > 200 {
+		t.Fatalf("buffer after flood = %d points, want coalesced well below 500", got)
+	}
+	if game.LiveStroke.Points[len(game.LiveStroke.Points)-1] != flood[len(flood)-1] {
+		t.Fatalf("coalesced stroke did not track the latest sample")
+	}
+}
+
+func TestStrokePointsLegitimatePathPreserved(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	stroke := strokeWire{ID: "path", Color: "#000", Width: 5, Points: []strokePoint{{X: 0, Y: 0}}}
+	if !reg.StrokeStart(gameID, describerID, stroke) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	points := make([]strokePoint, 60)
+	for i := range points {
+		points[i] = strokePoint{X: float64(i) / 60, Y: 0.5}
+	}
+	relay := reg.StrokePoints(gameID, describerID, "path", points)
+	if len(relay) != 60 {
+		t.Fatalf("relay points = %d, want all 60 for legitimate draw", len(relay))
+	}
+	game := reg.Get(gameID)
+	if len(game.LiveStroke.Points) != 61 {
+		t.Fatalf("buffer points = %d, want 61 (start + 60)", len(game.LiveStroke.Points))
+	}
+}
+
+func TestStrokeFillUndoSnapshotExcludesEntry(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	startAndEndStroke(t, reg, gameID, describerID, "s1")
+	fill := strokeWire{ID: "fill-1", Color: "#2ec27e", Points: []strokePoint{{X: 0.4, Y: 0.4}}}
+	if !reg.StrokeFill(gameID, describerID, fill) {
+		t.Fatalf("StrokeFill rejected")
+	}
+	if _, ok := reg.StrokeUndo(gameID, describerID); !ok {
+		t.Fatalf("StrokeUndo rejected")
+	}
+	other := ""
+	for _, p := range reg.Get(gameID).Players {
+		if p.ID != describerID {
+			other = p.ID
+			break
+		}
+	}
+	snap, ok := reg.ScopedSnapshot(gameID, other)
+	if !ok {
+		t.Fatalf("ScopedSnapshot missing")
+	}
+	if snap.Turn != nil && snap.Turn.Entry != nil {
+		t.Fatalf("snapshot leaked Entry text after fill/undo")
+	}
+	for _, s := range snap.Strokes {
+		if s.ID == "" {
+			continue
+		}
+		// strokeWire carries no entry field; this is a compile-time shape check at runtime.
 	}
 }

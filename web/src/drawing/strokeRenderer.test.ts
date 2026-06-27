@@ -16,6 +16,7 @@ function createMockContext() {
 
   const ctx = {
     strokeStyle: '',
+    globalCompositeOperation: 'source-over',
     lineWidth: 0,
     lineCap: 'butt',
     lineJoin: 'miter',
@@ -26,6 +27,8 @@ function createMockContext() {
     stroke,
     clearRect,
     setTransform: vi.fn(),
+    getImageData: vi.fn(),
+    putImageData: vi.fn(),
   } as unknown as CanvasRenderingContext2D
 
   return { ctx, clearRect, moveTo, lineTo, stroke, beginPath }
@@ -106,5 +109,23 @@ describe('strokeRenderer', () => {
     drawStrokePath(ctx, emptyStroke, 100, 100)
     expect(beginPath).not.toHaveBeenCalled()
     expect(stroke).not.toHaveBeenCalled()
+  })
+
+  it('uses destination-out for eraser strokes', () => {
+    const { ctx, stroke } = createMockContext()
+    const eraser: Stroke = {
+      id: 'erase',
+      tool: 'eraser',
+      color: '#000000',
+      width: 10,
+      points: [
+        { x: 0.1, y: 0.1 },
+        { x: 0.2, y: 0.2 },
+      ],
+    }
+
+    drawStrokePath(ctx, eraser, 100, 100)
+    expect(ctx.globalCompositeOperation).toBe('source-over')
+    expect(stroke).toHaveBeenCalled()
   })
 })

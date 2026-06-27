@@ -26,6 +26,8 @@ var commandHandlers = map[string]commandHandler{
 	"strokeStart":     (*Hub).handleStrokeStart,
 	"strokePoints":    (*Hub).handleStrokePoints,
 	"strokeEnd":       (*Hub).handleStrokeEnd,
+	"strokeFill":      (*Hub).handleStrokeFill,
+	"strokeUndo":      (*Hub).handleStrokeUndo,
 	"addPlayer":       (*Hub).handleAddPlayer,
 	"removePlayer":    (*Hub).handleRemovePlayer,
 	"activatePlayer":  (*Hub).handleActivatePlayer,

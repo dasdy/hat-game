@@ -1,3 +1,4 @@
+import { floodFillAt } from './floodFill'
 import type { Stroke, StrokePoint } from './types'
 
 export function denormalizePoint(
@@ -11,22 +12,29 @@ export function denormalizePoint(
   }
 }
 
-export function setupCanvas(
+export function ensureCanvas(
   canvas: HTMLCanvasElement,
   width: number,
   height: number,
-): CanvasRenderingContext2D {
+): { ctx: CanvasRenderingContext2D; resized: boolean } {
   const dpr = window.devicePixelRatio || 1
-  canvas.width = Math.max(1, Math.floor(width * dpr))
-  canvas.height = Math.max(1, Math.floor(height * dpr))
-  canvas.style.width = `${String(width)}px`
-  canvas.style.height = `${String(height)}px`
+  const deviceWidth = Math.max(1, Math.floor(width * dpr))
+  const deviceHeight = Math.max(1, Math.floor(height * dpr))
+  const resized = canvas.width !== deviceWidth || canvas.height !== deviceHeight
+  if (resized) {
+    canvas.width = deviceWidth
+    canvas.height = deviceHeight
+    canvas.style.width = `${String(width)}px`
+    canvas.style.height = `${String(height)}px`
+  }
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     throw new Error('Canvas 2D context unavailable')
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  return ctx
+  if (resized) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+  return { ctx, resized }
 }
 
 export function drawStrokePath(
@@ -39,7 +47,16 @@ export function drawStrokePath(
     return
   }
 
-  ctx.strokeStyle = stroke.color
+  const isEraser = stroke.tool === 'eraser'
+  const previousComposite = ctx.globalCompositeOperation
+  if (isEraser) {
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.strokeStyle = 'rgba(0,0,0,1)'
+  } else {
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.strokeStyle = stroke.color
+  }
+
   ctx.lineWidth = stroke.width
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -70,6 +87,22 @@ export function drawStrokePath(
   }
 
   ctx.stroke()
+  ctx.globalCompositeOperation = previousComposite
+}
+
+export function replayStroke(
+  ctx: CanvasRenderingContext2D,
+  stroke: Stroke,
+  width: number,
+  height: number,
+): void {
+  if (stroke.tool === 'fill') {
+    if (stroke.points[0]) {
+      floodFillAt(ctx, stroke.points[0], stroke.color)
+    }
+    return
+  }
+  drawStrokePath(ctx, stroke, width, height)
 }
 
 export function replayStrokes(
@@ -81,9 +114,9 @@ export function replayStrokes(
 ): void {
   ctx.clearRect(0, 0, width, height)
   for (const stroke of strokes) {
-    drawStrokePath(ctx, stroke, width, height)
+    replayStroke(ctx, stroke, width, height)
   }
-  if (liveStroke) {
+  if (liveStroke && liveStroke.tool !== 'fill') {
     drawStrokePath(ctx, liveStroke, width, height)
   }
 }

@@ -1,14 +1,16 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { Stroke, StrokePoint } from './types'
+import type { DrawingTool, Stroke, StrokePoint } from './types'
 
 interface UseDrawingSurfaceOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
   active: boolean
+  tool: DrawingTool
   color: string
   brushWidth: number
   onStrokeStart?: (stroke: Stroke) => void
   onStrokePoint?: (strokeId: string, point: StrokePoint) => void
   onStrokeEnd?: (stroke: Stroke) => void
+  onFill?: (stroke: Stroke) => void
 }
 
 function normalizedPoint(
@@ -32,11 +34,13 @@ function createStrokeId(): string {
 export function useDrawingSurface({
   canvasRef,
   active,
+  tool,
   color,
   brushWidth,
   onStrokeStart,
   onStrokePoint,
   onStrokeEnd,
+  onFill,
 }: UseDrawingSurfaceOptions): void {
   const drawingRef = useRef(false)
   const strokeRef = useRef<Stroke | null>(null)
@@ -46,11 +50,13 @@ export function useDrawingSurface({
   const onStrokeStartRef = useRef(onStrokeStart)
   const onStrokePointRef = useRef(onStrokePoint)
   const onStrokeEndRef = useRef(onStrokeEnd)
+  const onFillRef = useRef(onFill)
 
   useEffect(() => {
     onStrokeStartRef.current = onStrokeStart
     onStrokePointRef.current = onStrokePoint
     onStrokeEndRef.current = onStrokeEnd
+    onFillRef.current = onFill
   })
 
   useEffect(() => {
@@ -105,10 +111,23 @@ export function useDrawingSurface({
         return
       }
       event.preventDefault()
+
+      if (tool === 'fill') {
+        onFillRef.current?.({
+          id: createStrokeId(),
+          tool: 'fill',
+          color,
+          width: brushWidth,
+          points: [point],
+        })
+        return
+      }
+
       canvas.setPointerCapture(event.pointerId)
       const stroke: Stroke = {
         id: createStrokeId(),
-        color,
+        tool: tool === 'eraser' ? 'eraser' : 'pen',
+        color: tool === 'eraser' ? '#000000' : color,
         width: brushWidth,
         points: [point],
       }
@@ -118,7 +137,12 @@ export function useDrawingSurface({
     }
 
     const onPointerMove = (event: PointerEvent) => {
-      if (!drawingRef.current || !strokeRef.current || !event.isPrimary) {
+      if (
+        tool === 'fill' ||
+        !drawingRef.current ||
+        !strokeRef.current ||
+        !event.isPrimary
+      ) {
         return
       }
       const point = normalizedPoint(event, canvas)
@@ -130,7 +154,7 @@ export function useDrawingSurface({
     }
 
     const onPointerUp = (event: PointerEvent) => {
-      if (!drawingRef.current || !event.isPrimary) {
+      if (tool === 'fill' || !drawingRef.current || !event.isPrimary) {
         return
       }
       event.preventDefault()
@@ -141,7 +165,7 @@ export function useDrawingSurface({
     }
 
     const onPointerCancel = (event: PointerEvent) => {
-      if (!drawingRef.current || !event.isPrimary) {
+      if (tool === 'fill' || !drawingRef.current || !event.isPrimary) {
         return
       }
       if (canvas.hasPointerCapture(event.pointerId)) {
@@ -167,5 +191,5 @@ export function useDrawingSurface({
       strokeRef.current = null
       pendingPointRef.current = null
     }
-  }, [active, brushWidth, canvasRef, color])
+  }, [active, brushWidth, canvasRef, color, tool])
 }

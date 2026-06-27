@@ -264,4 +264,77 @@ describe('GameConnection drawing canvas', () => {
     })
     expect(states[states.length - 1].round2Mode).toBe('drawing')
   })
+
+  it('folds fill and undo relay events into the canvas', () => {
+    const { socket, canvases } = connect()
+    socket.receive(drawingSnapshot())
+
+    socket.receive({
+      seq: 5,
+      type: 'strokeFilled',
+      payload: {
+        id: 'fill-1',
+        tool: 'fill',
+        color: '#3d8bff',
+        point: { x: 0.5, y: 0.5 },
+      },
+    })
+    expect(last(canvases).strokes).toHaveLength(1)
+    expect(last(canvases).strokes[0].tool).toBe('fill')
+
+    socket.receive({ seq: 5, type: 'strokeUndone', payload: { id: 'fill-1' } })
+    expect(last(canvases).strokes).toHaveLength(0)
+  })
+
+  it('optimistically applies fill and undo for the Describer without entry text in commands', () => {
+    const { connection, socket, canvases } = connect()
+    socket.receive(drawingSnapshot())
+    socket.sent.length = 0
+
+    connection.strokeFill({
+      id: 'fill-1',
+      tool: 'fill',
+      color: '#2ec27e',
+      width: 0,
+      points: [{ x: 0.4, y: 0.4 }],
+    })
+    expect(last(canvases).strokes).toHaveLength(1)
+    expect(socket.sent[0]).toEqual({
+      type: 'strokeFill',
+      payload: {
+        id: 'fill-1',
+        color: '#2ec27e',
+        point: { x: 0.4, y: 0.4 },
+      },
+    })
+    expect(JSON.stringify(socket.sent[0])).not.toMatch(/entry/i)
+
+    connection.strokeUndo()
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(socket.sent[1]).toEqual({ type: 'strokeUndo' })
+  })
+
+  it('relays eraser tool on strokeStart', () => {
+    const { connection, socket } = connect()
+    socket.receive(drawingSnapshot())
+    socket.sent.length = 0
+
+    connection.strokeStart({
+      id: 'erase-1',
+      tool: 'eraser',
+      color: '#000000',
+      width: 10,
+      points: [{ x: 0.2, y: 0.2 }],
+    })
+    expect(socket.sent[0]).toEqual({
+      type: 'strokeStart',
+      payload: {
+        id: 'erase-1',
+        tool: 'eraser',
+        color: '#000000',
+        width: 10,
+        point: { x: 0.2, y: 0.2 },
+      },
+    })
+  })
 })

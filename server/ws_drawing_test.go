@@ -3,6 +3,7 @@ package main
 import (
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -109,5 +110,83 @@ func TestDrawingStrokeFromNonDescriberDropped(t *testing.T) {
 	got := payloadMap(t, expect(t, watchers[1], eventStrokeStarted))
 	if got["id"] != "good" {
 		t.Fatalf("first relayed stroke id = %v, want good (the non-Describer stroke leaked)", got["id"])
+	}
+}
+
+func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	defer srv.Close()
+	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
+
+	sendCommand(t, describer, "strokeStart", strokeStartCmd{
+		ID: "s1", Color: "#ff5a5f", Width: 5, Point: strokePoint{X: 0.1, Y: 0.1},
+	})
+	drainAll(t, eventStrokeStarted, watchers...)
+	sendCommand(t, describer, "strokeEnd", strokeEndCmd{ID: "s1"})
+	drainAll(t, eventStrokeEnded, watchers...)
+
+	sendCommand(t, describer, "strokeFill", strokeFillCmd{
+		ID: "fill-1", Color: "#3d8bff", Point: strokePoint{X: 0.5, Y: 0.5},
+	})
+	for _, w := range watchers {
+		got := payloadMap(t, expect(t, w, eventStrokeFilled))
+		if got["id"] != "fill-1" {
+			t.Fatalf("relayed fill id = %v, want fill-1", got["id"])
+		}
+		if _, leaked := got["entry"]; leaked {
+			t.Fatalf("strokeFill relay carried Entry text")
+		}
+	}
+
+	sendCommand(t, describer, "strokeUndo", struct{}{})
+	for _, w := range watchers {
+		got := payloadMap(t, expect(t, w, eventStrokeUndone))
+		if got["id"] != "fill-1" {
+			t.Fatalf("relayed undo id = %v, want fill-1", got["id"])
+		}
+		if _, leaked := got["entry"]; leaked {
+			t.Fatalf("strokeUndo relay carried Entry text")
+		}
+	}
+	if len(registry.Get(gameID).Strokes) != 1 {
+		t.Fatalf("buffer after undo = %d strokes, want 1", len(registry.Get(gameID).Strokes))
+	}
+}
+
+func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	defer srv.Close()
+	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
+
+	sendCommand(t, describer, "strokeStart", strokeStartCmd{
+		ID: "flood", Color: "#000", Width: 5, Point: strokePoint{X: 0, Y: 0},
+	})
+	drainAll(t, eventStrokeStarted, watchers...)
+
+	registry.mu.Lock()
+	registry.games[gameID].strokePointTokens = 0
+	registry.games[gameID].strokePointLastRefill = time.Now()
+	registry.mu.Unlock()
+
+	flood := make([]strokePoint, 300)
+	for i := range flood {
+		flood[i] = strokePoint{X: float64(i) / 300, Y: 0.5}
+	}
+	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "flood", Points: flood})
+
+	got := payloadMap(t, expect(t, watchers[0], eventStrokePoints))
+	points, ok := got["points"].([]any)
+	if !ok {
+		t.Fatalf("relayed points missing, got %v", got)
+	}
+	if len(points) > 10 {
+		t.Fatalf("relayed %d points for flooded batch, want heavy coalescing", len(points))
+	}
+	if _, leaked := got["entry"]; leaked {
+		t.Fatalf("strokePoints relay carried Entry text")
 	}
 }

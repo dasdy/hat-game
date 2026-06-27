@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DRAWING_PALETTE, MEDIUM_BRUSH_WIDTH } from '../drawing/constants'
+import {
+  BRUSH_SIZES,
+  DRAWING_PALETTE,
+  type BrushSizeKey,
+} from '../drawing/constants'
 import DrawingSurface from '../drawing/DrawingSurface'
-import type { Stroke, StrokePoint } from '../drawing/types'
+import type { DrawingTool, Stroke, StrokePoint } from '../drawing/types'
 import { Sticker } from '../toybox/ui'
 
 interface DrawingBoardProps {
@@ -11,27 +15,40 @@ interface DrawingBoardProps {
   /** The shared canvas for the in-hand Entry: completed strokes + the one being drawn. */
   strokes: Stroke[]
   liveStroke: Stroke | null
+  /** When false, the canvas and Describer tools are inactive (e.g. before Start). */
+  active?: boolean
+  /** Bumps canvas replay — used by the dev demo to simulate reconnect snapshot restore. */
+  replayNonce?: number
   onStrokeStart: (stroke: Stroke) => void
   onStrokePoint: (strokeId: string, point: StrokePoint) => void
   onStrokeEnd: (stroke: Stroke) => void
+  onFill: (stroke: Stroke) => void
+  onUndo: () => void
 }
 
 /**
- * DrawingBoard renders the shared live canvas for a Round 2 Drawing Turn (issue 11). Both the
- * Describer and the watchers render from the same synced strokes; only the Describer's surface is
- * drawable, and their frames relay to everyone via the stroke channel. The Describer also picks a
- * pen color from the fixed palette (single brush size, no eraser/fill/undo in v1).
+ * DrawingBoard renders the shared live canvas for a Round 2 Drawing Turn (issue 11). Issue 12 adds
+ * eraser, fill bucket, undo, and brush size controls for the Describer.
  */
 export default function DrawingBoard({
   isDescriber,
   strokes,
   liveStroke,
+  active = true,
+  replayNonce,
   onStrokeStart,
   onStrokePoint,
   onStrokeEnd,
+  onFill,
+  onUndo,
 }: DrawingBoardProps) {
   const { t } = useTranslation()
   const [color, setColor] = useState<string>(DRAWING_PALETTE[0])
+  const [tool, setTool] = useState<DrawingTool>('pen')
+  const [brushSize, setBrushSize] = useState<BrushSizeKey>('medium')
+
+  const brushWidth = BRUSH_SIZES[brushSize]
+  const canUndo = isDescriber && strokes.length > 0 && liveStroke === null
 
   return (
     <div className="flex w-full max-w-xl flex-col items-center gap-3">
@@ -45,33 +62,99 @@ export default function DrawingBoard({
           strokes={strokes}
           liveStroke={liveStroke}
           readOnly={!isDescriber}
-          active
+          active={active}
+          replayNonce={replayNonce}
+          tool={tool}
           color={color}
-          brushWidth={MEDIUM_BRUSH_WIDTH}
+          brushWidth={brushWidth}
           onStrokeStart={onStrokeStart}
           onStrokePoint={onStrokePoint}
           onStrokeEnd={onStrokeEnd}
+          onFill={onFill}
         />
       </Sticker>
       {isDescriber && (
-        <div className="flex flex-wrap justify-center gap-2">
-          {DRAWING_PALETTE.map((swatch) => (
+        <div className="flex w-full flex-col items-center gap-2">
+          <div className="flex flex-wrap justify-center gap-2">
+            {(['pen', 'eraser', 'fill'] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={tool === item}
+                disabled={!active}
+                onClick={() => {
+                  setTool(item)
+                }}
+                className={`border-ink rounded-full border-[3px] px-3 py-1 text-sm font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? 'cursor-pointer' : ''
+                } ${
+                  tool === item
+                    ? 'bg-toy-yellow ring-toy-purple scale-105 ring-2 ring-offset-2'
+                    : 'bg-white'
+                }`}
+              >
+                {t(`flow.play.drawTool.${item}`)}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {(Object.keys(BRUSH_SIZES) as BrushSizeKey[]).map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-label={t(`flow.play.brushSize.${size}`)}
+                aria-pressed={brushSize === size}
+                disabled={!active || tool === 'fill'}
+                onClick={() => {
+                  setBrushSize(size)
+                }}
+                className={`border-ink flex h-8 w-8 items-center justify-center rounded-full border-[3px] font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active ? 'cursor-pointer' : ''
+                } ${
+                  brushSize === size
+                    ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
+                    : ''
+                }`}
+              >
+                {t(`flow.play.brushSizeShort.${size}`)}
+              </button>
+            ))}
             <button
-              key={swatch}
               type="button"
-              aria-label={t('flow.play.pickColor', { color: swatch })}
-              aria-pressed={color === swatch}
-              onClick={() => {
-                setColor(swatch)
-              }}
-              className={`border-ink h-8 w-8 cursor-pointer rounded-full border-[3px] transition-transform ${
-                color === swatch
-                  ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
-                  : ''
+              aria-label={t('flow.play.undo')}
+              disabled={!active || !canUndo}
+              onClick={onUndo}
+              className={`border-ink rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
+                active ? 'cursor-pointer' : ''
               }`}
-              style={{ background: swatch }}
-            />
-          ))}
+            >
+              {t('flow.play.undo')}
+            </button>
+          </div>
+          {tool !== 'eraser' && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {DRAWING_PALETTE.map((swatch) => (
+                <button
+                  key={swatch}
+                  type="button"
+                  aria-label={t('flow.play.pickColor', { color: swatch })}
+                  aria-pressed={color === swatch}
+                  disabled={!active}
+                  onClick={() => {
+                    setColor(swatch)
+                  }}
+                  className={`border-ink h-8 w-8 rounded-full border-[3px] transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
+                    active ? 'cursor-pointer' : ''
+                  } ${
+                    color === swatch
+                      ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
+                      : ''
+                  }`}
+                  style={{ background: swatch }}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

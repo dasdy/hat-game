@@ -199,6 +199,9 @@ type Game struct {
 	// reconnect, and are wiped whenever the in-hand Entry leaves play (Got it, timeout, Turn end).
 	Strokes    []strokeWire
 	LiveStroke *strokeWire
+	// strokePointTokens and strokePointLastRefill implement the issue 12 flood-protection bucket.
+	strokePointTokens     float64
+	strokePointLastRefill time.Time
 
 	// SealedEntries is the immutable pool sealed at StartPlay. Each Round refills the Hat from
 	// it (the same Entries, same IDs) so Rounds replay the identical set (issue 06).
