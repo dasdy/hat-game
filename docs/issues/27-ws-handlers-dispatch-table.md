@@ -13,12 +13,12 @@ This removes the lint suppression and substantially reduces the file.
 
 ## Acceptance criteria
 
-- [ ] Command routing uses a dispatch table keyed by command name; the giant `switch` is gone
-- [ ] The `//nolint:cyclop,funlen` suppression on the dispatcher is removed and the linter passes
-- [ ] The repeated unmarshal/permission/error preamble is extracted into a shared helper used by the handlers
-- [ ] Optionally, lobby/team handlers and play handlers are split into separate files
-- [ ] All existing WS tests pass unchanged; no protocol behavior change
-- [ ] An unknown command still produces the same `BAD_COMMAND`-style rejection as before
+- [x] Command routing uses a dispatch table keyed by command name; the giant `switch` is gone
+- [x] The `//nolint:cyclop,funlen` suppression on the dispatcher is removed and the linter passes
+- [x] The repeated unmarshal/permission/error preamble is extracted into a shared helper used by the handlers
+- [x] Optionally, lobby/team handlers and play handlers are split into separate files
+- [x] All existing WS tests pass unchanged; no protocol behavior change
+- [x] An unknown command still produces the same `BAD_COMMAND`-style rejection as before
 
 ## Blocked by
 
