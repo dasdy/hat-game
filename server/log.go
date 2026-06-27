@@ -93,3 +93,16 @@ func logCommandRejected(gameID, playerID, command, errorCode string) {
 	}
 	lg.Warn("command rejected", attrs...)
 }
+
+func logStrokeTraffic(gameID, direction string, pointCount, payloadBytes int) {
+	lg := logger
+	if gameID != "" {
+		lg = withGame(gameID)
+	}
+	lg.Debug("stroke traffic",
+		"direction", direction,
+		"points", pointCount,
+		"bytes", payloadBytes,
+		"compression_enabled", strokeCompressionEnabled,
+	)
+}

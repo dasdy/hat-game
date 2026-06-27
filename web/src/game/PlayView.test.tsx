@@ -4,6 +4,7 @@ import { DRAWING_PALETTE } from '../drawing/constants'
 import i18n from '../i18n'
 import type { GameView } from './connection'
 import PlayView from './PlayView'
+import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { GameActions } from './useGame'
 
 function actions(): GameActions {
@@ -24,14 +25,18 @@ function actions(): GameActions {
     removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
     strokeStart: vi.fn(),
-    strokePoint: vi.fn(),
+    strokePoints: vi.fn(),
     strokeEnd: vi.fn(),
     strokeFill: vi.fn(),
     strokeUndo: vi.fn(),
+    strokeClear: vi.fn(),
+    recordStrokeBaselineSample: vi.fn(),
   }
 }
 
-const emptyCanvas = { strokes: [], liveStroke: null }
+const emptyStrokeTraffic = emptyStrokeTrafficSnapshot()
+
+const emptyCanvas = { strokes: [], liveStroke: null, clearNonce: 0 }
 
 // A two-team game mid-play: p1 (Team 1) is the Describer, p2 (Team 1) guesses, p3 (Team 2) watches.
 function playView(overrides: Partial<GameView>): GameView {
@@ -142,6 +147,7 @@ describe('PlayView', () => {
         view={playView({ youId: 'p1' })}
         actions={acts}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -172,6 +178,7 @@ describe('PlayView', () => {
         view={view}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -194,6 +201,7 @@ describe('PlayView', () => {
         view={view}
         actions={acts}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -212,6 +220,7 @@ describe('PlayView', () => {
         view={view}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -229,6 +238,7 @@ describe('PlayView', () => {
         view={ffaView({ youId: 'p1' })}
         actions={acts}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -265,6 +275,7 @@ describe('PlayView', () => {
         view={view}
         actions={acts}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -289,6 +300,7 @@ describe('PlayView', () => {
         view={view}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -315,6 +327,7 @@ describe('PlayView', () => {
         view={view}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -341,6 +354,7 @@ describe('PlayView', () => {
         view={view}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -366,6 +380,7 @@ describe('PlayView', () => {
         view={view}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -410,6 +425,7 @@ describe('PlayView Round 2 Drawing', () => {
         view={drawingView({ youId: 'p1' })}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -436,6 +452,7 @@ describe('PlayView Round 2 Drawing', () => {
         })}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -458,6 +475,7 @@ describe('PlayView Round 2 Drawing', () => {
         })}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )
@@ -482,6 +500,7 @@ describe('PlayView Round 2 Drawing', () => {
         view={playView({ youId: 'p1', round: 2, round2Mode: 'charades' })}
         actions={actions()}
         canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
       />,
     )

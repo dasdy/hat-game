@@ -53,6 +53,7 @@ const (
 	eventStrokeEnded   = "strokeEnded"
 	eventStrokeFilled  = "strokeFilled"
 	eventStrokeUndone  = "strokeUndone"
+	eventStrokeCleared = "strokeCleared"
 )
 
 // envelope is the wire format for every server→client message. Seq is the per-Game

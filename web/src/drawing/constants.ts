@@ -29,3 +29,10 @@ export const BRUSH_SIZES = {
 export type BrushSizeKey = keyof typeof BRUSH_SIZES
 
 export const MEDIUM_BRUSH_WIDTH = BRUSH_SIZES.medium
+
+// Stroke compression (issue 36): batching + min-distance on Describer outbound path.
+export const STROKE_COMPRESSION_ENABLED = true
+/** Max interval between batched strokePoints sends (~25 msg/s). */
+export const STROKE_BATCH_INTERVAL_MS = 40
+/** Normalized Euclidean ε; ~1px at 500px canvas width. */
+export const STROKE_MIN_DISTANCE = 0.002

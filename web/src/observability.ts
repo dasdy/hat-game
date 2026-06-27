@@ -115,6 +115,23 @@ export function logConnection(
   }
 }
 
+export interface StrokeTrafficLogSnapshot {
+  actual: { messages: number; points: number; bytes: number }
+  baseline: { messages: number; points: number; bytes: number }
+  compressionEnabled: boolean
+}
+
+/** Dev-only stroke traffic summary; suppressed in production builds. */
+export function logStrokeTraffic(
+  direction: 'outbound' | 'inbound',
+  snapshot: StrokeTrafficLogSnapshot,
+): void {
+  if (!import.meta.env.DEV) {
+    return
+  }
+  console.debug('[hat:stroke]', direction, snapshot)
+}
+
 /** Registers global error handlers that forward to reportError. */
 export function initObservability(): void {
   window.onerror = (message, source, lineno, colno, error) => {

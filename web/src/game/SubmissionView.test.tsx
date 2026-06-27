@@ -23,10 +23,12 @@ function actions(): GameActions {
     removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
     strokeStart: vi.fn(),
-    strokePoint: vi.fn(),
+    strokePoints: vi.fn(),
     strokeEnd: vi.fn(),
     strokeFill: vi.fn(),
     strokeUndo: vi.fn(),
+    strokeClear: vi.fn(),
+    recordStrokeBaselineSample: vi.fn(),
   }
 }
 

@@ -90,7 +90,7 @@ vi.mock('./useGame', () => ({
     view: mockView,
     errorCode: null,
     actions: mockActions,
-    canvas: { strokes: [], liveStroke: null },
+    canvas: { strokes: [], liveStroke: null, clearNonce: 0 },
     takeOver: mockTakeOver,
   }),
 }))
