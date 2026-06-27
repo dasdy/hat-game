@@ -19,6 +19,8 @@ interface UseDrawingSurfaceOptions {
   onFill?: (stroke: Stroke) => void
   /** Dev observability: every rAF sample before compression filter. */
   onRawSample?: (strokeId: string, point: StrokePoint) => void
+  /** Bumps when the canvas is cleared externally; aborts in-progress pointer sessions. */
+  drawingResetKey?: number
 }
 
 function normalizedPoint(
@@ -50,9 +52,11 @@ export function useDrawingSurface({
   onStrokeEnd,
   onFill,
   onRawSample,
+  drawingResetKey = 0,
 }: UseDrawingSurfaceOptions): void {
   const drawingRef = useRef(false)
   const strokeRef = useRef<Stroke | null>(null)
+  const pointerIdRef = useRef<number | null>(null)
   const rafRef = useRef<number | null>(null)
   const pendingPointRef = useRef<StrokePoint | null>(null)
   const lastSentPointRef = useRef<StrokePoint | null>(null)
@@ -72,6 +76,31 @@ export function useDrawingSurface({
     onFillRef.current = onFill
     onRawSampleRef.current = onRawSample
   })
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (rafRef.current != null) {
+      window.cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    if (batchTimerRef.current != null) {
+      window.clearInterval(batchTimerRef.current)
+      batchTimerRef.current = null
+    }
+    if (
+      canvas &&
+      pointerIdRef.current != null &&
+      canvas.hasPointerCapture(pointerIdRef.current)
+    ) {
+      canvas.releasePointerCapture(pointerIdRef.current)
+    }
+    pointerIdRef.current = null
+    drawingRef.current = false
+    strokeRef.current = null
+    pendingPointRef.current = null
+    lastSentPointRef.current = null
+    outboundBatchRef.current = []
+  }, [canvasRef, drawingResetKey])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -199,6 +228,7 @@ export function useDrawingSurface({
       }
 
       canvas.setPointerCapture(event.pointerId)
+      pointerIdRef.current = event.pointerId
       const stroke: Stroke = {
         id: createStrokeId(),
         tool: tool === 'eraser' ? 'eraser' : 'pen',
@@ -239,6 +269,7 @@ export function useDrawingSurface({
       if (canvas.hasPointerCapture(event.pointerId)) {
         canvas.releasePointerCapture(event.pointerId)
       }
+      pointerIdRef.current = null
       finishStroke()
     }
 
@@ -249,6 +280,7 @@ export function useDrawingSurface({
       if (canvas.hasPointerCapture(event.pointerId)) {
         canvas.releasePointerCapture(event.pointerId)
       }
+      pointerIdRef.current = null
       finishStroke()
     }
 
@@ -268,6 +300,7 @@ export function useDrawingSurface({
       stopBatchTimer()
       drawingRef.current = false
       strokeRef.current = null
+      pointerIdRef.current = null
       pendingPointRef.current = null
       lastSentPointRef.current = null
       outboundBatchRef.current = []

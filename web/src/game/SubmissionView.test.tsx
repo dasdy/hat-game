@@ -27,6 +27,7 @@ function actions(): GameActions {
     strokeEnd: vi.fn(),
     strokeFill: vi.fn(),
     strokeUndo: vi.fn(),
+    strokeClear: vi.fn(),
     recordStrokeBaselineSample: vi.fn(),
   }
 }

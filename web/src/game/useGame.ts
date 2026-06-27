@@ -22,7 +22,7 @@ export type GameStatus =
   | 'closed'
   | 'superseded'
 
-const emptyCanvas: CanvasView = { strokes: [], liveStroke: null }
+const emptyCanvas: CanvasView = { strokes: [], liveStroke: null, clearNonce: 0 }
 
 export interface UseGameResult {
   status: GameStatus

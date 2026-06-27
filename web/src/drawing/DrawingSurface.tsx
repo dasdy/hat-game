@@ -17,6 +17,8 @@ interface DrawingSurfaceProps {
   color: string
   brushWidth: number
   replayNonce?: number
+  /** Bumps when the canvas is cleared; forces a full replay and aborts in-progress strokes. */
+  clearNonce?: number
   onStrokeStart?: (stroke: Stroke) => void
   onStrokePoints?: (strokeId: string, points: StrokePoint[]) => void
   onStrokeEnd?: (stroke: Stroke) => void
@@ -34,6 +36,7 @@ export default function DrawingSurface({
   color,
   brushWidth,
   replayNonce = 0,
+  clearNonce = 0,
   onStrokeStart,
   onStrokePoints,
   onStrokeEnd,
@@ -47,6 +50,7 @@ export default function DrawingSurface({
   const renderedStrokeCountRef = useRef(0)
   const lastSizeRef = useRef({ width: 0, height: 0 })
   const lastReplayNonceRef = useRef(replayNonce)
+  const lastClearNonceRef = useRef(clearNonce)
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current
@@ -70,9 +74,14 @@ export default function DrawingSurface({
     if (replayForced) {
       lastReplayNonceRef.current = replayNonce
     }
+    const clearForced = clearNonce !== lastClearNonceRef.current
+    if (clearForced) {
+      lastClearNonceRef.current = clearNonce
+    }
     const needsFullReplay =
       sizeChanged ||
       replayForced ||
+      clearForced ||
       strokes.length < renderedStrokeCountRef.current
 
     const { ctx: committedCtx, resized: committedResized } = ensureCanvas(
@@ -101,16 +110,23 @@ export default function DrawingSurface({
       renderedStrokeCountRef.current = strokes.length
     }
 
-    const { ctx: mainCtx } = ensureCanvas(canvas, width, height)
+    const { ctx: mainCtx, resized: mainResized } = ensureCanvas(
+      canvas,
+      width,
+      height,
+    )
+    if (!mainResized) {
+      mainCtx.clearRect(0, 0, width, height)
+    }
     mainCtx.drawImage(committedCanvas, 0, 0, width, height)
     if (liveStroke && liveStroke.tool !== 'fill') {
       drawStrokePath(mainCtx, liveStroke, width, height)
     }
-  }, [liveStroke, replayNonce, strokes])
+  }, [clearNonce, liveStroke, replayNonce, strokes])
 
   useEffect(() => {
     redraw()
-  }, [redraw, replayNonce])
+  }, [clearNonce, redraw, replayNonce])
 
   useEffect(() => {
     const container = containerRef.current
@@ -137,6 +153,7 @@ export default function DrawingSurface({
     onStrokeEnd,
     onFill,
     onRawSample,
+    drawingResetKey: clearNonce,
   })
 
   const cursorClass =

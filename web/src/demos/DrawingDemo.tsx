@@ -24,6 +24,7 @@ export default function DrawingDemo() {
   const [strokeTraffic, setStrokeTraffic] = useState<StrokeTrafficSnapshot>(
     emptyStrokeTrafficSnapshot(),
   )
+  const [clearNonce, setClearNonce] = useState(0)
 
   const entry = MOCK_ENTRIES[entryIndex % MOCK_ENTRIES.length]
   const inProgress = phase === 'inProgress'
@@ -50,6 +51,7 @@ export default function DrawingDemo() {
     setStrokeBuffer([])
     setLiveStroke(null)
     resetTraffic()
+    setClearNonce((nonce) => nonce + 1)
   }
 
   const handleStrokeStart = useCallback((stroke: Stroke) => {
@@ -114,11 +116,19 @@ export default function DrawingDemo() {
     setStrokeBuffer((buffer) => buffer.slice(0, -1))
   }, [])
 
+  const handleClear = useCallback(() => {
+    setStrokeBuffer([])
+    setLiveStroke(null)
+    resetTraffic()
+    setClearNonce((nonce) => nonce + 1)
+  }, [resetTraffic])
+
   const handleGotIt = () => {
     setPhase('awaitingStart')
     setStrokeBuffer([])
     setLiveStroke(null)
     resetTraffic()
+    setClearNonce((nonce) => nonce + 1)
     setEntryIndex((index) => (index + 1) % MOCK_ENTRIES.length)
   }
 
@@ -132,6 +142,7 @@ export default function DrawingDemo() {
     onStrokeEnd: handleStrokeEnd,
     onFill: handleFill,
     onUndo: handleUndo,
+    onClear: handleClear,
     onRawSample: handleRawSample,
   }
 
@@ -141,6 +152,7 @@ export default function DrawingDemo() {
     onStrokeEnd: handleStrokeEnd,
     onFill: handleFill,
     onUndo: handleUndo,
+    onClear: handleClear,
   }
 
   return (
@@ -180,6 +192,7 @@ export default function DrawingDemo() {
             strokes={strokeBuffer}
             liveStroke={liveStroke}
             strokeTraffic={strokeTraffic}
+            clearNonce={clearNonce}
             {...describerActions}
           />
           {inProgress ? (
@@ -207,6 +220,7 @@ export default function DrawingDemo() {
             isDescriber={false}
             active={inProgress}
             replayNonce={watcherReplayNonce}
+            clearNonce={clearNonce}
             strokes={strokeBuffer}
             liveStroke={liveStroke}
             {...watcherActions}

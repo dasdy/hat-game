@@ -29,6 +29,7 @@ const methods = {
   strokeEnd: vi.fn(),
   strokeFill: vi.fn(),
   strokeUndo: vi.fn(),
+  strokeClear: vi.fn(),
   recordStrokeBaselineSample: vi.fn(),
 }
 
@@ -164,6 +165,7 @@ describe('useGame', () => {
     const canvas: CanvasView = {
       strokes: [],
       liveStroke: { id: 's1', color: '#000', width: 4, points: [] },
+      clearNonce: 0,
     }
 
     act(() => {

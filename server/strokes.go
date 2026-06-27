@@ -255,6 +255,22 @@ func (r *Registry) StrokeFill(gameID, playerID string, stroke strokeWire) bool {
 	return true
 }
 
+// StrokeClear wipes the canvas buffer for the current Entry. It returns false when the sender is
+// not the active Drawing Describer or the buffer is already empty.
+func (r *Registry) StrokeClear(gameID, playerID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, exists := r.games[gameID]
+	if !exists || !game.requireDrawingDescriber(playerID) {
+		return false
+	}
+	if len(game.Strokes) == 0 && game.LiveStroke == nil {
+		return false
+	}
+	game.clearStrokes()
+	return true
+}
+
 // StrokeUndo removes the last committed stroke. It returns the removed stroke id and false when
 // the sender is not the active Drawing Describer, a stroke is in progress, or the buffer is empty.
 func (r *Registry) StrokeUndo(gameID, playerID string) (string, bool) {

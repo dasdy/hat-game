@@ -457,11 +457,13 @@ function DrawingPlayLayout({
         strokes={canvas.strokes}
         liveStroke={canvas.liveStroke}
         strokeTraffic={strokeTraffic}
+        clearNonce={canvas.clearNonce}
         onStrokeStart={actions.strokeStart}
         onStrokePoints={actions.strokePoints}
         onStrokeEnd={actions.strokeEnd}
         onFill={actions.strokeFill}
         onUndo={actions.strokeUndo}
+        onClear={actions.strokeClear}
         onRawSample={actions.recordStrokeBaselineSample}
       />
       {isDescriber && (

@@ -309,6 +309,46 @@ func TestStrokeUndoRejectedWithLiveStrokeOrEmpty(t *testing.T) {
 	}
 }
 
+func TestStrokeClearWipesBuffer(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	startAndEndStroke(t, reg, gameID, describerID, "s1")
+	if !reg.StrokeClear(gameID, describerID) {
+		t.Fatalf("StrokeClear rejected")
+	}
+	game := reg.Get(gameID)
+	if len(game.Strokes) != 0 || game.LiveStroke != nil {
+		t.Fatalf("buffer after clear = strokes:%d live:%v, want empty", len(game.Strokes), game.LiveStroke)
+	}
+}
+
+func TestStrokeClearRejectedWhenEmpty(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	if reg.StrokeClear(gameID, describerID) {
+		t.Fatalf("StrokeClear accepted on empty buffer")
+	}
+}
+
+func TestStrokeClearAbortsLiveStroke(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	open := strokeWire{ID: "live", Color: "#000", Width: 5, Points: []strokePoint{{X: 0.1, Y: 0.1}}}
+	if !reg.StrokeStart(gameID, describerID, open) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	if !reg.StrokeClear(gameID, describerID) {
+		t.Fatalf("StrokeClear rejected with live stroke")
+	}
+	game := reg.Get(gameID)
+	if len(game.Strokes) != 0 || game.LiveStroke != nil {
+		t.Fatalf("buffer after clear = strokes:%d live:%v, want empty", len(game.Strokes), game.LiveStroke)
+	}
+}
+
 func TestStrokeEraserToolRoundTrip(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()

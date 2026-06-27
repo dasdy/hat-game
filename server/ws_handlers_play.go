@@ -200,3 +200,13 @@ func (h *Hub) handleStrokeUndo(registry *Registry, gameID string, conn *wsConn, 
 	}
 	h.relayStroke(gameID, conn, eventStrokeUndone, map[string]any{"id": strokeID})
 }
+
+func (h *Hub) handleStrokeClear(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	if !registry.StrokeClear(gameID, conn.recipientPlayerID()) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokeCleared, map[string]any{})
+}

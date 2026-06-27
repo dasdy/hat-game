@@ -109,6 +109,8 @@ export interface GameView {
 export interface CanvasView {
   strokes: Stroke[]
   liveStroke: Stroke | null
+  /** Bumps when the canvas is wiped (clear command or Entry boundary); forces surface replay. */
+  clearNonce: number
 }
 
 export interface LobbyStartBlockReason {
@@ -230,6 +232,7 @@ export class GameConnection {
   // event stream and emitted on its own channel so high-frequency strokes don't churn GameView.
   private strokes: Stroke[] = []
   private liveStroke: Stroke | null = null
+  private clearNonce = 0
   private strokeTraffic = emptyStrokeTrafficSnapshot()
   // stopped is set once the connection is finished for good (deliberate close or game ended) so
   // a closing socket does not trigger another reconnect attempt.
@@ -421,6 +424,24 @@ export class GameConnection {
     this.send({ type: 'strokeUndo' })
   }
 
+  strokeClear(): void {
+    if (this.strokes.length === 0 && this.liveStroke === null) {
+      return
+    }
+    if (
+      this.strokeTraffic.actual.messages > 0 ||
+      this.strokeTraffic.baseline.messages > 0
+    ) {
+      logStrokeTraffic('outbound', this.strokeTraffic)
+    }
+    this.clearNonce += 1
+    this.strokes = []
+    this.liveStroke = null
+    this.resetStrokeTraffic()
+    this.emitCanvas()
+    this.send({ type: 'strokeClear' })
+  }
+
   addPlayer(nickname: string): void {
     this.send({
       type: 'addPlayer',
@@ -606,6 +627,9 @@ export class GameConnection {
       case 'strokeUndone':
         this.applyStrokeUndone(env.payload as StrokeUndonePayload)
         break
+      case 'strokeCleared':
+        this.applyStrokeCleared()
+        break
       case 'gameEnded':
         // The game is gone; stop so the imminent socket close does not trigger a reconnect.
         this.stopped = true
@@ -670,6 +694,17 @@ export class GameConnection {
     this.emitCanvas()
   }
 
+  private applyStrokeCleared(): void {
+    if (this.strokes.length === 0 && this.liveStroke === null) {
+      return
+    }
+    this.clearNonce += 1
+    this.strokes = []
+    this.liveStroke = null
+    this.resetStrokeTraffic()
+    this.emitCanvas()
+  }
+
   // clearCanvas blanks the canvas when the in-hand Entry leaves play (the server wipes its buffer at
   // the same boundaries). It is a no-op emit when already empty so non-Drawing Rounds stay cheap.
   private clearCanvas(): void {
@@ -682,6 +717,7 @@ export class GameConnection {
     ) {
       logStrokeTraffic('outbound', this.strokeTraffic)
     }
+    this.clearNonce += 1
     this.strokes = []
     this.liveStroke = null
     this.resetStrokeTraffic()
@@ -732,6 +768,7 @@ export class GameConnection {
     this.handlers.onCanvas({
       strokes: this.strokes,
       liveStroke: this.liveStroke,
+      clearNonce: this.clearNonce,
     })
   }
 
@@ -1153,6 +1190,7 @@ const GAME_COMMAND_METHODS = [
   'strokeEnd',
   'strokeFill',
   'strokeUndo',
+  'strokeClear',
 ] as const
 
 export type GameCommandMethod = (typeof GAME_COMMAND_METHODS)[number]
