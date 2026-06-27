@@ -1,0 +1,181 @@
+package main
+
+import (
+	"encoding/json"
+	"strings"
+)
+
+func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	if !mayExecuteAsPlayer(conn, playerID) {
+		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
+		return
+	}
+	var body submitEntryCmd
+	if !h.decodePayload(gameID, conn, payload, &body) {
+		return
+	}
+	result, err := registry.SubmitEntry(gameID, playerID, body.Text)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return // Game reaped between the submit and the broadcast; nothing to fan out.
+	}
+	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(view RecipientView) any {
+		payload := map[string]any{
+			"playerId": playerID,
+			"count":    result.Count,
+			"done":     result.Done,
+		}
+		if view.RecipientPlayerID == playerID {
+			payload["entry"] = entryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)}
+		}
+		return payload
+	})
+}
+
+func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+		return
+	}
+	result, err := registry.StartPlay(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	// The opening Turn is awaiting Start, so it carries no Entry and is safe to broadcast to all.
+	h.broadcast(gameID, eventStageChanged, map[string]any{
+		"stage":   result.Stage,
+		"hatSize": result.HatSize,
+		"round":   result.Round,
+		"scores":  result.Scores,
+		"turn":    result.Turn,
+	})
+}
+
+// handleStartTurn begins the active Describer's Turn. The drawn Entry rides the turnStarted
+// event to the Describer alone (ADR 0002); every other recipient gets the Turn without it.
+func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.StartTurn(gameID, playerID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.scopedBroadcast(gameID, eventTurnStarted, nil, func(view RecipientView) any {
+		return turnEventPayload(result.Turn, result.HatSize, nil, &result.Entry, playerID, view)
+	})
+}
+
+// handleGotIt scores the in-hand Entry and draws the next. While the Turn continues it fans out
+// entryGuessed (the next Entry reaching the Describer only). When the Hat empties the Round is
+// complete: a non-final Round fans out roundEnded (the scoreboard intermission); the final Round
+// finishes the Game and fans out the stage change with the final scoreboard.
+func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	// The Guesser credit rides the payload in Free-for-all; Teams sends "gotIt" with no payload.
+	guesserID := ""
+	if len(payload) > 0 {
+		var body gotItCmd
+		if err := json.Unmarshal(payload, &body); err != nil {
+			h.sendError(gameID, conn, "BAD_COMMAND")
+			return
+		}
+		guesserID = body.GuesserID
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.GotIt(gameID, playerID, guesserID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	switch result.Boundary {
+	case boundaryFinished:
+		h.broadcast(gameID, eventStageChanged, map[string]any{
+			"stage":      StageFinished.String(),
+			"scores":     result.Scores,
+			"scoreboard": result.Scoreboard,
+		})
+	case boundaryRoundEnded:
+		h.broadcast(gameID, eventRoundEnded, map[string]any{
+			"round":                result.Round,
+			"scores":               result.Scores,
+			"roundScores":          result.RoundScores,
+			"intermissionDeadline": result.IntermissionDeadline,
+		})
+	default:
+		h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
+			return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, playerID, view)
+		})
+	}
+}
+
+// turnEventPayload builds a per-recipient Turn event body. The Entry is nested inside the Turn
+// (mirroring the snapshot) only when this recipient is the Describer (describerID), upholding the
+// Entry-secrecy invariant (ADR 0002); everyone else gets the Turn without it. The turn argument
+// is taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
+// is omitted (turnStarted carries no score change).
+func turnEventPayload(
+	turn turnWire, hatSize int, scores map[string]int, entry *entryWire, describerID string, view RecipientView,
+) any {
+	if entry != nil && view.RecipientPlayerID != "" && view.RecipientPlayerID == describerID {
+		turn.Entry = entry
+	}
+	payload := map[string]any{"turn": turn, "hatSize": hatSize}
+	if scores != nil {
+		payload["scores"] = scores
+	}
+	return payload
+}
+
+// handleStrokeStart, handleStrokePoints, and handleStrokeEnd relay one Drawing-canvas frame from
+// the Describer to every other client and fold it into the per-Entry buffer (ADR 0005). A frame
+// the server rejects (not the active Drawing Describer, or a stale stroke id) is silently dropped:
+// the canvas is a high-frequency best-effort channel, so it never answers with an error code.
+func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	var body strokeStartCmd
+	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
+		return
+	}
+	stroke := strokeWire{ID: body.ID, Color: body.Color, Width: body.Width, Points: []strokePoint{body.Point}}
+	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
+		return
+	}
+	// Relay the command shape (singular point), not the internal strokeWire buffer shape (points
+	// array). Watchers' clients fold strokeStarted via payload.point (issue 11).
+	h.relayStroke(gameID, conn, eventStrokeStarted, map[string]any{
+		"id":    body.ID,
+		"color": body.Color,
+		"width": body.Width,
+		"point": body.Point,
+	})
+}
+
+func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	var body strokePointsCmd
+	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
+		return
+	}
+	if !registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{"id": body.ID, "points": body.Points})
+}
+
+func (h *Hub) handleStrokeEnd(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	var body strokeEndCmd
+	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
+		return
+	}
+	if !registry.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID) {
+		return
+	}
+	h.relayStroke(gameID, conn, eventStrokeEnded, map[string]any{"id": body.ID})
+}
