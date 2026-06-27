@@ -108,7 +108,7 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	if first.Scores[teamA] != 1 {
 		t.Fatalf("score after first GotIt = %d, want 1", first.Scores[teamA])
 	}
-	if first.Boundary != boundaryContinue {
+	if first.Boundary != gotItContinue {
 		t.Fatalf("Turn ended early with Entries still in the Hat: boundary = %q", first.Boundary)
 	}
 	if first.NextEntry == nil {
@@ -124,7 +124,7 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	if second.Scores[teamA] != 2 {
 		t.Fatalf("score after second GotIt = %d, want 2", second.Scores[teamA])
 	}
-	if second.Boundary != boundaryRoundEnded {
+	if second.Boundary != gotItRoundEnded {
 		t.Fatalf("second GotIt boundary = %q, want roundEnded", second.Boundary)
 	}
 	if second.Round != 1 {
@@ -204,7 +204,7 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
 	res := playRoundToBoundary(t, reg, gameID)
-	if res.Boundary != boundaryRoundEnded {
+	if res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	stored := reg.Get(gameID)
@@ -260,7 +260,7 @@ func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	if _, err := reg.StartPlay(game.ID); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != boundaryRoundEnded {
+	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != gotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 	if got := reg.Get(game.ID).IntermissionUntil; !got.Equal(now.Add(2 * time.Second)) {
@@ -278,7 +278,7 @@ func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
 	reg := withClock(now)
 	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != boundaryRoundEnded {
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	stored := reg.Get(gameID)
@@ -317,19 +317,19 @@ func TestPlayThroughAllRoundsFinishes(t *testing.T) {
 
 	// Round 1 (teamA describes) and Round 2 (teamB) end with intermissions that auto-advance.
 	r1 := playRoundToBoundary(t, reg, gameID)
-	if r1.Boundary != boundaryRoundEnded {
+	if r1.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", r1.Boundary)
 	}
 	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 	r2 := playRoundToBoundary(t, reg, gameID)
-	if r2.Boundary != boundaryRoundEnded {
+	if r2.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 2 boundary = %q, want roundEnded", r2.Boundary)
 	}
 	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 
 	// Round 3 (teamA again) ends the Game directly — no trailing intermission.
 	round3 := playRoundToBoundary(t, reg, gameID)
-	if round3.Boundary != boundaryFinished {
+	if round3.Boundary != gotItFinished {
 		t.Fatalf("Round 3 boundary = %q, want finished", round3.Boundary)
 	}
 	if reg.Get(gameID).Stage != StageFinished {

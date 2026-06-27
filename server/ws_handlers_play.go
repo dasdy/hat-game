@@ -96,25 +96,7 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	switch result.Boundary {
-	case boundaryFinished:
-		h.broadcast(gameID, eventStageChanged, map[string]any{
-			"stage":      StageFinished.String(),
-			"scores":     result.Scores,
-			"scoreboard": result.Scoreboard,
-		})
-	case boundaryRoundEnded:
-		h.broadcast(gameID, eventRoundEnded, map[string]any{
-			"round":                result.Round,
-			"scores":               result.Scores,
-			"roundScores":          result.RoundScores,
-			"intermissionDeadline": result.IntermissionDeadline,
-		})
-	default:
-		h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
-			return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, playerID, view)
-		})
-	}
+	h.GotItScored(gameID, playerID, result)
 }
 
 // turnEventPayload builds a per-recipient Turn event body. The Entry is nested inside the Turn

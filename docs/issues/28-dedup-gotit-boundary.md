@@ -14,11 +14,11 @@ state machine.
 
 ## Acceptance criteria
 
-- [ ] `GotIt` returns a typed boundary the handler switches on; `handleGotIt` no longer re-derives the boundary
-- [ ] Fan-out (finished / round-ended / continue) is driven by the domain's result, not a duplicated handler-side `switch`
-- [ ] Teams and Free-for-all scoring outcomes are unchanged
-- [ ] Existing `play_test.go`, `play_ffa_test.go`, `ws_play_test.go` pass; add a test asserting the handler dispatches on the domain result
-- [ ] No protocol/event change visible to clients
+- [x] `GotIt` returns a typed boundary the handler switches on; `handleGotIt` no longer re-derives the boundary
+- [x] Fan-out (finished / round-ended / continue) is driven by the domain's result, not a duplicated handler-side `switch`
+- [x] Teams and Free-for-all scoring outcomes are unchanged
+- [x] Existing `play_test.go`, `play_ffa_test.go`, `ws_play_test.go` pass; add a test asserting the handler dispatches on the domain result
+- [x] No protocol/event change visible to clients
 
 ## Blocked by
 
