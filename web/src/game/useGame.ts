@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Stroke, StrokePoint } from '../drawing/types'
-import { GameConnection, type CanvasView, type GameView } from './connection'
-import type { PlayFormat, UpdateSettingsPayload } from './protocol'
+import {
+  bindGameActions,
+  GameConnection,
+  type CanvasView,
+  type GameActions,
+  type GameView,
+} from './connection'
+
+export type { GameActions } from './connection'
 
 export type GameStatus =
   | 'connecting'
@@ -10,28 +16,6 @@ export type GameStatus =
   | 'ended'
   | 'closed'
   | 'superseded'
-
-export interface GameActions {
-  pickTeam: (teamId: string) => void
-  assignTeam: (playerId: string, teamId: string) => void
-  renameTeam: (teamId: string, name: string) => void
-  addTeam: (name?: string) => void
-  removeTeam: (teamId: string) => void
-  updateSettings: (payload: UpdateSettingsPayload) => void
-  setPlayFormat: (playFormat: PlayFormat) => void
-  lockRoster: () => void
-  submitEntry: (text: string) => void
-  startPlay: () => void
-  startTurn: () => void
-  gotIt: (guesserId?: string) => void
-  addPlayer: (nickname: string) => void
-  removePlayer: (playerId: string) => void
-  activatePlayer: (playerId: string) => void
-  /** Drawing-canvas frames (issue 11); only the active Drawing Describer's are honored server-side. */
-  strokeStart: (stroke: Stroke) => void
-  strokePoint: (strokeId: string, point: StrokePoint) => void
-  strokeEnd: (stroke: Stroke) => void
-}
 
 const emptyCanvas: CanvasView = { strokes: [], liveStroke: null }
 
@@ -91,65 +75,9 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
     }
   }, [gameId, nickname])
 
-  const actions = useMemo<GameActions>(
-    () => ({
-      pickTeam: (teamId) => {
-        connectionRef.current?.pickTeam(teamId)
-      },
-      assignTeam: (playerId, teamId) => {
-        connectionRef.current?.assignTeam(playerId, teamId)
-      },
-      renameTeam: (teamId, name) => {
-        connectionRef.current?.renameTeam(teamId, name)
-      },
-      addTeam: (name) => {
-        connectionRef.current?.addTeam(name)
-      },
-      removeTeam: (teamId) => {
-        connectionRef.current?.removeTeam(teamId)
-      },
-      updateSettings: (payload) => {
-        connectionRef.current?.updateSettings(payload)
-      },
-      setPlayFormat: (playFormat) => {
-        connectionRef.current?.setPlayFormat(playFormat)
-      },
-      lockRoster: () => {
-        connectionRef.current?.lockRoster()
-      },
-      submitEntry: (text) => {
-        connectionRef.current?.submitEntry(text)
-      },
-      startPlay: () => {
-        connectionRef.current?.startPlay()
-      },
-      startTurn: () => {
-        connectionRef.current?.startTurn()
-      },
-      gotIt: (guesserId) => {
-        connectionRef.current?.gotIt(guesserId)
-      },
-      addPlayer: (nickname) => {
-        connectionRef.current?.addPlayer(nickname)
-      },
-      removePlayer: (playerId) => {
-        connectionRef.current?.removePlayer(playerId)
-      },
-      activatePlayer: (playerId) => {
-        connectionRef.current?.activatePlayer(playerId)
-      },
-      strokeStart: (stroke) => {
-        connectionRef.current?.strokeStart(stroke)
-      },
-      strokePoint: (strokeId, point) => {
-        connectionRef.current?.strokePoint(strokeId, point)
-      },
-      strokeEnd: (stroke) => {
-        connectionRef.current?.strokeEnd(stroke)
-      },
-    }),
-    [],
-  )
+  // bindGameActions defers reading connectionRef.current until a command handler runs.
+  // eslint-disable-next-line react-hooks/refs -- stable ref object passed for deferred binding
+  const actions = useMemo(() => bindGameActions(connectionRef), [])
 
   const takeOver = useMemo(
     () => () => {

@@ -31,17 +31,21 @@ const methods = {
 
 const construct = vi.fn()
 
-vi.mock('./connection', () => ({
-  GameConnection: class {
-    connect = connect
-    close = close
-    constructor(gameId: string, nickname: string, h: ConnectionHandlers) {
-      construct(gameId, nickname)
-      handlers = h
-      Object.assign(this, methods)
-    }
-  },
-}))
+vi.mock('./connection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./connection')>()
+  return {
+    ...actual,
+    GameConnection: class {
+      connect = connect
+      close = close
+      constructor(gameId: string, nickname: string, h: ConnectionHandlers) {
+        construct(gameId, nickname)
+        handlers = h
+        Object.assign(this, methods)
+      }
+    },
+  }
+})
 
 function viewWith(overrides: Partial<GameView> = {}): GameView {
   return {
