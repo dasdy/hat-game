@@ -12,6 +12,9 @@ import (
 
 const wsTestReadDeadline = 2 * time.Second
 
+// codeNotHost is the wire error code returned when a non-host sends a host-only command (ADR 0007).
+const codeNotHost = "NOT_HOST"
+
 // dialGame connects a WebSocket client to the /ws endpoint for the given game on a running
 // test server. It registers cleanup and fails the test on a dial error.
 func dialGame(t *testing.T, srv *httptest.Server, gameID string) *websocket.Conn {
