@@ -82,16 +82,24 @@ func (rp *Reaper) sweep() int {
 	// Player rather than the game silently waiting out its TTL. This mutates live Games (unlike
 	// the reap pass below, which reads a snapshot) so it goes through the registry's lock.
 	for _, change := range rp.registry.SweepGrace(now) {
+		logHostTransfer(change.GameID, change.OldHostID, change.HostID)
 		if rp.onHostChanged != nil {
 			rp.onHostChanged(change)
 		}
 	}
 	reaped := 0
-	for _, g := range rp.registry.Snapshot() {
-		if rp.expired(g, now) {
-			rp.registry.Delete(g.ID)
+	for _, game := range rp.registry.Snapshot() {
+		if rp.expired(game, now) {
+			reason := "preplay_expired"
+			age := now.Sub(game.CreatedAt)
+			if game.Stage == StagePlay {
+				reason = "no_progress"
+				age = now.Sub(game.LastProgressAt)
+			}
+			logGameReaped(game.ID, reason, game.Stage, age)
+			rp.registry.Delete(game.ID)
 			if rp.onReap != nil {
-				rp.onReap(g)
+				rp.onReap(game)
 			}
 			reaped++
 		}

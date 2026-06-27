@@ -42,7 +42,7 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 	}
 	handler, ok := commandHandlers[cmd.Type]
 	if !ok {
-		h.sendError(gameID, conn, "UNKNOWN_COMMAND")
+		h.sendError(gameID, conn, "UNKNOWN_COMMAND", cmd.Type)
 		return
 	}
 	handler(h, registry, gameID, conn, cmd.Payload)
@@ -53,7 +53,16 @@ func (h *Hub) handleRequestSnapshot(registry *Registry, gameID string, conn *wsC
 }
 
 // sendError delivers a per-recipient error carrying a stable wire code (ADR 0004).
-func (h *Hub) sendError(gameID string, conn *wsConn, code string) {
+func (h *Hub) sendError(gameID string, conn *wsConn, code string, command ...string) {
+	cmd := ""
+	if len(command) > 0 {
+		cmd = command[0]
+	}
+	playerID := ""
+	if conn != nil {
+		playerID = conn.recipientPlayerID()
+	}
+	logCommandRejected(gameID, playerID, cmd, code)
 	h.sendDirect(gameID, conn, eventError, map[string]string{"code": code})
 }
 
@@ -90,6 +99,7 @@ func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
 		h.sendError(gameID, conn, cmdErr.Code)
 		return false
 	}
+	logger.Error("unexpected command failure", "game_id", gameID, "err", err)
 	h.sendError(gameID, conn, "COMMAND_FAILED")
 	return false
 }

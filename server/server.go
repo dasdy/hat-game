@@ -19,6 +19,7 @@ func newServer(registry *Registry, hub *Hub) http.Handler {
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("POST /api/games", handleCreateGame(registry))
 	mux.HandleFunc("GET /api/games", handleResolveCode(registry))
+	mux.HandleFunc("POST /api/client-error", handleClientError())
 	mux.HandleFunc("GET /ws", hub.handleWS(registry))
 
 	static, err := fs.Sub(staticFS, "static")
@@ -64,13 +65,16 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 		if err != nil {
 			var cmdErr commandError
 			if errors.As(err, &cmdErr) {
+				logger.Warn("create game rejected", "error_code", cmdErr.Code)
 				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
 				return
 			}
+			logger.Error("create game failed", "err", err)
 			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
 			return
 		}
 		game := registry.Create(params)
+		withGame(game.ID).Info("game created", "join_code", game.JoinCode)
 		writeJSON(writer, http.StatusOK, map[string]string{
 			"id":       game.ID,
 			"joinCode": game.JoinCode,
@@ -106,6 +110,7 @@ func handleResolveCode(registry *Registry) http.HandlerFunc {
 		code := request.URL.Query().Get("code")
 		gameID, ok := registry.GetByJoinCode(code)
 		if !ok {
+			logger.Warn("resolve code rejected", "error_code", "GAME_NOT_FOUND")
 			writeJSON(writer, http.StatusNotFound, map[string]string{"code": "GAME_NOT_FOUND"})
 			return
 		}
@@ -134,6 +139,61 @@ func writeJSON(writer http.ResponseWriter, status int, body any) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
 	if err := json.NewEncoder(writer).Encode(body); err != nil {
+		logger.Error("json encode failed", "err", err)
 		http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+	}
+}
+
+const maxClientErrorBody = 4096
+
+type clientErrorRequest struct {
+	Message string  `json:"message"`
+	Stack   *string `json:"stack,omitempty"`
+	URL     *string `json:"url,omitempty"`
+	GameID  *string `json:"gameId,omitempty"`
+}
+
+// handleClientError accepts a client-reported error and logs it at Error. The body is capped to
+// limit abuse; nothing is stored beyond the log line (issue 34).
+func handleClientError() http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		body, err := io.ReadAll(io.LimitReader(request.Body, maxClientErrorBody+1))
+		if err != nil {
+			logger.Error("client error read failed", "err", err)
+			http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+		if len(body) > maxClientErrorBody {
+			logger.Warn("client error body too large", "size", len(body))
+			http.Error(writer, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+			return
+		}
+		if len(body) == 0 {
+			http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+		var req clientErrorRequest
+		if err := json.Unmarshal(body, &req); err != nil {
+			logger.Warn("client error invalid json", "err", err)
+			http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+		if strings.TrimSpace(req.Message) == "" {
+			http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+		attrs := []any{"message", req.Message}
+		if req.Stack != nil {
+			attrs = append(attrs, "stack", *req.Stack)
+		}
+		if req.URL != nil {
+			attrs = append(attrs, "url", *req.URL)
+		}
+		if req.GameID != nil && *req.GameID != "" {
+			withGame(*req.GameID).Error("client error", attrs...)
+		} else {
+			logger.Error("client error", attrs...)
+		}
+		writer.WriteHeader(http.StatusNoContent)
 	}
 }

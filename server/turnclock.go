@@ -70,11 +70,14 @@ func (tc *TurnClock) Run(ctx context.Context) {
 func (tc *TurnClock) sweep() {
 	now := tc.now()
 	for _, transition := range tc.registry.ExpireTurns(now) {
+		logTurnExpired(transition.GameID, transition.Round, transition.TeamID)
 		if tc.onTurnEnded != nil {
 			tc.onTurnEnded(transition)
 		}
 	}
 	for _, transition := range tc.registry.AdvanceIntermissions(now) {
+		round, _ := transition.Payload["round"].(int)
+		logRoundAutoStarted(transition.GameID, round)
 		if tc.onRoundStarted != nil {
 			tc.onRoundStarted(transition)
 		}

@@ -198,3 +198,34 @@ func TestSPAFallback(t *testing.T) {
 		t.Fatalf("SPA fallback did not serve index.html")
 	}
 }
+
+func TestClientErrorEndpoint(t *testing.T) {
+	t.Parallel()
+	buf, restore := testLogBuffer(t)
+	defer restore()
+
+	handler := newTestServer()
+	body := `{"message":"test failure","gameId":"g1"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/client-error", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNoContent)
+	}
+	if !strings.Contains(buf.String(), "client error") || !strings.Contains(buf.String(), "test failure") {
+		t.Fatalf("log = %q, want client error with message", buf.String())
+	}
+}
+
+func TestClientErrorEndpointRejectsOversizedBody(t *testing.T) {
+	t.Parallel()
+	body := strings.Repeat("x", maxClientErrorBody+1)
+	req := httptest.NewRequest(http.MethodPost, "/api/client-error", strings.NewReader(`{"message":"`+body+`"}`))
+	rec := httptest.NewRecorder()
+	newTestServer().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusRequestEntityTooLarge)
+	}
+}

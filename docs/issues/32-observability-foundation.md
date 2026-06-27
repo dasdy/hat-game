@@ -31,10 +31,10 @@ Implementation sketch:
 
 ## Acceptance criteria
 
-- [ ] ADR 0009 documents format, levels, context fields, and the no-Entry-text invariant
-- [ ] All existing `log.*` calls migrated to `slog`
-- [ ] `LOG_LEVEL` and `LOG_FORMAT` env vars control behavior; defaults suit local `make dev`
-- [ ] `go test ./...` and `make check` pass unchanged
+- [x] ADR 0012 documents format, levels, context fields, and the no-Entry-text invariant
+- [x] All existing `log.*` calls migrated to `slog`
+- [x] `LOG_LEVEL` and `LOG_FORMAT` env vars control behavior; defaults suit local `make dev`
+- [x] `go test ./...` and `make check` pass unchanged
 
 ## Blocked by
 
