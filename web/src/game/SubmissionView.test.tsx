@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
 import type { GameView } from './connection'
@@ -87,5 +87,187 @@ describe('SubmissionView', () => {
     expect(
       screen.getByRole('heading', { name: 'Mara, toss in your 5 entries' }),
     ).toBeInTheDocument()
+  })
+
+  it('submits a trimmed entry via the Save button and clears the draft', () => {
+    const acts = actions()
+    render(
+      <SubmissionView
+        view={submissionView()}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    const input = screen.getByPlaceholderText(/Entry 1/)
+    fireEvent.change(input, { target: { value: '  cat  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(acts.submitEntry).toHaveBeenCalledWith('cat')
+    expect(input).toHaveValue('')
+  })
+
+  it('submits an entry on Enter', () => {
+    const acts = actions()
+    render(
+      <SubmissionView
+        view={submissionView()}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    const input = screen.getByPlaceholderText(/Entry 1/)
+    fireEvent.change(input, { target: { value: 'dog' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(acts.submitEntry).toHaveBeenCalledWith('dog')
+  })
+
+  it('ignores a blank draft and disables Save', () => {
+    const acts = actions()
+    render(
+      <SubmissionView
+        view={submissionView()}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    const input = screen.getByPlaceholderText(/Entry 1/)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(acts.submitEntry).not.toHaveBeenCalled()
+  })
+
+  it('hides the input and shows the done note once the limit is reached', () => {
+    render(
+      <SubmissionView
+        view={submissionView({
+          entriesPerPlayer: 2,
+          myEntries: [
+            { id: 'e1', text: 'cat' },
+            { id: 'e2', text: 'dog' },
+          ],
+        })}
+        actions={actions()}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByPlaceholderText(/Entry/)).not.toBeInTheDocument()
+    expect(screen.getByText(/All your entries are in/)).toBeInTheDocument()
+  })
+
+  it('shows roster progress and who the hat is waiting on', () => {
+    render(
+      <SubmissionView
+        view={submissionView({
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: 't1',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: 't2',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          submissionProgress: {
+            doneCount: 1,
+            totalPlayers: 2,
+            players: [
+              { playerId: 'p1', count: 5, done: true },
+              { playerId: 'p2', count: 0, done: false },
+            ],
+          },
+        })}
+        actions={actions()}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('1/2')).toBeInTheDocument()
+    expect(screen.getByText('Waiting on Theo…')).toBeInTheDocument()
+  })
+
+  it('renders the host start-play control for the host seat', () => {
+    const acts = actions()
+    render(
+      <SubmissionView
+        view={submissionView()}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seal hat & start ▶' }))
+    expect(acts.startPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the start-play control when this seat is not the host', () => {
+    render(
+      <SubmissionView
+        view={submissionView({ youId: 'p2', hostId: 'p1' })}
+        actions={actions()}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: 'Seal hat & start ▶' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('gates a shared device behind a handoff once the active seat is done', () => {
+    const acts = actions()
+    render(
+      <SubmissionView
+        view={submissionView({
+          youId: 'p1',
+          seatedPlayerIds: ['p1', 'p2'],
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: 't1',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: 't2',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          submissionProgress: {
+            doneCount: 1,
+            totalPlayers: 2,
+            players: [
+              { playerId: 'p1', count: 5, done: true },
+              { playerId: 'p2', count: 0, done: false },
+            ],
+          },
+        })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole('heading', { name: "Theo — you're up" }),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: "I'm Theo — continue ▶" }),
+    )
+    expect(acts.activatePlayer).toHaveBeenCalledWith('p2')
   })
 })

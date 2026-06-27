@@ -1,0 +1,106 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api'
+import i18n from '../i18n'
+import GameApp from './GameApp'
+
+const { createGame, resolveCode } = vi.hoisted(() => ({
+  createGame: vi.fn(),
+  resolveCode: vi.fn(),
+}))
+
+// Keep the real ApiError (translateApiError relies on instanceof) and stub only the two calls
+// GameApp drives. LobbyView is stubbed so routing can be asserted without opening a WebSocket.
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api')
+  return { ...actual, createGame, resolveCode }
+})
+
+vi.mock('./LobbyView', () => ({
+  default: ({ gameId, nickname }: { gameId: string; nickname: string }) => (
+    <div data-testid="lobby">
+      lobby {gameId} {nickname}
+    </div>
+  ),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  window.history.pushState({}, '', '/')
+})
+
+beforeEach(async () => {
+  await i18n.changeLanguage('en')
+})
+
+describe('GameApp routing', () => {
+  it('starts on the splash screen', () => {
+    render(<GameApp />)
+    expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
+  })
+
+  it('routes Splash → Nickname → Lobby after creating a game', async () => {
+    createGame.mockResolvedValue({
+      id: 'g1',
+      joinCode: 'HATX7',
+      link: 'http://h/?code=HATX7',
+    })
+    render(<GameApp />)
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Create game' }))
+
+    expect(
+      await screen.findByRole('heading', { name: "What's your name?" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Joining game HATX7')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Your nickname'), {
+      target: { value: 'Mara' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enter lobby ▶' }))
+
+    expect(screen.getByTestId('lobby')).toHaveTextContent('lobby g1 Mara')
+  })
+
+  it('resolves a join code on the way to the Nickname screen', async () => {
+    resolveCode.mockResolvedValue({ id: 'g2', link: 'http://h/?code=ABCDE' })
+    render(<GameApp />)
+
+    fireEvent.change(screen.getByLabelText('Join with a code'), {
+      target: { value: 'abcde' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Join game' }))
+
+    expect(await screen.findByText('Joining game ABCDE')).toBeInTheDocument()
+    expect(resolveCode).toHaveBeenCalledWith('ABCDE')
+  })
+
+  it('shows a translated error and stays on splash when create fails', async () => {
+    createGame.mockRejectedValue(new ApiError('CREATE_FAILED', { status: 500 }))
+    render(<GameApp />)
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Create game' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "couldn't create a game — please try again",
+    )
+    expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
+  })
+
+  it('returns to the splash and clears the error from the nickname screen', async () => {
+    createGame.mockResolvedValue({
+      id: 'g1',
+      joinCode: 'HATX7',
+      link: 'http://h/?code=HATX7',
+    })
+    render(<GameApp />)
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Create game' }))
+    await screen.findByRole('heading', { name: "What's your name?" })
+
+    fireEvent.click(screen.getByRole('button', { name: '← Back' }))
+    expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
