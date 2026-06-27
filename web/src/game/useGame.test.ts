@@ -25,10 +25,11 @@ const methods = {
   removePlayer: vi.fn(),
   activatePlayer: vi.fn(),
   strokeStart: vi.fn(),
-  strokePoint: vi.fn(),
+  strokePoints: vi.fn(),
   strokeEnd: vi.fn(),
   strokeFill: vi.fn(),
   strokeUndo: vi.fn(),
+  recordStrokeBaselineSample: vi.fn(),
 }
 
 const construct = vi.fn()
@@ -215,11 +216,11 @@ describe('useGame', () => {
     const stroke = { id: 's1', color: '#000', width: 4, points: [] }
 
     result.current.actions.strokeStart(stroke)
-    result.current.actions.strokePoint('s1', { x: 1, y: 2 })
+    result.current.actions.strokePoints('s1', [{ x: 1, y: 2 }])
     result.current.actions.strokeEnd(stroke)
 
     expect(methods.strokeStart).toHaveBeenCalledWith(stroke)
-    expect(methods.strokePoint).toHaveBeenCalledWith('s1', { x: 1, y: 2 })
+    expect(methods.strokePoints).toHaveBeenCalledWith('s1', [{ x: 1, y: 2 }])
     expect(methods.strokeEnd).toHaveBeenCalledWith(stroke)
   })
 

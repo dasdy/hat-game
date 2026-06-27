@@ -7,6 +7,10 @@ import {
   type GameActions,
   type GameView,
 } from './connection'
+import {
+  emptyStrokeTrafficSnapshot,
+  type StrokeTrafficSnapshot,
+} from '../drawing/strokeTraffic'
 
 export type { GameActions } from './connection'
 
@@ -27,6 +31,8 @@ export interface UseGameResult {
   actions: GameActions
   /** The live Drawing canvas for the in-hand Entry (issue 11). Empty outside a Drawing Turn. */
   canvas: CanvasView
+  /** Dev-only stroke traffic counters for the in-hand Entry (issue 36). */
+  strokeTraffic: StrokeTrafficSnapshot
   /** Reconnect this tab after it was superseded by another tab (issue 19); reclaims the seat here. */
   takeOver: () => void
 }
@@ -41,6 +47,9 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   const [status, setStatus] = useState<GameStatus>('connecting')
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [canvas, setCanvas] = useState<CanvasView>(emptyCanvas)
+  const [strokeTraffic, setStrokeTraffic] = useState<StrokeTrafficSnapshot>(
+    emptyStrokeTrafficSnapshot(),
+  )
   const connectionRef = useRef<GameConnection | null>(null)
 
   useEffect(() => {
@@ -74,6 +83,7 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
         setStatus('superseded')
       },
       onCanvas: setCanvas,
+      onStrokeTraffic: setStrokeTraffic,
     })
     connectionRef.current = connection
     connection.connect()
@@ -95,5 +105,5 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
     [],
   )
 
-  return { status, view, errorCode, actions, canvas, takeOver }
+  return { status, view, errorCode, actions, canvas, strokeTraffic, takeOver }
 }

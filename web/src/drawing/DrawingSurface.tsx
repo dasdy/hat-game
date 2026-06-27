@@ -18,9 +18,10 @@ interface DrawingSurfaceProps {
   brushWidth: number
   replayNonce?: number
   onStrokeStart?: (stroke: Stroke) => void
-  onStrokePoint?: (strokeId: string, point: StrokePoint) => void
+  onStrokePoints?: (strokeId: string, points: StrokePoint[]) => void
   onStrokeEnd?: (stroke: Stroke) => void
   onFill?: (stroke: Stroke) => void
+  onRawSample?: (strokeId: string, point: StrokePoint) => void
   className?: string
 }
 
@@ -34,9 +35,10 @@ export default function DrawingSurface({
   brushWidth,
   replayNonce = 0,
   onStrokeStart,
-  onStrokePoint,
+  onStrokePoints,
   onStrokeEnd,
   onFill,
+  onRawSample,
   className = '',
 }: DrawingSurfaceProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -131,9 +133,10 @@ export default function DrawingSurface({
     color,
     brushWidth,
     onStrokeStart,
-    onStrokePoint,
+    onStrokePoints,
     onStrokeEnd,
     onFill,
+    onRawSample,
   })
 
   const cursorClass =

@@ -7,6 +7,7 @@ import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
 import type { CanvasView, GameView } from './connection'
 import DrawingBoard from './DrawingBoard'
 import HandoffSplash from './HandoffSplash'
+import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { GameActions } from './useGame'
 import type { TurnWire } from './protocol'
 
@@ -14,6 +15,7 @@ interface PlayViewProps {
   view: GameView
   actions: GameActions
   canvas: CanvasView
+  strokeTraffic: StrokeTrafficSnapshot
   onLeave: () => void
 }
 
@@ -78,6 +80,7 @@ export default function PlayView({
   view,
   actions,
   canvas,
+  strokeTraffic,
   onLeave,
 }: PlayViewProps) {
   const { t } = useTranslation()
@@ -169,6 +172,7 @@ export default function PlayView({
         view={view}
         canvas={canvas}
         actions={actions}
+        strokeTraffic={strokeTraffic}
         isDescriber={isDescriber}
         isGuesser={isGuesser}
         isFFA={isFFA}
@@ -367,6 +371,7 @@ function DrawingPlayLayout({
   view,
   canvas,
   actions,
+  strokeTraffic,
   isDescriber,
   isGuesser,
   isFFA,
@@ -380,6 +385,7 @@ function DrawingPlayLayout({
   view: GameView
   canvas: CanvasView
   actions: GameActions
+  strokeTraffic: StrokeTrafficSnapshot
   isDescriber: boolean
   isGuesser: boolean
   isFFA: boolean
@@ -450,11 +456,13 @@ function DrawingPlayLayout({
         isDescriber={isDescriber}
         strokes={canvas.strokes}
         liveStroke={canvas.liveStroke}
+        strokeTraffic={strokeTraffic}
         onStrokeStart={actions.strokeStart}
-        onStrokePoint={actions.strokePoint}
+        onStrokePoints={actions.strokePoints}
         onStrokeEnd={actions.strokeEnd}
         onFill={actions.strokeFill}
         onUndo={actions.strokeUndo}
+        onRawSample={actions.recordStrokeBaselineSample}
       />
       {isDescriber && (
         <p className="max-w-md text-center text-sm font-medium opacity-55">

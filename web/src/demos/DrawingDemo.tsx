@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { STROKE_COMPRESSION_ENABLED } from '../drawing/constants'
+import { estimateStrokePointsPayloadBytes } from '../drawing/strokeCompression'
+import {
+  emptyStrokeTrafficSnapshot,
+  type StrokeTrafficSnapshot,
+} from '../drawing/strokeTraffic'
 import type { Stroke, StrokePoint } from '../drawing/types'
 import DrawingBoard from '../game/DrawingBoard'
 import { ChunkyButton, Pill } from '../toybox/ui'
@@ -15,6 +21,9 @@ export default function DrawingDemo() {
   const [liveStroke, setLiveStroke] = useState<Stroke | null>(null)
   const [timeLeft, setTimeLeft] = useState(DEMO_TURN_SECONDS)
   const [watcherReplayNonce, setWatcherReplayNonce] = useState(0)
+  const [strokeTraffic, setStrokeTraffic] = useState<StrokeTrafficSnapshot>(
+    emptyStrokeTrafficSnapshot(),
+  )
 
   const entry = MOCK_ENTRIES[entryIndex % MOCK_ENTRIES.length]
   const inProgress = phase === 'inProgress'
@@ -31,25 +40,63 @@ export default function DrawingDemo() {
     }
   }, [inProgress])
 
+  const resetTraffic = useCallback(() => {
+    setStrokeTraffic(emptyStrokeTrafficSnapshot())
+  }, [])
+
   const handleStart = () => {
     setPhase('inProgress')
     setTimeLeft(DEMO_TURN_SECONDS)
     setStrokeBuffer([])
     setLiveStroke(null)
+    resetTraffic()
   }
 
   const handleStrokeStart = useCallback((stroke: Stroke) => {
     setLiveStroke(stroke)
   }, [])
 
-  const handleStrokePoint = useCallback(
-    (strokeId: string, point: StrokePoint) => {
+  const handleStrokePoints = useCallback(
+    (strokeId: string, points: StrokePoint[]) => {
+      if (points.length === 0) {
+        return
+      }
       setLiveStroke((current) => {
         if (current?.id !== strokeId) {
           return current
         }
-        return { ...current, points: [...current.points, point] }
+        return { ...current, points: [...current.points, ...points] }
       })
+      const bytes = JSON.stringify({
+        type: 'strokePoints',
+        payload: { id: strokeId, points },
+      }).length
+      setStrokeTraffic((prev) => ({
+        ...prev,
+        actual: {
+          messages: prev.actual.messages + 1,
+          points: prev.actual.points + points.length,
+          bytes: prev.actual.bytes + bytes,
+        },
+        compressionEnabled: STROKE_COMPRESSION_ENABLED,
+      }))
+    },
+    [],
+  )
+
+  const handleRawSample = useCallback(
+    (strokeId: string, point: StrokePoint) => {
+      setStrokeTraffic((prev) => ({
+        ...prev,
+        baseline: {
+          messages: prev.baseline.messages + 1,
+          points: prev.baseline.points + 1,
+          bytes:
+            prev.baseline.bytes +
+            estimateStrokePointsPayloadBytes(strokeId, [point]),
+        },
+        compressionEnabled: STROKE_COMPRESSION_ENABLED,
+      }))
     },
     [],
   )
@@ -71,6 +118,7 @@ export default function DrawingDemo() {
     setPhase('awaitingStart')
     setStrokeBuffer([])
     setLiveStroke(null)
+    resetTraffic()
     setEntryIndex((index) => (index + 1) % MOCK_ENTRIES.length)
   }
 
@@ -78,9 +126,18 @@ export default function DrawingDemo() {
     setWatcherReplayNonce((nonce) => nonce + 1)
   }
 
-  const canvasActions = {
+  const describerActions = {
     onStrokeStart: handleStrokeStart,
-    onStrokePoint: handleStrokePoint,
+    onStrokePoints: handleStrokePoints,
+    onStrokeEnd: handleStrokeEnd,
+    onFill: handleFill,
+    onUndo: handleUndo,
+    onRawSample: handleRawSample,
+  }
+
+  const watcherActions = {
+    onStrokeStart: handleStrokeStart,
+    onStrokePoints: handleStrokePoints,
     onStrokeEnd: handleStrokeEnd,
     onFill: handleFill,
     onUndo: handleUndo,
@@ -122,7 +179,8 @@ export default function DrawingDemo() {
             active={inProgress}
             strokes={strokeBuffer}
             liveStroke={liveStroke}
-            {...canvasActions}
+            strokeTraffic={strokeTraffic}
+            {...describerActions}
           />
           {inProgress ? (
             <ChunkyButton
@@ -151,7 +209,7 @@ export default function DrawingDemo() {
             replayNonce={watcherReplayNonce}
             strokes={strokeBuffer}
             liveStroke={liveStroke}
-            {...canvasActions}
+            {...watcherActions}
           />
           <button
             type="button"

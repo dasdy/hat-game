@@ -6,6 +6,8 @@ import {
   type BrushSizeKey,
 } from '../drawing/constants'
 import DrawingSurface from '../drawing/DrawingSurface'
+import StrokeTrafficOverlay from '../drawing/StrokeTrafficOverlay'
+import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { DrawingTool, Stroke, StrokePoint } from '../drawing/types'
 import { Sticker } from '../toybox/ui'
 
@@ -19,11 +21,14 @@ interface DrawingBoardProps {
   active?: boolean
   /** Bumps canvas replay — used by the dev demo to simulate reconnect snapshot restore. */
   replayNonce?: number
+  /** Dev-only stroke traffic counters (issue 36). */
+  strokeTraffic?: StrokeTrafficSnapshot | null
   onStrokeStart: (stroke: Stroke) => void
-  onStrokePoint: (strokeId: string, point: StrokePoint) => void
+  onStrokePoints: (strokeId: string, points: StrokePoint[]) => void
   onStrokeEnd: (stroke: Stroke) => void
   onFill: (stroke: Stroke) => void
   onUndo: () => void
+  onRawSample?: (strokeId: string, point: StrokePoint) => void
 }
 
 /**
@@ -36,11 +41,13 @@ export default function DrawingBoard({
   liveStroke,
   active = true,
   replayNonce,
+  strokeTraffic = null,
   onStrokeStart,
-  onStrokePoint,
+  onStrokePoints,
   onStrokeEnd,
   onFill,
   onUndo,
+  onRawSample,
 }: DrawingBoardProps) {
   const { t } = useTranslation()
   const [color, setColor] = useState<string>(DRAWING_PALETTE[0])
@@ -49,6 +56,7 @@ export default function DrawingBoard({
 
   const brushWidth = BRUSH_SIZES[brushSize]
   const canUndo = isDescriber && strokes.length > 0 && liveStroke === null
+  const showTrafficOverlay = import.meta.env.DEV && isDescriber
 
   return (
     <div className="flex w-full max-w-xl flex-col items-center gap-3">
@@ -58,6 +66,7 @@ export default function DrawingBoard({
         </div>
       )}
       <Sticker className="relative flex aspect-[4/3] w-full flex-col overflow-hidden [background-image:repeating-linear-gradient(45deg,#faf6ea_0_14px,#fff_14px_28px)]">
+        {showTrafficOverlay && <StrokeTrafficOverlay traffic={strokeTraffic} />}
         <DrawingSurface
           strokes={strokes}
           liveStroke={liveStroke}
@@ -68,9 +77,10 @@ export default function DrawingBoard({
           color={color}
           brushWidth={brushWidth}
           onStrokeStart={onStrokeStart}
-          onStrokePoint={onStrokePoint}
+          onStrokePoints={onStrokePoints}
           onStrokeEnd={onStrokeEnd}
           onFill={onFill}
+          onRawSample={onRawSample}
         />
       </Sticker>
       {isDescriber && (

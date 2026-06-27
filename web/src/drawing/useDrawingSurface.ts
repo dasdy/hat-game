@@ -1,4 +1,10 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import {
+  STROKE_BATCH_INTERVAL_MS,
+  STROKE_COMPRESSION_ENABLED,
+  STROKE_MIN_DISTANCE,
+} from './constants'
+import { shouldSendPoint } from './strokeCompression'
 import type { DrawingTool, Stroke, StrokePoint } from './types'
 
 interface UseDrawingSurfaceOptions {
@@ -8,9 +14,11 @@ interface UseDrawingSurfaceOptions {
   color: string
   brushWidth: number
   onStrokeStart?: (stroke: Stroke) => void
-  onStrokePoint?: (strokeId: string, point: StrokePoint) => void
+  onStrokePoints?: (strokeId: string, points: StrokePoint[]) => void
   onStrokeEnd?: (stroke: Stroke) => void
   onFill?: (stroke: Stroke) => void
+  /** Dev observability: every rAF sample before compression filter. */
+  onRawSample?: (strokeId: string, point: StrokePoint) => void
 }
 
 function normalizedPoint(
@@ -38,31 +46,92 @@ export function useDrawingSurface({
   color,
   brushWidth,
   onStrokeStart,
-  onStrokePoint,
+  onStrokePoints,
   onStrokeEnd,
   onFill,
+  onRawSample,
 }: UseDrawingSurfaceOptions): void {
   const drawingRef = useRef(false)
   const strokeRef = useRef<Stroke | null>(null)
   const rafRef = useRef<number | null>(null)
   const pendingPointRef = useRef<StrokePoint | null>(null)
+  const lastSentPointRef = useRef<StrokePoint | null>(null)
+  const outboundBatchRef = useRef<StrokePoint[]>([])
+  const batchTimerRef = useRef<number | null>(null)
 
   const onStrokeStartRef = useRef(onStrokeStart)
-  const onStrokePointRef = useRef(onStrokePoint)
+  const onStrokePointsRef = useRef(onStrokePoints)
   const onStrokeEndRef = useRef(onStrokeEnd)
   const onFillRef = useRef(onFill)
+  const onRawSampleRef = useRef(onRawSample)
 
   useEffect(() => {
     onStrokeStartRef.current = onStrokeStart
-    onStrokePointRef.current = onStrokePoint
+    onStrokePointsRef.current = onStrokePoints
     onStrokeEndRef.current = onStrokeEnd
     onFillRef.current = onFill
+    onRawSampleRef.current = onRawSample
   })
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !active) {
       return
+    }
+
+    const flushOutboundBatch = () => {
+      const stroke = strokeRef.current
+      const batch = outboundBatchRef.current
+      if (!stroke || batch.length === 0) {
+        outboundBatchRef.current = []
+        return
+      }
+      onStrokePointsRef.current?.(stroke.id, batch)
+      outboundBatchRef.current = []
+    }
+
+    const stopBatchTimer = () => {
+      if (batchTimerRef.current != null) {
+        window.clearInterval(batchTimerRef.current)
+        batchTimerRef.current = null
+      }
+    }
+
+    const startBatchTimer = () => {
+      if (batchTimerRef.current != null) {
+        return
+      }
+      /* eslint-disable @typescript-eslint/no-unnecessary-condition -- compile-time toggle */
+      if (!STROKE_COMPRESSION_ENABLED) {
+        return
+      }
+      /* eslint-enable @typescript-eslint/no-unnecessary-condition */
+      batchTimerRef.current = window.setInterval(
+        flushOutboundBatch,
+        STROKE_BATCH_INTERVAL_MS,
+      )
+    }
+
+    const relayPoint = (point: StrokePoint) => {
+      const stroke = strokeRef.current
+      if (!stroke) {
+        return
+      }
+      onRawSampleRef.current?.(stroke.id, point)
+
+      // STROKE_COMPRESSION_ENABLED is a compile-time toggle; one branch is dead per build.
+      /* eslint-disable @typescript-eslint/no-unnecessary-condition -- compile-time toggle */
+      if (STROKE_COMPRESSION_ENABLED) {
+        if (
+          shouldSendPoint(point, lastSentPointRef.current, STROKE_MIN_DISTANCE)
+        ) {
+          outboundBatchRef.current.push(point)
+          lastSentPointRef.current = point
+        }
+        return
+      }
+      onStrokePointsRef.current?.(stroke.id, [point])
+      /* eslint-enable @typescript-eslint/no-unnecessary-condition */
     }
 
     const flushPendingPoint = () => {
@@ -73,7 +142,7 @@ export function useDrawingSurface({
         return
       }
       stroke.points.push(point)
-      onStrokePointRef.current?.(stroke.id, point)
+      relayPoint(point)
       pendingPointRef.current = null
     }
 
@@ -91,15 +160,21 @@ export function useDrawingSurface({
         rafRef.current = null
       }
       if (pendingPointRef.current && strokeRef.current) {
-        strokeRef.current.points.push(pendingPointRef.current)
+        const point = pendingPointRef.current
+        strokeRef.current.points.push(point)
+        relayPoint(point)
         pendingPointRef.current = null
       }
+      stopBatchTimer()
+      flushOutboundBatch()
       const stroke = strokeRef.current
       if (stroke && stroke.points.length > 0) {
         onStrokeEndRef.current?.(stroke)
       }
       strokeRef.current = null
       drawingRef.current = false
+      lastSentPointRef.current = null
+      outboundBatchRef.current = []
     }
 
     const onPointerDown = (event: PointerEvent) => {
@@ -133,7 +208,10 @@ export function useDrawingSurface({
       }
       strokeRef.current = stroke
       drawingRef.current = true
+      lastSentPointRef.current = null
+      outboundBatchRef.current = []
       onStrokeStartRef.current?.(stroke)
+      startBatchTimer()
     }
 
     const onPointerMove = (event: PointerEvent) => {
@@ -187,9 +265,12 @@ export function useDrawingSurface({
       if (rafRef.current != null) {
         window.cancelAnimationFrame(rafRef.current)
       }
+      stopBatchTimer()
       drawingRef.current = false
       strokeRef.current = null
       pendingPointRef.current = null
+      lastSentPointRef.current = null
+      outboundBatchRef.current = []
     }
   }, [active, brushWidth, canvasRef, color, tool])
 }

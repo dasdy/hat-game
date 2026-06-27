@@ -150,6 +150,7 @@ func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
+	logStrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
 	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points)
 	if len(relayPts) == 0 {
 		return

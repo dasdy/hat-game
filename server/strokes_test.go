@@ -354,6 +354,31 @@ func TestStrokePointsFloodCoalesces(t *testing.T) {
 	}
 }
 
+func TestStrokePointsCompressionDedup(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	stroke := strokeWire{ID: "micro", Color: "#000", Width: 5, Points: []strokePoint{{X: 0, Y: 0}}}
+	if !reg.StrokeStart(gameID, describerID, stroke) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	if !strokeCompressionEnabled {
+		t.Skip("compression disabled")
+	}
+	micro := make([]strokePoint, 100)
+	for i := range micro {
+		micro[i] = strokePoint{X: 0.0001 * float64(i), Y: 0}
+	}
+	relay := reg.StrokePoints(gameID, describerID, "micro", micro)
+	game := reg.Get(gameID)
+	if len(relay) > 5 {
+		t.Fatalf("relay after micro-moves = %d points, want heavy dedup", len(relay))
+	}
+	if len(game.LiveStroke.Points) > 5 {
+		t.Fatalf("buffer after micro-moves = %d points, want heavy dedup", len(game.LiveStroke.Points))
+	}
+}
+
 func TestStrokePointsLegitimatePathPreserved(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
