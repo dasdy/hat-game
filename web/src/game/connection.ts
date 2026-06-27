@@ -979,3 +979,47 @@ export class GameConnection {
     this.handlers.onState(this.view)
   }
 }
+
+const GAME_COMMAND_METHODS = [
+  'pickTeam',
+  'assignTeam',
+  'renameTeam',
+  'addTeam',
+  'removeTeam',
+  'updateSettings',
+  'setPlayFormat',
+  'lockRoster',
+  'submitEntry',
+  'startPlay',
+  'startTurn',
+  'gotIt',
+  'addPlayer',
+  'removePlayer',
+  'activatePlayer',
+  'strokeStart',
+  'strokePoint',
+  'strokeEnd',
+] as const
+
+export type GameCommandMethod = (typeof GAME_COMMAND_METHODS)[number]
+export type GameActions = Pick<GameConnection, GameCommandMethod>
+
+export function bindGameActions(connectionRef: {
+  current: GameConnection | null
+}): GameActions {
+  return Object.fromEntries(
+    GAME_COMMAND_METHODS.map((method) => [
+      method,
+      (...args: unknown[]) => {
+        const conn = connectionRef.current
+        if (conn) {
+          Reflect.apply(
+            conn[method] as (...a: unknown[]) => unknown,
+            conn,
+            args,
+          )
+        }
+      },
+    ]),
+  ) as GameActions
+}
