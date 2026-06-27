@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -352,7 +351,7 @@ func (h *Hub) writePump(conn *wsConn) {
 	defer func() {
 		ticker.Stop()
 		if err := conn.ws.Close(); err != nil {
-			log.Printf("ws close: %v", err)
+			logger.Warn("ws close", "err", err)
 		}
 	}()
 	for {
