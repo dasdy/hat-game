@@ -1,0 +1,254 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CanvasView, ConnectionHandlers, GameView } from './connection'
+import { useGame } from './useGame'
+
+// Capture the handlers the hook hands to GameConnection so the test can drive the connection
+// callbacks directly, and stub every command method so we can assert actions dispatch through.
+let handlers: ConnectionHandlers
+const connect = vi.fn()
+const close = vi.fn()
+const methods = {
+  pickTeam: vi.fn(),
+  assignTeam: vi.fn(),
+  renameTeam: vi.fn(),
+  addTeam: vi.fn(),
+  removeTeam: vi.fn(),
+  updateSettings: vi.fn(),
+  setPlayFormat: vi.fn(),
+  lockRoster: vi.fn(),
+  submitEntry: vi.fn(),
+  startPlay: vi.fn(),
+  startTurn: vi.fn(),
+  gotIt: vi.fn(),
+  addPlayer: vi.fn(),
+  removePlayer: vi.fn(),
+  activatePlayer: vi.fn(),
+  strokeStart: vi.fn(),
+  strokePoint: vi.fn(),
+  strokeEnd: vi.fn(),
+}
+
+const construct = vi.fn()
+
+vi.mock('./connection', () => ({
+  GameConnection: class {
+    connect = connect
+    close = close
+    constructor(gameId: string, nickname: string, h: ConnectionHandlers) {
+      construct(gameId, nickname)
+      handlers = h
+      Object.assign(this, methods)
+    }
+  },
+}))
+
+function viewWith(overrides: Partial<GameView> = {}): GameView {
+  return {
+    joinCode: 'HATX7',
+    stage: 'configuration',
+    teams: [],
+    players: [],
+    hostId: 'p1',
+    youId: null,
+    seatedPlayerIds: [],
+    entriesPerPlayer: 5,
+    myEntries: [],
+    submissionProgress: null,
+    hatSize: 0,
+    round: 0,
+    scores: {},
+    turn: null,
+    roundScores: [],
+    intermissionDeadline: null,
+    turnDurationSec: 60,
+    intermissionDurationSec: 8,
+    scoreboard: null,
+    playFormat: 'teams',
+    round2Mode: 'charades',
+    ...overrides,
+  }
+}
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+beforeEach(() => {
+  construct.mockClear()
+})
+
+describe('useGame', () => {
+  it('connects with the given game id and nickname and starts in connecting', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    expect(construct).toHaveBeenCalledWith('g1', 'Mara')
+    expect(connect).toHaveBeenCalledTimes(1)
+    expect(result.current.status).toBe('connecting')
+    expect(result.current.view).toBeNull()
+  })
+
+  it('stays connecting on a state without youId, then joins once youId arrives', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onState(viewWith({ youId: null }))
+    })
+    expect(result.current.status).toBe('connecting')
+    expect(result.current.view).not.toBeNull()
+
+    act(() => {
+      handlers.onState(viewWith({ youId: 'p1' }))
+    })
+    expect(result.current.status).toBe('joined')
+  })
+
+  it('surfaces an error code and status on error', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onError('WRONG_STAGE')
+    })
+    expect(result.current.status).toBe('error')
+    expect(result.current.errorCode).toBe('WRONG_STAGE')
+  })
+
+  it('moves to ended when the game is reaped', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onEnded()
+    })
+    expect(result.current.status).toBe('ended')
+  })
+
+  it('moves to superseded when another tab reclaims the seat', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onSuperseded()
+    })
+    expect(result.current.status).toBe('superseded')
+  })
+
+  it('treats a close while connecting or joined as closed', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onClosed()
+    })
+    expect(result.current.status).toBe('closed')
+  })
+
+  it('keeps a terminal status when the socket later closes', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onError('JOIN_FAILED')
+    })
+    act(() => {
+      handlers.onClosed()
+    })
+    expect(result.current.status).toBe('error')
+  })
+
+  it('folds the live canvas through onCanvas', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+    const canvas: CanvasView = {
+      strokes: [],
+      liveStroke: { id: 's1', color: '#000', width: 4, points: [] },
+    }
+
+    act(() => {
+      handlers.onCanvas(canvas)
+    })
+    expect(result.current.canvas).toBe(canvas)
+  })
+
+  it('dispatches actions through the underlying connection', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+    const { actions } = result.current
+
+    actions.pickTeam('t1')
+    actions.assignTeam('p2', 't2')
+    actions.renameTeam('t1', 'Reds')
+    actions.addTeam('Blues')
+    actions.removeTeam('t2')
+    actions.updateSettings({ round2Mode: 'drawing' })
+    actions.setPlayFormat('freeForAll')
+    actions.lockRoster()
+    actions.submitEntry('cat')
+    actions.startPlay()
+    actions.startTurn()
+    actions.gotIt('p3')
+    actions.addPlayer('Theo')
+    actions.removePlayer('p2')
+    actions.activatePlayer('p1')
+
+    expect(methods.pickTeam).toHaveBeenCalledWith('t1')
+    expect(methods.assignTeam).toHaveBeenCalledWith('p2', 't2')
+    expect(methods.renameTeam).toHaveBeenCalledWith('t1', 'Reds')
+    expect(methods.addTeam).toHaveBeenCalledWith('Blues')
+    expect(methods.removeTeam).toHaveBeenCalledWith('t2')
+    expect(methods.updateSettings).toHaveBeenCalledWith({
+      round2Mode: 'drawing',
+    })
+    expect(methods.setPlayFormat).toHaveBeenCalledWith('freeForAll')
+    expect(methods.lockRoster).toHaveBeenCalledTimes(1)
+    expect(methods.submitEntry).toHaveBeenCalledWith('cat')
+    expect(methods.startPlay).toHaveBeenCalledTimes(1)
+    expect(methods.startTurn).toHaveBeenCalledTimes(1)
+    expect(methods.gotIt).toHaveBeenCalledWith('p3')
+    expect(methods.addPlayer).toHaveBeenCalledWith('Theo')
+    expect(methods.removePlayer).toHaveBeenCalledWith('p2')
+    expect(methods.activatePlayer).toHaveBeenCalledWith('p1')
+  })
+
+  it('dispatches drawing-stroke actions through the connection', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+    const stroke = { id: 's1', color: '#000', width: 4, points: [] }
+
+    result.current.actions.strokeStart(stroke)
+    result.current.actions.strokePoint('s1', { x: 1, y: 2 })
+    result.current.actions.strokeEnd(stroke)
+
+    expect(methods.strokeStart).toHaveBeenCalledWith(stroke)
+    expect(methods.strokePoint).toHaveBeenCalledWith('s1', { x: 1, y: 2 })
+    expect(methods.strokeEnd).toHaveBeenCalledWith(stroke)
+  })
+
+  it('takeOver returns to connecting and reconnects in place', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onSuperseded()
+    })
+    expect(result.current.status).toBe('superseded')
+
+    act(() => {
+      result.current.takeOver()
+    })
+    expect(result.current.status).toBe('connecting')
+    // Once on mount, once on takeover.
+    expect(connect).toHaveBeenCalledTimes(2)
+  })
+
+  it('closes the connection on unmount', () => {
+    const { unmount } = renderHook(() => useGame('g1', 'Mara'))
+
+    unmount()
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('reconnects with a fresh connection when the inputs change', () => {
+    const { rerender } = renderHook(({ id }) => useGame(id, 'Mara'), {
+      initialProps: { id: 'g1' },
+    })
+    expect(construct).toHaveBeenCalledTimes(1)
+
+    rerender({ id: 'g2' })
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(construct).toHaveBeenCalledTimes(2)
+    expect(construct).toHaveBeenLastCalledWith('g2', 'Mara')
+  })
+})
