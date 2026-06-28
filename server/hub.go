@@ -100,6 +100,13 @@ func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
 			"scores":     result.Scores,
 			"scoreboard": result.Scoreboard,
 		})
+	case gotItTurnEnded:
+		h.broadcast(gameID, eventTurnEnded, map[string]any{
+			"reason":  turnEndHatExhausted,
+			"scores":  result.Scores,
+			"hatSize": result.HatSize,
+			"turn":    result.Turn,
+		})
 	case gotItRoundEnded:
 		h.broadcast(gameID, eventRoundEnded, map[string]any{
 			"round":                result.Round,
@@ -122,6 +129,13 @@ func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
 			"stage":      StageFinished.String(),
 			"scores":     result.Scores,
 			"scoreboard": result.Scoreboard,
+		})
+	case gotItTurnEnded:
+		h.broadcast(gameID, eventTurnEnded, map[string]any{
+			"reason":  turnEndHatExhausted,
+			"scores":  result.Scores,
+			"hatSize": result.HatSize,
+			"turn":    result.Turn,
 		})
 	case gotItRoundEnded:
 		h.broadcast(gameID, eventRoundEnded, map[string]any{

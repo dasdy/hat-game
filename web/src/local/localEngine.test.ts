@@ -461,4 +461,48 @@ describe('localEngine play', () => {
     expect(state.hat).toHaveLength(2)
     expect(state.turnPenaltyCount).toBe(0)
   })
+
+  it('ends turn immediately when hat is empty and only penalties remain', () => {
+    let state = reachPlay(['only'])
+    const teamA = state.teams[0].id
+    const teamB = state.teams[1].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+
+    expect(state.turnActive).toBe(false)
+    expect(state.penaltyHold).toHaveLength(0)
+    expect(state.hat).toHaveLength(1)
+    expect(state.scores[teamA]).toBe(-1)
+    expect(state.turnPenaltyCount).toBe(0)
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+  })
+
+  it('ends turn after got it on last entry when penalty hold remains', () => {
+    let state = reachPlay(['first', 'second'])
+    const teamA = state.teams[0].id
+    const teamB = state.teams[1].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    expect(state.turnActive).toBe(true)
+    expect(state.currentEntry).not.toBeNull()
+
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    expect(state.turnActive).toBe(false)
+    expect(state.scores[teamA]).toBe(0)
+    expect(state.penaltyHold).toHaveLength(0)
+    expect(state.hat).toHaveLength(1)
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+  })
 })
