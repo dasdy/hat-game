@@ -1,0 +1,44 @@
+# Contributing
+
+## Extending the wire protocol
+
+Online play mirrors the Go server (`server/protocol.go`, `server/wire.go`, handlers) and the
+TypeScript contract (`web/src/game/protocol.ts`). A field or message type change must land in
+**both** engines when the behavior applies to local play too (ADR 0006).
+
+### Checklist
+
+When adding or changing a **server event** or **client command**:
+
+1. **Go wire types** — structs in `server/wire.go` and any command payload structs in
+   `server/protocol.go`.
+2. **Go vocabulary** — add the `type` string to `serverEventTypes()` or ensure
+   `commandHandlers` in `server/ws_handlers.go` registers the command
+   (`server/protocol_contract.go`).
+3. **Go handler / emitter** — implement the handler or broadcast site; return stable
+   `commandError` codes for rejections (ADR 0004).
+4. **TypeScript contract** — extend `ServerEventType` / `ClientCommandType` and payload
+   interfaces in `web/src/game/protocol.ts`.
+5. **Client fold** — handle the event in `web/src/game/foldGameEvent.ts` (or mark it
+   out-of-band in `OUT_OF_BAND_FOLD_EVENTS`).
+6. **Connection / local engine** — send or apply the command in `web/src/game/connection.ts`
+   and, when applicable, `web/src/local/localEngine.ts`.
+7. **Error translations** — map new server error codes in
+   `web/src/i18n/translateApiError.ts` and `web/src/locales/en/errors.json` +
+   `web/src/locales/uk/errors.json`, or add the code to `untranslatedErrorCodes()` in
+   `server/protocol_contract.go` with a deliberate reason.
+8. **Contract tests** — regenerate shared fixtures when representative shapes change:
+   ```bash
+   go test ./server -run TestProtocol -update
+   ```
+   CI runs `server/protocol_contract_test.go` and `web/src/game/protocolContract.test.ts`
+   against `testdata/protocol_vocab.json`, `testdata/error_codes.json`, and
+   `testdata/protocol_fixtures/`.
+
+### Regenerating generated client constants
+
+Lobby numeric bounds are generated separately (issue 24):
+
+```bash
+go test ./server -run TestLobbyBoundsTSInSync -update
+```

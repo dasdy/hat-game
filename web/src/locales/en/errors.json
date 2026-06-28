@@ -23,5 +23,18 @@
   "turnAlreadyActive": "the turn is already underway",
   "turnNotActive": "the turn hasn't started yet",
   "hatEmpty": "the Hat is empty — this round is done",
-  "superseded": "this game is open in another tab"
+  "superseded": "this game is open in another tab",
+  "settingsBounds": "that setting is out of range",
+  "notTeamsFormat": "that action only works in teams mode",
+  "rosterLocked": "the roster is locked — you can't change it now",
+  "alreadyJoined": "you're already in this game",
+  "notYourSeat": "that seat isn't yours",
+  "notHandoffSafe": "finish your turn before handing off",
+  "invalidToken": "that rejoin link isn't valid",
+  "notInIntermission": "wait for the round break to continue",
+  "notInRecap": "there's no turn recap right now",
+  "invalidOutcome": "that outcome isn't allowed",
+  "entryNotFound": "that entry isn't in this turn",
+  "missedNotEditable": "missed entries can't be changed",
+  "invalidCredit": "pick a valid guesser"
 }

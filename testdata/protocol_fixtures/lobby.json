@@ -1,0 +1,57 @@
+{
+  "description": "Representative Configuration-stage wire samples for protocol contract tests.",
+  "stage": "lobby",
+  "events": [
+    {
+      "seq": 0,
+      "type": "snapshot",
+      "payload": {
+        "id": "fixture-lobby-game",
+        "joinCode": "HAT42",
+        "stage": "configuration",
+        "hostId": "player-host",
+        "playFormat": "teams",
+        "round2Mode": "charades",
+        "teams": [
+          {
+            "id": "team-red",
+            "name": "Reds"
+          },
+          {
+            "id": "team-blue",
+            "name": "Blues"
+          }
+        ],
+        "players": [
+          {
+            "id": "player-host",
+            "nickname": "Mara",
+            "teamId": "team-red",
+            "isHost": true,
+            "connected": true
+          }
+        ],
+        "turnDurationSec": 60,
+        "entriesPerPlayer": 5
+      }
+    },
+    {
+      "seq": 1,
+      "type": "teamAdded",
+      "payload": {
+        "team": {
+          "id": "team-green",
+          "name": "Greens"
+        }
+      }
+    }
+  ],
+  "commands": [
+    {
+      "type": "updateSettings",
+      "payload": {
+        "turnDurationSec": 90
+      }
+    }
+  ]
+}
