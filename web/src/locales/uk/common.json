@@ -181,6 +181,7 @@
       "hatEmpty": "Шляпа порожня — раунд завершено.",
       "roundDone": "Раунд {{round}} завершено!",
       "nextRoundIn": "наступний раунд починається…",
+      "startNextRound": "Почати зараз",
       "roundPoints": "+{{count}} цього раунду",
       "youDescribeNamed": "{{name}}, ви описуєте",
       "guesserTitleNamed": "{{name}}, гукайте варіанти!",

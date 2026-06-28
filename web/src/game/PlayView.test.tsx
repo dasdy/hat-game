@@ -19,6 +19,7 @@ function actions(): GameActions {
     lockRoster: vi.fn(),
     submitEntry: vi.fn(),
     startPlay: vi.fn(),
+    startNextRound: vi.fn(),
     startTurn: vi.fn(),
     gotIt: vi.fn(),
     penalty: vi.fn(),
@@ -467,6 +468,31 @@ describe('PlayView', () => {
     expect(
       screen.queryByRole('button', { name: /Got it/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('offers Start now during intermission and calls startNextRound', () => {
+    const act = actions()
+    const view = playView({
+      youId: 'p1',
+      round: 1,
+      turn: null,
+      intermissionDeadline: Date.now() + 8000,
+      roundScores: [{ t1: 2, t2: 1 }],
+      scores: { t1: 2, t2: 1 },
+    })
+    render(
+      <PlayView
+        view={view}
+        actions={act}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    const button = screen.getByRole('button', { name: /Start now/ })
+    fireEvent.click(button)
+    expect(act.startNextRound).toHaveBeenCalledOnce()
   })
 })
 

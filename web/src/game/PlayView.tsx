@@ -90,7 +90,13 @@ export default function PlayView({
   )
 
   if (view.intermissionDeadline != null) {
-    return <Intermission view={view} deadline={view.intermissionDeadline} />
+    return (
+      <Intermission
+        view={view}
+        deadline={view.intermissionDeadline}
+        onStartNextRound={actions.startNextRound}
+      />
+    )
   }
 
   if (!turn) {
@@ -694,9 +700,11 @@ function LeaveButton({ onLeave }: { onLeave: () => void }) {
 function Intermission({
   view,
   deadline,
+  onStartNextRound,
 }: {
   view: GameView
   deadline: number
+  onStartNextRound: () => void
 }) {
   const { t } = useTranslation()
   const remaining = useCountdown(deadline)
@@ -720,6 +728,9 @@ function Intermission({
           {t('flow.play.nextRoundIn')}
         </div>
       </div>
+      <ChunkyButton onClick={onStartNextRound} className="px-10 py-4 text-xl">
+        {t('flow.play.startNextRound')}
+      </ChunkyButton>
       <div className="flex w-full max-w-md flex-col gap-2">
         {rows.map((row) => (
           <Sticker

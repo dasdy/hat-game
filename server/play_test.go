@@ -244,6 +244,93 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	}
 }
 
+func TestStartNextRoundSkipsIntermission(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+	if got := reg.AdvanceIntermissions(now); len(got) != 0 {
+		t.Fatalf("intermission advanced before skip: %d transitions", len(got))
+	}
+
+	payload, err := reg.StartNextRound(gameID)
+	if err != nil {
+		t.Fatalf("StartNextRound: %v", err)
+	}
+	if round, _ := payload["round"].(int); round != 2 {
+		t.Fatalf("payload round = %v, want 2", payload["round"])
+	}
+	stored := reg.Get(gameID)
+	if stored.Round != 2 {
+		t.Fatalf("round after skip = %d, want 2", stored.Round)
+	}
+	if !stored.IntermissionUntil.IsZero() {
+		t.Fatalf("intermission still active after skip")
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
+	}
+	if stored.DescriberID != players[2].Player.ID {
+		t.Fatalf("describer = %q, want %q", stored.DescriberID, players[2].Player.ID)
+	}
+}
+
+func TestStartNextRoundRejectsWhenNotInIntermission(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	_ = teamA
+	_ = teamB
+
+	_, err := reg.StartNextRound(gameID)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_IN_INTERMISSION" {
+		t.Fatalf("StartNextRound during play = %v, want NOT_IN_INTERMISSION", err)
+	}
+
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg = withClock(now)
+	gameID, _, teamA, teamB = reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	_ = teamA
+	_ = teamB
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
+	}
+	if _, startErr := reg.StartNextRound(gameID); startErr != nil {
+		t.Fatalf("first StartNextRound: %v", startErr)
+	}
+	_, err = reg.StartNextRound(gameID)
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_IN_INTERMISSION" {
+		t.Fatalf("second StartNextRound = %v, want NOT_IN_INTERMISSION", err)
+	}
+}
+
+func TestStartNextRoundRaceWithAdvanceIntermissions(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	_ = teamA
+	_ = teamB
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
+	}
+
+	if _, err := reg.StartNextRound(gameID); err != nil {
+		t.Fatalf("StartNextRound: %v", err)
+	}
+	if got := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second)); len(got) != 0 {
+		t.Fatalf("AdvanceIntermissions after skip = %d transitions, want 0", len(got))
+	}
+	if reg.Get(gameID).Round != 2 {
+		t.Fatalf("round = %d, want 2 (no double advance)", reg.Get(gameID).Round)
+	}
+}
+
 func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)

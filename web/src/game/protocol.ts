@@ -320,6 +320,7 @@ export type ClientCommandType =
   | 'lockRoster'
   | 'submitEntry'
   | 'startPlay'
+  | 'startNextRound'
   | 'startTurn'
   | 'gotIt'
   | 'penalty'

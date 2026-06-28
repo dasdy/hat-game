@@ -125,6 +125,11 @@ function bindLocalActions(transportRef: {
         actions.startPlay()
       })
     },
+    startNextRound: () => {
+      send((actions) => {
+        actions.startNextRound()
+      })
+    },
     startTurn: () => {
       send((actions) => {
         actions.startTurn()

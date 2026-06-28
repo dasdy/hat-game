@@ -181,6 +181,7 @@
       "hatEmpty": "The hat is empty — the round is done.",
       "roundDone": "Round {{round}} done!",
       "nextRoundIn": "next round starting…",
+      "startNextRound": "Start now",
       "roundPoints": "+{{count}} this round",
       "youDescribeNamed": "{{name}}, you describe",
       "guesserTitleNamed": "{{name}}, shout your guesses!",

@@ -340,6 +340,32 @@ describe('localEngine play', () => {
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
   })
 
+  it('skips intermission when startNextRound is sent early', () => {
+    let state = reachPlay()
+    const teamB = state.teams[1].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    expect(state.intermissionUntil).not.toBeNull()
+
+    const skipped = apply(state, { type: 'startNextRound' }, BASE_NOW + 2500)
+    expect(skipped.intermissionUntil).toBeNull()
+    expect(skipped.round).toBe(2)
+    expect(skipped.teamOrder[skipped.activeTeamIdx]).toBe(teamB)
+
+    const again = dispatch(skipped, { type: 'startNextRound' }, BASE_NOW + 2600)
+    expect(again.ok).toBe(false)
+    if (!again.ok) {
+      expect(again.code).toBe('NOT_IN_INTERMISSION')
+    }
+  })
+
   it('rejects activatePlayer mid-turn', () => {
     let state = reachPlay()
     const describer = state.describerId
