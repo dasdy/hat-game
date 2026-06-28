@@ -1,5 +1,5 @@
 import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
-import type { CanvasView } from './connection'
+import type { CanvasView } from './canvasSync'
 import type { Command } from './protocol'
 import type { GameView } from './gameView'
 
@@ -19,5 +19,5 @@ export interface GameTransport {
   close?(): void
   subscribe(handlers: GameTransportHandlers): () => void
   getSnapshot(): GameView | null
-  send(command: Command): void
+  send(command: Command): boolean
 }

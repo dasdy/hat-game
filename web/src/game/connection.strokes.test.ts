@@ -1,67 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CanvasView } from './connection'
+import type { CanvasView } from './canvasSync'
 import { GameConnection } from './connection'
-import type { Command } from './protocol'
-
-// A minimal WebSocket stand-in mirroring connection.test.ts: it records sent frames and lets the
-// test drive open/message events, since jsdom has no WebSocket.
-class FakeWebSocket {
-  static instances: FakeWebSocket[] = []
-  sent: Command[] = []
-  private listeners = new Map<string, ((event: unknown) => void)[]>()
-
-  constructor() {
-    FakeWebSocket.instances.push(this)
-  }
-
-  addEventListener(type: string, handler: (event: unknown) => void): void {
-    const list = this.listeners.get(type) ?? []
-    list.push(handler)
-    this.listeners.set(type, list)
-  }
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as Command)
-  }
-
-  close(): void {
-    this.emit('close', {})
-  }
-
-  open(): void {
-    this.emit('open', {})
-  }
-
-  receive(envelope: unknown): void {
-    this.emit('message', { data: JSON.stringify(envelope) })
-  }
-
-  private emit(type: string, event: unknown): void {
-    for (const handler of this.listeners.get(type) ?? []) {
-      handler(event)
-    }
-  }
-}
-
-function fakeLocalStorage(): Storage {
-  const store = new Map<string, string>()
-  return {
-    get length() {
-      return store.size
-    },
-    clear: () => {
-      store.clear()
-    },
-    getItem: (key) => store.get(key) ?? null,
-    key: (index) => [...store.keys()][index] ?? null,
-    removeItem: (key) => {
-      store.delete(key)
-    },
-    setItem: (key, value) => {
-      store.set(key, value)
-    },
-  }
-}
+import { FakeWebSocket, fakeLocalStorage } from './test/fakeWebSocket'
 
 beforeEach(() => {
   FakeWebSocket.instances = []

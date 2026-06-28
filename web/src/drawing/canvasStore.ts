@@ -1,5 +1,12 @@
-import type { CanvasView } from '../game/connection'
+import type { CanvasView } from '../game/canvasSync'
 import type { Stroke, StrokePoint } from './types'
+import type {
+  StrokeEndedPayload,
+  StrokeFilledPayload,
+  StrokePointsPayload,
+  StrokeStartedPayload,
+  StrokeUndonePayload,
+} from '../game/protocol'
 
 const EMPTY_CANVAS: CanvasView = {
   strokes: [],
@@ -7,7 +14,7 @@ const EMPTY_CANVAS: CanvasView = {
   clearNonce: 0,
 }
 
-/** In-memory optimistic canvas state (issue 11, ADR 0005). Shared by local play; online uses GameConnection. */
+/** In-memory optimistic canvas state (issue 11, ADR 0005). Shared by local play and online CanvasSync. */
 export class CanvasStore {
   private strokes: Stroke[] = []
   private liveStroke: Stroke | null = null
@@ -21,14 +28,20 @@ export class CanvasStore {
     }
   }
 
-  /** Wipes strokes and bumps clearNonce when the in-hand Entry leaves play. */
-  clear(): void {
+  loadSnapshot(strokes: Stroke[]): void {
+    this.strokes = strokes
+    this.liveStroke = null
+  }
+
+  /** Wipes strokes and bumps clearNonce when the in-hand Entry leaves play. Returns whether state changed. */
+  clear(): boolean {
     if (this.strokes.length === 0 && this.liveStroke === null) {
-      return
+      return false
     }
     this.clearNonce += 1
     this.strokes = []
     this.liveStroke = null
+    return true
   }
 
   strokeStart(stroke: Stroke): void {
@@ -58,20 +71,79 @@ export class CanvasStore {
     this.strokes = [...this.strokes, stroke]
   }
 
-  strokeUndo(): void {
+  strokeUndo(): boolean {
     if (this.strokes.length === 0 || this.liveStroke !== null) {
-      return
+      return false
     }
     this.strokes = this.strokes.slice(0, -1)
+    return true
   }
 
-  strokeClear(): void {
+  strokeClear(): boolean {
     if (this.strokes.length === 0 && this.liveStroke === null) {
-      return
+      return false
     }
     this.clearNonce += 1
     this.strokes = []
     this.liveStroke = null
+    return true
+  }
+
+  applyStrokeStarted(payload: StrokeStartedPayload): void {
+    this.liveStroke = {
+      id: payload.id,
+      tool: payload.tool,
+      color: payload.color,
+      width: payload.width,
+      points: [payload.point],
+    }
+  }
+
+  applyStrokePoints(payload: StrokePointsPayload): boolean {
+    if (this.liveStroke?.id !== payload.id) {
+      return false
+    }
+    this.liveStroke = {
+      ...this.liveStroke,
+      points: [...this.liveStroke.points, ...payload.points],
+    }
+    return true
+  }
+
+  applyStrokeEnded(payload: StrokeEndedPayload): boolean {
+    if (this.liveStroke?.id !== payload.id) {
+      return false
+    }
+    this.strokes = [...this.strokes, this.liveStroke]
+    this.liveStroke = null
+    return true
+  }
+
+  applyStrokeFilled(payload: StrokeFilledPayload): void {
+    this.strokes = [
+      ...this.strokes,
+      {
+        id: payload.id,
+        tool: 'fill',
+        color: payload.color,
+        width: 0,
+        points: [payload.point],
+      },
+    ]
+  }
+
+  applyStrokeUndone(payload: StrokeUndonePayload): void {
+    this.strokes = this.strokes.filter((stroke) => stroke.id !== payload.id)
+  }
+
+  applyStrokeCleared(): boolean {
+    if (this.strokes.length === 0 && this.liveStroke === null) {
+      return false
+    }
+    this.clearNonce += 1
+    this.strokes = []
+    this.liveStroke = null
+    return true
   }
 }
 
