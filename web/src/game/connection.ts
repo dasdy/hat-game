@@ -347,6 +347,13 @@ export class GameConnection {
   }
 
   penalty(): void {
+    if (!this.view.turn?.entry) {
+      return
+    }
+    logConnection('penalty_send', {
+      gameId: this.gameId,
+      hatSize: this.view.hatSize,
+    })
     this.send({ type: 'penalty' })
   }
 
