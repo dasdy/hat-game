@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { buildBrushCursor } from './brushCursor'
 import {
   drawStrokePath,
   ensureCanvas,
@@ -156,22 +157,23 @@ export default function DrawingSurface({
     drawingResetKey: clearNonce,
   })
 
-  const cursorClass =
-    tool === 'fill'
-      ? 'cursor-cell'
-      : tool === 'eraser'
-        ? 'cursor-grab'
-        : 'cursor-crosshair'
+  const brushCursor = useMemo(() => {
+    if (readOnly || !active) {
+      return undefined
+    }
+    return buildBrushCursor({ tool, color, brushWidth })
+  }, [active, brushWidth, color, readOnly, tool])
 
   return (
     <div ref={containerRef} className={`relative min-h-0 flex-1 ${className}`}>
       <canvas
         ref={canvasRef}
+        style={brushCursor ? { cursor: brushCursor } : undefined}
         className={`absolute inset-0 size-full ${
           readOnly
             ? 'pointer-events-none'
             : active
-              ? `${cursorClass} touch-none`
+              ? 'touch-none'
               : 'pointer-events-none opacity-60'
         }`}
       />
