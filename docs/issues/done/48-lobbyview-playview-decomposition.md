@@ -36,12 +36,12 @@ Behavior-preserving refactors only in this slice; feature work stays in 37/38.
 
 ## Acceptance criteria
 
-- [ ] `LobbyView.tsx` under ~400 LOC; extracted files own distinct UI sections
-- [ ] `PlayView.tsx` under ~350 LOC; round-mode layouts live in dedicated modules
-- [ ] Duplicated score/role UI consolidated into shared components used by Teams and FFA paths
-- [ ] Existing `LobbyView.test.tsx` and `PlayView.test.tsx` pass; add tests for extracted pieces where logic warrants
-- [ ] Clear import sites for issue 37 Penalty button and issue 38 recap view (stubs ok)
-- [ ] No user-visible behavior change in manual smoke test
+- [x] `LobbyView.tsx` under ~400 LOC; extracted files own distinct UI sections
+- [x] `PlayView.tsx` under ~350 LOC; round-mode layouts live in dedicated modules
+- [x] Duplicated score/role UI consolidated into shared components used by Teams and FFA paths
+- [x] Existing `LobbyView.test.tsx` and `PlayView.test.tsx` pass; add tests for extracted pieces where logic warrants
+- [x] Clear import sites for issue 37 Penalty button and issue 38 recap view (stubs ok)
+- [x] No user-visible behavior change in manual smoke test
 
 ## Blocked by
 
@@ -51,3 +51,4 @@ Behavior-preserving refactors only in this slice; feature work stays in 37/38.
 
 - Coordinate with [39](39-play-state-refactor.md) for `turn.phase` routing.
 - Toybox reference screens: capture patterns before issue 30 deletes `toybox/screens.tsx`.
+- **FinishedBoard:** satisfied by existing `FinishedView.tsx` (router-owned); not duplicated into PlayView.
