@@ -14,7 +14,7 @@ smaller correctness and maintainability issues in hot paths.
 - **FFA / Teams naming** — `TeamOrder` and related fields act as rotation units for both
   Teams and Players, overloading "team" terminology (ADR 0008).
 - **`GetByJoinCode`** — O(n) linear scan over all games; worsened by
-  [43](43-finished-game-reaping.md) if finished games linger.
+  [43](done/43-finished-game-reaping.md) if finished games linger.
 - **`Registry.Create()`** — panics on failure instead of returning an error to the handler.
 - **`scopeEventPayload`** — mutates the event map in place; fragile if the same payload is
   scoped twice or retained for logging.
