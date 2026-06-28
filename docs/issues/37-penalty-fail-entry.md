@@ -49,15 +49,15 @@ penalizer's future Describer **Turns**).
 
 ## Acceptance criteria
 
-- [ ] Describer can mark the in-hand Entry as **Penalty** during an active **Turn** (**Teams** and **FFA**)
-- [ ] **Penalty** applies −1 to the active scoring unit; Entry is held outside the **Hat** for the rest of the **Turn**
-- [ ] On **Turn** close, held Entries re-enter the **Hat** and are reshuffled
-- [ ] **Teams:** penalized Entries drawable only when an opposing **Team** is describing
-- [ ] **FFA:** penalized Entries not drawable on **Turns** where the penalizing **Player** is **Describer**
-- [ ] **Penalty** coexists with **Got it**, timeout, and **Hat**-empty round boundary; no skip control added
-- [ ] Entry text remains Describer-only on the wire (ADR 0002)
-- [ ] Server tests cover scoring, hold/merge, draw restrictions, and round-boundary interaction
-- [ ] Client tests cover **Penalty** button wiring and score/hatSize updates
+- [x] Describer can mark the in-hand Entry as **Penalty** during an active **Turn** (**Teams** and **FFA**)
+- [x] **Penalty** applies −1 to the active scoring unit; Entry is held outside the **Hat** for the rest of the **Turn**
+- [x] On **Turn** close, held Entries re-enter the **Hat** and are reshuffled
+- [x] **Teams:** penalized Entries drawable only when an opposing **Team** is describing
+- [x] **FFA:** penalized Entries not drawable on **Turns** where the penalizing **Player** is **Describer**
+- [x] **Penalty** coexists with **Got it**, timeout, and **Hat**-empty round boundary; no skip control added
+- [x] Entry text remains Describer-only on the wire (ADR 0002)
+- [x] Server tests cover scoring, hold/merge, draw restrictions, and round-boundary interaction
+- [x] Client tests cover **Penalty** button wiring and score/hatSize updates
 
 ## Blocked by
 

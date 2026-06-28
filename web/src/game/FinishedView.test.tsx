@@ -23,6 +23,7 @@ function finishedView(overrides: Partial<GameView>): GameView {
     round: 3,
     scores: { t1: 4, t2: 2 },
     turn: null,
+    turnPenaltyCount: 0,
     roundScores: [],
     intermissionDeadline: null,
     turnDurationSec: 60,

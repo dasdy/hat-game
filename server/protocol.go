@@ -41,6 +41,7 @@ const (
 	eventEntrySubmitted     = "entrySubmitted"
 	eventTurnStarted        = "turnStarted"
 	eventEntryGuessed       = "entryGuessed"
+	eventEntryPenalized     = "entryPenalized"
 	eventTurnEnded          = "turnEnded"
 	eventRoundEnded         = "roundEnded"
 	eventRoundStarted       = "roundStarted"

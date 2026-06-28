@@ -44,6 +44,7 @@ function viewFromCase(rosterCase: RosterLockCase): GameView {
     round: 0,
     scores: {},
     turn: null,
+    turnPenaltyCount: 0,
     roundScores: [],
     intermissionDeadline: null,
     turnDurationSec: 60,

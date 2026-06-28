@@ -214,6 +214,9 @@ type Game struct {
 	// auto-advances once it lapses (server-owned, like the Turn clock). Zero outside an
 	// intermission (issue 06).
 	IntermissionUntil time.Time
+	// PenaltyHold holds Entries penalized during the active Turn, outside the Hat until the Turn
+	// closes (ADR 0009, issue 37).
+	PenaltyHold []hatEntry
 }
 
 // entryDraft is an author-private Entry before the Hat is sealed.
@@ -226,6 +229,20 @@ type entryDraft struct {
 type hatEntry struct {
 	ID   string
 	Text string
+	// RestrictedFromUnitID is the penalizing Team or Player ID when set (ADR 0009): the active
+	// scoring unit that marked the Entry as a Penalty. Empty means no draw restriction.
+	RestrictedFromUnitID string
+}
+
+// syncSealedRestriction copies a draw restriction onto the sealed pool entry so it survives
+// Round refills (issue 37).
+func (g *Game) syncSealedRestriction(entryID, unitID string) {
+	for i := range g.SealedEntries {
+		if g.SealedEntries[i].ID == entryID {
+			g.SealedEntries[i].RestrictedFromUnitID = unitID
+			return
+		}
+	}
 }
 
 const (

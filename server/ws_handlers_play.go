@@ -69,7 +69,11 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _
 		return
 	}
 	h.scopedBroadcast(gameID, eventTurnStarted, nil, func(view RecipientView) any {
-		return turnEventPayload(result.Turn, result.HatSize, nil, &result.Entry, playerID, view)
+		var entry *entryWire
+		if result.Entry.ID != "" {
+			entry = &result.Entry
+		}
+		return turnEventPayload(result.Turn, result.HatSize, nil, entry, playerID, view)
 	})
 }
 
@@ -97,6 +101,21 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 		return
 	}
 	h.GotItScored(gameID, playerID, result)
+}
+
+// handlePenalty marks the in-hand Entry as a Penalty. While the Turn continues it fans out
+// entryPenalized (the next Entry reaching the Describer only). When the Hat empties the Round is
+// complete: a non-final Round fans out roundEnded; the final Round finishes the Game.
+func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.Penalty(gameID, playerID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.PenaltyScored(gameID, playerID, result)
 }
 
 // turnEventPayload builds a per-recipient Turn event body. The Entry is nested inside the Turn
