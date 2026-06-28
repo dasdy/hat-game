@@ -4,13 +4,8 @@ import { createGame, resolveCode } from '../api'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { translateApiError } from '../i18n/translateApiError'
 import { clearLocalGame } from '../local/localGameStorage'
-import LocalGameShell from '../local/LocalGameShell'
+import LocalGameRouter from '../local/LocalGameRouter'
 import { readResumableLocalGame } from '../local/readResumableLocalGame'
-import {
-  createLocalGame,
-  persistState,
-  type StubEngineState,
-} from '../local/stubEngine'
 import { readNickname, writeNickname } from '../storage'
 import GameRouter from './GameRouter'
 import NicknameView from './NicknameView'
@@ -26,7 +21,7 @@ type Phase =
       link: string
       nickname: string
     }
-  | { name: 'local'; initialState?: StubEngineState }
+  | { name: 'local'; resume: boolean }
 
 function codeFromUrl(): string {
   return (
@@ -57,26 +52,24 @@ export default function GameApp() {
     [t],
   )
 
-  function beginLocalGame(state: StubEngineState) {
-    persistState(state)
-    writeNickname(state.players.find((p) => p.isHost)?.nickname ?? 'Host')
-    setError(null)
-    setPhase({ name: 'local', initialState: state })
-  }
-
   function handlePlayLocal() {
-    beginLocalGame(createLocalGame(defaultHostNickname()))
+    clearLocalGame()
+    writeNickname(defaultHostNickname())
+    setError(null)
+    setPhase({ name: 'local', resume: false })
   }
 
   function handleResumeLocal() {
     setError(null)
-    setPhase({ name: 'local' })
+    setPhase({ name: 'local', resume: true })
   }
 
   function handleStartNewLocal() {
     clearLocalGame()
     setHasResumableGame(false)
-    beginLocalGame(createLocalGame(defaultHostNickname()))
+    writeNickname(defaultHostNickname())
+    setError(null)
+    setPhase({ name: 'local', resume: false })
   }
 
   const handleLocalDiscarded = useCallback(() => {
@@ -178,8 +171,9 @@ export default function GameApp() {
       )}
 
       {phase.name === 'local' && (
-        <LocalGameShell
-          initialState={phase.initialState}
+        <LocalGameRouter
+          hostNickname={defaultHostNickname()}
+          resume={phase.resume}
           onLeave={backToSplash}
           onDiscarded={handleLocalDiscarded}
         />

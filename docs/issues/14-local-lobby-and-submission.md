@@ -30,32 +30,32 @@ progress climb, starts **Play** early — engine state survives a tab refresh mi
 
 ### Engine & transport
 
-- [ ] `LocalEngineTransport` emits the same shaped domain events the online reducer expects
-- [ ] Commands (`lockRoster`, `submitEntry`, `startPlay`, `activatePlayer`, etc.) dispatch in-process to the local engine
-- [ ] Engine validates every command against the current **Stage** and rejects out-of-stage commands
+- [x] `LocalEngineTransport` emits the same shaped domain events the online reducer expects
+- [x] Commands (`lockRoster`, `submitEntry`, `startPlay`, `activatePlayer`, etc.) dispatch in-process to the local engine
+- [x] Engine validates every command against the current **Stage** and rejects out-of-stage commands
 
 ### Configuration
 
-- [ ] Host creates a **Local game** and is the first Player
-- [ ] Host adds all Player nicknames and assigns **Teams** from one screen — no **Handoff** during **Configuration**
-- [ ] Host can adjust settings (N, turn length, team count) before roster lock
-- [ ] Host locks roster → **Submission**; roster and settings frozen
+- [x] Host creates a **Local game** and is the first Player
+- [x] Host adds all Player nicknames and assigns **Teams** from one screen — no **Handoff** during **Configuration**
+- [x] Host can adjust settings (N, turn length, team count) before roster lock
+- [x] Host locks roster → **Submission**; roster and settings frozen
 
 ### Submission & Handoff
 
-- [ ] `activatePlayer` switches **Active Player** at Handoff-safe points; rejected mid-flow where secrets would leak
-- [ ] Each **Active Player** sees only their own **Entries**; others see submission progress only
-- [ ] Host can start **Play** at any time; **Hat** seals with partial seal semantics
-- [ ] Sealed **Entries** are anonymized in the **Hat**
-- [ ] Engine state persists and **Resume** restores mid-Submission
+- [x] `activatePlayer` switches **Active Player** at Handoff-safe points; rejected mid-flow where secrets would leak
+- [x] Each **Active Player** sees only their own **Entries**; others see submission progress only
+- [x] Host can start **Play** at any time; **Hat** seals with partial seal semantics
+- [x] Sealed **Entries** are anonymized in the **Hat**
+- [x] Engine state persists and **Resume** restores mid-Submission
 
 ### Tests
 
-- [ ] Host-only Configuration: roster and teams without Handoff
-- [ ] Submission Handoff: Entry text visible only to **Active Player** after activation
-- [ ] Partial seal: Hat contents match submitted Entries when Host starts early
-- [ ] Out-of-stage command rejection
-- [ ] Persist → Resume round-trip mid-Submission
+- [x] Host-only Configuration: roster and teams without Handoff
+- [x] Submission Handoff: Entry text visible only to **Active Player** after activation
+- [x] Partial seal: Hat contents match submitted Entries when Host starts early
+- [x] Out-of-stage command rejection
+- [x] Persist → Resume round-trip mid-Submission
 
 ## Blocked by
 

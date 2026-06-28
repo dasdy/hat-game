@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_GAME_KEY } from './localGameStorage'
+import { createLocalGame, persistState } from './localEngine'
 import { PREPLAY_TTL_MS } from './localReaper'
 import { readResumableLocalGame } from './readResumableLocalGame'
-import { createLocalGame, persistState } from './stubEngine'
 
 function fakeLocalStorage(): Storage {
   const store = new Map<string, string>()
