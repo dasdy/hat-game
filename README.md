@@ -62,7 +62,7 @@ Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md]
 
 ## Development
 
-Prerequisites: Go 1.24+, Node 22+, Make. Optional: [pre-commit](https://pre-commit.com/).
+Prerequisites: Go 1.24+, Node 26+ (see `.nvmrc`), Make. Optional: [pre-commit](https://pre-commit.com/).
 
 ```bash
 make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173
@@ -78,6 +78,7 @@ make screenshots   # regenerate docs/screenshots/ — see docs/screenshots/READM
 
 ```bash
 make test     # build frontend, run Vitest + go test
+make test-coverage  # same, with frontend threshold gates + Go cover summary
 make build    # produce bin/hat
 make run      # build and start on :8080
 make fmt      # golangci-lint fmt + Prettier
@@ -88,7 +89,12 @@ make check    # lint + format check (CI gate)
 `server/static/` is build output only (gitignored). Go commands that compile the server
 (`make lint`, `make dev`, bare `go test ./server/...`) need a frontend build first — use
 `make build-web` or rely on `ensure-static` (run automatically by `make dev`, `make lint`,
-and `make test`).
+and `make test`). CI runs `make test`, which builds the embed before Go tests — match that
+locally with `make test`, not bare `go test`.
+
+**Coverage:** `make test-coverage` runs Vitest with v8 coverage (baseline thresholds in
+`web/vitest.config.ts`; `toybox/`, `demos/`, and `screenshots/` excluded as non-production)
+and prints Go statement coverage. CI runs the same target after `make test`.
 
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
 the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.

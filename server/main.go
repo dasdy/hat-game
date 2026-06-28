@@ -33,12 +33,16 @@ func run() error {
 		addr = ":8080"
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return runUntilShutdown(ctx, addr)
+}
+
+func runUntilShutdown(ctx context.Context, addr string) error {
 	// All game state is in-memory and process-local (ADR 0001). The reaper is the only
 	// guard against memory leaks, so it runs for the lifetime of the process. The hub fans
 	// server→client events out over /ws; wiring OnReap to it is what turns a reaped Game
 	// into a "game ended" push to connected clients.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	registry := NewRegistry()
 	hub := NewHub()
@@ -80,7 +84,7 @@ func run() error {
 		// Signal received: stop accepting connections and drain in flight requests. The
 		// reaper goroutine observes the same cancelled ctx and returns.
 		logger.Info("shutting down")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("server shutdown: %w", err)
