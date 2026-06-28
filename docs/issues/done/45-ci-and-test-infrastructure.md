@@ -53,3 +53,4 @@ documents a Node version that may not match the CI image.
 - `-race` enforcement detail lives in [44](44-registry-lock-safety-and-race-ci.md); avoid duplicating job config.
 - Drawing tests are a separate slice: [49](49-drawing-surface-tests.md).
 - **Coverage baseline (2026-06-28):** Frontend — Statements 73.57%, Branches 67.45%, Functions 71.66%, Lines 73.45% (284 tests; `demos/`, `toybox/`, `screenshots/` excluded). Backend — 84.0% statements. Vitest thresholds: 70/65/69/70.
+- CI runs `make test-coverage` once after `make check` (no duplicate `make test` pass).
