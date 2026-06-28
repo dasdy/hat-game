@@ -1,0 +1,130 @@
+import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
+import type {
+  EntryWire,
+  PlayFormat,
+  RosterPlayer,
+  Round2Mode,
+  Scoreboard,
+  SubmissionProgress,
+  Stage,
+  TeamWire,
+  TurnWire,
+} from './protocol'
+
+/** The folded, render-ready view of a Game maintained from snapshot + events. */
+export interface GameView {
+  joinCode: string
+  stage: Stage
+  teams: TeamWire[]
+  players: RosterPlayer[]
+  hostId: string
+  /** Active Player on this device (issue 10); drives scoped views and commands. */
+  youId: string | null
+  /** Every Player seat on this WebSocket (issue 10). */
+  seatedPlayerIds: string[]
+  entriesPerPlayer: number
+  myEntries: EntryWire[]
+  submissionProgress: SubmissionProgress | null
+  hatSize: number
+  round: number
+  scores: Record<string, number>
+  turn: TurnWire | null
+  /** Penalties marked during the current in-progress Turn (issue 37). */
+  turnPenaltyCount?: number
+  roundScores: Record<string, number>[]
+  intermissionDeadline: number | null
+  turnDurationSec: number
+  intermissionDurationSec: number
+  scoreboard: Scoreboard | null
+  playFormat: PlayFormat
+  round2Mode: Round2Mode
+}
+
+export interface LobbyStartBlockReason {
+  key: string
+  params?: Record<string, string | number>
+}
+
+export const emptyGameView: GameView = {
+  joinCode: '',
+  stage: 'configuration',
+  teams: [],
+  players: [],
+  hostId: '',
+  youId: null,
+  seatedPlayerIds: [],
+  entriesPerPlayer: 5,
+  myEntries: [],
+  submissionProgress: null,
+  hatSize: 0,
+  round: 0,
+  scores: {},
+  turn: null,
+  turnPenaltyCount: 0,
+  roundScores: [],
+  intermissionDeadline: null,
+  turnDurationSec: 60,
+  intermissionDurationSec: 8,
+  scoreboard: null,
+  playFormat: 'teams',
+  round2Mode: 'charades',
+}
+
+/** Returns an i18n key when the roster cannot be locked yet, or null when start is allowed. */
+export function lobbyStartBlockReason(
+  view: GameView,
+): LobbyStartBlockReason | null {
+  if (view.stage !== 'configuration') {
+    return null
+  }
+  if (view.playFormat === 'freeForAll') {
+    if (view.players.length < MIN_PLAYERS_PER_TEAM) {
+      return {
+        key: 'flow.lobby.startBlockedFFA',
+        params: { count: view.players.length },
+      }
+    }
+    return null
+  }
+  const unassigned = view.players.filter((player) => player.teamId === '')
+  if (unassigned.length > 0) {
+    return {
+      key: 'flow.lobby.startBlockedUnassigned',
+      params: { count: unassigned.length },
+    }
+  }
+  for (const team of view.teams) {
+    const count = view.players.filter(
+      (player) => player.teamId === team.id,
+    ).length
+    if (count < MIN_PLAYERS_PER_TEAM) {
+      return {
+        key: 'flow.lobby.startBlockedTeam',
+        params: { team: team.name, count },
+      }
+    }
+  }
+  return null
+}
+
+/** Whether this client may send Host commands (ADR 0007 shared-device Host seat). */
+export function canHostCommands(view: GameView): boolean {
+  if (!view.hostId) {
+    return false
+  }
+  if (view.youId === view.hostId) {
+    return true
+  }
+  return view.seatedPlayerIds.includes(view.hostId)
+}
+
+/** Keep each player's isHost flag consistent with the authoritative hostId. */
+export function reconcileHost(view: GameView): GameView {
+  return {
+    ...view,
+    players: view.players.map((player) => ({
+      ...player,
+      isHost: player.id === view.hostId,
+    })),
+  }
+}

@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setCurrentGameId } from '../observability'
-import {
-  bindGameActions,
-  GameConnection,
-  type CanvasView,
-  type GameActions,
-  type GameView,
-} from './connection'
+import type { CanvasView, GameView } from './connection'
+import { bindGameActions, type GameActions } from './gameActions'
+import type { GameTransportHandlers } from './GameTransport'
+import { createWsTransport, type WsTransport } from './WsTransport'
 import {
   emptyStrokeTrafficSnapshot,
   type StrokeTrafficSnapshot,
 } from '../drawing/strokeTraffic'
 
-export type { GameActions } from './connection'
+export type { GameActions } from './gameActions'
 
 export type GameStatus =
   | 'connecting'
@@ -29,20 +26,25 @@ export interface UseGameResult {
   view: GameView | null
   errorCode: string | null
   actions: GameActions
-  /** The live Drawing canvas for the in-hand Entry (issue 11). Empty outside a Drawing Turn. */
   canvas: CanvasView
-  /** Dev-only stroke traffic counters for the in-hand Entry (issue 36). */
   strokeTraffic: StrokeTrafficSnapshot
-  /** Reconnect this tab after it was superseded by another tab (issue 19); reclaims the seat here. */
   takeOver: () => void
 }
 
+export type GameTransportFactory = (
+  gameId: string,
+  nickname: string,
+  handlers: GameTransportHandlers,
+) => WsTransport
+
 /**
- * useGame opens a GameConnection for the given Game and nickname, folding the live state into
- * React state. It joins on connect; the returned status moves to "joined" once the server's
- * welcome ack arrives. The connection is torn down on unmount or when the inputs change.
+ * useGame opens a GameTransport for the given Game and nickname, folding live state into React.
  */
-export function useGame(gameId: string, nickname: string): UseGameResult {
+export function useGame(
+  gameId: string,
+  nickname: string,
+  transportFactory: GameTransportFactory = createWsTransport,
+): UseGameResult {
   const [view, setView] = useState<GameView | null>(null)
   const [status, setStatus] = useState<GameStatus>('connecting')
   const [errorCode, setErrorCode] = useState<string | null>(null)
@@ -50,7 +52,7 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   const [strokeTraffic, setStrokeTraffic] = useState<StrokeTrafficSnapshot>(
     emptyStrokeTrafficSnapshot(),
   )
-  const connectionRef = useRef<GameConnection | null>(null)
+  const transportRef = useRef<WsTransport | null>(null)
 
   useEffect(() => {
     setCurrentGameId(gameId)
@@ -60,7 +62,7 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
   }, [gameId])
 
   useEffect(() => {
-    const connection = new GameConnection(gameId, nickname, {
+    const transport = transportFactory(gameId, nickname, {
       onState: (next) => {
         setView(next)
         if (next.youId) {
@@ -85,22 +87,28 @@ export function useGame(gameId: string, nickname: string): UseGameResult {
       onCanvas: setCanvas,
       onStrokeTraffic: setStrokeTraffic,
     })
-    connectionRef.current = connection
-    connection.connect()
+    transportRef.current = transport
+    transport.connect()
     return () => {
-      connection.close()
-      connectionRef.current = null
+      transport.close()
+      transportRef.current = null
     }
-  }, [gameId, nickname])
+  }, [gameId, nickname, transportFactory])
 
-  // bindGameActions defers reading connectionRef.current until a command handler runs.
-  // eslint-disable-next-line react-hooks/refs -- stable ref object passed for deferred binding
-  const actions = useMemo(() => bindGameActions(connectionRef), [])
+  const actions = useMemo(
+    () =>
+      bindGameActions({
+        get current() {
+          return transportRef.current?.connection ?? null
+        },
+      }),
+    [],
+  )
 
   const takeOver = useMemo(
     () => () => {
       setStatus('connecting')
-      connectionRef.current?.connect()
+      transportRef.current?.connect()
     },
     [],
   )
