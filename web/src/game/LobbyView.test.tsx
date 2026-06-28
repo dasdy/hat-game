@@ -1,97 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import type { GameActions, GameView } from './connection'
+import type { GameView } from './connection'
 import LobbyView from './LobbyView'
 import type { GameStatus } from './useGame'
+import { lobbyReadyView, mockGameActions } from './testFixtures'
 
-const mockActions = {
-  pickTeam: vi.fn(),
-  assignTeam: vi.fn(),
-  renameTeam: vi.fn(),
-  addTeam: vi.fn(),
-  removeTeam: vi.fn(),
-  updateSettings: vi.fn(),
-  setPlayFormat: vi.fn(),
-  lockRoster: vi.fn(),
-  submitEntry: vi.fn(),
-  startPlay: vi.fn(),
-  startNextRound: vi.fn(),
-  startTurn: vi.fn(),
-  gotIt: vi.fn(),
-  penalty: vi.fn(),
-  confirmTurnRecap: vi.fn(),
-  reviseTurnOutcome: vi.fn(),
-  addPlayer: vi.fn(),
-  removePlayer: vi.fn(),
-  activatePlayer: vi.fn(),
-  strokeStart: vi.fn(),
-  strokePoints: vi.fn(),
-  strokeEnd: vi.fn(),
-  strokeFill: vi.fn(),
-  strokeUndo: vi.fn(),
-  strokeClear: vi.fn(),
-  recordStrokeBaselineSample: vi.fn(),
-} as GameActions
-
-const readyView: GameView = {
-  joinCode: 'HATX7',
-  stage: 'configuration',
-  hostId: 'p1',
-  youId: 'p1',
-  seatedPlayerIds: [],
-  teams: [
-    { id: 't1', name: 'Team 1' },
-    { id: 't2', name: 'Team 2' },
-  ],
-  players: [
-    {
-      id: 'p1',
-      nickname: 'Mara',
-      teamId: 't1',
-      isHost: true,
-      connected: true,
-    },
-    {
-      id: 'p2',
-      nickname: 'Theo',
-      teamId: 't1',
-      isHost: false,
-      connected: true,
-    },
-    {
-      id: 'p3',
-      nickname: 'Iris',
-      teamId: 't2',
-      isHost: false,
-      connected: true,
-    },
-    {
-      id: 'p4',
-      nickname: 'Jonas',
-      teamId: 't2',
-      isHost: false,
-      connected: true,
-    },
-  ],
-  entriesPerPlayer: 5,
-  myEntries: [],
-  submissionProgress: null,
-  hatSize: 0,
-  round: 0,
-  scores: {},
-  turn: null,
-  turnPenaltyCount: 0,
-  roundScores: [],
-  intermissionDeadline: null,
-  turnDurationSec: 60,
-  intermissionDurationSec: 8,
-  scoreboard: null,
-  playFormat: 'teams',
-  round2Mode: 'charades',
-  turnRecap: null,
-  recapDeadline: null,
-}
+const mockActions = mockGameActions()
 
 function renderLobby(
   overrides: {
@@ -104,7 +19,7 @@ function renderLobby(
       joinCode="HATX7"
       link="http://localhost/?code=HATX7"
       status={overrides.status ?? 'joined'}
-      view={overrides.view ?? readyView}
+      view={overrides.view ?? lobbyReadyView()}
       actions={mockActions}
       onLeave={vi.fn()}
     />,
@@ -130,8 +45,7 @@ describe('LobbyView', () => {
 
   it('shows host controls on a shared device when the host seat is seated here', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         youId: 'p2',
         seatedPlayerIds: ['p1', 'p2'],
         players: [
@@ -149,9 +63,9 @@ describe('LobbyView', () => {
             isHost: false,
             connected: true,
           },
-          ...readyView.players.slice(2),
+          ...lobbyReadyView().players.slice(2),
         ],
-      },
+      }),
     })
 
     expect(
@@ -162,15 +76,14 @@ describe('LobbyView', () => {
 
   it('picks a team in one tap when this device has a single player', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         youId: 'p3',
         hostId: 'p1',
         seatedPlayerIds: [],
-        players: readyView.players.map((player) =>
+        players: lobbyReadyView().players.map((player) =>
           player.id === 'p3' ? { ...player, teamId: '' } : player,
         ),
-      },
+      }),
     })
 
     expect(screen.getByText('selected')).toBeInTheDocument()
@@ -184,8 +97,7 @@ describe('LobbyView', () => {
 
   it('assigns any seated player when the host uses team drop', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         youId: 'p2',
         seatedPlayerIds: ['p1', 'p2'],
         players: [
@@ -203,9 +115,9 @@ describe('LobbyView', () => {
             isHost: false,
             connected: true,
           },
-          ...readyView.players.slice(2),
+          ...lobbyReadyView().players.slice(2),
         ],
-      },
+      }),
     })
 
     fireEvent.click(screen.getByRole('button', { name: /Mara/ }))
@@ -219,14 +131,13 @@ describe('LobbyView', () => {
 
   it('hides team columns in Free-for-all', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         playFormat: 'freeForAll',
-        players: readyView.players.map((player) => ({
+        players: lobbyReadyView().players.map((player) => ({
           ...player,
           teamId: '',
         })),
-      },
+      }),
     })
 
     expect(screen.queryByText('Team 1')).not.toBeInTheDocument()
@@ -248,14 +159,15 @@ describe('LobbyView', () => {
 
   it('enables lock and start in FFA with two players', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         playFormat: 'freeForAll',
-        players: readyView.players.slice(0, 2).map((player) => ({
-          ...player,
-          teamId: '',
-        })),
-      },
+        players: lobbyReadyView()
+          .players.slice(0, 2)
+          .map((player) => ({
+            ...player,
+            teamId: '',
+          })),
+      }),
     })
 
     expect(
@@ -274,11 +186,10 @@ describe('LobbyView', () => {
 
   it('shows Round 2 mode read-only for non-hosts', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         youId: 'p3',
         round2Mode: 'drawing',
-      },
+      }),
     })
 
     expect(screen.getByText('Drawing')).toBeInTheDocument()
@@ -292,8 +203,7 @@ describe('LobbyView', () => {
 
   it('shows remove control for non-host device seats only', () => {
     renderLobby({
-      view: {
-        ...readyView,
+      view: lobbyReadyView({
         youId: 'p1',
         seatedPlayerIds: ['p1', 'p2'],
         players: [
@@ -311,9 +221,9 @@ describe('LobbyView', () => {
             isHost: false,
             connected: true,
           },
-          ...readyView.players.slice(2),
+          ...lobbyReadyView().players.slice(2),
         ],
-      },
+      }),
     })
 
     expect(screen.getByText('On this device')).toBeInTheDocument()
