@@ -68,12 +68,22 @@ func (h *Hub) handlePickTeam(registry *Registry, gameID string, conn *wsConn, pa
 
 func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body assignTeamCmd
-	game, ok := h.requireHostPayload(registry, gameID, conn, payload, &body)
-	if !ok {
+	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
+		return
+	}
+	game := registry.Get(gameID)
+	if game == nil {
+		h.sendError(gameID, conn, "GAME_NOT_FOUND")
 		return
 	}
 	if game.playerByID(body.PlayerID) == nil {
 		h.sendError(gameID, conn, "PLAYER_NOT_FOUND")
+		return
+	}
+	hostOK := mayExecuteHostCommand(conn, game.HostID)
+	seatOK := conn.hasSeatedPlayer(body.PlayerID)
+	if !hostOK && !seatOK {
+		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
 		return
 	}
 	if !h.handleDomainError(gameID, conn, registry.AssignTeam(gameID, body.PlayerID, body.TeamID)) {
@@ -84,7 +94,7 @@ func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, 
 
 func (h *Hub) handleRenameTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body renameTeamCmd
-	if _, ok := h.requireHostPayload(registry, gameID, conn, payload, &body); !ok {
+	if !h.requireHostPayload(registry, gameID, conn, payload, &body) {
 		return
 	}
 	name, err := registry.RenameTeam(gameID, body.TeamID, body.Name)
@@ -96,7 +106,7 @@ func (h *Hub) handleRenameTeam(registry *Registry, gameID string, conn *wsConn, 
 
 func (h *Hub) handleAddTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body addTeamCmd
-	if _, ok := h.requireHostPayload(registry, gameID, conn, payload, &body); !ok {
+	if !h.requireHostPayload(registry, gameID, conn, payload, &body) {
 		return
 	}
 	team, err := registry.AddTeam(gameID, body.Name)
@@ -108,7 +118,7 @@ func (h *Hub) handleAddTeam(registry *Registry, gameID string, conn *wsConn, pay
 
 func (h *Hub) handleRemoveTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body removeTeamCmd
-	if _, ok := h.requireHostPayload(registry, gameID, conn, payload, &body); !ok {
+	if !h.requireHostPayload(registry, gameID, conn, payload, &body) {
 		return
 	}
 	if !h.handleDomainError(gameID, conn, registry.RemoveTeam(gameID, body.TeamID)) {
@@ -119,7 +129,7 @@ func (h *Hub) handleRemoveTeam(registry *Registry, gameID string, conn *wsConn, 
 
 func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body updateSettingsCmd
-	if _, ok := h.requireHostPayload(registry, gameID, conn, payload, &body); !ok {
+	if !h.requireHostPayload(registry, gameID, conn, payload, &body) {
 		return
 	}
 	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil && body.Round2Mode == nil {
@@ -135,7 +145,7 @@ func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsCo
 
 func (h *Hub) handleSetPlayFormat(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body setPlayFormatCmd
-	if _, ok := h.requireHostPayload(registry, gameID, conn, payload, &body); !ok {
+	if !h.requireHostPayload(registry, gameID, conn, payload, &body) {
 		return
 	}
 	if body.PlayFormat == "" {
@@ -153,7 +163,7 @@ func (h *Hub) handleSetPlayFormat(registry *Registry, gameID string, conn *wsCon
 }
 
 func (h *Hub) handleLockRoster(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	stage, entriesPerPlayer, err := registry.LockRoster(gameID)

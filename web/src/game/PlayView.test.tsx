@@ -209,8 +209,8 @@ describe('PlayView', () => {
       />,
     )
 
-    expect(screen.getByText(/4 left/)).toBeInTheDocument()
-    expect(screen.getByText('Turn 2')).toBeInTheDocument()
+    expect(screen.getByText(/4 in hat/)).toBeInTheDocument()
+    expect(screen.getByText('+2 this turn')).toBeInTheDocument()
   })
 
   it('hides Penalty and Got it when the Describer has no in-hand Entry', () => {
@@ -675,7 +675,7 @@ describe('PlayView Round 2 Drawing', () => {
       />,
     )
 
-    expect(screen.getByText(/act it out — no words/)).toBeInTheDocument()
+    expect(screen.getByText(/Act it out — no speaking/)).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Pen' }),
     ).not.toBeInTheDocument()

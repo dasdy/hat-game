@@ -53,11 +53,15 @@ export function useLobbySelection({
     ? (yourPlayer?.nickname ?? '')
     : (pickedPlayer?.nickname ?? '')
 
+  function seatedOnDevice(playerId: string): boolean {
+    return view.seatedPlayerIds.includes(playerId)
+  }
+
   function canPickPlayer(player: RosterPlayer): boolean {
     if (hostControls) {
       return true
     }
-    return player.id === view.youId
+    return player.id === view.youId || seatedOnDevice(player.id)
   }
 
   function pickPlayer(teamId: string, playerId: string) {
@@ -87,10 +91,12 @@ export function useLobbySelection({
       return
     }
     const { playerId } = picked
-    if (hostControls) {
-      actions.assignTeam(playerId, teamId)
-    } else {
-      actions.pickTeam(teamId)
+    if (hostControls || seatedOnDevice(playerId)) {
+      if (!hostControls && playerId === view.youId) {
+        actions.pickTeam(teamId)
+      } else {
+        actions.assignTeam(playerId, teamId)
+      }
     }
     if (!autoSelectPlayer) {
       setPicked(null)
@@ -105,7 +111,7 @@ export function useLobbySelection({
   }
 
   function canPickChip(player: RosterPlayer): boolean {
-    return hostControls || player.id === view.youId
+    return canPickPlayer(player)
   }
 
   function showDropTarget(teamId: string): boolean {

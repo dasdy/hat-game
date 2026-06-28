@@ -81,20 +81,20 @@ func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
 	return true
 }
 
-func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) (*Game, bool) {
+func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) bool {
 	if !h.requireJoined(gameID, conn) {
-		return nil, false
+		return false
 	}
 	game := registry.Get(gameID)
 	if game == nil {
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
-		return nil, false
+		return false
 	}
 	if !mayExecuteHostCommand(conn, game.HostID) {
 		h.sendError(gameID, conn, "NOT_HOST")
-		return nil, false
+		return false
 	}
-	return game, true
+	return true
 }
 
 func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
@@ -131,13 +131,12 @@ func (h *Hub) requireJoinedPayload(gameID string, conn *wsConn, payload json.Raw
 // requireHostPayload gates on requireHost, then unmarshals payload into dst; BAD_COMMAND on failure.
 func (h *Hub) requireHostPayload(
 	registry *Registry, gameID string, conn *wsConn, payload json.RawMessage, dst any,
-) (*Game, bool) {
-	game, ok := h.requireHost(registry, gameID, conn)
-	if !ok {
-		return nil, false
+) bool {
+	if !h.requireHost(registry, gameID, conn) {
+		return false
 	}
 	if !h.decodePayload(gameID, conn, payload, dst) {
-		return nil, false
+		return false
 	}
-	return game, true
+	return true
 }
