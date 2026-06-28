@@ -4,36 +4,11 @@ import i18n from '../i18n'
 import type { GameView } from './connection'
 import GameRouter from './GameRouter'
 import type { GameStatus } from './useGame'
+import { gameView, mockGameActions } from './testFixtures'
 
-const mockActions = {
-  pickTeam: vi.fn(),
-  assignTeam: vi.fn(),
-  renameTeam: vi.fn(),
-  addTeam: vi.fn(),
-  removeTeam: vi.fn(),
-  updateSettings: vi.fn(),
-  setPlayFormat: vi.fn(),
-  lockRoster: vi.fn(),
-  submitEntry: vi.fn(),
-  startPlay: vi.fn(),
-  startNextRound: vi.fn(),
-  startTurn: vi.fn(),
-  gotIt: vi.fn(),
-  addPlayer: vi.fn(),
-  removePlayer: vi.fn(),
-  activatePlayer: vi.fn(),
-}
+const mockActions = mockGameActions()
 
-const readyView: GameView = {
-  joinCode: 'HATX7',
-  stage: 'configuration',
-  hostId: 'p1',
-  youId: 'p1',
-  seatedPlayerIds: [],
-  teams: [
-    { id: 't1', name: 'Team 1' },
-    { id: 't2', name: 'Team 2' },
-  ],
+const readyView: GameView = gameView({
   players: [
     {
       id: 'p1',
@@ -43,23 +18,7 @@ const readyView: GameView = {
       connected: true,
     },
   ],
-  entriesPerPlayer: 5,
-  myEntries: [],
-  submissionProgress: null,
-  hatSize: 0,
-  round: 0,
-  scores: {},
-  turn: null,
-  roundScores: [],
-  intermissionDeadline: null,
-  turnDurationSec: 60,
-  intermissionDurationSec: 8,
-  scoreboard: null,
-  playFormat: 'teams',
-  round2Mode: 'charades',
-  turnRecap: null,
-  recapDeadline: null,
-}
+})
 
 let mockStatus: GameStatus = 'joined'
 let mockView: GameView | null = readyView

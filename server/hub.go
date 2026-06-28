@@ -231,7 +231,7 @@ func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
 func (h *Hub) handleWS(registry *Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
-		if registry.Get(gameID) == nil {
+		if !registry.Exists(gameID) {
 			logger.Warn("ws connect rejected", "game_id", gameID, "reason", "unknown_game")
 			http.Error(writer, "unknown game", http.StatusNotFound)
 			return

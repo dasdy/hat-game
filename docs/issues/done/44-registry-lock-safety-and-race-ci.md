@@ -21,20 +21,20 @@ related methods duplicate raw `Lock`/`Unlock` boilerplate instead of the shared
    lock via registry methods, not handler-local pointer tweaks.
 2. Migrate remaining stroke/play registry methods onto `mutateLocked` (or equivalent).
 3. Add `go test ./... -race` to CI (may require build-web prerequisite from
-   [45](45-ci-and-test-infrastructure.md)).
+   [45](done/45-ci-and-test-infrastructure.md)).
 4. Fix any races `-race` reports; add a concurrent handler test if gaps remain.
 
 ## Acceptance criteria
 
-- [ ] No handler reads or mutates `*Game` off the registry lock contract documented in issue 09
-- [ ] Stroke-related registry methods use the shared guarded-mutation helper
-- [ ] CI runs `go test ./... -race` on every PR and is green
-- [ ] At least one test exercises concurrent WS handler + registry access without races
-- [ ] Existing behavior unchanged aside from race fixes
+- [x] No handler reads or mutates `*Game` off the registry lock contract documented in issue 09
+- [x] Stroke-related registry methods use the shared guarded-mutation helper
+- [x] CI runs `go test ./... -race` on every PR and is green
+- [x] At least one test exercises concurrent WS handler + registry access without races
+- [x] Existing behavior unchanged aside from race fixes
 
 ## Blocked by
 
-- None — coordinate with [45](45-ci-and-test-infrastructure.md) for CI job wiring
+- None — coordinate with [45](done/45-ci-and-test-infrastructure.md) for CI job wiring
 
 ## Notes
 

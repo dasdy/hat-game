@@ -14,7 +14,7 @@ are untested. This slice closes those gaps without changing production behavior 
 surface bugs.
 
 Relates to [42](42-protocol-contract-and-error-sync.md) (error-code sync) and
-[45](45-ci-and-test-infrastructure.md) (coverage gates) but focuses on **behavioral
+[45](done/45-ci-and-test-infrastructure.md) (coverage gates) but focuses on **behavioral
 rejections**, not CI plumbing.
 
 ## Problem
