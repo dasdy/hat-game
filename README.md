@@ -11,7 +11,7 @@ Screenshots: [`docs/screenshots/`](docs/screenshots/).
 ## How it plays
 
 1. **Create & join.** The host creates a game; others join via short code or link
-  (e.g. `HATX7`). Nicknames are remembered in the browser.
+  (e.g. `HATX7K`). Nicknames are remembered in the browser.
 2. **Configuration (lobby).** Players self-pick teams; the host sets options and can
   reassign anyone. Start is blocked until every team has at least 2 players.
 3. **Submission.** The host locks the roster; each player writes N entries (names,
@@ -92,6 +92,26 @@ and `make test`).
 
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
 the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.
+
+## Production deployment
+
+Hat ships as a single container with optional [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`docker-compose.yml`). TLS and WAF are expected at the edge; the app adds transport hardening for public exposure.
+
+```bash
+cp .env.example .env   # set TUNNEL_TOKEN and optional hardening vars
+docker compose up -d --build
+```
+
+| Variable | Dev default | Production recommendation |
+| -------- | ----------- | ------------------------ |
+| `HAT_ALLOWED_ORIGINS` | *(empty — allow all)* | Your public origin, e.g. `https://hat.example.com` |
+| `HAT_TRUST_PROXY` | `false` | `true` behind Cloudflare Tunnel or nginx |
+
+**In-app limits** (per IP): game create (10/min, burst 3), join-code resolve (30/min, burst 10), WebSocket connect (20/min, burst 5). Repeated failed resolves for the same code trigger escalating lockouts. Excess requests return HTTP 429 with code `RATE_LIMITED`.
+
+**Join codes** are 6 characters from a 32-symbol alphabet (~1 billion combinations). Longer codes trade usability for brute-force resistance; rate limits and backoff are the primary guard.
+
+**Without a reverse proxy**, consider adding edge rate rules (Cloudflare, nginx `limit_req`) in addition to the in-app limits. Pin the `cloudflared` image digest in production (see comment in `docker-compose.yml`).
 
 ## Status
 

@@ -13,7 +13,7 @@ import (
 // newTestServer builds the HTTP handler with its own registry and hub for tests that only
 // need the static/JSON routes.
 func newTestServer() http.Handler {
-	return newServer(NewRegistry(), NewHub())
+	return testHandler(NewRegistry(), NewHub())
 }
 
 func TestHealthEndpoint(t *testing.T) {
@@ -52,7 +52,7 @@ func TestIndexServed(t *testing.T) {
 func TestCreateGameEndpoint(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	handler := newServer(registry, NewHub())
+	handler := testHandler(registry, NewHub())
 
 	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
 	rec := httptest.NewRecorder()
@@ -79,7 +79,7 @@ func TestCreateGameEndpoint(t *testing.T) {
 func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	handler := newServer(registry, NewHub())
+	handler := testHandler(registry, NewHub())
 
 	req := httptest.NewRequest(
 		http.MethodPost,
@@ -107,7 +107,7 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 
 func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	t.Parallel()
-	handler := newServer(NewRegistry(), NewHub())
+	handler := testHandler(NewRegistry(), NewHub())
 
 	req := httptest.NewRequest(http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationSec":0}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -128,7 +128,7 @@ func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 func TestResolveCodeEndpoint(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	handler := newServer(registry, NewHub())
+	handler := testHandler(registry, NewHub())
 	game := registry.Create()
 
 	// A known code (lowercased here to confirm case-insensitive lookup) resolves to its id.

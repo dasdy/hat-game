@@ -42,6 +42,8 @@ func run() error {
 
 	registry := NewRegistry()
 	hub := NewHub()
+	security := NewSecurity(LoadSecurityConfig())
+	initUpgrader(security)
 	reaper := NewReaper(registry)
 	reaper.OnReap(hub.GameEnded)
 	reaper.OnHostChanged(hub.HostChanged)
@@ -57,7 +59,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(registry, hub),
+		Handler:           newServer(registry, hub, security),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

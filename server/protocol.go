@@ -185,9 +185,12 @@ type reclaimSeatsCmd struct {
 	ActivePlayerID string   `json:"activePlayerId,omitempty"`
 }
 
-// upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
-// frontend is served from the same origin as this binary (ADR 0001, single process, no
-// CORS); origin hardening is deferred until the game is exposed beyond a trusted network.
+// upgrader promotes an HTTP request to a WebSocket. CheckOrigin is configured at startup
+// from HAT_ALLOWED_ORIGINS (issue 47); empty allows all origins for dev/local use.
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(*http.Request) bool { return true },
+}
+
+func initUpgrader(sec *Security) {
+	upgrader.CheckOrigin = sec.AllowOrigin
 }

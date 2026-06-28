@@ -14,11 +14,11 @@ import (
 //go:embed static/*
 var staticFS embed.FS
 
-func newServer(registry *Registry, hub *Hub) http.Handler {
+func newServer(registry *Registry, hub *Hub, sec *Security) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("POST /api/games", handleCreateGame(registry))
-	mux.HandleFunc("GET /api/games", handleResolveCode(registry))
+	mux.HandleFunc("GET /api/games", handleResolveCode(registry, sec))
 	mux.HandleFunc("POST /api/client-error", handleClientError())
 	mux.HandleFunc("GET /ws", hub.handleWS(registry))
 
@@ -43,7 +43,31 @@ func newServer(registry *Registry, hub *Hub) http.Handler {
 		fileServer.ServeHTTP(writer, request)
 	})
 
-	return mux
+	return withRateLimit(sec, mux)
+}
+
+func withRateLimit(sec *Security, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		clientIP := sec.ClientIP(request)
+		switch {
+		case request.Method == http.MethodPost && request.URL.Path == "/api/games":
+			if !sec.Limiter.AllowCreate(clientIP) {
+				sec.WriteRateLimited(writer)
+				return
+			}
+		case request.Method == http.MethodGet && request.URL.Path == "/api/games":
+			if !sec.Limiter.AllowResolve(clientIP) {
+				sec.WriteRateLimited(writer)
+				return
+			}
+		case request.Method == http.MethodGet && request.URL.Path == "/ws":
+			if !sec.Limiter.AllowWSConnect(clientIP) {
+				sec.WriteRateLimited(writer)
+				return
+			}
+		}
+		next.ServeHTTP(writer, request)
+	})
 }
 
 func handleHealth(writer http.ResponseWriter, _ *http.Request) {
@@ -105,24 +129,32 @@ func parseCreateGameRequest(request *http.Request) (GameParams, error) {
 // can open /ws?game=<id>. It also returns the canonical share link so the link format lives
 // only here, never re-derived on the client. An unknown code returns 404 with a stable error
 // code the client translates (ADR 0004).
-func handleResolveCode(registry *Registry) http.HandlerFunc {
+func handleResolveCode(registry *Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		code := request.URL.Query().Get("code")
+		normalized := strings.ToUpper(strings.TrimSpace(code))
+		clientIP := sec.ClientIP(request)
+		if sec.JoinFailures.IsLockedOut(clientIP, normalized) {
+			sec.WriteRateLimited(writer)
+			return
+		}
 		gameID, ok := registry.GetByJoinCode(code)
 		if !ok {
+			sec.JoinFailures.RecordFailure(clientIP, normalized)
 			logger.Warn("resolve code rejected", "error_code", "GAME_NOT_FOUND")
 			writeJSON(writer, http.StatusNotFound, map[string]string{"code": "GAME_NOT_FOUND"})
 			return
 		}
+		sec.JoinFailures.RecordSuccess(clientIP, normalized)
 		writeJSON(writer, http.StatusOK, map[string]string{
 			"id":   gameID,
-			"link": shareLink(request, strings.ToUpper(strings.TrimSpace(code))),
+			"link": shareLink(request, normalized),
 		})
 	}
 }
 
 // shareLink builds the player-facing join URL embedding the join code, e.g.
-// https://host/?code=HATX7. The scheme honors a reverse proxy's X-Forwarded-Proto.
+// https://host/?code=HATX7K. The scheme honors a reverse proxy's X-Forwarded-Proto.
 func shareLink(request *http.Request, joinCode string) string {
 	scheme := "http"
 	if request.TLS != nil {

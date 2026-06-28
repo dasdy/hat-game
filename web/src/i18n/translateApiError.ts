@@ -29,6 +29,7 @@ const errorKeys: Record<string, string> = {
   TURN_NOT_ACTIVE: 'errors:turnNotActive',
   HAT_EMPTY: 'errors:hatEmpty',
   SUPERSEDED: 'errors:superseded',
+  RATE_LIMITED: 'errors:rateLimited',
 }
 
 /** translateErrorCode localizes a bare server error code, falling back to a generic message. */
