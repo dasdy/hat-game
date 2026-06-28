@@ -9,12 +9,24 @@ import {
 } from './localReaper'
 
 const base: PersistedLocalGame = {
-  version: 1,
+  version: 2,
   id: 'g1',
   stage: 'configuration',
   createdAt: 0,
   lastProgressAt: 0,
+  hostId: 'p1',
+  activePlayerId: 'p1',
+  rosterLocked: false,
+  teams: [],
   players: [],
+  entriesPerPlayer: 5,
+  turnDurationSec: 60,
+  intermissionDurationSec: 8,
+  playFormat: 'teams',
+  round2Mode: 'charades',
+  submissions: {},
+  hat: [],
+  seq: 0,
 }
 
 describe('localReaper', () => {
