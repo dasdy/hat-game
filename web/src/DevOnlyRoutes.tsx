@@ -3,6 +3,7 @@ import { matchDevRoute } from './devRoutes'
 
 const ToyboxApp = lazy(() => import('./toybox/ToyboxApp'))
 const DrawingDemo = lazy(() => import('./demos/DrawingDemo'))
+const ScreenshotGallery = lazy(() => import('./screenshots/ScreenshotGallery'))
 
 export default function DevOnlyRoutes() {
   const route = matchDevRoute(window.location.pathname)
@@ -19,6 +20,14 @@ export default function DevOnlyRoutes() {
     return (
       <Suspense fallback={null}>
         <DrawingDemo />
+      </Suspense>
+    )
+  }
+
+  if (route === 'screenshots') {
+    return (
+      <Suspense fallback={null}>
+        <ScreenshotGallery />
       </Suspense>
     )
   }

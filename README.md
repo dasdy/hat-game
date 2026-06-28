@@ -6,6 +6,8 @@ tabletop game *Hat / Шляпа*.
 
 Voice and video happen elsewhere; Hat provides shared state and the timer.
 
+Screenshots: [`docs/screenshots/`](docs/screenshots/).
+
 ## How it plays
 
 1. **Create & join.** The host creates a game; others join via short code or link
@@ -67,7 +69,12 @@ make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173
 ```
 
 Dev-only prototype routes (Vite dev server, not shipped in production builds):
-`/toybox` (design showcase) and `/drawing-demo` (drawing UX prototype).
+`/toybox` (design showcase), `/drawing-demo` (drawing UX prototype), and
+`/screenshots/:id` (README screenshot gallery — production views with mock fixtures).
+
+```bash
+make screenshots   # regenerate docs/screenshots/ — see docs/screenshots/README.md
+```
 
 ```bash
 make test     # build frontend, run Vitest + go test
