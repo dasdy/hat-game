@@ -29,11 +29,11 @@ error-prone and has no automated contract test. `handleMessage` trusts parsed JS
 
 ## Acceptance criteria
 
-- [ ] CI fails when Go protocol samples and TS `protocol.ts` expectations diverge (representative events + commands)
-- [ ] CI fails when a server error code lacks a client translation key (or explicit allowlist for intentional gaps)
-- [ ] Documented checklist for adding a new event/command field (Go + TS + fold + handler + test)
-- [ ] At least one round-trip fixture test per major stage (lobby, submission, play turn)
-- [ ] No change to on-wire JSON format unless required for test harness
+- [x] CI fails when Go protocol samples and TS `protocol.ts` expectations diverge (representative events + commands)
+- [x] CI fails when a server error code lacks a client translation key (or explicit allowlist for intentional gaps)
+- [x] Documented checklist for adding a new event/command field (Go + TS + fold + handler + test)
+- [x] At least one round-trip fixture test per major stage (lobby, submission, play turn)
+- [x] No change to on-wire JSON format unless required for test harness
 
 ## Blocked by
 
