@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api'
 import i18n from '../i18n'
-import { LOCAL_GAME_KEY } from '../local/localGameStorage'
-import { createLocalGame, persistState } from '../local/stubEngine'
+import { LOCAL_GAME_KEY, writeLocalGame } from '../local/localGameStorage'
+import { createLocalGame, toPersisted } from '../local/localEngine'
 import GameApp from './GameApp'
 
 const { createGame, resolveCode } = vi.hoisted(() => ({
@@ -126,17 +126,17 @@ describe('GameApp routing', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('opens the local shell from Play on this device', () => {
+  it('opens the local lobby from Play on this device', async () => {
     render(<GameApp />)
     fireEvent.click(screen.getByRole('button', { name: 'Play on this device' }))
     expect(
-      screen.getByRole('heading', { name: 'Local game' }),
+      await screen.findByRole('heading', { name: 'Lobby' }),
     ).toBeInTheDocument()
     expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeTruthy()
   })
 
   it('offers Resume when a persisted local game exists', () => {
-    persistState(createLocalGame('Mara', Date.now()))
+    writeLocalGame(toPersisted(createLocalGame('Mara', Date.now())))
     render(<GameApp />)
     expect(
       screen.getByRole('button', { name: 'Resume game' }),
@@ -146,9 +146,8 @@ describe('GameApp routing', () => {
     ).toBeInTheDocument()
   })
 
-  it('abandons stored state after Start new confirmation', () => {
-    const old = createLocalGame('Old', Date.now())
-    persistState(old)
+  it('abandons stored state after Start new confirmation', async () => {
+    writeLocalGame(toPersisted(createLocalGame('Old', Date.now())))
     render(<GameApp />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Start new' }))
@@ -157,7 +156,7 @@ describe('GameApp routing', () => {
     )
 
     expect(
-      screen.getByRole('heading', { name: 'Local game' }),
+      await screen.findByRole('heading', { name: 'Lobby' }),
     ).toBeInTheDocument()
     const stored = JSON.parse(localStorage.getItem(LOCAL_GAME_KEY) ?? '{}') as {
       players: { nickname: string }[]

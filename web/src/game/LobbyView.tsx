@@ -31,6 +31,7 @@ const TEAM_COLORS = [
 ]
 
 interface LobbyViewProps {
+  mode?: 'online' | 'local'
   joinCode: string
   link: string
   status: GameStatus
@@ -44,6 +45,7 @@ interface LobbyViewProps {
  * Connection and stage routing live in GameRouter; this view renders Configuration only.
  */
 export default function LobbyView({
+  mode = 'online',
   joinCode,
   link,
   status,
@@ -51,6 +53,7 @@ export default function LobbyView({
   actions,
   onLeave,
 }: LobbyViewProps) {
+  const isLocal = mode === 'local'
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -141,17 +144,23 @@ export default function LobbyView({
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <div className="border-ink flex items-center gap-2.5 rounded-2xl border-4 bg-white px-4 py-2 text-xl font-bold">
-              {t('flow.lobby.code')}{' '}
-              <span className="text-toy-red tracking-wide">{joinCode}</span>
-            </div>
-            <ChunkyButton
-              variant="white"
-              className="px-4 py-2 text-sm"
-              onClick={() => void copyLink()}
-            >
-              {copied ? t('flow.lobby.linkCopied') : t('flow.lobby.copyLink')}
-            </ChunkyButton>
+            {!isLocal && (
+              <>
+                <div className="border-ink flex items-center gap-2.5 rounded-2xl border-4 bg-white px-4 py-2 text-xl font-bold">
+                  {t('flow.lobby.code')}{' '}
+                  <span className="text-toy-red tracking-wide">{joinCode}</span>
+                </div>
+                <ChunkyButton
+                  variant="white"
+                  className="px-4 py-2 text-sm"
+                  onClick={() => void copyLink()}
+                >
+                  {copied
+                    ? t('flow.lobby.linkCopied')
+                    : t('flow.lobby.copyLink')}
+                </ChunkyButton>
+              </>
+            )}
             <div className="text-sm font-semibold opacity-55">
               {t('flow.lobby.players', { count: players.length })}
             </div>
@@ -171,7 +180,7 @@ export default function LobbyView({
           </Sticker>
         )}
 
-        {status === 'joined' && (
+        {status === 'joined' && !isLocal && (
           <DeviceSeatsPanel
             players={players}
             seatedIds={view.seatedPlayerIds}
@@ -194,6 +203,60 @@ export default function LobbyView({
               actions.removePlayer(playerId)
             }}
           />
+        )}
+
+        {isLocal && hostControls && view.stage === 'configuration' && (
+          <Sticker className="mb-5 p-4">
+            <p className="mb-2 text-sm font-semibold opacity-60">
+              {t('flow.local.addPlayer')}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {addingPlayer ? (
+                <>
+                  <input
+                    type="text"
+                    value={extraNickname}
+                    onChange={(event) => {
+                      setExtraNickname(event.target.value)
+                    }}
+                    className="border-ink rounded-xl border-3 px-3 py-2 text-base font-medium"
+                    placeholder={t('flow.local.playerNickname')}
+                  />
+                  <ChunkyButton
+                    variant="green"
+                    className="px-4 py-2 text-sm"
+                    onClick={() => {
+                      actions.addPlayer(extraNickname)
+                      setExtraNickname('')
+                      setAddingPlayer(false)
+                    }}
+                  >
+                    {t('flow.local.addPlayerConfirm')}
+                  </ChunkyButton>
+                  <ChunkyButton
+                    variant="white"
+                    className="px-4 py-2 text-sm"
+                    onClick={() => {
+                      setAddingPlayer(false)
+                      setExtraNickname('')
+                    }}
+                  >
+                    {t('flow.local.cancel')}
+                  </ChunkyButton>
+                </>
+              ) : (
+                <ChunkyButton
+                  variant="green"
+                  className="px-4 py-2 text-sm"
+                  onClick={() => {
+                    setAddingPlayer(true)
+                  }}
+                >
+                  {t('flow.local.addPlayer')}
+                </ChunkyButton>
+              )}
+            </div>
+          </Sticker>
         )}
 
         <div className="flex items-start gap-5">

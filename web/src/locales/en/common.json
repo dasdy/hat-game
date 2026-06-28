@@ -123,6 +123,15 @@
       "allDone": "All your entries are in — hang tight or nudge the host.",
       "startPlay": "Seal hat & start ▶"
     },
+    "local": {
+      "addPlayer": "Add player",
+      "addPlayerConfirm": "Add",
+      "cancel": "Cancel",
+      "playerNickname": "Nickname",
+      "idleEnded": "Your local game was discarded after sitting idle too long.",
+      "playPlaceholder": "Play begins here in issue 15",
+      "playPlaceholderHint": "Hat sealed with {{count}} entries — full play loop coming soon."
+    },
     "play": {
       "loading": "Starting the round…",
       "roundBanner": "Round {{round}}",
