@@ -14,13 +14,15 @@ import {
   toSnapshot,
   type LocalEngineState,
 } from './localEngine'
+import { startLocalTurnClock, type TurnClockStop } from './localTurnClock'
 
-/** In-process transport for Local games (issue 14, ADR 0006). */
+/** In-process transport for Local games (issues 14–15, ADR 0006). */
 export class LocalEngineTransport implements GameTransport {
   private state: LocalEngineState
   private view: GameView = emptyGameView
   private handlers: GameTransportHandlers | null = null
   private readonly commandSink: GameActions
+  private turnClockStop: TurnClockStop | null = null
 
   constructor(state: LocalEngineState) {
     this.state = state
@@ -43,8 +45,16 @@ export class LocalEngineTransport implements GameTransport {
   subscribe(handlers: GameTransportHandlers): () => void {
     this.handlers = handlers
     handlers.onState(this.view)
+    this.turnClockStop = startLocalTurnClock(
+      () => this.state,
+      (state) => {
+        this.applyState(state)
+      },
+    )
     return () => {
       this.handlers = null
+      this.turnClockStop?.()
+      this.turnClockStop = null
     }
   }
 
@@ -70,16 +80,20 @@ export class LocalEngineTransport implements GameTransport {
     }
   }
 
+  private applyState(state: LocalEngineState): void {
+    this.state = state
+    this.view = this.rebuildView()
+    persistState(this.state)
+    this.handlers?.onState(this.view)
+  }
+
   private runCommand(command: Command): void {
     const result = dispatch(this.state, command)
     if (!result.ok) {
       this.handlers?.onError?.(result.code)
       return
     }
-    this.state = result.state
-    this.view = this.rebuildView()
-    persistState(this.state)
-    this.handlers?.onState(this.view)
+    this.applyState(result.state)
   }
 
   private buildCommandSink(): GameActions {
@@ -118,10 +132,13 @@ export class LocalEngineTransport implements GameTransport {
         this.send({ type: 'startPlay' })
       },
       startTurn: () => {
-        this.handlers?.onError?.('WRONG_STAGE')
+        this.send({ type: 'startTurn' })
       },
-      gotIt: () => {
-        this.handlers?.onError?.('WRONG_STAGE')
+      gotIt: (guesserId) => {
+        this.send({
+          type: 'gotIt',
+          ...(guesserId ? { payload: { guesserId } } : {}),
+        })
       },
       penalty: () => {
         this.handlers?.onError?.('WRONG_STAGE')

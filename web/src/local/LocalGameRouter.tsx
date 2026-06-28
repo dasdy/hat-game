@@ -1,8 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
+import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
+import type { CanvasView } from '../game/connection'
+import FinishedView from '../game/FinishedView'
 import LobbyView from '../game/LobbyView'
+import PlayView from '../game/PlayView'
 import SubmissionView from '../game/SubmissionView'
+import { clearLocalGame } from './localGameStorage'
 import { useLocalGame } from './useLocalGame'
+
+const emptyCanvas: CanvasView = { strokes: [], liveStroke: null, clearNonce: 0 }
 
 interface LocalGameRouterProps {
   hostNickname: string
@@ -12,7 +19,7 @@ interface LocalGameRouterProps {
 }
 
 /**
- * Routes Local game stages through the same Configuration / Submission views as online play.
+ * Routes Local game stages through the same views as online play (issues 14–15).
  */
 export default function LocalGameRouter({
   hostNickname,
@@ -39,19 +46,25 @@ export default function LocalGameRouter({
 
   if (view.stage === 'play') {
     return (
-      <Centered>
-        <p className="text-xl font-bold">{t('flow.local.playPlaceholder')}</p>
-        <p className="mt-2 text-base opacity-60">
-          {t('flow.local.playPlaceholderHint', { count: view.hatSize })}
-        </p>
-        <button
-          type="button"
-          onClick={onLeave}
-          className="mt-6 text-base font-semibold underline opacity-60"
-        >
-          {t('flow.lobby.leave')}
-        </button>
-      </Centered>
+      <PlayView
+        view={view}
+        actions={actions}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTrafficSnapshot()}
+        onLeave={onLeave}
+      />
+    )
+  }
+
+  if (view.stage === 'finished') {
+    return (
+      <FinishedView
+        view={view}
+        onLeave={() => {
+          clearLocalGame()
+          onLeave()
+        }}
+      />
     )
   }
 

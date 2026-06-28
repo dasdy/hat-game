@@ -29,36 +29,36 @@ storage is empty.
 
 ### Play loop
 
-- [ ] **Play** starts in Round 1 (Alias); active rule shown to **Describer**
-- [ ] **Teams** take **Turns** in round-robin order; **Describer** rotates within the **Team**
-- [ ] **Describer** taps Start; **Entry** hidden until Start
-- [ ] Engine holds turn deadline; UI renders countdown; expiry returns in-hand **Entry** to **Hat** and advances **Turn**
-- [ ] Current **Entry** reaches **Describer** only — guesser/watcher views omit it
-- [ ] **Got it** scores +1 and draws next **Entry**; no skip control
-- [ ] **Hat** empty mid-**Turn** ends **Turn** immediately; next **Round** refills **Hat** and continues rotation
-- [ ] After round scoreboard intermission, next **Round** auto-advances (Host does not gate)
-- [ ] Round 2 follows ADR 0003 (Charades-only for **Local games** in v1); Round 3 is one-word Alias
+- [x] **Play** starts in Round 1 (Alias); active rule shown to **Describer**
+- [x] **Teams** take **Turns** in round-robin order; **Describer** rotates within the **Team**
+- [x] **Describer** taps Start; **Entry** hidden until Start
+- [x] Engine holds turn deadline; UI renders countdown; expiry returns in-hand **Entry** to **Hat** and advances **Turn**
+- [x] Current **Entry** reaches **Describer** only — guesser/watcher views omit it
+- [x] **Got it** scores +1 and draws next **Entry**; no skip control
+- [x] **Hat** empty mid-**Turn** ends **Turn** immediately; next **Round** refills **Hat** and continues rotation
+- [x] After round scoreboard intermission, next **Round** auto-advances (Host does not gate)
+- [x] Round 2 follows ADR 0003 (Charades-only for **Local games** in v1); Round 3 is one-word Alias
 
 ### Handoff
 
-- [ ] Ready splash before each **Turn** requires tap to `activatePlayer` before Describer-scoped data flows
-- [ ] `activatePlayer` rejected mid-**Turn**
+- [x] Ready splash before each **Turn** requires tap to `activatePlayer` before Describer-scoped data flows
+- [x] `activatePlayer` rejected mid-**Turn**
 
 ### Finished & persistence
 
-- [ ] Three **Rounds** complete → **Finished** stage with final scoreboard (cumulative + per-Round subtotals)
-- [ ] Dismissing the scoreboard (return to splash) clears persisted **Local game** state
-- [ ] **Resume** after dismiss is not offered for a completed game
-- [ ] **Resume** mid-**Play** restores **Turn**, **Hat**, and **Scores** correctly
+- [x] Three **Rounds** complete → **Finished** stage with final scoreboard (cumulative + per-Round subtotals)
+- [x] Dismissing the scoreboard (return to splash) clears persisted **Local game** state
+- [x] **Resume** after dismiss is not offered for a completed game
+- [x] **Resume** mid-**Play** restores **Turn**, **Hat**, and **Scores** correctly
 
 ### Tests
 
-- [ ] Round-robin and Describer rotation
-- [ ] Timer expiry → Entry returns to **Hat**
-- [ ] Entry-secrecy invariant in engine event payloads
-- [ ] Round boundary when **Hat** empties mid-**Turn**
-- [ ] Finished → dismiss → storage cleared
-- [ ] Persist → Resume mid-**Play**
+- [x] Round-robin and Describer rotation
+- [x] Timer expiry → Entry returns to **Hat**
+- [x] Entry-secrecy invariant in engine event payloads
+- [x] Round boundary when **Hat** empties mid-**Turn**
+- [x] Finished → dismiss → storage cleared
+- [x] Persist → Resume mid-**Play**
 
 ## Blocked by
 
