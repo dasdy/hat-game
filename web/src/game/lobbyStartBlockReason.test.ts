@@ -52,6 +52,8 @@ function viewFromCase(rosterCase: RosterLockCase): GameView {
     scoreboard: null,
     playFormat: rosterCase.playFormat,
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
   }
 }
 

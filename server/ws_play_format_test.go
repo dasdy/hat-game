@@ -38,6 +38,11 @@ func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 	expect(t, guest, eventTurnStarted)
 
 	sendCommand(t, host, "gotIt", gotItCmd{GuesserID: guestID})
+	expect(t, host, eventTurnRecap)
+	expect(t, guest, eventTurnRecap)
+	sendCommand(t, host, "confirmTurnRecap", struct{}{})
+	expect(t, host, eventTurnRecapConfirmed)
+	expect(t, guest, eventTurnRecapConfirmed)
 	scores := asObject(t, payloadMap(t, expect(t, host, eventRoundEnded))["scores"])
 	if scores[hostID] != float64(2) {
 		t.Fatalf("Describer score = %v, want 2", scores[hostID])

@@ -50,7 +50,24 @@ export interface SubmissionProgress {
 }
 
 /** The phase of the current Turn during Play. */
-export type TurnPhase = 'awaitingStart' | 'inProgress'
+export type TurnPhase = 'awaitingStart' | 'inProgress' | 'recap'
+
+export type TurnOutcome = 'got' | 'penalty' | 'missed'
+
+/** One row in the Turn recap log. `text` is Describer-only (ADR 0002). */
+export interface TurnLogEntryWire {
+  entryId: string
+  text?: string
+  outcome: TurnOutcome
+  guesserId?: string
+}
+
+export interface TurnRecapSummary {
+  reason?: 'timeout' | 'hatEmpty'
+  turnScore: number
+  wordsReturning: number
+  log?: TurnLogEntryWire[]
+}
 
 /**
  * The current Turn. `entry` is the in-hand Entry and is present only in the Describer's
@@ -62,6 +79,8 @@ export interface TurnWire {
   describerId: string
   /** Server-owned deadline as unix milliseconds; present only while `inProgress`. */
   deadline?: number
+  /** Server-owned recap auto-confirm deadline during `recap`. */
+  recapDeadline?: number
   /** Describer-only: the Entry to convey this Turn. */
   entry?: EntryWire
 }
@@ -88,6 +107,8 @@ export interface Snapshot {
   players: RosterPlayer[]
   /** Seconds allowed for one Turn once the Describer taps Start. */
   turnDurationSec?: number
+  /** Seconds of Turn recap auto-confirm backstop. */
+  recapDurationSec?: number
   /** Seconds of scoreboard pause between Rounds. */
   intermissionDurationSec?: number
   entriesPerPlayer?: number
@@ -97,6 +118,8 @@ export interface Snapshot {
   round?: number
   scores?: Record<string, number>
   turn?: TurnWire
+  recapDeadline?: number
+  turnRecap?: TurnRecapSummary
   /** Per-Round subtotals, present throughout Play so the scoreboard can render at any point. */
   roundScores?: Record<string, number>[]
   /** Set during a between-Rounds intermission: the unix-millis deadline the next Round advances at. */
@@ -134,6 +157,9 @@ export type ServerEventType =
   | 'entryGuessed'
   | 'entryPenalized'
   | 'turnEnded'
+  | 'turnRecap'
+  | 'turnRecapRevised'
+  | 'turnRecapConfirmed'
   | 'roundEnded'
   | 'roundStarted'
   | 'seatsReclaimed'
@@ -270,6 +296,32 @@ export interface TurnEndedPayload {
   scores: Record<string, number>
 }
 
+/** Turn entered recap (timeout or Hat empty). Log is Describer-only. */
+export interface TurnRecapPayload {
+  reason?: 'timeout' | 'hatEmpty'
+  turn: TurnWire
+  hatSize: number
+  scores: Record<string, number>
+  turnScore: number
+  wordsReturning: number
+  recapDeadline: number
+  log?: TurnLogEntryWire[]
+}
+
+export interface TurnRecapConfirmedPayload {
+  turn: TurnWire
+  hatSize: number
+  scores: Record<string, number>
+}
+
+export interface ReviseTurnOutcomePayload {
+  revisions: {
+    entryId: string
+    outcome: TurnOutcome
+    guesserId?: string
+  }[]
+}
+
 /**
  * A non-final Round completed (the Hat emptied): a scoreboard intermission precedes the
  * auto-advance to the next Round. `round` is the Round that just finished.
@@ -324,6 +376,8 @@ export type ClientCommandType =
   | 'startTurn'
   | 'gotIt'
   | 'penalty'
+  | 'confirmTurnRecap'
+  | 'reviseTurnOutcome'
   | 'addPlayer'
   | 'removePlayer'
   | 'activatePlayer'

@@ -154,6 +154,8 @@ type Game struct {
 	// TurnDuration is the timed window for one Turn once the Describer taps Start. Set at
 	// creation from game parameters (default 60s; issue 08 will add Host lobby controls).
 	TurnDuration time.Duration
+	// RecapDuration is the server-owned backstop for Turn recap confirmation (ADR 0010, issue 38).
+	RecapDuration time.Duration
 	// IntermissionDuration is the scoreboard pause between Rounds before the next Round
 	// auto-advances. Set at creation from game parameters (default 8s).
 	IntermissionDuration time.Duration
@@ -217,6 +219,23 @@ type Game struct {
 	// PenaltyHold holds Entries penalized during the active Turn, outside the Hat until the Turn
 	// closes (ADR 0009, issue 37).
 	PenaltyHold []hatEntry
+
+	// --- Turn recap (ADR 0010, issue 38). Active while InRecap; cleared on confirm. ---
+
+	// InRecap is true after a Turn ends (timeout or Hat empty) until the Describer confirms recap.
+	InRecap bool
+	// TurnLog is the provisional per-Entry outcome list for the Turn being recapped.
+	TurnLog []turnLogEntry
+	// RecapDeadline is the server-owned auto-confirm deadline during recap.
+	RecapDeadline time.Time
+	// RecapPendingBoundary is what happens after recap confirm (rotation, intermission, or finish).
+	RecapPendingBoundary gotItBoundary
+	// ScoresAtTurnStart and RoundScoresAtTurnStart snapshot cumulative state at StartTurn for
+	// score recompute on confirm.
+	ScoresAtTurnStart      map[string]int
+	RoundScoresAtTurnStart map[string]int
+	// RecapReason labels why recap started ("timeout" or "hatEmpty") for the client UI.
+	RecapReason string
 }
 
 // entryDraft is an author-private Entry before the Hat is sealed.
@@ -248,6 +267,14 @@ func (g *Game) syncSealedRestriction(entryID, unitID string) {
 const (
 	turnPhaseAwaitingStart = "awaitingStart"
 	turnPhaseInProgress    = "inProgress"
+	turnPhaseRecap         = "recap"
+
+	turnOutcomeGot     = "got"
+	turnOutcomePenalty = "penalty"
+	turnOutcomeMissed  = "missed"
+
+	recapReasonTimeout  = "timeout"
+	recapReasonHatEmpty = "hatEmpty"
 
 	// turnEndTimeout: the clock ran out and the in-hand Entry returns to the Hat.
 	turnEndTimeout = "timeout"
@@ -255,6 +282,14 @@ const (
 	// Turn ends immediately (leftover time discarded) and held Entries re-enter the Hat.
 	turnEndHatExhausted = "hatExhausted"
 )
+
+// turnLogEntry is one row in the Turn recap log. Text is Describer-only on the wire (ADR 0002).
+type turnLogEntry struct {
+	EntryID   string
+	Text      string
+	Outcome   string
+	GuesserID string
+}
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
 type Team struct {

@@ -15,6 +15,8 @@ type GameCommandMethod =
   | 'startTurn'
   | 'gotIt'
   | 'penalty'
+  | 'confirmTurnRecap'
+  | 'reviseTurnOutcome'
   | 'addPlayer'
   | 'removePlayer'
   | 'activatePlayer'
@@ -76,6 +78,12 @@ export function bindGameActions(connectionRef: {
     },
     penalty: () => {
       conn()?.penalty()
+    },
+    confirmTurnRecap: () => {
+      conn()?.confirmTurnRecap()
+    },
+    reviseTurnOutcome: (revisions) => {
+      conn()?.reviseTurnOutcome(revisions)
     },
     addPlayer: (nickname) => {
       conn()?.addPlayer(nickname)

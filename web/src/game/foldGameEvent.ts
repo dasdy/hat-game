@@ -22,6 +22,8 @@ import type {
   TeamRemovedPayload,
   TeamRenamedPayload,
   TurnEndedPayload,
+  TurnRecapPayload,
+  TurnRecapConfirmedPayload,
   TurnStartedPayload,
   WelcomePayload,
 } from './protocol'
@@ -43,6 +45,9 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
     scores: snapshot.scores ?? {},
     turn: snapshot.turn ?? null,
     turnPenaltyCount: 0,
+    turnRecap: snapshot.turnRecap ?? null,
+    recapDeadline:
+      snapshot.recapDeadline ?? snapshot.turn?.recapDeadline ?? null,
     roundScores: snapshot.roundScores ?? [],
     intermissionDeadline: snapshot.intermissionDeadline ?? null,
     turnDurationSec: snapshot.turnDurationSec ?? view.turnDurationSec,
@@ -117,6 +122,9 @@ const DELTA_EVENT_TYPES = new Set([
   'entryGuessed',
   'entryPenalized',
   'turnEnded',
+  'turnRecap',
+  'turnRecapRevised',
+  'turnRecapConfirmed',
   'roundEnded',
   'roundStarted',
 ])
@@ -257,6 +265,31 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           hatSize: payload.hatSize,
           scores: payload.scores,
           turnPenaltyCount: 0,
+          turnRecap: null,
+          recapDeadline: null,
+        }),
+      }
+    }
+    case 'turnRecap':
+    case 'turnRecapRevised': {
+      const payload = env.payload as TurnRecapPayload
+      return {
+        kind: 'applied',
+        view: reconcileHost(foldTurnRecap(view, payload)),
+      }
+    }
+    case 'turnRecapConfirmed': {
+      const payload = env.payload as TurnRecapConfirmedPayload
+      return {
+        kind: 'applied',
+        view: reconcileHost({
+          ...view,
+          turn: payload.turn,
+          hatSize: payload.hatSize,
+          scores: payload.scores,
+          turnPenaltyCount: 0,
+          turnRecap: null,
+          recapDeadline: null,
         }),
       }
     }
@@ -271,6 +304,8 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           roundScores: payload.roundScores,
           intermissionDeadline: payload.intermissionDeadline,
           turnPenaltyCount: 0,
+          turnRecap: null,
+          recapDeadline: null,
         }),
       }
     }
@@ -473,8 +508,28 @@ export const FOLDED_DELTA_EVENT_TYPES = [
   'entryGuessed',
   'entryPenalized',
   'turnEnded',
+  'turnRecap',
+  'turnRecapRevised',
+  'turnRecapConfirmed',
   'roundEnded',
   'roundStarted',
 ] as const
+
+function foldTurnRecap(view: GameView, payload: TurnRecapPayload): GameView {
+  return {
+    ...view,
+    turn: payload.turn,
+    hatSize: payload.hatSize,
+    scores: payload.scores,
+    turnPenaltyCount: 0,
+    turnRecap: {
+      reason: payload.reason,
+      turnScore: payload.turnScore,
+      wordsReturning: payload.wordsReturning,
+      log: payload.log,
+    },
+    recapDeadline: payload.recapDeadline,
+  }
+}
 
 export { emptyGameView }

@@ -97,10 +97,7 @@ func TestPenaltyHoldMergesOnTurnEnd(t *testing.T) {
 	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	transitions := reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
-	if len(transitions) != 1 {
-		t.Fatalf("ExpireTurns = %v, want one transition", transitions)
-	}
+	expireAndConfirmTurn(t, reg, gameID, now.Add(defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if len(stored.PenaltyHold) != 0 {
 		t.Fatalf("PenaltyHold = %d after turn end, want 0", len(stored.PenaltyHold))
@@ -129,7 +126,7 @@ func TestTeamsPenaltyRestrictionBlocksPenalizingTeam(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describerA, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if stored.activeTeamID() != teamB {
 		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
@@ -142,7 +139,7 @@ func TestTeamsPenaltyRestrictionBlocksPenalizingTeam(t *testing.T) {
 	if stored.CurrentEntry == nil || stored.CurrentEntry.ID != restrictedID {
 		t.Fatalf("team B did not draw restricted Entry %q", restrictedID)
 	}
-	reg.ExpireTurns(now.Add(2*defaultTurnDuration + time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(2*defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if stored.activeTeamID() != teamA {
 		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamA)
@@ -181,7 +178,7 @@ func TestFFAPenaltyRestrictionBlocksPenalizerDescriber(t *testing.T) {
 	if _, err := reg.GotIt(gameID, penalizer, other); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if stored.DescriberID != other {
 		t.Fatalf("Describer = %q, want %q", stored.DescriberID, other)
@@ -193,7 +190,7 @@ func TestFFAPenaltyRestrictionBlocksPenalizerDescriber(t *testing.T) {
 	if stored.CurrentEntry == nil || stored.CurrentEntry.ID != restrictedID {
 		t.Fatalf("other Player did not draw restricted Entry %q", restrictedID)
 	}
-	reg.ExpireTurns(now.Add(2*defaultTurnDuration + time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(2*defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if stored.DescriberID != penalizer {
 		t.Fatalf("Describer = %q, want penalizer %q", stored.DescriberID, penalizer)

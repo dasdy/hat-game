@@ -75,18 +75,19 @@ func TestHubTurnEndedBroadcast(t *testing.T) {
 	conn := &wsConn{send: make(chan envelope, 2)}
 	hub.register(gameID, conn)
 
-	hub.TurnEnded(turnTransition{
-		GameID:  gameID,
-		Payload: map[string]any{"reason": turnEndTimeout},
+	hub.TurnRecap(recapTransition{
+		GameID:      gameID,
+		DescriberID: "d1",
+		Payload:     map[string]any{"reason": recapReasonTimeout},
 	})
 
 	msg := <-conn.send
-	if msg.Type != eventTurnEnded {
-		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnEnded)
+	if msg.Type != eventTurnRecap {
+		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnRecap)
 	}
 	payload := payloadMap(t, msg)
-	if payload["reason"] != turnEndTimeout {
-		t.Fatalf("payload reason = %v, want %q", payload["reason"], turnEndTimeout)
+	if payload["reason"] != recapReasonTimeout {
+		t.Fatalf("payload reason = %v, want %q", payload["reason"], recapReasonTimeout)
 	}
 	if _, leaked := payload["entry"]; leaked {
 		t.Fatal("turnEnded must not carry Entry text")

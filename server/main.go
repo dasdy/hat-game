@@ -50,7 +50,8 @@ func run() error {
 	// The server owns the Turn clock (ADR 0002): a Turn whose deadline lapses ends on its own,
 	// returning the in-hand Entry to the Hat and passing the Turn to the next Team.
 	turnClock := NewTurnClock(registry)
-	turnClock.OnTurnEnded(hub.TurnEnded)
+	turnClock.OnTurnEnded(hub.TurnRecap)
+	turnClock.OnRecapConfirmed(hub.RecapConfirmed)
 	turnClock.OnRoundStarted(hub.RoundStarted)
 	go turnClock.Run(ctx)
 

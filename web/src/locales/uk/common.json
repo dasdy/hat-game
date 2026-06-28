@@ -190,6 +190,31 @@
       "watcherNamed": "{{name}}, спостерігайте — хід команди {{team}}",
       "vs": "проти"
     },
+    "recap": {
+      "turnOf": "Хід {{name}} · {{team}}",
+      "turnOfFFA": "Хід {{name}}",
+      "time": "Час! {{score}} за цей хід",
+      "tabDescriber": "Ведучий (ви)",
+      "tabEveryone": "Усі інші",
+      "yourWords": "ВАШІ СЛОВА · НАТИСНІТЬ ⚑, ЩОБ ОШТРАФУВАТИ ЗА ПОРУШЕННЯ",
+      "penalty": "⚑ Штраф",
+      "undo": "Скасувати",
+      "backInHat": "назад у шляпу",
+      "missed": "пропущено",
+      "secretTitle": "Слова лишаються таємними",
+      "secretBody": "Лише {{name}} бачив, що вийшло зі шляпи. Усі інші бачать тільки рахунок.",
+      "teamScored": "{{team}} набрала {{score}}",
+      "playerScored": "{{name}} набрав(ла) {{score}}",
+      "runningScore": "ПОТОЧНИЙ РАХУНОК",
+      "wordsBack": "слів повертається у шляпу: {{count}}",
+      "nextTurn": "Далі: хід {{name}} ▶",
+      "confirmHandoff": "Підтвердити підсумок ▶"
+    },
+    "intermission": {
+      "complete": "Раунд {{round}} з 3 завершено",
+      "heading": "Таблиця раунду",
+      "allBack": "Усі слова знову в шляпі · наступний раунд скоро"
+    },
     "finished": {
       "title": "Гру завершено",
       "winner": "Перемагає {{team}}! 🏆",

@@ -190,6 +190,31 @@
       "watcherNamed": "{{name}}, watch and wait — {{team}} is up",
       "vs": "vs"
     },
+    "recap": {
+      "turnOf": "{{name}}'s turn · {{team}}",
+      "turnOfFFA": "{{name}}'s turn",
+      "time": "Time! {{score}} this turn",
+      "tabDescriber": "Describer (you)",
+      "tabEveryone": "Everyone else",
+      "yourWords": "YOUR WORDS · TAP ⚑ TO PENALIZE A RULE-BREAK",
+      "penalty": "⚑ Penalty",
+      "undo": "Undo",
+      "backInHat": "back in hat",
+      "missed": "missed",
+      "secretTitle": "The words stay secret",
+      "secretBody": "Only {{name}} saw what came out of the hat. Everyone else just sees the score.",
+      "teamScored": "{{team}} scored {{score}}",
+      "playerScored": "{{name}} scored {{score}}",
+      "runningScore": "RUNNING SCORE",
+      "wordsBack": "{{count}} words go back in the hat",
+      "nextTurn": "Next: {{name}}'s turn ▶",
+      "confirmHandoff": "Confirm recap ▶"
+    },
+    "intermission": {
+      "complete": "Round {{round}} of 3 complete",
+      "heading": "Round scoreboard",
+      "allBack": "All entries return to the hat · next round starting soon"
+    },
     "finished": {
       "title": "Game over",
       "winner": "{{team}} wins! 🏆",

@@ -124,20 +124,25 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	if second.Scores[teamA] != 2 {
 		t.Fatalf("score after second GotIt = %d, want 2", second.Scores[teamA])
 	}
-	if second.Boundary != gotItRoundEnded {
-		t.Fatalf("second GotIt boundary = %q, want roundEnded", second.Boundary)
+	if second.Boundary != gotItEnterRecap {
+		t.Fatalf("second GotIt boundary = %q, want enterRecap", second.Boundary)
 	}
-	if second.Round != 1 {
-		t.Fatalf("finished Round = %d, want 1", second.Round)
+	confirmed := confirmRecapOK(t, reg, gameID, players[0].Player.ID)
+	if confirmed.Boundary != gotItRoundEnded {
+		t.Fatalf("recap confirm boundary = %q, want roundEnded", confirmed.Boundary)
 	}
-	if second.IntermissionDeadline == 0 {
+	if confirmed.Round != 1 {
+		t.Fatalf("finished Round = %d, want 1", confirmed.Round)
+	}
+	if confirmed.IntermissionDeadline == 0 {
 		t.Fatalf("roundEnded carried no intermission deadline")
 	}
-	if got := second.RoundScores[0][teamA]; got != 2 {
+	if got := confirmed.RoundScores[0][teamA]; got != 2 {
 		t.Fatalf("Round 1 subtotal for teamA = %d, want 2", got)
 	}
 }
 
+//nolint:cyclop // timeout path asserts expiry timing, missed log row, recap, and rotation together
 func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
@@ -157,16 +162,21 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	if len(transitions) != 1 || transitions[0].GameID != gameID {
 		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
 	}
-	if transitions[0].Payload["reason"] != turnEndTimeout {
-		t.Fatalf("turnEnded reason = %v, want timeout", transitions[0].Payload["reason"])
+	if transitions[0].Payload["reason"] != recapReasonTimeout {
+		t.Fatalf("turnRecap reason = %v, want timeout", transitions[0].Payload["reason"])
 	}
 	stored := reg.Get(gameID)
 	if len(stored.Hat) != 2 {
 		t.Fatalf("hat size after timeout = %d, want 2 (in-hand Entry returned)", len(stored.Hat))
 	}
-	if stored.TurnActive {
-		t.Fatalf("Turn still active after timeout")
+	if stored.TurnActive || !stored.InRecap {
+		t.Fatalf("Turn not in recap after timeout")
 	}
+	if stored.activeTeamID() != teamA {
+		t.Fatalf("active team before recap confirm = %q, want %q", stored.activeTeamID(), teamA)
+	}
+	confirmRecapOK(t, reg, gameID, players[0].Player.ID)
+	stored = reg.Get(gameID)
 	if stored.activeTeamID() != teamB {
 		t.Fatalf("active team after timeout = %q, want next team %q", stored.activeTeamID(), teamB)
 	}
@@ -192,7 +202,7 @@ func TestDescriberRotatesAcrossTurns(t *testing.T) {
 			t.Fatalf("turn %d StartTurn: %v", turn, err)
 		}
 		deadline = deadline.Add(defaultTurnDuration + time.Second)
-		reg.ExpireTurns(deadline)
+		expireAndConfirmTurn(t, reg, gameID, deadline)
 	}
 }
 

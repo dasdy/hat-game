@@ -1179,6 +1179,8 @@ describe('lobbyStartBlockReason', () => {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
     players: [
       {
         id: 'p1',
@@ -1330,6 +1332,8 @@ describe('canHostCommands', () => {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
   }
 
   it('is true when the active player is the host', () => {

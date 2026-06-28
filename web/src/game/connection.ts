@@ -35,6 +35,7 @@ import type {
   JoinPayload,
   PickTeamPayload,
   PlayFormat,
+  ReviseTurnOutcomePayload,
   PlayerRemovedPayload,
   ReclaimSeatsPayload,
   RemoveTeamPayload,
@@ -237,6 +238,17 @@ export class GameConnection {
       hatSize: this.view.hatSize,
     })
     this.send({ type: 'penalty' })
+  }
+
+  confirmTurnRecap(): void {
+    this.send({ type: 'confirmTurnRecap' })
+  }
+
+  reviseTurnOutcome(revisions: ReviseTurnOutcomePayload['revisions']): void {
+    this.send({
+      type: 'reviseTurnOutcome',
+      payload: { revisions } satisfies ReviseTurnOutcomePayload,
+    })
   }
 
   // The three stroke methods relay one Drawing frame to the server and optimistically fold it into

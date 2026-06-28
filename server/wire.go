@@ -24,13 +24,21 @@ type submissionProgressWire struct {
 // only for the Describer (scoping seam in scoping.go / the event build closures) — never
 // broadcast to guessers or watchers (ADR 0002).
 type turnWire struct {
-	// Phase is "awaitingStart" (Describer must tap Start; Entry hidden, clock stopped) or
-	// "inProgress" (clock running; Entry in the Describer's hand).
-	Phase       string     `json:"phase"`
-	TeamID      string     `json:"teamId"`
-	DescriberID string     `json:"describerId"`
-	Deadline    int64      `json:"deadline,omitempty"` // server-owned, unix millis; set when inProgress
-	Entry       *entryWire `json:"entry,omitempty"`    // Describer-only
+	// Phase is "awaitingStart", "inProgress", or "recap" (ADR 0010, issue 38).
+	Phase         string     `json:"phase"`
+	TeamID        string     `json:"teamId"`
+	DescriberID   string     `json:"describerId"`
+	Deadline      int64      `json:"deadline,omitempty"`      // server-owned, unix millis; set when inProgress
+	RecapDeadline int64      `json:"recapDeadline,omitempty"` // unix millis during recap
+	Entry         *entryWire `json:"entry,omitempty"`         // Describer-only
+}
+
+// turnLogEntryWire is one row in the Turn recap log on the wire. Text is Describer-only.
+type turnLogEntryWire struct {
+	EntryID   string `json:"entryId"`
+	Text      string `json:"text,omitempty"`
+	Outcome   string `json:"outcome"`
+	GuesserID string `json:"guesserId,omitempty"`
 }
 
 // scoreboardWire is the final tally sent when a Game finishes: each Team's cumulative Score, the
@@ -70,6 +78,7 @@ type snapshotPayload struct {
 	Teams                   []teamWire              `json:"teams"`
 	Players                 []rosterPlayer          `json:"players"`
 	TurnDurationSec         int                     `json:"turnDurationSec,omitempty"`
+	RecapDurationSec        int                     `json:"recapDurationSec,omitempty"`
 	IntermissionDurationSec int                     `json:"intermissionDurationSec,omitempty"`
 	EntriesPerPlayer        int                     `json:"entriesPerPlayer,omitempty"`
 	MyEntries               []entryWire             `json:"myEntries,omitempty"`
@@ -78,6 +87,8 @@ type snapshotPayload struct {
 	Round                   int                     `json:"round,omitempty"`
 	Scores                  map[string]int          `json:"scores,omitempty"`
 	Turn                    *turnWire               `json:"turn,omitempty"`
+	RecapDeadline           int64                   `json:"recapDeadline,omitempty"`
+	TurnRecap               *turnRecapSummaryWire   `json:"turnRecap,omitempty"`
 	// RoundScores and IntermissionDeadline are set during a between-Rounds intermission so a
 	// reconnecting client renders the scoreboard and its auto-advance countdown (issue 06).
 	RoundScores          []map[string]int `json:"roundScores,omitempty"`
@@ -88,6 +99,14 @@ type snapshotPayload struct {
 	// Turn so a reconnecting client rebuilds the live canvas (issue 11, ADR 0005). The canvas is
 	// public; the Describer-private Entry text is never part of it.
 	Strokes []strokeWire `json:"strokes,omitempty"`
+}
+
+// turnRecapSummaryWire is the aggregate Turn recap view (no Entry text) for reconnect snapshots.
+type turnRecapSummaryWire struct {
+	Reason         string             `json:"reason,omitempty"`
+	TurnScore      int                `json:"turnScore"`
+	WordsReturning int                `json:"wordsReturning"`
+	Log            []turnLogEntryWire `json:"log,omitempty"` // Describer-only; scoped in snapshot
 }
 
 // rosterView builds the wire view of a Player against a Game's current Host.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"net/http"
 	"sync"
 	"time"
@@ -75,11 +76,52 @@ func (h *Hub) HostChanged(change hostChange) {
 	h.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
 }
 
-// TurnEnded broadcasts a Turn the server clock ended on its own (the deadline lapsed) to
-// everyone watching the Game. The payload is Entry-free (the next Turn awaits Start), so it
-// fans out unscoped. It is wired to the turn clock (main.go).
-func (h *Hub) TurnEnded(transition turnTransition) {
-	h.broadcast(transition.GameID, eventTurnEnded, transition.Payload)
+// TurnRecap broadcasts a Turn entering recap to everyone watching the Game. The log with Entry
+// text reaches the Describer alone (ADR 0010). Wired to ExpireTurns and GotIt/Penalty boundaries.
+func (h *Hub) TurnRecap(transition recapTransition) {
+	scope := gameScope{stage: StagePlay, describerID: transition.DescriberID}
+	h.scopedBroadcast(transition.GameID, eventTurnRecap, &scope, func(view RecipientView) any {
+		payload := maps.Clone(transition.Payload)
+		if view.RecipientPlayerID != transition.DescriberID {
+			delete(payload, "log")
+		}
+		return payload
+	})
+}
+
+// RecapConfirmed broadcasts the outcome of a confirmed (or timed-out) Turn recap.
+func (h *Hub) RecapConfirmed(transition recapConfirmTransition) {
+	result := transition.Result
+	switch result.Boundary {
+	case gotItFinished:
+		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
+		h.broadcast(transition.GameID, eventStageChanged, map[string]any{
+			"stage":      StageFinished.String(),
+			"scores":     result.Scores,
+			"scoreboard": result.Scoreboard,
+		})
+	case gotItRoundEnded:
+		h.broadcast(transition.GameID, eventTurnRecapConfirmed, map[string]any{
+			"scores":  result.Scores,
+			"hatSize": result.HatSize,
+			"turn":    result.Turn,
+		})
+		h.broadcast(transition.GameID, eventRoundEnded, map[string]any{
+			"round":                result.Round,
+			"scores":               result.Scores,
+			"roundScores":          result.RoundScores,
+			"intermissionDeadline": result.IntermissionDeadline,
+		})
+	case gotItContinue, gotItEnterRecap:
+		fallthrough
+	default:
+		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
+	}
+}
+
+// TurnEnded is deprecated: Turn expiry now enters recap (turnRecap). Kept for test compatibility.
+func (h *Hub) TurnEnded(transition recapTransition) {
+	h.TurnRecap(transition)
 }
 
 // RoundStarted broadcasts the next Round the server clock auto-advanced (the intermission lapsed)
@@ -94,6 +136,12 @@ func (h *Hub) RoundStarted(transition roundTransition) {
 // re-derives game state. Wired from handleGotIt (issue 28).
 func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
 	switch result.Boundary {
+	case gotItEnterRecap:
+		h.TurnRecap(recapTransition{
+			GameID:      gameID,
+			DescriberID: describerID,
+			Payload:     gotItRecapPayload(result),
+		})
 	case gotItFinished:
 		h.broadcast(gameID, eventStageChanged, map[string]any{
 			"stage":      StageFinished.String(),
@@ -121,9 +169,31 @@ func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
 	}
 }
 
+func gotItRecapPayload(result gotItResult) map[string]any {
+	payload := map[string]any{
+		"reason":         result.Reason,
+		"turn":           result.Turn,
+		"scores":         result.Scores,
+		"hatSize":        result.HatSize,
+		"turnScore":      result.TurnScore,
+		"wordsReturning": result.WordsReturning,
+		"recapDeadline":  result.RecapDeadline,
+	}
+	if len(result.Log) > 0 {
+		payload["log"] = result.Log
+	}
+	return payload
+}
+
 // PenaltyScored fans out the outcome of a penalized Entry to every client watching the Game.
 func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
 	switch result.Boundary {
+	case gotItEnterRecap:
+		h.TurnRecap(recapTransition{
+			GameID:      gameID,
+			DescriberID: describerID,
+			Payload:     gotItRecapPayload(result),
+		})
 	case gotItFinished:
 		h.broadcast(gameID, eventStageChanged, map[string]any{
 			"stage":      StageFinished.String(),

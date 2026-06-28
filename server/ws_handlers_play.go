@@ -151,7 +151,57 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 	h.PenaltyScored(gameID, playerID, result)
 }
 
-// turnEventPayload builds a per-recipient Turn event body. The Entry is nested inside the Turn
+func (h *Hub) handleConfirmTurnRecap(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.ConfirmTurnRecap(gameID, playerID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.RecapConfirmed(recapConfirmTransition{
+		GameID:  gameID,
+		Result:  result,
+		Payload: recapConfirmPayload(result),
+	})
+}
+
+func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body reviseTurnOutcomeCmd
+	if !h.decodePayload(gameID, conn, payload, &body) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	result, err := registry.ReviseTurnOutcome(gameID, playerID, body.Revisions)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return
+	}
+	h.scopedBroadcast(gameID, eventTurnRecapRevised, &scope, func(view RecipientView) any {
+		payload := map[string]any{
+			"reason":         result.Reason,
+			"turn":           result.Turn,
+			"scores":         result.Scores,
+			"hatSize":        result.HatSize,
+			"turnScore":      result.TurnScore,
+			"wordsReturning": result.WordsReturning,
+			"recapDeadline":  result.RecapDeadline,
+		}
+		if view.RecipientPlayerID == playerID && len(result.Log) > 0 {
+			payload["log"] = result.Log
+		}
+		return payload
+	})
+}
+
+// turnEventPayload builds a per-recipient Turn event body.
 // (mirroring the snapshot) only when this recipient is the Describer (describerID), upholding the
 // Entry-secrecy invariant (ADR 0002); everyone else gets the Turn without it. The turn argument
 // is taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map

@@ -106,6 +106,8 @@ func penaltyBoundaryString(b gotItBoundary) string {
 		return "round_ended"
 	case gotItFinished:
 		return "finished"
+	case gotItEnterRecap:
+		return "enter_recap"
 	default:
 		return "unknown"
 	}
