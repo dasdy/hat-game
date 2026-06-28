@@ -5,68 +5,8 @@ import {
   lobbyStartBlockReason,
   type GameView,
 } from './connection'
-import type { Command, JoinPayload } from './protocol'
-
-// A minimal WebSocket stand-in: it records sent frames and lets the test drive open/message
-// events, since jsdom has no WebSocket implementation.
-class FakeWebSocket {
-  static instances: FakeWebSocket[] = []
-  sent: Command[] = []
-  private listeners = new Map<string, ((event: unknown) => void)[]>()
-
-  constructor() {
-    FakeWebSocket.instances.push(this)
-  }
-
-  addEventListener(type: string, handler: (event: unknown) => void): void {
-    const list = this.listeners.get(type) ?? []
-    list.push(handler)
-    this.listeners.set(type, list)
-  }
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as Command)
-  }
-
-  close(): void {
-    this.emit('close', {})
-  }
-
-  open(): void {
-    this.emit('open', {})
-  }
-
-  receive(envelope: unknown): void {
-    this.emit('message', { data: JSON.stringify(envelope) })
-  }
-
-  private emit(type: string, event: unknown): void {
-    for (const handler of this.listeners.get(type) ?? []) {
-      handler(event)
-    }
-  }
-}
-
-// jsdom does not expose localStorage in this setup; back it with a simple in-memory map.
-function fakeLocalStorage(): Storage {
-  const store = new Map<string, string>()
-  return {
-    get length() {
-      return store.size
-    },
-    clear: () => {
-      store.clear()
-    },
-    getItem: (key) => store.get(key) ?? null,
-    key: (index) => [...store.keys()][index] ?? null,
-    removeItem: (key) => {
-      store.delete(key)
-    },
-    setItem: (key, value) => {
-      store.set(key, value)
-    },
-  }
-}
+import type { JoinPayload } from './protocol'
+import { FakeWebSocket, fakeLocalStorage } from './test/fakeWebSocket'
 
 beforeEach(() => {
   FakeWebSocket.instances = []
@@ -107,6 +47,37 @@ describe('GameConnection', () => {
         payload: { nickname: 'Mara', rejoinToken: undefined, clientKey },
       },
     ])
+  })
+
+  it('sendCommand returns false before the socket opens', () => {
+    const { connection } = connect()
+    expect(connection.sendCommand({ type: 'startPlay' })).toBe(false)
+  })
+
+  it('drops malformed envelopes without mutating state', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: 'p1',
+        teams: [],
+        players: [],
+      },
+    })
+    socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok' },
+    })
+    const before = states.length
+    socket.receiveRaw('not json')
+    socket.receive({ seq: 1, type: 'notAnEvent' })
+    expect(states.length).toBe(before)
   })
 
   it('includes a stable per-browser client key on join and persists it', () => {
