@@ -128,9 +128,7 @@
       "addPlayerConfirm": "Add",
       "cancel": "Cancel",
       "playerNickname": "Nickname",
-      "idleEnded": "Your local game was discarded after sitting idle too long.",
-      "playPlaceholder": "Play begins here in issue 15",
-      "playPlaceholderHint": "Hat sealed with {{count}} entries — full play loop coming soon."
+      "idleEnded": "Your local game was discarded after sitting idle too long."
     },
     "play": {
       "loading": "Starting the round…",
@@ -199,18 +197,6 @@
       "player": "Player",
       "roundShort": "R{{round}}",
       "total": "Total"
-    },
-    "local": {
-      "title": "Local game",
-      "stage": "Stage: {{stage}}",
-      "addPlayerLabel": "Add a player",
-      "addPlayerPlaceholder": "nickname",
-      "addPlayer": "Add player",
-      "lockRoster": "Lock roster ▶",
-      "startPlay": "Start play ▶",
-      "playStub": "Play loop lands in issue 15 — your game is saved on this device.",
-      "leave": "← Back to splash",
-      "idleEnded": "Your local game was discarded after sitting idle too long."
     }
   },
   "toybox": {

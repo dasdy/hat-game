@@ -49,6 +49,21 @@ export interface PersistedLocalGameV2 {
   submissions: Record<string, EntryWire[]>
   hat: EntryWire[]
   seq: number
+  /** Play fields (issue 15) — absent in games persisted before Play. */
+  round?: number
+  scores?: Record<string, number>
+  sealedEntries?: EntryWire[]
+  penaltyHold?: EntryWire[]
+  turnPenaltyCount?: number
+  teamOrder?: string[]
+  activeTeamIdx?: number
+  teamTurns?: Record<string, number>
+  describerId?: string
+  turnActive?: boolean
+  currentEntry?: EntryWire | null
+  deadline?: number | null
+  intermissionUntil?: number | null
+  roundScores?: Record<string, number>[]
 }
 
 export type PersistedLocalGame = PersistedLocalGameV2

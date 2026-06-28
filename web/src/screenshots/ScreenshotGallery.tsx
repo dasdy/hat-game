@@ -24,6 +24,7 @@ import {
   playDescriberView,
   playDrawingView,
   playGuesserView,
+  playHandoffView,
   sampleCanvas,
   shareLink,
   submissionView,
@@ -54,6 +55,19 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
           onStartNewLocal={noopCallback}
         />
       )
+    case 'splash-resume':
+      return (
+        <SplashView
+          busy={false}
+          error={null}
+          hasResumableGame={true}
+          onCreate={noopCallback}
+          onJoin={noopCallback}
+          onPlayLocal={noopCallback}
+          onResumeLocal={noopCallback}
+          onStartNewLocal={noopCallback}
+        />
+      )
     case 'nickname':
       return (
         <NicknameView
@@ -68,6 +82,18 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
         <LobbyView
           joinCode={joinCode}
           link={shareLink}
+          status={lobbyStatus}
+          view={lobbyView}
+          actions={noopActions}
+          onLeave={noopCallback}
+        />
+      )
+    case 'local-lobby':
+      return (
+        <LobbyView
+          mode="local"
+          joinCode=""
+          link=""
           status={lobbyStatus}
           view={lobbyView}
           actions={noopActions}
@@ -128,6 +154,16 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
           playerName="Theo"
           context="Write your entries (5 each)"
           onConfirm={noopCallback}
+        />
+      )
+    case 'play-handoff':
+      return (
+        <PlayView
+          view={playHandoffView}
+          actions={noopActions}
+          canvas={emptyCanvas}
+          strokeTraffic={emptyStrokeTraffic}
+          onLeave={noopCallback}
         />
       )
     case 'finished':

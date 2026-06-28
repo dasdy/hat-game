@@ -1,4 +1,4 @@
-// Local game engine through Configuration and Submission (issue 14, ADR 0006).
+// Local game engine through Configuration, Submission, Play, and Finished (issues 14–15, ADR 0006).
 
 import { lobbyStartBlockReason } from '../game/gameView'
 import {
@@ -16,9 +16,11 @@ import type {
   EntryWire,
   PlayFormat,
   Round2Mode,
+  Scoreboard,
   Snapshot,
   Stage,
   TeamWire,
+  TurnWire,
 } from '../game/protocol'
 import type { PersistedLocalGame } from './localGameStorage'
 import { readLocalGame, writeLocalGame } from './localGameStorage'
@@ -28,6 +30,13 @@ export interface LocalPlayer {
   nickname: string
   teamId: string
   isHost: boolean
+}
+
+/** Hat pool entry; draw restrictions are engine-internal (ADR 0009). */
+export interface HatEntry {
+  id: string
+  text: string
+  restrictedFromUnitId?: string
 }
 
 export interface LocalEngineState {
@@ -47,9 +56,21 @@ export interface LocalEngineState {
   playFormat: PlayFormat
   round2Mode: Round2Mode
   submissions: Record<string, EntryWire[]>
-  hat: EntryWire[]
+  hat: HatEntry[]
   round: number
   scores: Record<string, number>
+  sealedEntries: HatEntry[]
+  penaltyHold: HatEntry[]
+  turnPenaltyCount: number
+  teamOrder: string[]
+  activeTeamIdx: number
+  teamTurns: Record<string, number>
+  describerId: string
+  turnActive: boolean
+  currentEntry: HatEntry | null
+  deadline: number | null
+  intermissionUntil: number | null
+  roundScores: Record<string, number>[]
 }
 
 export type EngineResult =
@@ -59,6 +80,42 @@ export type EngineResult =
 const DEFAULT_ENTRIES = 5
 const DEFAULT_TURN_SEC = 60
 const DEFAULT_INTERMISSION_SEC = 8
+const TOTAL_ROUNDS = 3
+
+function emptyPlayFields(): Pick<
+  LocalEngineState,
+  | 'sealedEntries'
+  | 'penaltyHold'
+  | 'turnPenaltyCount'
+  | 'teamOrder'
+  | 'activeTeamIdx'
+  | 'teamTurns'
+  | 'describerId'
+  | 'turnActive'
+  | 'currentEntry'
+  | 'deadline'
+  | 'intermissionUntil'
+  | 'roundScores'
+> {
+  return {
+    sealedEntries: [],
+    penaltyHold: [],
+    turnPenaltyCount: 0,
+    teamOrder: [],
+    activeTeamIdx: 0,
+    teamTurns: {},
+    describerId: '',
+    turnActive: false,
+    currentEntry: null,
+    deadline: null,
+    intermissionUntil: null,
+    roundScores: [],
+  }
+}
+
+function entryWire(entry: HatEntry): EntryWire {
+  return { id: entry.id, text: entry.text }
+}
 
 function randomId(): string {
   const bytes = new Uint8Array(8)
@@ -111,7 +168,7 @@ export function handoffSafe(state: LocalEngineState): boolean {
   if (state.stage === 'finished') {
     return true
   }
-  return false
+  return !state.turnActive
 }
 
 export function createLocalGame(
@@ -147,6 +204,7 @@ export function createLocalGame(
     hat: [],
     round: 0,
     scores: {},
+    ...emptyPlayFields(),
   }
 }
 
@@ -170,6 +228,20 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     submissions: state.submissions,
     hat: state.hat,
     seq: state.seq,
+    round: state.round,
+    scores: state.scores,
+    sealedEntries: state.sealedEntries,
+    penaltyHold: state.penaltyHold,
+    turnPenaltyCount: state.turnPenaltyCount,
+    teamOrder: state.teamOrder,
+    activeTeamIdx: state.activeTeamIdx,
+    teamTurns: state.teamTurns,
+    describerId: state.describerId,
+    turnActive: state.turnActive,
+    currentEntry: state.currentEntry,
+    deadline: state.deadline,
+    intermissionUntil: state.intermissionUntil,
+    roundScores: state.roundScores,
   }
 }
 
@@ -192,8 +264,21 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     round2Mode: raw.round2Mode,
     submissions: raw.submissions,
     hat: raw.hat,
-    round: raw.stage === 'play' ? 1 : 0,
-    scores: {},
+    round:
+      raw.round ?? (raw.stage === 'play' || raw.stage === 'finished' ? 1 : 0),
+    scores: raw.scores ?? {},
+    sealedEntries: raw.sealedEntries ?? [],
+    penaltyHold: raw.penaltyHold ?? [],
+    turnPenaltyCount: raw.turnPenaltyCount ?? 0,
+    teamOrder: raw.teamOrder ?? [],
+    activeTeamIdx: raw.activeTeamIdx ?? 0,
+    teamTurns: raw.teamTurns ?? {},
+    describerId: raw.describerId ?? '',
+    turnActive: raw.turnActive ?? false,
+    currentEntry: raw.currentEntry ?? null,
+    deadline: raw.deadline ?? null,
+    intermissionUntil: raw.intermissionUntil ?? null,
+    roundScores: raw.roundScores ?? [],
   }
 }
 
@@ -243,15 +328,290 @@ export function toSnapshot(
       snapshot.submissionProgress = submissionProgress(state)
     }
   }
-  if (state.stage === 'play') {
+  if (state.stage === 'play' || state.stage === 'finished') {
     snapshot.myEntries = []
-    snapshot.turn = {
-      phase: 'awaitingStart',
-      teamId: state.teams[0]?.id ?? '',
-      describerId: state.hostId,
+    snapshot.roundScores = state.roundScores.map((round) => ({ ...round }))
+    if (state.intermissionUntil != null) {
+      snapshot.intermissionDeadline = state.intermissionUntil
+      snapshot.turn = undefined
+    } else if (state.stage === 'play') {
+      snapshot.turn = scopedTurnWire(state, activePlayerId)
+    }
+    if (state.stage === 'finished') {
+      snapshot.scoreboard = scoreboardWire(state)
+      snapshot.turn = undefined
     }
   }
   return snapshot
+}
+
+function rotationUnitIDs(state: LocalEngineState): string[] {
+  if (state.playFormat === 'freeForAll') {
+    return state.players.map((player) => player.id)
+  }
+  return state.teams.map((team) => team.id)
+}
+
+function activeTeamId(state: LocalEngineState): string {
+  return state.teamOrder[state.activeTeamIdx] ?? ''
+}
+
+function teamMembers(state: LocalEngineState, teamId: string): LocalPlayer[] {
+  return state.players.filter((player) => player.teamId === teamId)
+}
+
+function zeroScores(state: LocalEngineState): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const teamId of state.teamOrder) {
+    out[teamId] = 0
+  }
+  return out
+}
+
+function turnWire(state: LocalEngineState): TurnWire {
+  const view: TurnWire = {
+    phase: state.turnActive ? 'inProgress' : 'awaitingStart',
+    teamId: activeTeamId(state),
+    describerId: state.describerId,
+  }
+  if (state.turnActive && state.deadline != null) {
+    view.deadline = state.deadline
+  }
+  return view
+}
+
+function scopedTurnWire(
+  state: LocalEngineState,
+  activePlayerId: string,
+): TurnWire {
+  const view = turnWire(state)
+  if (
+    state.turnActive &&
+    state.currentEntry != null &&
+    activePlayerId === state.describerId
+  ) {
+    view.entry = entryWire(state.currentEntry)
+  }
+  return view
+}
+
+function readyNextDescriber(state: LocalEngineState): LocalEngineState {
+  const unitId = activeTeamId(state)
+  let describerId = ''
+  if (state.playFormat === 'freeForAll') {
+    if (state.players.some((player) => player.id === unitId)) {
+      describerId = unitId
+    }
+  } else {
+    const members = teamMembers(state, unitId)
+    if (members.length > 0) {
+      const turns = state.teamTurns[unitId] ?? 0
+      describerId = members[turns % members.length]?.id ?? ''
+    }
+  }
+  return {
+    ...state,
+    turnActive: false,
+    currentEntry: null,
+    deadline: null,
+    describerId,
+  }
+}
+
+function endTurn(state: LocalEngineState): LocalEngineState {
+  const teamId = activeTeamId(state)
+  const teamTurns = {
+    ...state.teamTurns,
+    [teamId]: (state.teamTurns[teamId] ?? 0) + 1,
+  }
+  const activeTeamIdx =
+    state.teamOrder.length > 0
+      ? (state.activeTeamIdx + 1) % state.teamOrder.length
+      : 0
+  return readyNextDescriber({
+    ...state,
+    teamTurns,
+    activeTeamIdx,
+  })
+}
+
+function entryDrawable(state: LocalEngineState, entry: HatEntry): boolean {
+  if (!entry.restrictedFromUnitId) {
+    return true
+  }
+  return entry.restrictedFromUnitId !== activeTeamId(state)
+}
+
+function nextDrawableHatIndex(state: LocalEngineState): number {
+  return state.hat.findIndex((entry) => entryDrawable(state, entry))
+}
+
+function drawEntry(state: LocalEngineState): LocalEngineState {
+  const idx = nextDrawableHatIndex(state)
+  if (idx < 0) {
+    return { ...state, currentEntry: null }
+  }
+  const entry = state.hat[idx]
+  const hat = [...state.hat.slice(0, idx), ...state.hat.slice(idx + 1)]
+  return { ...state, hat, currentEntry: entry }
+}
+
+function mergePenaltyHold(state: LocalEngineState): LocalEngineState {
+  if (state.penaltyHold.length === 0) {
+    return state
+  }
+  return {
+    ...state,
+    hat: shuffle([...state.hat, ...state.penaltyHold]),
+    penaltyHold: [],
+  }
+}
+
+function syncSealedRestriction(
+  state: LocalEngineState,
+  entryId: string,
+  unitId: string,
+): LocalEngineState {
+  return {
+    ...state,
+    sealedEntries: state.sealedEntries.map((entry) =>
+      entry.id === entryId ? { ...entry, restrictedFromUnitId: unitId } : entry,
+    ),
+  }
+}
+
+function scoreboardWire(state: LocalEngineState): Scoreboard {
+  let best = 0
+  for (const score of Object.values(state.scores)) {
+    if (score > best) {
+      best = score
+    }
+  }
+  const winners: string[] = []
+  for (const teamId of state.teamOrder) {
+    if ((state.scores[teamId] ?? 0) === best) {
+      winners.push(teamId)
+    }
+  }
+  return {
+    cumulative: { ...state.scores },
+    perRound: state.roundScores.map((round) => ({ ...round })),
+    winners,
+  }
+}
+
+function finishState(state: LocalEngineState): LocalEngineState {
+  return {
+    ...state,
+    stage: 'finished',
+    turnActive: false,
+    currentEntry: null,
+    describerId: '',
+    deadline: null,
+    intermissionUntil: null,
+  }
+}
+
+type GotItBoundary = 'continue' | 'roundEnded' | 'finished'
+
+function resolveEntryOutcome(
+  state: LocalEngineState,
+  now: number,
+): { state: LocalEngineState; boundary: GotItBoundary } {
+  let next = drawEntry(state)
+  if (next.currentEntry != null) {
+    return { state: next, boundary: 'continue' }
+  }
+  if (next.hat.length > 0) {
+    return { state: next, boundary: 'continue' }
+  }
+  if (next.penaltyHold.length > 0) {
+    return { state: next, boundary: 'continue' }
+  }
+  if (next.round >= TOTAL_ROUNDS) {
+    next = mergePenaltyHold(next)
+    return { state: finishState(next), boundary: 'finished' }
+  }
+  next = mergePenaltyHold(next)
+  next = {
+    ...next,
+    turnActive: false,
+    deadline: null,
+    intermissionUntil: now + next.intermissionDurationSec * 1000,
+    turnPenaltyCount: 0,
+  }
+  return { state: next, boundary: 'roundEnded' }
+}
+
+function startNextRound(state: LocalEngineState): LocalEngineState {
+  let next = endTurn(state)
+  next = {
+    ...next,
+    round: next.round + 1,
+    roundScores: [...next.roundScores, zeroScores(next)],
+    hat: shuffle([...next.sealedEntries]).map((entry) => ({
+      id: randomId(),
+      text: entry.text,
+      ...(entry.restrictedFromUnitId
+        ? { restrictedFromUnitId: entry.restrictedFromUnitId }
+        : {}),
+    })),
+    intermissionUntil: null,
+  }
+  return next
+}
+
+export function expireTurns(
+  state: LocalEngineState,
+  now: number,
+): { state: LocalEngineState; changed: boolean } {
+  if (
+    state.stage !== 'play' ||
+    state.intermissionUntil != null ||
+    !state.turnActive ||
+    state.deadline == null ||
+    now <= state.deadline
+  ) {
+    return { state, changed: false }
+  }
+  let next = state
+  if (next.currentEntry != null) {
+    next = {
+      ...next,
+      hat: [...next.hat, next.currentEntry],
+    }
+  }
+  next = endTurn(mergePenaltyHold(next))
+  return {
+    state: { ...next, lastProgressAt: now, turnPenaltyCount: 0 },
+    changed: true,
+  }
+}
+
+export function advanceIntermissions(
+  state: LocalEngineState,
+  now: number,
+): { state: LocalEngineState; changed: boolean } {
+  if (
+    state.stage !== 'play' ||
+    state.intermissionUntil == null ||
+    now <= state.intermissionUntil
+  ) {
+    return { state, changed: false }
+  }
+  const next = startNextRound(state)
+  return { state: { ...next, lastProgressAt: now }, changed: true }
+}
+
+function guardPlay(state: LocalEngineState): string | null {
+  return state.stage === 'play' ? null : 'WRONG_STAGE'
+}
+
+function guardDescriber(state: LocalEngineState): string | null {
+  if (state.activePlayerId !== state.describerId) {
+    return 'NOT_DESCRIBER'
+  }
+  return null
 }
 
 function err(code: string): EngineResult {
@@ -273,10 +633,6 @@ function guardConfiguration(state: LocalEngineState): string | null {
 
 function guardSubmission(state: LocalEngineState): string | null {
   return state.stage === 'submission' ? null : 'WRONG_STAGE'
-}
-
-function isHost(state: LocalEngineState, playerId: string): boolean {
-  return state.hostId === playerId
 }
 
 function shuffle<T>(items: T[]): T[] {
@@ -348,6 +704,12 @@ export function dispatch(
       )
     case 'startPlay':
       return handleStartPlay(state, now)
+    case 'startTurn':
+      return handleStartTurn(state, now)
+    case 'gotIt':
+      return handleGotIt(state, now)
+    case 'penalty':
+      return handlePenalty(state, now)
     default:
       return err('WRONG_STAGE')
   }
@@ -361,9 +723,6 @@ function handleAddPlayer(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   const trimmed = payload.nickname.trim()
   if (!trimmed) {
@@ -412,9 +771,6 @@ function handleRemovePlayer(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   if (payload.playerId === state.hostId) {
     return err('CANNOT_REMOVE_HOST')
   }
@@ -457,9 +813,6 @@ function handleAssignTeam(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   if (state.playFormat !== 'teams') {
     return err('NOT_TEAMS_FORMAT')
@@ -509,9 +862,6 @@ function handleRenameTeam(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   const trimmed = payload.name.trim()
   if (!trimmed) {
     return err('NAME_INVALID')
@@ -549,9 +899,6 @@ function handleAddTeam(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   if (state.playFormat !== 'teams') {
     return err('NOT_TEAMS_FORMAT')
   }
@@ -578,9 +925,6 @@ function handleRemoveTeam(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   if (state.teams.length <= MIN_TEAMS) {
     return err('TEAM_BOUNDS')
@@ -609,9 +953,6 @@ function handleUpdateSettings(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   let entriesPerPlayer = state.entriesPerPlayer
   let turnDurationSec = state.turnDurationSec
@@ -676,9 +1017,6 @@ function handleSetPlayFormat(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   if (payload.playFormat === state.playFormat) {
     return ok(state, [], now)
   }
@@ -720,9 +1058,6 @@ function handleLockRoster(state: LocalEngineState, now: number): EngineResult {
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   const view = engineToGameView(state)
   if (lobbyStartBlockReason(view)) {
@@ -824,31 +1159,42 @@ function handleStartPlay(state: LocalEngineState, now: number): EngineResult {
   if (stageErr) {
     return err(stageErr)
   }
-  if (!isHost(state, state.activePlayerId)) {
-    return err('NOT_HOST')
-  }
   const allEntries: EntryWire[] = []
   for (const player of state.players) {
     allEntries.push(...(state.submissions[player.id] ?? []))
   }
-  const hat = shuffle(allEntries).map((entry) => ({
+  const sealedEntries = allEntries.map((entry) => ({
     id: randomId(),
     text: entry.text,
   }))
-  const seq = bumpSeq(state)
+  const hat = shuffle([...sealedEntries])
+  const teamOrder = rotationUnitIDs(state)
+  const teamTurns: Record<string, number> = {}
   const scores: Record<string, number> = {}
-  for (const team of state.teams) {
-    scores[team.id] = 0
+  for (const teamId of teamOrder) {
+    teamTurns[teamId] = 0
+    scores[teamId] = 0
   }
-  const firstTeamId = state.teams[0]?.id ?? ''
-  const next: LocalEngineState = {
+  const seq = bumpSeq(state)
+  let next: LocalEngineState = {
     ...state,
     seq,
     stage: 'play',
     hat,
+    sealedEntries,
     round: 1,
     scores,
+    teamOrder,
+    teamTurns,
+    activeTeamIdx: 0,
+    roundScores: [zeroScores({ ...state, teamOrder })],
+    intermissionUntil: null,
+    turnActive: false,
+    currentEntry: null,
+    deadline: null,
+    describerId: '',
   }
+  next = readyNextDescriber(next)
   return ok(
     next,
     [
@@ -861,11 +1207,229 @@ function handleStartPlay(state: LocalEngineState, now: number): EngineResult {
           entriesPerPlayer: state.entriesPerPlayer,
           round: 1,
           scores,
-          turn: {
-            phase: 'awaitingStart',
-            teamId: firstTeamId,
-            describerId: state.hostId,
+          turn: turnWire(next),
+        },
+      },
+    ],
+    now,
+  )
+}
+
+function handleStartTurn(state: LocalEngineState, now: number): EngineResult {
+  const stageErr = guardPlay(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  if (state.intermissionUntil != null) {
+    return err('WRONG_STAGE')
+  }
+  const describerErr = guardDescriber(state)
+  if (describerErr) {
+    return err(describerErr)
+  }
+  if (state.turnActive) {
+    return err('TURN_ALREADY_ACTIVE')
+  }
+  if (state.hat.length === 0) {
+    return err('HAT_EMPTY')
+  }
+  const deadline = now + state.turnDurationSec * 1000
+  let next = drawEntry({
+    ...state,
+    turnActive: true,
+    deadline,
+    turnPenaltyCount: 0,
+  })
+  const seq = bumpSeq(next)
+  next = { ...next, seq }
+  const entry = next.currentEntry
+  return ok(
+    next,
+    [
+      {
+        seq,
+        type: 'turnStarted',
+        payload: {
+          hatSize: next.hat.length,
+          turn: turnWire(next),
+          ...(entry ? { entry: entryWire(entry) } : {}),
+        },
+      },
+    ],
+    now,
+  )
+}
+
+function handleGotIt(state: LocalEngineState, now: number): EngineResult {
+  const stageErr = guardPlay(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const describerErr = guardDescriber(state)
+  if (describerErr) {
+    return err(describerErr)
+  }
+  if (!state.turnActive || state.currentEntry == null) {
+    return err('TURN_NOT_ACTIVE')
+  }
+  const teamId = activeTeamId(state)
+  const scores = { ...state.scores, [teamId]: (state.scores[teamId] ?? 0) + 1 }
+  const roundIdx = state.round - 1
+  const roundScores = state.roundScores.map((round, index) =>
+    index === roundIdx
+      ? { ...round, [teamId]: (round[teamId] ?? 0) + 1 }
+      : { ...round },
+  )
+  let next: LocalEngineState = {
+    ...state,
+    scores,
+    roundScores,
+    currentEntry: null,
+  }
+  const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
+  next = afterOutcome
+  const seq = bumpSeq(next)
+  next = { ...next, seq }
+
+  if (boundary === 'continue') {
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'entryGuessed',
+          payload: {
+            scores: next.scores,
+            hatSize: next.hat.length,
+            turn: scopedTurnWire(next, next.describerId),
+            ...(next.currentEntry
+              ? { entry: entryWire(next.currentEntry) }
+              : {}),
           },
+        },
+      ],
+      now,
+    )
+  }
+
+  if (boundary === 'roundEnded') {
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'roundEnded',
+          payload: {
+            round: state.round,
+            roundScores: next.roundScores.map((round) => ({ ...round })),
+            intermissionDeadline: next.intermissionUntil ?? 0,
+          },
+        },
+      ],
+      now,
+    )
+  }
+
+  return ok(
+    next,
+    [
+      {
+        seq,
+        type: 'stageChanged',
+        payload: {
+          stage: 'finished',
+          scoreboard: scoreboardWire(next),
+        },
+      },
+    ],
+    now,
+  )
+}
+
+function handlePenalty(state: LocalEngineState, now: number): EngineResult {
+  const stageErr = guardPlay(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const describerErr = guardDescriber(state)
+  if (describerErr) {
+    return err(describerErr)
+  }
+  if (!state.turnActive || state.currentEntry == null) {
+    return err('TURN_NOT_ACTIVE')
+  }
+  const unitId = activeTeamId(state)
+  const held: HatEntry = {
+    ...state.currentEntry,
+    restrictedFromUnitId: unitId,
+  }
+  let next = syncSealedRestriction(state, held.id, unitId)
+  const roundIdx = state.round - 1
+  next = {
+    ...next,
+    penaltyHold: [...next.penaltyHold, held],
+    turnPenaltyCount: next.turnPenaltyCount + 1,
+    scores: { ...next.scores, [unitId]: (next.scores[unitId] ?? 0) - 1 },
+    roundScores: next.roundScores.map((round, index) =>
+      index === roundIdx
+        ? { ...round, [unitId]: (round[unitId] ?? 0) - 1 }
+        : { ...round },
+    ),
+    currentEntry: null,
+  }
+  const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
+  next = afterOutcome
+  const seq = bumpSeq(next)
+  next = { ...next, seq }
+
+  if (boundary === 'continue') {
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'entryPenalized',
+          payload: {
+            scores: next.scores,
+            hatSize: next.hat.length,
+            turn: scopedTurnWire(next, next.describerId),
+            ...(next.currentEntry
+              ? { entry: entryWire(next.currentEntry) }
+              : {}),
+          },
+        },
+      ],
+      now,
+    )
+  }
+
+  if (boundary === 'roundEnded') {
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'roundEnded',
+          payload: {
+            round: state.round,
+            roundScores: next.roundScores.map((round) => ({ ...round })),
+            intermissionDeadline: next.intermissionUntil ?? 0,
+          },
+        },
+      ],
+      now,
+    )
+  }
+
+  return ok(
+    next,
+    [
+      {
+        seq,
+        type: 'stageChanged',
+        payload: {
+          stage: 'finished',
+          scoreboard: scoreboardWire(next),
         },
       },
     ],
