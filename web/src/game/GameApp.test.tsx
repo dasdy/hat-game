@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api'
 import i18n from '../i18n'
+import { LOCAL_GAME_KEY } from '../local/localGameStorage'
+import { createLocalGame, persistState } from '../local/stubEngine'
 import GameApp from './GameApp'
 
 const { createGame, resolveCode } = vi.hoisted(() => ({
@@ -9,8 +11,6 @@ const { createGame, resolveCode } = vi.hoisted(() => ({
   resolveCode: vi.fn(),
 }))
 
-// Keep the real ApiError (translateApiError relies on instanceof) and stub only the two calls
-// GameApp drives. GameRouter is stubbed so routing can be asserted without opening a WebSocket.
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api')
   return { ...actual, createGame, resolveCode }
@@ -24,13 +24,35 @@ vi.mock('./GameRouter', () => ({
   ),
 }))
 
+function fakeLocalStorage(): Storage {
+  const store = new Map<string, string>()
+  return {
+    get length() {
+      return store.size
+    },
+    clear: () => {
+      store.clear()
+    },
+    getItem: (key) => store.get(key) ?? null,
+    key: (index) => [...store.keys()][index] ?? null,
+    removeItem: (key) => {
+      store.delete(key)
+    },
+    setItem: (key, value) => {
+      store.set(key, value)
+    },
+  }
+}
+
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
   window.history.pushState({}, '', '/')
 })
 
 beforeEach(async () => {
+  vi.stubGlobal('localStorage', fakeLocalStorage())
   await i18n.changeLanguage('en')
 })
 
@@ -102,5 +124,44 @@ describe('GameApp routing', () => {
     fireEvent.click(screen.getByRole('button', { name: '← Back' }))
     expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('opens the local shell from Play on this device', () => {
+    render(<GameApp />)
+    fireEvent.click(screen.getByRole('button', { name: 'Play on this device' }))
+    expect(
+      screen.getByRole('heading', { name: 'Local game' }),
+    ).toBeInTheDocument()
+    expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeTruthy()
+  })
+
+  it('offers Resume when a persisted local game exists', () => {
+    persistState(createLocalGame('Mara', Date.now()))
+    render(<GameApp />)
+    expect(
+      screen.getByRole('button', { name: 'Resume game' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Start new' }),
+    ).toBeInTheDocument()
+  })
+
+  it('abandons stored state after Start new confirmation', () => {
+    const old = createLocalGame('Old', Date.now())
+    persistState(old)
+    render(<GameApp />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start new' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Abandon and start new' }),
+    )
+
+    expect(
+      screen.getByRole('heading', { name: 'Local game' }),
+    ).toBeInTheDocument()
+    const stored = JSON.parse(localStorage.getItem(LOCAL_GAME_KEY) ?? '{}') as {
+      players: { nickname: string }[]
+    }
+    expect(stored.players[0]?.nickname).not.toBe('Old')
   })
 })

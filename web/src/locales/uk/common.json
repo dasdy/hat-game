@@ -28,7 +28,14 @@
       "creating": "Створення…",
       "codeLabel": "Приєднатися за кодом",
       "codePlaceholder": "HATX7",
-      "joinGame": "Приєднатися"
+      "joinGame": "Приєднатися",
+      "playLocal": "Грати на цьому пристрої",
+      "resumePrompt": "На цьому пристрої є незавершена гра.",
+      "resumeGame": "Продовжити гру",
+      "startNew": "Нова гра",
+      "abandonConfirm": "Почати нову локальну гру? Поточну гру буде скасовано.",
+      "abandonConfirmYes": "Скасувати й почати нову",
+      "abandonConfirmNo": "Залишити поточну"
     },
     "nickname": {
       "title": "Як вас звати?",
@@ -183,6 +190,18 @@
       "player": "Гравець",
       "roundShort": "Р{{round}}",
       "total": "Усього"
+    },
+    "local": {
+      "title": "Локальна гра",
+      "stage": "Етап: {{stage}}",
+      "addPlayerLabel": "Додати гравця",
+      "addPlayerPlaceholder": "ім'я",
+      "addPlayer": "Додати гравця",
+      "lockRoster": "Зафіксувати склад ▶",
+      "startPlay": "Почати гру ▶",
+      "playStub": "Ігровий цикл — у задачі 15. Гра збережена на цьому пристрої.",
+      "leave": "← На головний екран",
+      "idleEnded": "Локальну гру скасовано через тривалу бездіяльність."
     }
   },
   "toybox": {
