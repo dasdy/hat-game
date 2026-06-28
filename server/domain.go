@@ -276,8 +276,6 @@ const (
 	recapReasonTimeout  = "timeout"
 	recapReasonHatEmpty = "hatEmpty"
 
-	// turnEndTimeout: the clock ran out and the in-hand Entry returns to the Hat.
-	turnEndTimeout = "timeout"
 	// turnEndHatExhausted: the Hat has no drawable Entries and only Penalty hold remains; the
 	// Turn ends immediately (leftover time discarded) and held Entries re-enter the Hat.
 	turnEndHatExhausted = "hatExhausted"

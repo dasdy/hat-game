@@ -136,13 +136,21 @@ func confirmRecapOK(t *testing.T, reg *Registry, gameID, describerID string) con
 	return result
 }
 
-func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, at time.Time) {
+func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, expireAt time.Time) {
 	t.Helper()
-	transitions := reg.ExpireTurns(at)
+	stored := reg.Get(gameID)
+	if stored.InRecap {
+		confirmRecapOK(t, reg, gameID, stored.DescriberID)
+		return
+	}
+	if !stored.TurnActive {
+		return
+	}
+	transitions := reg.ExpireTurns(expireAt)
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireTurns = %v, want 1", transitions)
 	}
-	stored := reg.Get(gameID)
+	stored = reg.Get(gameID)
 	if stored.InRecap {
 		confirmRecapOK(t, reg, gameID, stored.DescriberID)
 	}

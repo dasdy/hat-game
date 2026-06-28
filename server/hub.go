@@ -112,7 +112,7 @@ func (h *Hub) RecapConfirmed(transition recapConfirmTransition) {
 			"roundScores":          result.RoundScores,
 			"intermissionDeadline": result.IntermissionDeadline,
 		})
-	case gotItContinue, gotItEnterRecap:
+	case gotItContinue, gotItEnterRecap, gotItTurnEnded:
 		fallthrough
 	default:
 		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)

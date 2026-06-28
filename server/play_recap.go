@@ -286,7 +286,7 @@ func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confi
 			RoundScores:          game.roundScoresWire(),
 			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
 		}
-	case gotItContinue, gotItEnterRecap:
+	case gotItContinue, gotItEnterRecap, gotItTurnEnded:
 		fallthrough
 	default:
 		r.mergePenaltyHold(game)
