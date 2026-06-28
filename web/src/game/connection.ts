@@ -6,7 +6,16 @@ import {
   type StrokeTrafficSnapshot,
 } from '../drawing/strokeTraffic'
 import { logConnection, logStrokeTraffic } from '../observability'
-import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
+import {
+  foldDelta,
+  foldOptimisticActivation,
+  foldPlayerRemoved,
+  foldRevertActivation,
+  foldSeatsReclaimed,
+  foldSnapshot,
+  foldWelcome,
+} from './foldGameEvent'
+import { emptyGameView, reconcileHost, type GameView } from './gameView'
 import {
   readOrCreateClientKey,
   readSeatTokens,
@@ -21,34 +30,19 @@ import type {
   AssignTeamPayload,
   Command,
   Envelope,
-  EntryGuessedPayload,
-  EntryPenalizedPayload,
-  EntrySubmittedPayload,
-  EntryWire,
   ErrorPayload,
   GotItPayload,
-  HostChangedPayload,
   JoinPayload,
   PickTeamPayload,
   PlayFormat,
-  PlayerDisconnectedPayload,
-  PlayerJoinedPayload,
   PlayerRemovedPayload,
-  PlayerTeamChangedPayload,
   ReclaimSeatsPayload,
   RemoveTeamPayload,
   RemovePlayerPayload,
   RenameTeamPayload,
-  RosterPlayer,
-  Round2Mode,
-  RoundEndedPayload,
-  RoundStartedPayload,
-  Scoreboard,
   SeatsReclaimedPayload,
-  SettingsChangedPayload,
+  SetPlayFormatPayload,
   Snapshot,
-  Stage,
-  StageChangedPayload,
   StrokeEndedPayload,
   StrokeFilledPayload,
   StrokeFillPayload,
@@ -56,53 +50,15 @@ import type {
   StrokeStartedPayload,
   StrokeStartPayload,
   StrokeUndonePayload,
-  SubmissionProgress,
   SubmitEntryPayload,
-  TeamAddedPayload,
-  TeamRemovedPayload,
-  TeamRenamedPayload,
-  TeamWire,
-  TurnEndedPayload,
-  TurnStartedPayload,
-  TurnWire,
   UpdateSettingsPayload,
-  SetPlayFormatPayload,
   WelcomePayload,
 } from './protocol'
 
-/** The folded, render-ready view of a Game the connection maintains from snapshot + events. */
-export interface GameView {
-  joinCode: string
-  stage: Stage
-  teams: TeamWire[]
-  players: RosterPlayer[]
-  hostId: string
-  /** Active Player on this device (issue 10); drives scoped views and commands. */
-  youId: string | null
-  /** Every Player seat on this WebSocket (issue 10). */
-  seatedPlayerIds: string[]
-  entriesPerPlayer: number
-  myEntries: EntryWire[]
-  submissionProgress: SubmissionProgress | null
-  hatSize: number
-  round: number
-  scores: Record<string, number>
-  turn: TurnWire | null
-  /** Penalties marked during the current in-progress Turn (issue 37). Omitted in older fixtures. */
-  turnPenaltyCount?: number
-  /** Per-Round subtotals (index 0 is Round 1); drives the scoreboard during Play. */
-  roundScores: Record<string, number>[]
-  /** Unix-millis deadline during a between-Rounds intermission, or null when a Round is active. */
-  intermissionDeadline: number | null
-  turnDurationSec: number
-  intermissionDurationSec: number
-  /** The final tally, set only once the Game is Finished. */
-  scoreboard: Scoreboard | null
-  /** Teams (default) or Free-for-all (ADR 0008). Frozen at roster lock. */
-  playFormat: PlayFormat
-  /** Charades (default) or Drawing for Round 2 (issue 11, ADR 0005). Frozen at roster lock. */
-  round2Mode: Round2Mode
-}
+export type { GameView, LobbyStartBlockReason } from './gameView'
+export { canHostCommands, lobbyStartBlockReason } from './gameView'
+export type { GameActions } from './gameActions'
+export { bindGameActions } from './gameActions'
 
 /**
  * The live Drawing canvas (issue 11, ADR 0005): the completed strokes for the in-hand Entry plus
@@ -114,11 +70,6 @@ export interface CanvasView {
   liveStroke: Stroke | null
   /** Bumps when the canvas is wiped (clear command or Entry boundary); forces surface replay. */
   clearNonce: number
-}
-
-export interface LobbyStartBlockReason {
-  key: string
-  params?: Record<string, string | number>
 }
 
 export interface ConnectionHandlers {
@@ -134,31 +85,6 @@ export interface ConnectionHandlers {
   onStrokeTraffic?: (snapshot: StrokeTrafficSnapshot) => void
 }
 
-const emptyView: GameView = {
-  joinCode: '',
-  stage: 'configuration',
-  teams: [],
-  players: [],
-  hostId: '',
-  youId: null,
-  seatedPlayerIds: [],
-  entriesPerPlayer: 5,
-  myEntries: [],
-  submissionProgress: null,
-  hatSize: 0,
-  round: 0,
-  scores: {},
-  turn: null,
-  turnPenaltyCount: 0,
-  roundScores: [],
-  intermissionDeadline: null,
-  turnDurationSec: 60,
-  intermissionDurationSec: 8,
-  scoreboard: null,
-  playFormat: 'teams',
-  round2Mode: 'charades',
-}
-
 // Auto-reconnect backoff bounds. A dropped socket is retried with full jitter between these, so
 // the server's grace window (and the rejoin token) restore the seat without a manual refresh.
 const minReconnectDelayMs = 500
@@ -168,54 +94,6 @@ const maxReconnectDelayMs = 5000
 // reconnect that never succeeds within this window — at the backoff ceiling, well past the 30s
 // grace window — is futile and would otherwise loop forever. The counter resets on each welcome.
 const maxReconnectAttempts = 8
-
-/** Returns an i18n key when the roster cannot be locked yet, or null when start is allowed. */
-export function lobbyStartBlockReason(
-  view: GameView,
-): LobbyStartBlockReason | null {
-  if (view.stage !== 'configuration') {
-    return null
-  }
-  if (view.playFormat === 'freeForAll') {
-    if (view.players.length < MIN_PLAYERS_PER_TEAM) {
-      return {
-        key: 'flow.lobby.startBlockedFFA',
-        params: { count: view.players.length },
-      }
-    }
-    return null
-  }
-  const unassigned = view.players.filter((player) => player.teamId === '')
-  if (unassigned.length > 0) {
-    return {
-      key: 'flow.lobby.startBlockedUnassigned',
-      params: { count: unassigned.length },
-    }
-  }
-  for (const team of view.teams) {
-    const count = view.players.filter(
-      (player) => player.teamId === team.id,
-    ).length
-    if (count < MIN_PLAYERS_PER_TEAM) {
-      return {
-        key: 'flow.lobby.startBlockedTeam',
-        params: { team: team.name, count },
-      }
-    }
-  }
-  return null
-}
-
-/** Whether this client may send Host commands (ADR 0007 shared-device Host seat). */
-export function canHostCommands(view: GameView): boolean {
-  if (!view.hostId) {
-    return false
-  }
-  if (view.youId === view.hostId) {
-    return true
-  }
-  return view.seatedPlayerIds.includes(view.hostId)
-}
 
 // Error codes only handleActivatePlayer emits, used to attribute a server error to an in-flight
 // activatePlayer so unrelated errors do not roll back the optimistic Active Player (issue 10).
@@ -231,7 +109,7 @@ export class GameConnection {
   private socket: WebSocket | null = null
   private lastSeq = 0
   private snapshotRequested = false
-  private view: GameView = emptyView
+  private view: GameView = emptyGameView
   // The live Drawing canvas for the in-hand Entry (issue 11). Folded out-of-band from the sequenced
   // event stream and emitted on its own channel so high-frequency strokes don't churn GameView.
   private strokes: Stroke[] = []
@@ -477,12 +355,81 @@ export class GameConnection {
   activatePlayer(playerId: string): void {
     this.pendingActivation = { previousYouId: this.view.youId }
     writeActivePlayerId(this.gameId, playerId)
-    this.view = { ...this.view, youId: playerId }
+    this.view = foldOptimisticActivation(this.view, playerId)
     this.emit()
     this.send({
       type: 'activatePlayer',
       payload: { playerId } satisfies ActivatePlayerPayload,
     })
+  }
+
+  /** Generic command dispatch for GameTransport.send (issue 40). */
+  sendCommand(command: Command): void {
+    switch (command.type) {
+      case 'pickTeam':
+        this.pickTeam((command.payload as PickTeamPayload).teamId)
+        break
+      case 'assignTeam': {
+        const p = command.payload as AssignTeamPayload
+        this.assignTeam(p.playerId, p.teamId)
+        break
+      }
+      case 'renameTeam': {
+        const p = command.payload as RenameTeamPayload
+        this.renameTeam(p.teamId, p.name)
+        break
+      }
+      case 'addTeam':
+        this.addTeam((command.payload as AddTeamPayload | undefined)?.name)
+        break
+      case 'removeTeam':
+        this.removeTeam((command.payload as RemoveTeamPayload).teamId)
+        break
+      case 'updateSettings':
+        this.updateSettings(command.payload as UpdateSettingsPayload)
+        break
+      case 'setPlayFormat':
+        this.setPlayFormat((command.payload as SetPlayFormatPayload).playFormat)
+        break
+      case 'lockRoster':
+        this.lockRoster()
+        break
+      case 'submitEntry':
+        this.submitEntry((command.payload as SubmitEntryPayload).text)
+        break
+      case 'startPlay':
+        this.startPlay()
+        break
+      case 'startTurn':
+        this.startTurn()
+        break
+      case 'gotIt':
+        this.gotIt((command.payload as GotItPayload | undefined)?.guesserId)
+        break
+      case 'penalty':
+        this.penalty()
+        break
+      case 'addPlayer':
+        this.addPlayer((command.payload as AddPlayerPayload).nickname)
+        break
+      case 'removePlayer':
+        this.removePlayer((command.payload as RemovePlayerPayload).playerId)
+        break
+      case 'activatePlayer':
+        this.activatePlayer((command.payload as ActivatePlayerPayload).playerId)
+        break
+      case 'join':
+      case 'requestSnapshot':
+      case 'reclaimSeats':
+      case 'strokeStart':
+      case 'strokePoints':
+      case 'strokeEnd':
+      case 'strokeFill':
+      case 'strokeUndo':
+      case 'strokeClear':
+        this.send(command)
+        break
+    }
   }
 
   // sendJoin re-seats this connection with a single stored token (or as a fresh Player when none
@@ -802,85 +749,37 @@ export class GameConnection {
     const snapshot = env.payload as Snapshot
     this.lastSeq = env.seq
     this.snapshotRequested = false
-    this.view = {
-      ...this.view,
-      joinCode: snapshot.joinCode,
-      stage: snapshot.stage,
-      teams: snapshot.teams,
-      players: snapshot.players,
-      hostId: snapshot.hostId,
-      entriesPerPlayer: snapshot.entriesPerPlayer ?? 0,
-      myEntries: snapshot.myEntries ?? [],
-      submissionProgress: snapshot.submissionProgress ?? null,
-      hatSize: snapshot.hatSize ?? 0,
-      round: snapshot.round ?? 0,
-      scores: snapshot.scores ?? {},
-      turn: snapshot.turn ?? null,
-      turnPenaltyCount: 0,
-      roundScores: snapshot.roundScores ?? [],
-      intermissionDeadline: snapshot.intermissionDeadline ?? null,
-      turnDurationSec: snapshot.turnDurationSec ?? this.view.turnDurationSec,
-      intermissionDurationSec:
-        snapshot.intermissionDurationSec ?? this.view.intermissionDurationSec,
-      scoreboard: snapshot.scoreboard ?? null,
-      playFormat: snapshot.playFormat ?? 'teams',
-      round2Mode: snapshot.round2Mode ?? 'charades',
-    }
-    // A snapshot is a fresh baseline for the canvas too: rebuild it from the buffer the server holds
-    // for the in-hand Entry (ADR 0005), so a client connecting mid-Entry restores the live drawing.
+    this.view = foldSnapshot(this.view, snapshot)
     this.strokes = snapshot.strokes ?? []
     this.liveStroke = null
     this.emitCanvas()
-    this.reconcileHost()
     this.emit()
   }
 
-  // The welcome ack is private to this connection; persist the rejoin token (presented to
-  // reclaim this seat on reconnect) and record our own player id so the lobby can mark "you". A
-  // successful seat also means the connection is healthy again, so reset the reconnect backoff.
   private applyWelcome(payload: WelcomePayload): void {
     this.reconnectAttempts = 0
     writeSeatToken(this.gameId, payload.playerId, payload.rejoinToken)
-    const seated = this.view.seatedPlayerIds.includes(payload.playerId)
-      ? this.view.seatedPlayerIds
-      : [...this.view.seatedPlayerIds, payload.playerId]
-    const isFirstSeat = this.view.youId === null
-    this.view = {
-      ...this.view,
-      seatedPlayerIds: seated,
-      youId: isFirstSeat ? payload.playerId : this.view.youId,
-    }
+    this.view = foldWelcome(this.view, payload)
     this.emit()
   }
 
   private applySeatsReclaimed(payload: SeatsReclaimedPayload): void {
     if (payload.bound.length === 0) {
-      // Every seat token was rejected — the Game was reaped or never existed. Fall back to a fresh
-      // join (re-seats in Configuration, otherwise surfaces the same error a single-seat client
-      // gets) and leave the reconnect backoff intact so a truly gone Game still ends the session.
       this.sendJoin()
       return
     }
     this.reconnectAttempts = 0
-    const seated = payload.bound.map((seat) => seat.playerId)
     for (const seat of payload.bound) {
       writeSeatToken(this.gameId, seat.playerId, seat.rejoinToken)
     }
-    const active = payload.activePlayerId || seated[0] || null
+    const active = payload.activePlayerId || payload.bound[0]?.playerId || null
     if (active) {
       writeActivePlayerId(this.gameId, active)
     }
-    this.view = {
-      ...this.view,
-      youId: active,
-      seatedPlayerIds: seated,
-    }
+    this.view = foldSeatsReclaimed(this.view, payload)
     this.emit()
   }
 
-  // Undo an optimistic activatePlayer the server rejected (e.g. the Turn started mid-handoff), so
-  // youId tracks the server's Active Player again instead of stranding the scoped view on a seat
-  // the server never activated (issue 10).
   private revertPendingActivation(): void {
     if (!this.pendingActivation) {
       return
@@ -890,20 +789,16 @@ export class GameConnection {
     if (previousYouId) {
       writeActivePlayerId(this.gameId, previousYouId)
     }
-    this.view = { ...this.view, youId: previousYouId }
+    this.view = foldRevertActivation(this.view, previousYouId)
     this.emit()
   }
 
-  // A roster delta only applies when it is exactly the next expected sequence number; a gap
-  // triggers a resnapshot, and a stale/duplicate event is ignored.
   private applyDelta(env: Envelope): void {
     const expected = this.lastSeq + 1
     if (env.seq < expected) {
       return
     }
     if (env.seq > expected) {
-      // One resnapshot recovers the whole gap; suppress further requests until it arrives so a
-      // burst of higher-seq deltas can't fan out into a snapshot-request storm.
       logConnection('gap', {
         gameId: this.gameId,
         expected,
@@ -917,352 +812,47 @@ export class GameConnection {
       return
     }
     this.lastSeq = env.seq
-    switch (env.type) {
-      case 'playerJoined':
-        this.applyPlayerJoined(env.payload as PlayerJoinedPayload)
-        break
-      case 'playerRemoved':
-        this.applyPlayerRemoved(env.payload as PlayerRemovedPayload)
-        break
-      case 'playerDisconnected':
-        this.applyPlayerDisconnected(env.payload as PlayerDisconnectedPayload)
-        break
-      case 'hostChanged':
-        this.view = {
-          ...this.view,
-          hostId: (env.payload as HostChangedPayload).hostId,
-        }
-        break
-      case 'teamAdded':
-        this.applyTeamAdded(env.payload as TeamAddedPayload)
-        break
-      case 'teamRemoved':
-        this.applyTeamRemoved(env.payload as TeamRemovedPayload)
-        break
-      case 'teamRenamed':
-        this.applyTeamRenamed(env.payload as TeamRenamedPayload)
-        break
-      case 'playerTeamChanged':
-        this.applyPlayerTeamChanged(env.payload as PlayerTeamChangedPayload)
-        break
-      case 'settingsChanged': {
-        const payload = env.payload as SettingsChangedPayload
-        this.view = {
-          ...this.view,
-          entriesPerPlayer: payload.entriesPerPlayer,
-          turnDurationSec: payload.turnDurationSec,
-          playFormat: payload.playFormat,
-          round2Mode: payload.round2Mode,
-        }
-        break
+    if (env.type === 'playerRemoved') {
+      const payload = env.payload as PlayerRemovedPayload
+      const previousYouId = this.view.youId
+      if (this.view.seatedPlayerIds.includes(payload.playerId)) {
+        removeSeatToken(this.gameId, payload.playerId)
       }
-      case 'stageChanged': {
-        const payload = env.payload as StageChangedPayload
-        const finished = payload.stage === 'finished'
-        this.view = {
-          ...this.view,
-          stage: payload.stage,
-          hatSize: payload.hatSize ?? this.view.hatSize,
-          entriesPerPlayer:
-            payload.entriesPerPlayer ?? this.view.entriesPerPlayer,
-          submissionProgress:
-            payload.stage === 'submission'
-              ? this.view.submissionProgress
-              : null,
-          myEntries: payload.stage === 'play' ? [] : this.view.myEntries,
-          round: payload.round ?? this.view.round,
-          scores: payload.scores ?? this.view.scores,
-          // Finished clears the active Turn and any intermission and reveals the final scoreboard.
-          turn: finished ? null : (payload.turn ?? this.view.turn),
-          intermissionDeadline: finished
-            ? null
-            : this.view.intermissionDeadline,
-          scoreboard: payload.scoreboard ?? this.view.scoreboard,
-        }
-        if (payload.stage === 'submission' && !this.view.submissionProgress) {
-          if (!this.snapshotRequested) {
-            this.snapshotRequested = true
-            logConnection('resnapshot', {
-              gameId: this.gameId,
-              reason: 'submission',
-            })
-            this.send({ type: 'requestSnapshot' })
-          }
-        }
-        this.clearCanvas()
-        break
+      this.view = reconcileHost(foldPlayerRemoved(this.view, payload))
+      if (this.view.youId && this.view.youId !== previousYouId) {
+        writeActivePlayerId(this.gameId, this.view.youId)
       }
-      case 'entrySubmitted':
-        this.applyEntrySubmitted(env.payload as EntrySubmittedPayload)
-        break
-      case 'turnStarted': {
-        const payload = env.payload as TurnStartedPayload
-        this.view = {
-          ...this.view,
-          turn: payload.turn,
-          hatSize: payload.hatSize,
-          turnPenaltyCount: 0,
-        }
-        // A Drawing Turn opens on a blank canvas (ADR 0005).
-        this.clearCanvas()
-        break
-      }
-      case 'entryGuessed': {
-        const payload = env.payload as EntryGuessedPayload
-        this.view = {
-          ...this.view,
-          turn: payload.turn,
-          hatSize: payload.hatSize,
-          scores: payload.scores,
-        }
-        // The Entry was guessed; its canvas clears for the next one (ADR 0005).
-        this.clearCanvas()
-        break
-      }
-      case 'entryPenalized': {
-        const payload = env.payload as EntryPenalizedPayload
-        this.view = {
-          ...this.view,
-          turn: payload.turn,
-          hatSize: payload.hatSize,
-          scores: payload.scores,
-          turnPenaltyCount: (this.view.turnPenaltyCount ?? 0) + 1,
-        }
-        this.clearCanvas()
-        break
-      }
-      case 'turnEnded': {
-        const payload = env.payload as TurnEndedPayload
-        this.view = {
-          ...this.view,
-          turn: payload.turn,
-          hatSize: payload.hatSize,
-          scores: payload.scores,
-          turnPenaltyCount: 0,
-        }
-        this.clearCanvas()
-        break
-      }
-      case 'roundEnded': {
-        // The Round is over: enter the scoreboard intermission (no active Turn) and record the
-        // finished Round's subtotals; the server clock will fan out roundStarted when it lapses.
-        const payload = env.payload as RoundEndedPayload
-        this.view = {
-          ...this.view,
-          turn: null,
-          scores: payload.scores,
-          roundScores: payload.roundScores,
-          intermissionDeadline: payload.intermissionDeadline,
-          turnPenaltyCount: 0,
-        }
-        this.clearCanvas()
-        break
-      }
-      case 'roundStarted': {
-        // The next Round auto-advanced: clear the intermission and arm the opening Turn.
-        const payload = env.payload as RoundStartedPayload
-        this.view = {
-          ...this.view,
-          round: payload.round,
-          hatSize: payload.hatSize,
-          scores: payload.scores,
-          turn: payload.turn,
-          intermissionDeadline: null,
-          turnPenaltyCount: 0,
-        }
-        this.clearCanvas()
-        break
-      }
-    }
-    this.reconcileHost()
-    this.emit()
-  }
-
-  // A join is an upsert keyed by id: a reconnecting seat replaces its entry in place (preserving
-  // roster order and flipping it back to connected), while a genuinely new seat is appended.
-  private applyPlayerJoined(payload: PlayerJoinedPayload): void {
-    const exists = this.view.players.some(
-      (player) => player.id === payload.player.id,
-    )
-    const players = exists
-      ? this.view.players.map((player) =>
-          player.id === payload.player.id ? payload.player : player,
-        )
-      : [...this.view.players, payload.player]
-    this.view = { ...this.view, players, hostId: payload.hostId }
-  }
-
-  // A disconnect holds the seat: mark it not-connected in place. The host is untouched — a
-  // dropped host keeps the role until its grace window expires (a later hostChanged).
-  private applyPlayerDisconnected(payload: PlayerDisconnectedPayload): void {
-    this.view = {
-      ...this.view,
-      players: this.view.players.map((player) =>
-        player.id === payload.playerId
-          ? { ...player, connected: false }
-          : player,
-      ),
-    }
-  }
-
-  private applyPlayerRemoved(payload: PlayerRemovedPayload): void {
-    const { playerId } = payload
-    const seated = this.view.seatedPlayerIds.filter((id) => id !== playerId)
-    if (this.view.seatedPlayerIds.includes(playerId)) {
-      removeSeatToken(this.gameId, playerId)
-    }
-    let youId = this.view.youId
-    if (youId === playerId) {
-      youId = seated.includes(this.view.hostId)
-        ? this.view.hostId
-        : (seated[0] ?? null)
-      if (youId) {
-        writeActivePlayerId(this.gameId, youId)
-      }
-    }
-    this.view = {
-      ...this.view,
-      players: this.view.players.filter((player) => player.id !== playerId),
-      seatedPlayerIds: seated,
-      youId,
-    }
-  }
-
-  private applyTeamAdded(payload: TeamAddedPayload): void {
-    if (this.view.teams.some((team) => team.id === payload.team.id)) {
+      this.emit()
       return
     }
-    this.view = { ...this.view, teams: [...this.view.teams, payload.team] }
-  }
-
-  private applyTeamRemoved(payload: TeamRemovedPayload): void {
-    this.view = {
-      ...this.view,
-      teams: this.view.teams.filter((team) => team.id !== payload.teamId),
-      players: this.view.players.map((player) =>
-        player.teamId === payload.teamId ? { ...player, teamId: '' } : player,
-      ),
+    const result = foldDelta(this.view, env)
+    if (result.kind === 'ignored') {
+      return
     }
-  }
-
-  private applyTeamRenamed(payload: TeamRenamedPayload): void {
-    this.view = {
-      ...this.view,
-      teams: this.view.teams.map((team) =>
-        team.id === payload.teamId ? { ...team, name: payload.name } : team,
-      ),
+    this.view = result.view
+    if (result.needsSubmissionResnapshot && !this.snapshotRequested) {
+      this.snapshotRequested = true
+      logConnection('resnapshot', {
+        gameId: this.gameId,
+        reason: 'submission',
+      })
+      this.send({ type: 'requestSnapshot' })
     }
-  }
-
-  private applyPlayerTeamChanged(payload: PlayerTeamChangedPayload): void {
-    this.view = {
-      ...this.view,
-      players: this.view.players.map((player) =>
-        player.id === payload.playerId
-          ? { ...player, teamId: payload.teamId }
-          : player,
-      ),
+    if (
+      env.type === 'stageChanged' ||
+      env.type === 'turnStarted' ||
+      env.type === 'entryGuessed' ||
+      env.type === 'entryPenalized' ||
+      env.type === 'turnEnded' ||
+      env.type === 'roundEnded' ||
+      env.type === 'roundStarted'
+    ) {
+      this.clearCanvas()
     }
-  }
-
-  private applyEntrySubmitted(payload: EntrySubmittedPayload): void {
-    if (payload.entry && payload.playerId === this.view.youId) {
-      const entry = payload.entry
-      const exists = this.view.myEntries.some(
-        (existing) => existing.id === entry.id,
-      )
-      const myEntries = exists
-        ? this.view.myEntries
-        : [...this.view.myEntries, entry]
-      this.view = { ...this.view, myEntries }
-    }
-    if (this.view.submissionProgress) {
-      const players = this.view.submissionProgress.players.map((player) =>
-        player.playerId === payload.playerId
-          ? { ...player, count: payload.count, done: payload.done }
-          : player,
-      )
-      const doneCount = players.filter((player) => player.done).length
-      this.view = {
-        ...this.view,
-        submissionProgress: {
-          ...this.view.submissionProgress,
-          players,
-          doneCount,
-        },
-      }
-    }
-  }
-
-  // Keep each player's isHost flag consistent with the authoritative hostId, since deltas carry
-  // the host separately from the per-player flag.
-  private reconcileHost(): void {
-    this.view = {
-      ...this.view,
-      players: this.view.players.map((player) => ({
-        ...player,
-        isHost: player.id === this.view.hostId,
-      })),
-    }
+    this.emit()
   }
 
   private emit(): void {
     this.handlers.onState(this.view)
-  }
-}
-
-const GAME_COMMAND_METHODS = [
-  'pickTeam',
-  'assignTeam',
-  'renameTeam',
-  'addTeam',
-  'removeTeam',
-  'updateSettings',
-  'setPlayFormat',
-  'lockRoster',
-  'submitEntry',
-  'startPlay',
-  'startTurn',
-  'gotIt',
-  'penalty',
-  'addPlayer',
-  'removePlayer',
-  'activatePlayer',
-  'strokeStart',
-  'strokePoints',
-  'strokeEnd',
-  'strokeFill',
-  'strokeUndo',
-  'strokeClear',
-] as const
-
-export type GameCommandMethod = (typeof GAME_COMMAND_METHODS)[number]
-export type GameActions = Pick<GameConnection, GameCommandMethod> & {
-  recordStrokeBaselineSample: GameConnection['recordStrokeBaselineSample']
-}
-
-export function bindGameActions(connectionRef: {
-  current: GameConnection | null
-}): GameActions {
-  const bound = Object.fromEntries(
-    GAME_COMMAND_METHODS.map((method) => [
-      method,
-      (...args: unknown[]) => {
-        const conn = connectionRef.current
-        if (conn) {
-          Reflect.apply(
-            conn[method] as (...a: unknown[]) => unknown,
-            conn,
-            args,
-          )
-        }
-      },
-    ]),
-  ) as Pick<GameConnection, GameCommandMethod>
-  return {
-    ...bound,
-    recordStrokeBaselineSample: (strokeId, point) => {
-      connectionRef.current?.recordStrokeBaselineSample(strokeId, point)
-    },
   }
 }
