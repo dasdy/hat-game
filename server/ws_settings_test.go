@@ -18,7 +18,7 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -52,7 +52,7 @@ func TestWSUpdateSettingsRejectedForNonHost(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -74,7 +74,7 @@ func TestWSUpdateSettingsRejectedOutsideConfiguration(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -98,7 +98,7 @@ func TestWSUpdateSettingsRejectsMalformedCommand(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 
 	sendCommand(t, host, "updateSettings", updateSettingsCmd{})

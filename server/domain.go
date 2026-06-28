@@ -172,15 +172,16 @@ type Game struct {
 	// Round is the current Round number within Play (1..3): Alias, then Charades/drawing, then
 	// one-word Alias. The Finished transition follows the final Round (issue 06).
 	Round int
-	// TeamOrder is the round-robin order of Team IDs, frozen at StartPlay from the roster's Team
-	// order. Turns cycle through it via ActiveTeamIdx.
+	// TeamOrder is the round-robin order of rotation-unit IDs, frozen at StartPlay from
+	// rotationUnitIDs (Team IDs in Teams format, Player IDs in Free-for-all, ADR 0008).
+	// The field name predates Free-for-all; see CONTEXT.md "Rotation unit".
 	TeamOrder []string
-	// ActiveTeamIdx points at the Team in TeamOrder whose Turn is current.
+	// ActiveTeamIdx points at the rotation unit in TeamOrder whose Turn is current.
 	ActiveTeamIdx int
-	// TeamTurns counts how many Turns each Team has begun, keyed by Team ID. It drives the
-	// Describer rotation: a Team's k-th Turn is described by its k-th member (mod member count).
+	// TeamTurns counts how many Turns each rotation unit has begun, keyed by unit ID. In
+	// Teams format the key is a Team ID and drives Describer rotation within the Team.
 	TeamTurns map[string]int
-	// Scores is each Team's cumulative Score, keyed by Team ID (+1 per guessed Entry).
+	// Scores is each rotation unit's cumulative Score, keyed by unit ID (+1 per guessed Entry).
 	Scores map[string]int
 	// DescriberID is the Player describing the current Turn, chosen when the Turn becomes ready.
 	// "" marks a held Turn (no member to describe) — the Turn waits (see CLAUDE.md).

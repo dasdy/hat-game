@@ -73,7 +73,18 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
 			return
 		}
-		game := registry.Create(params)
+		game, err := registry.Create(params)
+		if err != nil {
+			var cmdErr commandError
+			if errors.As(err, &cmdErr) {
+				logger.Warn("create game rejected", "error_code", cmdErr.Code)
+				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
+				return
+			}
+			logger.Error("create game failed", "err", err)
+			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
+			return
+		}
 		withGame(game.ID).Info("game created", "join_code", game.JoinCode)
 		writeJSON(writer, http.StatusOK, map[string]string{
 			"id":       game.ID,

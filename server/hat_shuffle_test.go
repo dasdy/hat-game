@@ -8,7 +8,7 @@ import (
 func TestStartPlayShufflesHat(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -37,7 +37,7 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 	reg := withShuffle(reverseShuffle, swapFirstTwoShuffle)
 	reg.now = func() time.Time { return now }
 
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)

@@ -13,7 +13,7 @@ func TestWSCommandRejectionsAreLogged(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -33,7 +33,7 @@ func TestWSCommandRejectionsAreLogged(t *testing.T) {
 		{
 			name: "WRONG_STAGE",
 			run: func() {
-				stageGame := registry.Create()
+				stageGame := mustCreate(t, registry)
 				players := joinPlayers(t, registry, stageGame.ID, "Ava", "Ben", "Cara", "Dan")
 				teamA, teamB := registry.Get(stageGame.ID).Teams[0].ID, registry.Get(stageGame.ID).Teams[1].ID
 				assignAllToTeams(t, registry, stageGame.ID, teamA, teamB, players)

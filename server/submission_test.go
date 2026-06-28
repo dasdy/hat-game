@@ -7,7 +7,7 @@ import (
 func TestStartPlaySealsHatAnonymized(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -42,7 +42,7 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 func TestSubmitEntryRejectsOverLimit(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -60,7 +60,7 @@ func TestSubmitEntryRejectsOverLimit(t *testing.T) {
 func TestStartPlayPartialSeal(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -81,7 +81,7 @@ func TestStartPlayPartialSeal(t *testing.T) {
 func TestScopedSnapshotSubmissionFields(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)

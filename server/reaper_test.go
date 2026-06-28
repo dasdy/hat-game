@@ -18,7 +18,7 @@ func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
-	game := reg.Create() // stays in Configuration
+	game := mustCreate(t, reg) // stays in Configuration
 
 	// One second before the deadline: survives.
 	rpEarly := newReaperAt(reg, created.Add(preplayTTL))
@@ -48,7 +48,7 @@ func TestReaperReapsInPlayNoProgress(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	// Move it into Play with progress recorded well after the pre-play window, so we know
 	// only the no-progress rule can reap it.
 	progress := created.Add(time.Hour)
@@ -84,7 +84,7 @@ func TestReaperOnReapFiresForReapedGame(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
-	game := reg.Create() // stays in Configuration, will trip the pre-play cap
+	game := mustCreate(t, reg) // stays in Configuration, will trip the pre-play cap
 
 	var reaped []string
 	rp := newReaperAt(reg, created.Add(preplayTTL+time.Second))
@@ -103,9 +103,9 @@ func TestReaperLeavesFinishedAndFreshGames(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 
-	fresh := reg.Create()
+	fresh := mustCreate(t, reg)
 
-	old := reg.Create()
+	old := mustCreate(t, reg)
 	reg.Get(old.ID).Stage = StageFinished // finished games carry no timer here
 
 	rp := newReaperAt(reg, now.Add(24*time.Hour))
@@ -234,7 +234,7 @@ func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)

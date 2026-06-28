@@ -129,7 +129,7 @@ func TestResolveCodeEndpoint(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
 	handler := newServer(registry, NewHub())
-	game := registry.Create()
+	game := mustCreate(t, registry)
 
 	// A known code (lowercased here to confirm case-insensitive lookup) resolves to its id.
 	req := httptest.NewRequest(http.MethodGet, "/api/games?code="+strings.ToLower(game.JoinCode), nil)

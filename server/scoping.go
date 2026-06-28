@@ -116,6 +116,8 @@ func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) s
 }
 
 // scopeEventPayload applies per-recipient filtering to a sequenced domain event payload.
+// It returns a shallow copy of map payloads so the same event can be scoped for multiple
+// recipients without mutating a shared map.
 func scopeEventPayload(payload any, scope *gameScope, view RecipientView) any {
 	if scope == nil {
 		return payload
@@ -124,16 +126,20 @@ func scopeEventPayload(payload any, scope *gameScope, view RecipientView) any {
 	if !ok {
 		return payload
 	}
+	scoped := make(map[string]any, len(object))
+	for key, value := range object {
+		scoped[key] = value
+	}
 	if view.RecipientPlayerID != "" {
-		if authorID, ok := object["playerId"].(string); ok && authorID != view.RecipientPlayerID {
-			delete(object, "entry")
+		if authorID, ok := scoped["playerId"].(string); ok && authorID != view.RecipientPlayerID {
+			delete(scoped, "entry")
 		}
 		if view.Perspective != PerspectiveDescriber {
-			delete(object, "log")
+			delete(scoped, "log")
 		}
 	} else {
-		delete(object, "entry")
-		delete(object, "log")
+		delete(scoped, "entry")
+		delete(scoped, "log")
 	}
-	return object
+	return scoped
 }

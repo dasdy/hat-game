@@ -36,12 +36,12 @@ Lower-priority incremental slice — tackle when touching adjacent code:
 
 ## Acceptance criteria
 
-- [ ] Documented plan for package boundaries (even if phase 1 is only `registry` extracted)
-- [ ] Join-code lookup is O(1) average case via index updated on create/delete/reap
-- [ ] `Registry.Create` returns error; no panic on expected failures (e.g. code collision)
-- [ ] `scopeEventPayload` does not mutate shared maps unexpectedly; test covers double-scope
-- [ ] `StrokePoints` uses injectable clock in tests
-- [ ] Rotation-unit naming clarified in `CONTEXT.md` or code comments (Teams vs FFA Player unit)
+- [x] Documented plan for package boundaries (even if phase 1 is only `registry` extracted)
+- [x] Join-code lookup is O(1) average case via index updated on create/delete/reap
+- [x] `Registry.Create` returns error; no panic on expected failures (e.g. code collision)
+- [x] `scopeEventPayload` does not mutate shared maps unexpectedly; test covers double-scope
+- [x] `StrokePoints` uses injectable clock in tests
+- [x] Rotation-unit naming clarified in `CONTEXT.md` or code comments (Teams vs FFA Player unit)
 
 ## Blocked by
 

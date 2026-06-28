@@ -202,7 +202,7 @@ func startAndEndStroke(t *testing.T, reg *Registry, gameID, describerID, strokeI
 func TestUpdateSettingsRound2Mode(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	drawing := round2ModeDrawing
 	settings, err := reg.UpdateSettings(game.ID, nil, nil, &drawing)
 	if err != nil {
@@ -219,7 +219,7 @@ func TestUpdateSettingsRound2Mode(t *testing.T) {
 func TestUpdateSettingsRound2ModeOutOfRange(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	bad := "scribble"
 	_, err := reg.UpdateSettings(game.ID, nil, nil, &bad)
 	var cmdErr commandError
@@ -231,7 +231,7 @@ func TestUpdateSettingsRound2ModeOutOfRange(t *testing.T) {
 func TestUpdateSettingsRound2ModeFrozenAfterLock(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -391,6 +391,35 @@ func TestStrokePointsFloodCoalesces(t *testing.T) {
 	}
 	if game.LiveStroke.Points[len(game.LiveStroke.Points)-1] != flood[len(flood)-1] {
 		t.Fatalf("coalesced stroke did not track the latest sample")
+	}
+}
+
+func TestStrokePointsUsesRegistryClock(t *testing.T) {
+	t.Parallel()
+	frozen := time.Date(2026, 6, 28, 12, 0, 0, 0, time.UTC)
+	reg := withClock(frozen)
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	stroke := strokeWire{ID: "clock", Color: "#000", Width: 5, Points: []strokePoint{{X: 0, Y: 0}}}
+	if !reg.StrokeStart(gameID, describerID, stroke) {
+		t.Fatalf("StrokeStart rejected")
+	}
+	game := reg.Get(gameID)
+	game.strokePointTokens = 1
+	game.strokePointLastRefill = frozen
+
+	flood := make([]strokePoint, 50)
+	for i := range flood {
+		flood[i] = strokePoint{X: float64(i) / 50, Y: float64(i) / 50}
+	}
+	if relay := reg.StrokePoints(gameID, describerID, "clock", flood); len(relay) == 0 {
+		t.Fatal("StrokePoints with one token returned nothing")
+	}
+
+	reg.now = func() time.Time { return frozen.Add(2 * time.Second) }
+	game.strokePointTokens = 1
+	game.strokePointLastRefill = frozen
+	if relay := reg.StrokePoints(gameID, describerID, "clock", flood); len(relay) <= 1 {
+		t.Fatalf("StrokePoints after clock advance relay = %d points, want refill via registry clock", len(relay))
 	}
 }
 

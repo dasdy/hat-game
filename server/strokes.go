@@ -220,7 +220,7 @@ func (r *Registry) StrokePoints(gameID, playerID, strokeID string, points []stro
 	if game.LiveStroke == nil || game.LiveStroke.ID != strokeID {
 		return nil
 	}
-	return game.appendStrokePoints(points, time.Now())
+	return game.appendStrokePoints(points, r.now())
 }
 
 // StrokeEnd commits the in-progress stroke to the completed buffer. It returns false when the

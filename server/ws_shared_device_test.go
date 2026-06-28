@@ -15,7 +15,7 @@ func TestAddPlayerSeatsMultipleOnOneConnection(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	conn, _ := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, conn, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, conn, eventWelcome))["playerId"])
@@ -32,7 +32,7 @@ func TestAddPlayerThenRejectAfterLock(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
@@ -105,7 +105,7 @@ func sharedDeviceReachPlay(
 	t *testing.T, srv *httptest.Server, registry *Registry,
 ) (*websocket.Conn, string, string, string) {
 	t.Helper()
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	shared, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, shared, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, shared, eventWelcome))["playerId"])
@@ -142,7 +142,7 @@ func TestHostCommandWhileNonHostActive(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
@@ -166,7 +166,7 @@ func TestDisconnectMarksAllSeatedPlayers(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	shared, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, shared, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, shared, eventWelcome))["playerId"])
@@ -201,7 +201,7 @@ func TestReclaimSeatsPartialSuccess(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	shared, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	hostToken := registry.Get(game.ID).playerByID(hostID).RejoinToken
 	sendCommand(t, shared, "addPlayer", addPlayerCmd{Nickname: "Theo"})
@@ -270,7 +270,7 @@ func TestSecondJoinRejected(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	conn, _ := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, conn, "join", joinCmd{Nickname: "Again"})
 	env := readEnvelope(t, conn)
@@ -289,7 +289,7 @@ func TestReclaimSeatDropsOldBinding(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	oldConn, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	token := registry.Get(game.ID).playerByID(hostID).RejoinToken
 
@@ -316,7 +316,7 @@ func TestJoinSupersedesDuplicateTab(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	tabA, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	token := registry.Get(game.ID).playerByID(hostID).RejoinToken
 
@@ -361,7 +361,7 @@ func TestRemovePlayerDropsSeatFromRoster(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
@@ -387,7 +387,7 @@ func TestRemovePlayerRejectsHost(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	expect(t, host, eventWelcome)
@@ -410,7 +410,7 @@ func TestRemovePlayerRejectsRemoteSeat(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	expect(t, host, eventWelcome)
@@ -435,7 +435,7 @@ func TestRemovePlayerRejectedAfterLock(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
@@ -476,7 +476,7 @@ func TestRemovePlayerReassignsActiveSeat(t *testing.T) {
 	srv := httptest.NewServer(newServer(registry, hub))
 	defer srv.Close()
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
