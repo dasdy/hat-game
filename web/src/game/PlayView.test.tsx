@@ -21,6 +21,7 @@ function actions(): GameActions {
     startPlay: vi.fn(),
     startTurn: vi.fn(),
     gotIt: vi.fn(),
+    penalty: vi.fn(),
     addPlayer: vi.fn(),
     removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
@@ -86,6 +87,7 @@ function playView(overrides: Partial<GameView>): GameView {
       deadline: Date.now() + 60000,
       entry: { id: 'e1', text: 'Marie Curie' },
     },
+    turnPenaltyCount: 0,
     roundScores: [{ t1: 0, t2: 0 }],
     intermissionDeadline: null,
     turnDurationSec: 60,
@@ -159,6 +161,36 @@ describe('PlayView', () => {
     // Teams credits no individual: the click event must not leak through as a guesser ID,
     // or the wire payload would carry a non-string guesserId and the server rejects it.
     expect(acts.gotIt).toHaveBeenCalledWith()
+  })
+
+  it('sends penalty for the Teams Describer', () => {
+    const acts = actions()
+    render(
+      <PlayView
+        view={playView({ youId: 'p1' })}
+        actions={acts}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
+    expect(acts.penalty).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the penalty badge after penalties this Turn', () => {
+    render(
+      <PlayView
+        view={playView({ youId: 'p1', turnPenaltyCount: 2 })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/2 penalties/)).toBeInTheDocument()
   })
 
   it('never shows the Entry to a guesser', () => {
@@ -246,6 +278,22 @@ describe('PlayView', () => {
     expect(screen.getByText(/Who guessed it/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Theo' }))
     expect(acts.gotIt).toHaveBeenCalledWith('p2')
+  })
+
+  it('FFA describer sends penalty independently of guesser credit', () => {
+    const acts = actions()
+    render(
+      <PlayView
+        view={ffaView({ youId: 'p1' })}
+        actions={acts}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
+    expect(acts.penalty).toHaveBeenCalledTimes(1)
   })
 
   it('FFA defaults attribution with a single eligible guesser', () => {
@@ -442,6 +490,23 @@ describe('PlayView Round 2 Drawing', () => {
       DRAWING_PALETTE.length,
     )
     expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Penalty/ })).toBeInTheDocument()
+  })
+
+  it('sends penalty from the Drawing describer controls', () => {
+    const acts = actions()
+    render(
+      <PlayView
+        view={drawingView({ youId: 'p1' })}
+        actions={acts}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
+    expect(acts.penalty).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the canvas off until the Describer taps Start', () => {
@@ -506,7 +571,9 @@ describe('PlayView Round 2 Drawing', () => {
     )
 
     expect(screen.getByText(/act it out — no words/)).toBeInTheDocument()
-    expect(screen.queryAllByRole('button', { name: /pen/i })).toHaveLength(0)
+    expect(
+      screen.queryByRole('button', { name: 'Pen' }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Undo' }),
     ).not.toBeInTheDocument()

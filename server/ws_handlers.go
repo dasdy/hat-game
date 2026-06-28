@@ -23,6 +23,7 @@ var commandHandlers = map[string]commandHandler{
 	"startPlay":       (*Hub).handleStartPlay,
 	"startTurn":       (*Hub).handleStartTurn,
 	"gotIt":           (*Hub).handleGotIt,
+	"penalty":         (*Hub).handlePenalty,
 	"strokeStart":     (*Hub).handleStrokeStart,
 	"strokePoints":    (*Hub).handleStrokePoints,
 	"strokeEnd":       (*Hub).handleStrokeEnd,

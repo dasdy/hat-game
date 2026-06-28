@@ -132,6 +132,7 @@ export type ServerEventType =
   | 'entrySubmitted'
   | 'turnStarted'
   | 'entryGuessed'
+  | 'entryPenalized'
   | 'turnEnded'
   | 'roundEnded'
   | 'roundStarted'
@@ -254,6 +255,13 @@ export interface EntryGuessedPayload {
   scores: Record<string, number>
 }
 
+/** Penalty: −1 to the active scoring unit; the next Entry drawn (Describer-only) while the Turn runs. */
+export interface EntryPenalizedPayload {
+  turn: TurnWire
+  hatSize: number
+  scores: Record<string, number>
+}
+
 /** The Turn ended because the server clock expired; the in-hand Entry returned to the Hat. */
 export interface TurnEndedPayload {
   reason: 'timeout'
@@ -314,6 +322,7 @@ export type ClientCommandType =
   | 'startPlay'
   | 'startTurn'
   | 'gotIt'
+  | 'penalty'
   | 'addPlayer'
   | 'removePlayer'
   | 'activatePlayer'

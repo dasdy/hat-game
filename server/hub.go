@@ -114,6 +114,29 @@ func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
 	}
 }
 
+// PenaltyScored fans out the outcome of a penalized Entry to every client watching the Game.
+func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
+	switch result.Boundary {
+	case gotItFinished:
+		h.broadcast(gameID, eventStageChanged, map[string]any{
+			"stage":      StageFinished.String(),
+			"scores":     result.Scores,
+			"scoreboard": result.Scoreboard,
+		})
+	case gotItRoundEnded:
+		h.broadcast(gameID, eventRoundEnded, map[string]any{
+			"round":                result.Round,
+			"scores":               result.Scores,
+			"roundScores":          result.RoundScores,
+			"intermissionDeadline": result.IntermissionDeadline,
+		})
+	case gotItContinue:
+		h.scopedBroadcast(gameID, eventEntryPenalized, nil, func(view RecipientView) any {
+			return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, describerID, view)
+		})
+	}
+}
+
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
 // query parameter. The client receives a scoped snapshot immediately, then the live stream.
 func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {

@@ -655,6 +655,7 @@ describe('GameConnection', () => {
     connection.startPlay()
     connection.startTurn()
     connection.gotIt()
+    connection.penalty()
     expect(socket.sent).toContainEqual({
       type: 'pickTeam',
       payload: { teamId: 't1' },
@@ -669,6 +670,65 @@ describe('GameConnection', () => {
     })
     expect(socket.sent).toContainEqual({ type: 'startTurn' })
     expect(socket.sent).toContainEqual({ type: 'gotIt' })
+    expect(socket.sent).toContainEqual({ type: 'penalty' })
+  })
+
+  it('folds entryPenalized into scores, hat size, and penalty count', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'play',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+        ],
+        round: 1,
+        hatSize: 2,
+        scores: { t1: 0, t2: 0 },
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: 1000,
+          entry: { id: 'e1', text: 'Marie Curie' },
+        },
+      },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'entryPenalized',
+      payload: {
+        hatSize: 1,
+        scores: { t1: -1, t2: 0 },
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: 1000,
+          entry: { id: 'e2', text: 'Rubber duck' },
+        },
+      },
+    })
+    const latest = states.at(-1)
+    expect(latest?.scores.t1).toBe(-1)
+    expect(latest?.hatSize).toBe(1)
+    expect(latest?.turnPenaltyCount).toBe(1)
+    expect(latest?.turn?.entry?.text).toBe('Rubber duck')
   })
 
   it('folds the play loop: stage into play, turn start, score, and turn end', () => {
@@ -1005,6 +1065,7 @@ describe('lobbyStartBlockReason', () => {
     round: 0,
     scores: {},
     turn: null,
+    turnPenaltyCount: 0,
     roundScores: [],
     intermissionDeadline: null,
     turnDurationSec: 60,
@@ -1155,6 +1216,7 @@ describe('canHostCommands', () => {
     round: 0,
     scores: {},
     turn: null,
+    turnPenaltyCount: 0,
     roundScores: [],
     intermissionDeadline: null,
     turnDurationSec: 60,
