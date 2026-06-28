@@ -123,8 +123,8 @@ func TestReaperLeavesFinishedWithinTTL(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsFinishedPastTTL(t *testing.T) {
-	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	game := reg.Create()
