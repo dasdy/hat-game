@@ -238,6 +238,7 @@ type gotItBoundary int
 
 const (
 	gotItContinue   gotItBoundary = iota // the Turn continues; the next Entry is in the Describer's hand
+	gotItTurnEnded                       // the Hat is empty but Penalty hold remains; the Turn ends immediately
 	gotItRoundEnded                      // the Hat emptied; a scoreboard intermission precedes the next Round
 	gotItFinished                        // the Hat emptied on the final Round; the Game is over
 )
@@ -313,9 +314,10 @@ func (r *Registry) resolveEntryOutcome(gameID string, game *Game, now time.Time)
 		}, nil
 	}
 	if len(game.PenaltyHold) > 0 {
-		// Entries remain in Penalty hold for this Turn; the Turn continues with no in-hand Entry.
+		r.mergePenaltyHold(game)
+		game.endTurn()
 		return gotItResult{
-			Boundary: gotItContinue,
+			Boundary: gotItTurnEnded,
 			Scores:   game.scoresWire(),
 			HatSize:  len(game.Hat),
 			Turn:     game.turnWire(),

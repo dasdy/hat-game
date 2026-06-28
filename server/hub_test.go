@@ -132,6 +132,33 @@ func TestHubGotItScoredContinue(t *testing.T) {
 	}
 }
 
+func TestHubGotItScoredTurnEnded(t *testing.T) {
+	t.Parallel()
+	gameID := "g1"
+	hub := NewHub()
+	conn := &wsConn{send: make(chan envelope, 2)}
+	hub.register(gameID, conn)
+
+	hub.GotItScored(gameID, "d1", gotItResult{
+		Boundary: gotItTurnEnded,
+		Scores:   map[string]int{"team-a": 0},
+		HatSize:  1,
+		Turn:     turnWire{Phase: "awaitingStart", TeamID: "team-b", DescriberID: "d2"},
+	})
+
+	msg := <-conn.send
+	if msg.Type != eventTurnEnded {
+		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnEnded)
+	}
+	payload := payloadMap(t, msg)
+	if payload["reason"] != turnEndHatExhausted {
+		t.Fatalf("payload reason = %v, want %q", payload["reason"], turnEndHatExhausted)
+	}
+	if _, leaked := payload["entry"]; leaked {
+		t.Fatal("turnEnded must not carry Entry text")
+	}
+}
+
 func TestHubGotItScoredRoundEnded(t *testing.T) {
 	t.Parallel()
 	gameID := "g1"

@@ -249,9 +249,11 @@ const (
 	turnPhaseAwaitingStart = "awaitingStart"
 	turnPhaseInProgress    = "inProgress"
 
-	// turnEndTimeout is the sole turnEnded reason: the clock ran out and the in-hand Entry
-	// returns to the Hat. Emptying the Hat no longer ends a Turn — it ends a Round (issue 06).
+	// turnEndTimeout: the clock ran out and the in-hand Entry returns to the Hat.
 	turnEndTimeout = "timeout"
+	// turnEndHatExhausted: the Hat has no drawable Entries and only Penalty hold remains; the
+	// Turn ends immediately (leftover time discarded) and held Entries re-enter the Hat.
+	turnEndHatExhausted = "hatExhausted"
 )
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).

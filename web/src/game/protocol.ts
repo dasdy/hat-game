@@ -262,9 +262,9 @@ export interface EntryPenalizedPayload {
   scores: Record<string, number>
 }
 
-/** The Turn ended because the server clock expired; the in-hand Entry returned to the Hat. */
+/** The Turn ended: clock expired or the Hat had no drawable Entries (only Penalty hold remained). */
 export interface TurnEndedPayload {
-  reason: 'timeout'
+  reason: 'timeout' | 'hatExhausted'
   turn: TurnWire
   hatSize: number
   scores: Record<string, number>
