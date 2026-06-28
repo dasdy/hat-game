@@ -37,7 +37,7 @@ unless they are the active Describer.
 - [x] With a single eligible Guesser, attribution defaults without extra friction
 - [x] Intermission and Finished scoreboards show Player rankings with per-Round subtotals; ties as co-winners
 - [x] Round-boundary: Hat refills, auto-advance, resume at next Player in rotation with pointer carry-over
-- [ ] Round 2 Drawing: all non-Describers guess verbally; canvas sync unchanged (ADR 0005)
+- [x] Round 2 Drawing: all non-Describers guess verbally; canvas sync unchanged (ADR 0005)
 - [x] Timeout returns in-hand Entry to Hat and passes Turn to next Player (no steal)
 - [x] **Shared device**: Describer Handoff on ready splash; non-Active seated Players are guessers during others' Turns
 - [x] **Teams** Play format behavior is unchanged (regression)
@@ -55,8 +55,10 @@ unless they are the active Describer.
   set automatically once this slice lands; no separate Drawing exception for FFA.
 - Implemented alongside issue 16 (PR for the FFA Configuration slice): without the online play
   loop, the lobby could lock and start an FFA roster into a dead Game (no Describer ever armed),
-  so the play loop landed in the same change. The **Round 2 Drawing** criterion stays open until
-  issue 11 ships the canvas — FFA inherits it then with no extra work.
+  so the play loop landed in the same change.
+- Round 2 Drawing for FFA is covered by `TestFFADrawingStrokeRelayFanOut` in
+  `server/ws_drawing_test.go` — stroke relay is format-agnostic and fans out to all
+  non-Describer connections.
 - The rotation is generalized rather than special-cased: `Game.TeamOrder`/`Scores` hold one unit
   per Team (Teams) or one per Player (FFA, where each unit ID is a Player ID), so the existing
   Turn/Round/scoreboard machinery drives both formats.

@@ -113,6 +113,34 @@ function setupFFAPlayers(): LocalEngineState {
   return state
 }
 
+function setupThreeFFAPlayers(): LocalEngineState {
+  let state = createLocalGame('Host')
+  state = apply(state, {
+    type: 'addPlayer',
+    payload: { nickname: 'Theo' },
+  })
+  state = apply(state, {
+    type: 'addPlayer',
+    payload: { nickname: 'Iris' },
+  })
+  state = apply(state, {
+    type: 'setPlayFormat',
+    payload: { playFormat: 'freeForAll' },
+  })
+  return state
+}
+
+function reachThreePlayerFFAPlay(
+  entries: string[] = ['Marie Curie', 'Rubber duck'],
+): LocalEngineState {
+  let state = setupThreeFFAPlayers()
+  state = apply(state, { type: 'lockRoster' })
+  for (const text of entries) {
+    state = apply(state, { type: 'submitEntry', payload: { text } })
+  }
+  return apply(state, { type: 'startPlay' })
+}
+
 function reachFFAPlay(
   entries: string[] = ['Marie Curie', 'Rubber duck'],
 ): LocalEngineState {
@@ -130,6 +158,56 @@ describe('localEngine configuration', () => {
     expect(state.players).toHaveLength(4)
     expect(state.activePlayerId).toBe(state.hostId)
     expect(handoffSafe(state)).toBe(true)
+  })
+
+  it('setPlayFormat to freeForAll clears team assignments', () => {
+    const state = setupFourPlayers()
+    expect(state.players.some((player) => player.teamId !== '')).toBe(true)
+
+    const result = dispatch(state, {
+      type: 'setPlayFormat',
+      payload: { playFormat: 'freeForAll' },
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
+      return
+    }
+    expect(result.state.playFormat).toBe('freeForAll')
+    expect(result.state.players.every((player) => player.teamId === '')).toBe(
+      true,
+    )
+    expect(
+      result.events.filter((event) => event.type === 'playerTeamChanged'),
+    ).toHaveLength(4)
+  })
+
+  it('rejects team assignment when play format is freeForAll', () => {
+    const state = setupFFAPlayers()
+    const guest = state.players.find((player) => player.id !== state.hostId)
+    if (!guest) {
+      throw new Error('expected guest player')
+    }
+
+    for (const command of [
+      { type: 'pickTeam' as const, payload: { teamId: state.teams[0].id } },
+      {
+        type: 'assignTeam' as const,
+        payload: { playerId: guest.id, teamId: state.teams[0].id },
+      },
+    ]) {
+      const result = dispatch(state, command)
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.code).toBe('NOT_TEAMS_FORMAT')
+      }
+    }
+  })
+
+  it('locks FFA roster when at least two players are seated', () => {
+    const state = setupFFAPlayers()
+    const locked = apply(state, { type: 'lockRoster' })
+    expect(locked.stage).toBe('submission')
+    expect(locked.rosterLocked).toBe(true)
   })
 
   it('rejects out-of-stage lockRoster during submission', () => {
@@ -556,5 +634,149 @@ describe('localEngine play', () => {
     expect(state.penaltyHold).toHaveLength(0)
     expect(state.hat).toHaveLength(1)
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+  })
+
+  it('credits +2 describer and +1 guesser on attributed got it in FFA', () => {
+    let state = reachFFAPlay()
+    const [host, guest] = state.players
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: host.id } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(
+      state,
+      { type: 'gotIt', payload: { guesserId: guest.id } },
+      BASE_NOW + 1000,
+    )
+    expect(state.scores[host.id]).toBe(2)
+    expect(state.scores[guest.id]).toBe(1)
+    expect(state.turnScore).toBe(3)
+  })
+
+  it('rejects invalid FFA got it credit', () => {
+    let state = reachFFAPlay()
+    const [host] = state.players
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: host.id } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+
+    for (const guesserId of ['', host.id, 'nobody']) {
+      const result = dispatch(
+        state,
+        { type: 'gotIt', payload: { guesserId } },
+        BASE_NOW + 1000,
+      )
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.code).toBe('INVALID_CREDIT')
+      }
+    }
+    expect(state.currentEntry).not.toBeNull()
+    expect(state.scores[host.id]).toBe(0)
+  })
+
+  it('advances FFA describer to the next player after turn timeout', () => {
+    let state = reachThreePlayerFFAPlay()
+    const [p0, p1] = state.players
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: p0.id } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = expireTurns(
+      state,
+      BASE_NOW + state.turnDurationSec * 1000 + 1000,
+    ).state
+    expect(state.describerId).toBe(p1.id)
+    expect(state.hat).toHaveLength(2)
+  })
+
+  it('resumes FFA rotation at the next player after round boundary', () => {
+    let state = reachThreePlayerFFAPlay(['only'])
+    const [, p1] = state.players
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(
+      state,
+      { type: 'gotIt', payload: { guesserId: p1.id } },
+      BASE_NOW + 1000,
+    )
+    expect(state.intermissionUntil).not.toBeNull()
+    state = advanceIntermissions(
+      state,
+      (state.intermissionUntil ?? 0) + 1000,
+    ).state
+    expect(state.round).toBe(2)
+    expect(state.describerId).toBe(p1.id)
+  })
+
+  it('finishes FFA games with player-ranked scoreboards', () => {
+    let state = reachFFAPlay(['a', 'b'])
+    const [host, guest] = state.players
+    let now = BASE_NOW
+
+    for (let round = 1; round <= 3; round++) {
+      const describer = state.describerId
+      state = apply(
+        state,
+        { type: 'activatePlayer', payload: { playerId: describer } },
+        now,
+      )
+      state = apply(state, { type: 'startTurn' }, now)
+      const guesser = state.players.find((player) => player.id !== describer)
+      if (!guesser) {
+        throw new Error('expected guesser')
+      }
+      state = apply(
+        state,
+        { type: 'gotIt', payload: { guesserId: guesser.id } },
+        now + 1000,
+      )
+      state = apply(
+        state,
+        { type: 'gotIt', payload: { guesserId: guesser.id } },
+        now + 2000,
+      )
+      if (round < 3) {
+        state = advanceIntermissions(
+          state,
+          (state.intermissionUntil ?? 0) + 1000,
+        ).state
+        now += 20_000
+      }
+    }
+
+    expect(state.stage).toBe('finished')
+    expect(state.scores[host.id]).toBe(10)
+    expect(state.scores[guest.id]).toBe(8)
+    const snapshot = toSnapshot(state, host.id)
+    expect(snapshot.scoreboard?.winners).toEqual([host.id])
+    expect(snapshot.scoreboard?.perRound).toHaveLength(3)
+  })
+
+  it('keeps Teams got it scoring at +1 to the active team', () => {
+    let state = reachPlay()
+    const teamA = state.teams[0].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.scores[teamA]).toBe(1)
+    expect(state.turnScore).toBe(1)
   })
 })
