@@ -325,6 +325,9 @@ export function toSnapshot(
 }
 
 function rotationUnitIDs(state: LocalEngineState): string[] {
+  if (state.playFormat === 'freeForAll') {
+    return state.players.map((player) => player.id)
+  }
   return state.teams.map((team) => team.id)
 }
 
@@ -372,12 +375,18 @@ function scopedTurnWire(
 }
 
 function readyNextDescriber(state: LocalEngineState): LocalEngineState {
-  const teamId = activeTeamId(state)
-  const members = teamMembers(state, teamId)
+  const unitId = activeTeamId(state)
   let describerId = ''
-  if (members.length > 0) {
-    const turns = state.teamTurns[teamId] ?? 0
-    describerId = members[turns % members.length]?.id ?? ''
+  if (state.playFormat === 'freeForAll') {
+    if (state.players.some((player) => player.id === unitId)) {
+      describerId = unitId
+    }
+  } else {
+    const members = teamMembers(state, unitId)
+    if (members.length > 0) {
+      const turns = state.teamTurns[unitId] ?? 0
+      describerId = members[turns % members.length]?.id ?? ''
+    }
   }
   return {
     ...state,
@@ -560,10 +569,6 @@ function guardSubmission(state: LocalEngineState): string | null {
   return state.stage === 'submission' ? null : 'WRONG_STAGE'
 }
 
-function isHost(state: LocalEngineState, playerId: string): boolean {
-  return state.hostId === playerId
-}
-
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i--) {
@@ -651,9 +656,6 @@ function handleAddPlayer(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   const trimmed = payload.nickname.trim()
   if (!trimmed) {
     return err('NAME_INVALID')
@@ -701,9 +703,6 @@ function handleRemovePlayer(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   if (payload.playerId === state.hostId) {
     return err('CANNOT_REMOVE_HOST')
   }
@@ -746,9 +745,6 @@ function handleAssignTeam(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   if (state.playFormat !== 'teams') {
     return err('NOT_TEAMS_FORMAT')
@@ -798,9 +794,6 @@ function handleRenameTeam(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   const trimmed = payload.name.trim()
   if (!trimmed) {
     return err('NAME_INVALID')
@@ -838,9 +831,6 @@ function handleAddTeam(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   if (state.playFormat !== 'teams') {
     return err('NOT_TEAMS_FORMAT')
   }
@@ -867,9 +857,6 @@ function handleRemoveTeam(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   if (state.teams.length <= MIN_TEAMS) {
     return err('TEAM_BOUNDS')
@@ -898,9 +885,6 @@ function handleUpdateSettings(
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   let entriesPerPlayer = state.entriesPerPlayer
   let turnDurationSec = state.turnDurationSec
@@ -965,9 +949,6 @@ function handleSetPlayFormat(
   if (stageErr) {
     return err(stageErr)
   }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
-  }
   if (payload.playFormat === state.playFormat) {
     return ok(state, [], now)
   }
@@ -1009,9 +990,6 @@ function handleLockRoster(state: LocalEngineState, now: number): EngineResult {
   const stageErr = guardConfiguration(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (state.activePlayerId !== state.hostId) {
-    return err('NOT_HOST')
   }
   const view = engineToGameView(state)
   if (lobbyStartBlockReason(view)) {
@@ -1112,9 +1090,6 @@ function handleStartPlay(state: LocalEngineState, now: number): EngineResult {
   const stageErr = guardSubmission(state)
   if (stageErr) {
     return err(stageErr)
-  }
-  if (!isHost(state, state.activePlayerId)) {
-    return err('NOT_HOST')
   }
   const allEntries: EntryWire[] = []
   for (const player of state.players) {

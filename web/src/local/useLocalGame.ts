@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { emptyCanvasView } from '../drawing/canvasStore'
+import type { CanvasView } from '../game/connection'
 import type { GameActions } from '../game/gameActions'
 import type { GameView } from '../game/gameView'
 import {
@@ -12,6 +14,7 @@ export interface UseLocalGameResult {
   view: GameView | null
   errorCode: string | null
   actions: GameActions
+  canvas: CanvasView
 }
 
 export function useLocalGame(
@@ -21,6 +24,7 @@ export function useLocalGame(
 ): UseLocalGameResult {
   const [view, setView] = useState<GameView | null>(null)
   const [errorCode, setErrorCode] = useState<string | null>(null)
+  const [canvas, setCanvas] = useState<CanvasView>(emptyCanvasView)
   const transportRef = useRef<LocalEngineTransport | null>(null)
 
   useLocalReaper(onDiscarded)
@@ -35,8 +39,12 @@ export function useLocalGame(
     }
     transportRef.current = transport
     const unsubscribe = transport.subscribe({
-      onState: setView,
+      onState: (next) => {
+        setView(next)
+        setErrorCode(null)
+      },
       onError: setErrorCode,
+      onCanvas: setCanvas,
     })
     return () => {
       unsubscribe()
@@ -54,7 +62,7 @@ export function useLocalGame(
     [],
   )
 
-  return { view, errorCode, actions }
+  return { view, errorCode, actions, canvas }
 }
 
 function bindLocalActions(transportRef: {

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyGameView } from '../game/gameView'
-import { foldSnapshot } from '../game/foldGameEvent'
+import type { CanvasView } from '../game/connection'
 import {
-  createLocalEngineTransport,
-  restoreLocalEngineTransport,
-} from './LocalEngineTransport'
-import { toSnapshot } from './localEngine'
+  advanceIntermissions,
+  createLocalGame,
+  dispatch,
+  type LocalEngineState,
+} from './localEngine'
+import { LocalEngineTransport } from './LocalEngineTransport'
 
 function fakeLocalStorage(): Storage {
   const store = new Map<string, string>()
@@ -35,50 +36,225 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('LocalEngineTransport', () => {
-  it('emits GameView-shaped state after snapshot fold', () => {
-    const transport = createLocalEngineTransport('Host')
-    const latest = transport.getSnapshot()
-    expect(latest?.stage).toBe('configuration')
-    expect(latest?.youId).toBeTruthy()
-    expect(latest?.seatedPlayerIds.length).toBeGreaterThan(0)
-  })
+const BASE_NOW = Date.parse('2026-06-24T12:00:00Z')
 
-  it('integrates with foldGameEvent via rebuild', () => {
-    const transport = createLocalEngineTransport('Host')
-    transport.getActions().addPlayer('Theo')
-    const view = transport.getSnapshot()
-    expect(view?.players.some((player) => player.nickname === 'Theo')).toBe(
-      true,
+function apply(
+  state: LocalEngineState,
+  command: Parameters<typeof dispatch>[1],
+  now?: number,
+): LocalEngineState {
+  const result = dispatch(state, command, now)
+  if (!result.ok) {
+    throw new Error(result.code)
+  }
+  return result.state
+}
+
+function setupFourPlayers(): LocalEngineState {
+  let state = createLocalGame('Host')
+  state = apply(state, { type: 'addPlayer', payload: { nickname: 'B' } })
+  state = apply(state, { type: 'addPlayer', payload: { nickname: 'C' } })
+  state = apply(state, { type: 'addPlayer', payload: { nickname: 'D' } })
+  const [host, b, c, d] = state.players
+  state = apply(state, {
+    type: 'assignTeam',
+    payload: { playerId: host.id, teamId: state.teams[0].id },
+  })
+  state = apply(state, {
+    type: 'assignTeam',
+    payload: { playerId: b.id, teamId: state.teams[0].id },
+  })
+  state = apply(state, {
+    type: 'assignTeam',
+    payload: { playerId: c.id, teamId: state.teams[1].id },
+  })
+  state = apply(state, {
+    type: 'assignTeam',
+    payload: { playerId: d.id, teamId: state.teams[1].id },
+  })
+  return state
+}
+
+function reachRound2Drawing(): LocalEngineState {
+  let state = setupFourPlayers()
+  state = apply(state, {
+    type: 'updateSettings',
+    payload: { round2Mode: 'drawing' },
+  })
+  state = apply(state, { type: 'lockRoster' })
+  for (const text of ['Marie Curie', 'Rubber duck']) {
+    state = apply(state, { type: 'submitEntry', payload: { text } })
+  }
+  state = apply(state, { type: 'startPlay' })
+  const describer = state.describerId
+  state = apply(
+    state,
+    { type: 'activatePlayer', payload: { playerId: describer } },
+    BASE_NOW,
+  )
+  state = apply(state, { type: 'startTurn' }, BASE_NOW)
+  state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+  state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+  state = advanceIntermissions(
+    state,
+    (state.intermissionUntil ?? 0) + 1000,
+  ).state
+  expect(state.round).toBe(2)
+  expect(state.round2Mode).toBe('drawing')
+  return state
+}
+
+function last(canvases: CanvasView[]): CanvasView {
+  return canvases[canvases.length - 1]
+}
+
+describe('LocalEngineTransport drawing canvas', () => {
+  it('records strokes from the active describer during a drawing turn', () => {
+    let state = reachRound2Drawing()
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW + 3000,
     )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW + 3000)
+
+    const canvases: CanvasView[] = []
+    const transport = new LocalEngineTransport(state)
+    transport.subscribe({
+      onState: vi.fn(),
+      onCanvas: (canvas) => canvases.push(canvas),
+    })
+
+    const actions = transport.getActions()
+    actions.strokeStart({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    actions.strokeEnd({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [
+        { x: 0.1, y: 0.1 },
+        { x: 0.2, y: 0.2 },
+      ],
+    })
+
+    expect(last(canvases).strokes).toHaveLength(1)
+    expect(last(canvases).strokes[0].id).toBe('s1')
   })
 
-  it('restores persisted mid-submission games', () => {
-    const first = createLocalEngineTransport('Host')
-    first.getActions().addPlayer('B')
-    first.getActions().addPlayer('C')
-    first.getActions().addPlayer('D')
-    const view = first.getSnapshot()
-    if (!view) {
-      throw new Error('expected view')
+  it('ignores strokes from a non-describer seat', () => {
+    let state = reachRound2Drawing()
+    const describer = state.describerId
+    const guesser = state.players.find((player) => player.id !== describer)
+    if (!guesser) {
+      throw new Error('expected guesser')
     }
-    for (const [index, player] of view.players.entries()) {
-      const teamId = index < 2 ? view.teams[0].id : view.teams[1].id
-      first.getActions().assignTeam(player.id, teamId)
-    }
-    first.getActions().lockRoster()
-    first.getActions().submitEntry('draft')
-    const restored = restoreLocalEngineTransport()
-    expect(restored?.getSnapshot()?.stage).toBe('submission')
-    expect(restored?.getSnapshot()?.myEntries).toHaveLength(1)
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW + 3000,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW + 3000)
+    state = { ...state, activePlayerId: guesser.id }
+
+    const canvases: CanvasView[] = []
+    const transport = new LocalEngineTransport(state)
+    transport.subscribe({
+      onState: vi.fn(),
+      onCanvas: (canvas) => canvases.push(canvas),
+    })
+
+    transport.getActions().strokeStart({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(last(canvases).liveStroke).toBeNull()
   })
 
-  it('foldSnapshot accepts engine snapshots', () => {
-    const transport = createLocalEngineTransport('Host')
-    transport.getActions().addPlayer('B')
-    const state = transport.getState()
-    const snapshot = toSnapshot(state, state.activePlayerId)
-    const view = foldSnapshot(emptyGameView, snapshot)
-    expect(view.players.length).toBe(2)
+  it('clears the canvas when the entry is guessed', () => {
+    let state = reachRound2Drawing()
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW + 3000,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW + 3000)
+
+    const canvases: CanvasView[] = []
+    const transport = new LocalEngineTransport(state)
+    transport.subscribe({
+      onState: vi.fn(),
+      onCanvas: (canvas) => canvases.push(canvas),
+    })
+
+    const actions = transport.getActions()
+    actions.strokeStart({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    actions.strokeEnd({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    expect(last(canvases).strokes).toHaveLength(1)
+
+    actions.gotIt()
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(last(canvases).liveStroke).toBeNull()
+  })
+
+  it('clears the canvas when the turn times out', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(BASE_NOW + 3000)
+
+    let state = reachRound2Drawing()
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW + 3000,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW + 3000)
+
+    const canvases: CanvasView[] = []
+    const transport = new LocalEngineTransport(state)
+    transport.subscribe({
+      onState: vi.fn(),
+      onCanvas: (canvas) => canvases.push(canvas),
+    })
+
+    transport.getActions().strokeStart({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    transport.getActions().strokeEnd({
+      id: 's1',
+      color: '#000',
+      width: 5,
+      points: [{ x: 0.1, y: 0.1 }],
+    })
+    expect(last(canvases).strokes).toHaveLength(1)
+
+    vi.advanceTimersByTime(state.turnDurationSec * 1000 + 2000)
+    expect(last(canvases).strokes).toHaveLength(0)
+    expect(last(canvases).liveStroke).toBeNull()
+
+    vi.useRealTimers()
   })
 })

@@ -55,17 +55,6 @@ function apply(
   return result.state
 }
 
-function reachPlay(
-  entries: string[] = ['Marie Curie', 'Rubber duck'],
-): LocalEngineState {
-  let state = setupFourPlayers()
-  state = apply(state, { type: 'lockRoster' })
-  for (const text of entries) {
-    state = apply(state, { type: 'submitEntry', payload: { text } })
-  }
-  return apply(state, { type: 'startPlay' })
-}
-
 function setupFourPlayers(): LocalEngineState {
   let state = createLocalGame('Host')
   state = apply(state, {
@@ -98,6 +87,41 @@ function setupFourPlayers(): LocalEngineState {
     payload: { playerId: d.id, teamId: state.teams[1].id },
   })
   return state
+}
+
+function reachPlay(
+  entries: string[] = ['Marie Curie', 'Rubber duck'],
+): LocalEngineState {
+  let state = setupFourPlayers()
+  state = apply(state, { type: 'lockRoster' })
+  for (const text of entries) {
+    state = apply(state, { type: 'submitEntry', payload: { text } })
+  }
+  return apply(state, { type: 'startPlay' })
+}
+
+function setupFFAPlayers(): LocalEngineState {
+  let state = createLocalGame('Host')
+  state = apply(state, {
+    type: 'addPlayer',
+    payload: { nickname: 'Guest' },
+  })
+  state = apply(state, {
+    type: 'setPlayFormat',
+    payload: { playFormat: 'freeForAll' },
+  })
+  return state
+}
+
+function reachFFAPlay(
+  entries: string[] = ['Marie Curie', 'Rubber duck'],
+): LocalEngineState {
+  let state = setupFFAPlayers()
+  state = apply(state, { type: 'lockRoster' })
+  for (const text of entries) {
+    state = apply(state, { type: 'submitEntry', payload: { text } })
+  }
+  return apply(state, { type: 'startPlay' })
 }
 
 describe('localEngine configuration', () => {
@@ -154,6 +178,27 @@ describe('localEngine submission', () => {
     expect(state.hat).toHaveLength(1)
     expect(state.hat[0]?.text).toBe('one')
   })
+
+  it('startPlay succeeds when the active player is not the host', () => {
+    let state = setupFourPlayers()
+    state = apply(state, { type: 'lockRoster' })
+    const guest = state.players.find((player) => player.id !== state.hostId)
+    if (!guest) {
+      throw new Error('expected guest player')
+    }
+    state = apply(state, {
+      type: 'activatePlayer',
+      payload: { playerId: guest.id },
+    })
+    state = apply(state, {
+      type: 'submitEntry',
+      payload: { text: 'secret' },
+    })
+    expect(state.activePlayerId).not.toBe(state.hostId)
+    state = apply(state, { type: 'startPlay' })
+    expect(state.stage).toBe('play')
+    expect(state.hat).toHaveLength(1)
+  })
 })
 
 describe('localEngine persistence', () => {
@@ -180,6 +225,17 @@ describe('localEngine persistence', () => {
 const BASE_NOW = Date.parse('2026-06-24T12:00:00Z')
 
 describe('localEngine play', () => {
+  it('arms the first player as describer in free-for-all', () => {
+    const state = reachFFAPlay()
+    const [host] = state.players
+    expect(state.playFormat).toBe('freeForAll')
+    expect(state.describerId).toBe(host.id)
+    expect(state.teamOrder).toEqual(state.players.map((player) => player.id))
+    const snapshot = toSnapshot(state, state.hostId)
+    expect(snapshot.turn?.describerId).toBe(host.id)
+    expect(snapshot.turn?.teamId).toBe(host.id)
+  })
+
   it('rotates describers across teams in round-robin order', () => {
     let state = reachPlay()
     const [p0, p1, p2] = state.players

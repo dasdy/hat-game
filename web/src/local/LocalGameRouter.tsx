@@ -1,15 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
-import type { CanvasView } from '../game/connection'
 import FinishedView from '../game/FinishedView'
 import LobbyView from '../game/LobbyView'
 import PlayView from '../game/PlayView'
 import SubmissionView from '../game/SubmissionView'
+import { translateErrorCode } from '../i18n/translateApiError'
 import { clearLocalGame } from './localGameStorage'
 import { useLocalGame } from './useLocalGame'
-
-const emptyCanvas: CanvasView = { strokes: [], liveStroke: null, clearNonce: 0 }
 
 interface LocalGameRouterProps {
   hostNickname: string
@@ -28,7 +26,11 @@ export default function LocalGameRouter({
   onDiscarded,
 }: LocalGameRouterProps) {
   const { t } = useTranslation()
-  const { view, actions } = useLocalGame(hostNickname, resume, onDiscarded)
+  const { view, errorCode, actions, canvas } = useLocalGame(
+    hostNickname,
+    resume,
+    onDiscarded,
+  )
 
   if (!view) {
     return (
@@ -40,24 +42,23 @@ export default function LocalGameRouter({
     )
   }
 
+  let stageView
   if (view.stage === 'submission') {
-    return <SubmissionView view={view} actions={actions} onLeave={onLeave} />
-  }
-
-  if (view.stage === 'play') {
-    return (
+    stageView = (
+      <SubmissionView view={view} actions={actions} onLeave={onLeave} />
+    )
+  } else if (view.stage === 'play') {
+    stageView = (
       <PlayView
         view={view}
         actions={actions}
-        canvas={emptyCanvas}
+        canvas={canvas}
         strokeTraffic={emptyStrokeTrafficSnapshot()}
         onLeave={onLeave}
       />
     )
-  }
-
-  if (view.stage === 'finished') {
-    return (
+  } else if (view.stage === 'finished') {
+    stageView = (
       <FinishedView
         view={view}
         onLeave={() => {
@@ -66,17 +67,31 @@ export default function LocalGameRouter({
         }}
       />
     )
+  } else {
+    stageView = (
+      <LobbyView
+        mode="local"
+        joinCode=""
+        link=""
+        status="joined"
+        view={view}
+        actions={actions}
+        onLeave={onLeave}
+      />
+    )
   }
 
   return (
-    <LobbyView
-      mode="local"
-      joinCode=""
-      link=""
-      status="joined"
-      view={view}
-      actions={actions}
-      onLeave={onLeave}
-    />
+    <>
+      {errorCode && (
+        <div
+          role="alert"
+          className="bg-toy-red/10 text-toy-red border-toy-red border-b-4 px-6 py-3 text-center text-base font-semibold"
+        >
+          {translateErrorCode(errorCode)}
+        </div>
+      )}
+      {stageView}
+    </>
   )
 }
