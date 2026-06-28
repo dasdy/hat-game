@@ -130,7 +130,7 @@ func (r *Registry) PenaltyContext(gameID string) (int, bool, bool) {
 	if !exists {
 		return 0, false, false
 	}
-	return len(game.Hat), game.TurnActive && game.CurrentEntry != nil, true
+	return len(game.Hat), game.inTurnProgress() && game.CurrentEntry != nil, true
 }
 
 // PlayerConnected reports a Player's live connection flag under the registry lock, so a reader

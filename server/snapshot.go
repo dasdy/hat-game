@@ -89,7 +89,7 @@ func (g *Game) turnForSnapshot() *turnWire {
 	if g.Stage != StagePlay || !g.IntermissionUntil.IsZero() {
 		return nil
 	}
-	if !g.TurnActive && !g.InRecap && g.DescriberID == "" {
+	if !g.inTurnProgress() && !g.inRecap() && g.DescriberID == "" {
 		return nil
 	}
 	turn := g.turnWire()
@@ -99,7 +99,7 @@ func (g *Game) turnForSnapshot() *turnWire {
 // turnScoreForSnapshot returns the running net Score of the in-progress Turn so a mid-Turn
 // reconnect shows the live turn HUD, or 0 otherwise (omitted from the wire when zero).
 func (g *Game) turnScoreForSnapshot() int {
-	if g.Stage != StagePlay || !g.TurnActive || g.InRecap {
+	if g.Stage != StagePlay || !g.inTurnProgress() || g.inRecap() {
 		return 0
 	}
 	return g.turnScoreFromLog()

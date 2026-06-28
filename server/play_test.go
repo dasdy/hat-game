@@ -169,7 +169,7 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	if len(stored.Hat) != 2 {
 		t.Fatalf("hat size after timeout = %d, want 2 (in-hand Entry returned)", len(stored.Hat))
 	}
-	if stored.TurnActive || !stored.InRecap {
+	if stored.Phase == PhaseInProgress || stored.Phase != PhaseRecap {
 		t.Fatalf("Turn not in recap after timeout")
 	}
 	if stored.activeTeamID() != teamA {
@@ -380,7 +380,7 @@ func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
 	}
 	stored := reg.Get(gameID)
 	// The Turn is closed the moment the Round ends, so a stale deadline can't reactivate the clock.
-	if stored.TurnActive {
+	if stored.Phase == PhaseInProgress {
 		t.Fatalf("Turn still active during the intermission")
 	}
 

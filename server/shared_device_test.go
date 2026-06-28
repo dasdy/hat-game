@@ -15,8 +15,8 @@ func TestHandoffSafe(t *testing.T) {
 	}{
 		{"configuration", &Game{Stage: StageConfiguration}, true},
 		{"submission", &Game{Stage: StageSubmission}, true},
-		{"play awaiting start", &Game{Stage: StagePlay, TurnActive: false}, true},
-		{"play mid turn", &Game{Stage: StagePlay, TurnActive: true}, false},
+		{"play awaiting start", &Game{Stage: StagePlay, Phase: PhaseAwaitingStart}, true},
+		{"play mid turn", &Game{Stage: StagePlay, Phase: PhaseInProgress}, false},
 		{"play intermission", &Game{Stage: StagePlay, IntermissionUntil: mustTime("2020-01-02T00:00:00Z")}, true},
 	}
 	for _, tc := range cases {

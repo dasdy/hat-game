@@ -86,10 +86,7 @@ func (g *Game) rotationUnitIDs() []string {
 // (DescriberID ""), which simply waits (CLAUDE.md) until the no-progress reaper backstops it. In
 // Free-for-all the active unit is the Player, so that Player is the Describer (issue 17).
 func (g *Game) readyNextDescriber() {
-	g.TurnActive = false
-	g.CurrentEntry = nil
-	g.Deadline = time.Time{}
-	g.clearStrokes()
+	g.armAwaitingStart()
 	if g.PlayFormat == PlayFormatFreeForAll {
 		g.DescriberID = g.activeTeamID()
 		return
@@ -157,16 +154,14 @@ type startTurnResult struct {
 // Turn already in progress and an empty Hat (nothing to describe).
 func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (startTurnResult, error) {
-		if game.TurnActive {
+		if game.Phase == PhaseInProgress {
 			return startTurnResult{}, commandError{Code: "TURN_ALREADY_ACTIVE"}
 		}
 		if len(game.Hat) == 0 {
 			return startTurnResult{}, commandError{Code: "HAT_EMPTY"}
 		}
 		now := r.now()
-		game.TurnActive = true
-		game.Deadline = now.Add(game.TurnDuration)
-		game.snapshotTurnBaselines()
+		game.startTurnProgress(now)
 		game.drawEntry()
 		r.recordProgressLocked(game)
 		var entry entryWire
@@ -179,52 +174,6 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 			Turn:    game.turnWire(),
 		}, nil
 	}, guardDescriberTurn(playerID))
-}
-
-// mergePenaltyHold moves held penalized Entries back into the Hat and reshuffles. The caller
-// must hold the registry lock.
-func (r *Registry) mergePenaltyHold(game *Game) {
-	if len(game.PenaltyHold) == 0 {
-		return
-	}
-	game.Hat = append(game.Hat, game.PenaltyHold...)
-	game.PenaltyHold = nil
-	r.shuffleHat(game.Hat)
-}
-
-// entryDrawable reports whether the active scoring unit may draw e (ADR 0009).
-func (g *Game) entryDrawable(e hatEntry) bool {
-	if e.RestrictedFromUnitID == "" {
-		return true
-	}
-	return e.RestrictedFromUnitID != g.activeTeamID()
-}
-
-// nextDrawableHatIndex returns the index of the first drawable Entry in the Hat, or -1.
-func (g *Game) nextDrawableHatIndex() int {
-	for i, entry := range g.Hat {
-		if g.entryDrawable(entry) {
-			return i
-		}
-	}
-	return -1
-}
-
-// drawEntry pops the next drawable Entry from the Hat into the Describer's hand, or clears the
-// hand when the Hat is empty or every remaining Entry is restricted for the active unit. The
-// caller must hold the registry lock.
-func (g *Game) drawEntry() {
-	// A fresh Entry starts on a blank canvas; clearing here covers Start (first draw), Got it (next
-	// Entry), and the empty-Hat clear in one place — the buffer lifecycle rides the Entry's.
-	g.clearStrokes()
-	idx := g.nextDrawableHatIndex()
-	if idx < 0 {
-		g.CurrentEntry = nil
-		return
-	}
-	entry := g.Hat[idx]
-	g.Hat = append(g.Hat[:idx], g.Hat[idx+1:]...)
-	g.CurrentEntry = &entry
 }
 
 // gotItBoundary classifies what a scored Entry did to the game beyond continuing the Turn.
@@ -314,14 +263,14 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 	var pending gotItBoundary
 	reason := recapReasonHatEmpty
 	switch {
-	case len(game.PenaltyHold) > 0 || len(game.Hat) > 0:
+	case len(game.PenaltyHold) > 0 || !game.hatDrawableEmpty():
 		pending = gotItContinue
 	case game.Round >= totalRounds:
 		pending = gotItFinished
 	default:
 		pending = gotItRoundEnded
 	}
-	recap := r.beginRecap(game, now, reason, pending)
+	recap := r.closeTurnIntoRecap(game, now, reason, pending)
 	return gotItResult{
 		Boundary:        recap.Boundary,
 		Reason:          recap.Reason,
@@ -344,7 +293,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 // Otherwise the next Entry goes to the Describer alone and the clock keeps running.
 func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (gotItResult, error) {
-		if !game.TurnActive || game.CurrentEntry == nil {
+		if !game.inTurnProgress() || game.CurrentEntry == nil {
 			return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		if err := game.creditEntry(playerID, guesserID); err != nil {
@@ -361,7 +310,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 // to Penalty hold for the rest of the Turn, and the next Entry is drawn (ADR 0009, issue 37).
 func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (gotItResult, error) {
-		if !game.TurnActive || game.CurrentEntry == nil {
+		if !game.inTurnProgress() || game.CurrentEntry == nil {
 			return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		held := *game.CurrentEntry
@@ -385,7 +334,7 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 	transitions := make([]recapTransition, 0)
 	for _, game := range r.games {
 		if game.Stage != StagePlay || !game.IntermissionUntil.IsZero() ||
-			game.InRecap || !game.TurnActive || !now.After(game.Deadline) {
+			game.inRecap() || !game.inTurnProgress() || !now.After(game.Deadline) {
 			continue
 		}
 		if game.CurrentEntry != nil {
@@ -394,8 +343,7 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 			game.appendTurnLogMissed(entry)
 		}
 		describerID := game.DescriberID
-		r.beginRecap(game, now, recapReasonTimeout, gotItContinue)
-		r.recordProgressLocked(game)
+		r.closeTurnIntoRecap(game, now, recapReasonTimeout, gotItContinue)
 		transitions = append(transitions, recapTransition{
 			GameID:      game.ID,
 			DescriberID: describerID,
@@ -408,13 +356,12 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 // finish advances the Game to Finished. Pointers are left as-is; the final scoreboard reads from
 // the cumulative Scores and per-Round subtotals. The caller must hold the registry lock.
 func (g *Game) finish(now time.Time) {
-	if g.TurnActive {
-		g.TurnActive = false
-		g.Deadline = time.Time{}
+	if g.inTurnProgress() {
+		g.armAwaitingStart()
 	}
 	g.Stage = StageFinished
 	g.FinishedAt = now
-	g.TurnActive = false
+	g.Phase = PhaseAwaitingStart
 	g.CurrentEntry = nil
 	g.DescriberID = ""
 	g.Deadline = time.Time{}
@@ -510,17 +457,6 @@ func (r *Registry) startNextRound(game *Game) {
 	game.endTurn() // pointer carry: next Team up, its Describer armed awaiting Start
 	game.Round++
 	game.RoundScores = append(game.RoundScores, game.zeroScores())
-	game.Hat = slices.Clone(game.SealedEntries)
-	r.shuffleHat(game.Hat)
+	r.refillHatFromSealed(game)
 	game.IntermissionUntil = time.Time{}
-}
-
-// shuffleHat randomizes Entry draw order in place. The caller must hold the registry lock.
-func (r *Registry) shuffleHat(entries []hatEntry) {
-	if len(entries) <= 1 {
-		return
-	}
-	r.shuffle(len(entries), func(i, j int) {
-		entries[i], entries[j] = entries[j], entries[i]
-	})
 }

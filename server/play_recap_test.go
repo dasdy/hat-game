@@ -32,7 +32,7 @@ func TestRecapReviseGotToPenaltyRecomputesScore(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if !reg.Get(gameID).InRecap {
+	if reg.Get(gameID).Phase != PhaseRecap {
 		t.Fatal("expected recap after last GotIt")
 	}
 	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
@@ -91,14 +91,14 @@ func TestRecapTimeoutAutoConfirms(t *testing.T) {
 	}
 	expireAt := now.Add(defaultTurnDuration + time.Second)
 	reg.ExpireTurns(expireAt)
-	if !reg.Get(gameID).InRecap {
+	if reg.Get(gameID).Phase != PhaseRecap {
 		t.Fatal("expected recap after timeout")
 	}
 	transitions := reg.ExpireRecaps(expireAt.Add(defaultRecapDuration + time.Second))
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireRecaps = %d, want 1", len(transitions))
 	}
-	if reg.Get(gameID).InRecap {
+	if reg.Get(gameID).inRecap() {
 		t.Fatal("recap still active after auto-confirm")
 	}
 	if reg.Get(gameID).activeTeamID() != teamB {
@@ -126,7 +126,7 @@ func TestTurnTimeoutWithPenaltiesEntersRecapBeforeHatEmpty(t *testing.T) {
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(transitions))
 	}
-	if !reg.Get(gameID).InRecap {
+	if reg.Get(gameID).Phase != PhaseRecap {
 		t.Fatal("expected recap when Turn times out with Penalties and Hat not empty")
 	}
 }
@@ -148,10 +148,10 @@ func TestPenaltyHoldEntersRecapInsteadOfImmediateTurnEnd(t *testing.T) {
 		t.Fatalf("boundary = %v, want recap", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if !stored.InRecap {
+	if stored.Phase != PhaseRecap {
 		t.Fatal("expected recap when Hat drawable-empty with Penalty hold")
 	}
-	if stored.TurnActive {
+	if stored.Phase == PhaseInProgress {
 		t.Fatal("Turn should not stay active during recap")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
@@ -254,10 +254,10 @@ func TestRestrictedOnlyHatEntersRecapImmediately(t *testing.T) {
 		t.Fatalf("boundary = %v, want recap when only restricted Entries remain", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if !stored.InRecap {
+	if stored.Phase != PhaseRecap {
 		t.Fatal("expected recap when Describer cannot draw any remaining Hat Entry")
 	}
-	if stored.TurnActive {
+	if stored.Phase == PhaseInProgress {
 		t.Fatal("Turn clock should stop when drawable Hat is exhausted")
 	}
 	if !stored.Deadline.IsZero() {
@@ -298,7 +298,7 @@ func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if !reg.Get(gameID).InRecap {
+	if reg.Get(gameID).Phase != PhaseRecap {
 		t.Fatal("expected recap after hat emptied")
 	}
 	if len(res.Log) == 0 || res.Log[0].Text == "" {
