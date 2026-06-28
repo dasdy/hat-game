@@ -17,5 +17,8 @@ export function readResumableLocalGame(
     clearLocalGame()
     return null
   }
+  if (game.stage === 'finished') {
+    return null
+  }
   return game
 }
