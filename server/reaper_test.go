@@ -14,8 +14,8 @@ func newReaperAt(r *Registry, now time.Time) *Reaper {
 	return rp
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsPrePlayPastTTL(t *testing.T) {
-	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
 	game := mustCreate(t, reg) // stays in Configuration
@@ -44,8 +44,8 @@ func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsInPlayNoProgress(t *testing.T) {
-	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
 	game := mustCreate(t, reg)
@@ -98,7 +98,7 @@ func TestReaperOnReapFiresForReapedGame(t *testing.T) {
 	}
 }
 
-func TestReaperLeavesFinishedAndFreshGames(t *testing.T) {
+func TestReaperLeavesFinishedWithinTTL(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
@@ -106,9 +106,11 @@ func TestReaperLeavesFinishedAndFreshGames(t *testing.T) {
 	fresh := mustCreate(t, reg)
 
 	old := mustCreate(t, reg)
-	reg.Get(old.ID).Stage = StageFinished // finished games carry no timer here
+	stored := reg.Get(old.ID)
+	stored.Stage = StageFinished
+	stored.FinishedAt = now
 
-	rp := newReaperAt(reg, now.Add(24*time.Hour))
+	rp := newReaperAt(reg, now.Add(preplayTTL+time.Minute))
 	if n := rp.sweep(); n != 1 {
 		// only `fresh` (still in Configuration, now way past pre-play TTL) should go.
 		t.Fatalf("reaped %d, want 1 (the stale pre-play game)", n)
@@ -117,7 +119,69 @@ func TestReaperLeavesFinishedAndFreshGames(t *testing.T) {
 		t.Fatalf("stale pre-play game should have been reaped")
 	}
 	if reg.Get(old.ID) == nil {
-		t.Fatalf("finished game should not be reaped by the timers")
+		t.Fatalf("finished game within TTL should not be reaped")
+	}
+}
+
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
+func TestReaperReapsFinishedPastTTL(t *testing.T) {
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	game := mustCreate(t, reg)
+	stored := reg.Get(game.ID)
+	stored.Stage = StageFinished
+	stored.FinishedAt = now
+
+	// One second before the deadline: survives.
+	rpEarly := newReaperAt(reg, now.Add(finishedTTL))
+	if n := rpEarly.sweep(); n != 0 {
+		t.Fatalf("reaped %d at finished TTL, want 0", n)
+	}
+	if reg.Get(game.ID) == nil {
+		t.Fatalf("finished game reaped too early")
+	}
+
+	// Past the deadline: reaped silently (no onReap).
+	buf, restore := testLogBuffer(t)
+	defer restore()
+	var reaped []string
+	rpLate := newReaperAt(reg, now.Add(finishedTTL+time.Second))
+	rpLate.OnReap(func(g Game) { reaped = append(reaped, g.ID) })
+	if n := rpLate.sweep(); n != 1 {
+		t.Fatalf("reaped %d past finished TTL, want 1", n)
+	}
+	if !strings.Contains(buf.String(), "game reaped") || !strings.Contains(buf.String(), "finished_expired") {
+		t.Fatalf("reap log = %q, want finished_expired game reaped", buf.String())
+	}
+	if reg.Get(game.ID) != nil {
+		t.Fatalf("finished game past TTL was not reaped")
+	}
+	if len(reaped) != 0 {
+		t.Fatalf("onReap fired for finished cleanup, want silent reap; got %v", reaped)
+	}
+}
+
+func TestReaperManyFinishedGamesDoNotGrowRegistry(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	const count = 50
+	for range count {
+		g := mustCreate(t, reg)
+		stored := reg.Get(g.ID)
+		stored.Stage = StageFinished
+		stored.FinishedAt = now
+	}
+	if reg.Len() != count {
+		t.Fatalf("Len = %d, want %d finished games", reg.Len(), count)
+	}
+
+	rp := newReaperAt(reg, now.Add(finishedTTL+time.Second))
+	if n := rp.sweep(); n != count {
+		t.Fatalf("reaped %d finished games, want %d", n, count)
+	}
+	if reg.Len() != 0 {
+		t.Fatalf("Len = %d after finished reap, want 0", reg.Len())
 	}
 }
 

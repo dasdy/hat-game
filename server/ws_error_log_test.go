@@ -10,7 +10,7 @@ import (
 func TestWSCommandRejectionsAreLogged(t *testing.T) {
 	registry := NewRegistry()
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)

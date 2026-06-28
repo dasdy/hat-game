@@ -56,23 +56,50 @@ func TestParseLogFormat(t *testing.T) {
 // race on the global and miss log lines in their buffer.
 var testLoggerMu sync.Mutex
 
-func testLogBuffer(t *testing.T) (*bytes.Buffer, func()) {
+// safeLogBuffer wraps bytes.Buffer for slog handlers: parallel WS tests may still log
+// through the swapped package logger while a test reads captured output.
+type safeLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *safeLogBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	n, err := b.buf.Write(p)
+	return n, err //nolint:wrapcheck // bytes.Buffer.Write errors are pass-through for io.Writer
+}
+
+func (b *safeLogBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func testLogBuffer(t *testing.T) (*safeLogBuffer, func()) {
 	t.Helper()
 	testLoggerMu.Lock()
-	var buf bytes.Buffer
+	buf := &safeLogBuffer{}
 	prev := logger
-	setLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	return &buf, func() {
+	setLogger(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	return buf, func() {
 		setLogger(prev)
 		testLoggerMu.Unlock()
 	}
 }
+
+// TestSetLogger swaps the package logger; it must not run parallel with other tests.
+//
+//nolint:paralleltest // serializes on testLoggerMu while swapping the package logger
 func TestSetLogger(t *testing.T) {
-	t.Parallel()
+	testLoggerMu.Lock()
 	var buf bytes.Buffer
-	testLogger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	setLogger(testLogger)
-	t.Cleanup(func() { initLogger() })
+	prev := logger
+	setLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	t.Cleanup(func() {
+		setLogger(prev)
+		testLoggerMu.Unlock()
+	})
 
 	withGame("game-1").Info("test message", "key", "value")
 	if buf.Len() == 0 {

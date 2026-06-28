@@ -15,7 +15,7 @@ import (
 func TestWSHostCommandsRejectNonHost(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -74,7 +74,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 func TestWSHostCommandsMapDomainErrors(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -106,7 +106,7 @@ func TestWSHostCommandsMapDomainErrors(t *testing.T) {
 func TestWSCommandsRejectedBeforeJoin(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -137,7 +137,7 @@ func TestWSCommandsRejectedBeforeJoin(t *testing.T) {
 func TestWSPlayerTurnCommandsRejectNonDescriber(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	gameID, conns, _ := reachPlayWS(t, srv, registry)

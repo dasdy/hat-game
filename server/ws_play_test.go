@@ -11,7 +11,7 @@ import (
 func TestWSSnapshotIncludesTeams(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -29,7 +29,7 @@ func TestWSSnapshotIncludesTeams(t *testing.T) {
 func TestWSPickTeamBroadcast(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -57,7 +57,7 @@ func TestWSPickTeamBroadcast(t *testing.T) {
 func TestWSTeamRenameAddRemove(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -92,7 +92,7 @@ func TestWSTeamRenameAddRemove(t *testing.T) {
 func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -135,7 +135,7 @@ func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 func TestWSLockRosterAdvancesStage(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -173,7 +173,7 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, registry)
@@ -278,7 +278,7 @@ func TestWSTurnEndedOnClockSweep(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	gameID, players, _, _ := reachPlay(t, registry, "Marie Curie")
@@ -311,7 +311,7 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	gameID, conns, all := reachPlayWS(t, srv, registry)
@@ -337,7 +337,7 @@ func TestWSStartNextRoundDuringIntermission(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	gameID, conns, all := reachPlayWS(t, srv, registry)

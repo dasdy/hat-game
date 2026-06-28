@@ -28,12 +28,12 @@ Keep honor-system gameplay rules unchanged; this is transport/edge hardening onl
 
 ## Acceptance criteria
 
-- [ ] WebSocket `CheckOrigin` rejects disallowed origins in production configuration
-- [ ] Rate limiting on game create and join endpoints; excess requests receive a documented error code
-- [ ] Repeated failed join attempts for the same code/IP are throttled
-- [ ] Dev/local mode retains ergonomic defaults (document env flags)
-- [ ] Tests cover origin rejection and rate-limit paths (unit or integration)
-- [ ] README or deploy doc lists recommended production settings
+- [x] WebSocket `CheckOrigin` rejects disallowed origins in production configuration
+- [x] Rate limiting on game create and join endpoints; excess requests receive a documented error code
+- [x] Repeated failed join attempts for the same code/IP are throttled
+- [x] Dev/local mode retains ergonomic defaults (document env flags)
+- [x] Tests cover origin rejection and rate-limit paths (unit or integration)
+- [x] README or deploy doc lists recommended production settings
 
 ## Blocked by
 

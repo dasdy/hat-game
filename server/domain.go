@@ -150,6 +150,9 @@ type Game struct {
 	// LastProgressAt drives the in-play no-progress reaper (5 minutes). It is set at
 	// creation and bumped by every progress event via Registry.RecordProgress.
 	LastProgressAt time.Time
+	// FinishedAt is set when the Game enters Finished; it drives the post-finished reaper
+	// (issue 43). Zero while the Game is not Finished.
+	FinishedAt time.Time
 
 	// TurnDuration is the timed window for one Turn once the Describer taps Start. Set at
 	// creation from game parameters (default 60s; issue 08 will add Host lobby controls).
