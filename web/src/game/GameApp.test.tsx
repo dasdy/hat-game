@@ -142,25 +142,23 @@ describe('GameApp routing', () => {
       screen.getByRole('button', { name: 'Resume game' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Start new' }),
+      screen.getByRole('button', { name: 'Start over' }),
     ).toBeInTheDocument()
   })
 
-  it('abandons stored state after Start new confirmation', async () => {
+  it('returns to full splash after abandoning a resumable local game', async () => {
     writeLocalGame(toPersisted(createLocalGame('Old', Date.now())))
     render(<GameApp />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start new' }))
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Abandon and start new' }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon and return' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Lobby' }),
+      await screen.findByRole('button', { name: '+ Create game' }),
     ).toBeInTheDocument()
-    const stored = JSON.parse(localStorage.getItem(LOCAL_GAME_KEY) ?? '{}') as {
-      players: { nickname: string }[]
-    }
-    expect(stored.players[0]?.nickname).not.toBe('Old')
+    expect(
+      screen.getByRole('button', { name: 'Play on this device' }),
+    ).toBeInTheDocument()
+    expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeNull()
   })
 })

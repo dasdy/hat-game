@@ -32,9 +32,9 @@
       "playLocal": "Play on this device",
       "resumePrompt": "You have a game in progress on this device.",
       "resumeGame": "Resume game",
-      "startNew": "Start new",
-      "abandonConfirm": "Start a new local game? Your in-progress game will be abandoned.",
-      "abandonConfirmYes": "Abandon and start new",
+      "startNew": "Start over",
+      "abandonConfirm": "Return to the start screen? Your in-progress game will be abandoned.",
+      "abandonConfirmYes": "Abandon and return",
       "abandonConfirmNo": "Keep current game"
     },
     "nickname": {

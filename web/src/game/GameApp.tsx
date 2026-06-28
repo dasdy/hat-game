@@ -64,12 +64,10 @@ export default function GameApp() {
     setPhase({ name: 'local', resume: true })
   }
 
-  function handleStartNewLocal() {
+  function handleAbandonResumableGame() {
     clearLocalGame()
     setHasResumableGame(false)
-    writeNickname(defaultHostNickname())
     setError(null)
-    setPhase({ name: 'local', resume: false })
   }
 
   const handleLocalDiscarded = useCallback(() => {
@@ -147,7 +145,7 @@ export default function GameApp() {
           onJoin={(code) => void handleJoin(code)}
           onPlayLocal={handlePlayLocal}
           onResumeLocal={handleResumeLocal}
-          onStartNewLocal={handleStartNewLocal}
+          onAbandonResumableGame={handleAbandonResumableGame}
         />
       )}
 
