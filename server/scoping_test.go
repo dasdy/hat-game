@@ -132,7 +132,7 @@ func TestScopeSnapshotPlayEntryForDescriberOnly(t *testing.T) {
 	turn := turnWire{Phase: turnPhaseInProgress, DescriberID: "d1"}
 	game := &Game{
 		Stage:        StagePlay,
-		TurnActive:   true,
+		Phase:        PhaseInProgress,
 		DescriberID:  "d1",
 		CurrentEntry: &hatEntry{ID: "e1", Text: "secret"},
 	}

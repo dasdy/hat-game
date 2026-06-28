@@ -40,23 +40,25 @@ type confirmRecapResult struct {
 }
 
 func (g *Game) turnWire() turnWire {
-	view := turnWire{TeamID: g.activeTeamID(), DescriberID: g.DescriberID, Phase: turnPhaseAwaitingStart}
-	if g.InRecap {
-		view.Phase = turnPhaseRecap
+	view := turnWire{
+		TeamID:      g.activeTeamID(),
+		DescriberID: g.DescriberID,
+		Phase:       g.Phase.String(),
+	}
+	switch g.Phase {
+	case PhaseRecap:
 		if !g.RecapDeadline.IsZero() {
 			view.RecapDeadline = g.RecapDeadline.UnixMilli()
 		}
-		return view
-	}
-	if g.TurnActive {
-		view.Phase = turnPhaseInProgress
+	case PhaseInProgress:
 		view.Deadline = g.Deadline.UnixMilli()
+	case PhaseAwaitingStart:
 	}
 	return view
 }
 
 func (g *Game) snapshotTurnRecapSummary() *turnRecapSummaryWire {
-	if !g.InRecap {
+	if !g.inRecap() {
 		return nil
 	}
 	return &turnRecapSummaryWire{
@@ -67,7 +69,7 @@ func (g *Game) snapshotTurnRecapSummary() *turnRecapSummaryWire {
 }
 
 func (g *Game) recapDeadlineForSnapshot() int64 {
-	if !g.InRecap || g.RecapDeadline.IsZero() {
+	if !g.inRecap() || g.RecapDeadline.IsZero() {
 		return 0
 	}
 	return g.RecapDeadline.UnixMilli()
@@ -219,84 +221,13 @@ func (g *Game) rebuildPenaltyHoldFromLog() {
 	}
 }
 
-func (r *Registry) beginRecap(
-	game *Game, now time.Time, reason string, pending gotItBoundary,
-) recapResult {
-	game.TurnActive = false
-	game.Deadline = time.Time{}
-	game.CurrentEntry = nil
-	game.clearStrokes()
-	game.InRecap = true
-	game.RecapReason = reason
-	game.RecapPendingBoundary = pending
-	game.RecapDeadline = now.Add(game.RecapDuration)
-	r.recordProgressLocked(game)
-	return recapResult{
-		Boundary:       gotItEnterRecap,
-		Reason:         reason,
-		Scores:         game.scoresWire(),
-		HatSize:        len(game.Hat),
-		Turn:           game.turnWire(),
-		TurnScore:      game.turnScoreFromLog(),
-		WordsReturning: game.wordsReturningFromLog(),
-		RecapDeadline:  game.RecapDeadline.UnixMilli(),
-	}
-}
-
 func (r *Registry) clearRecap(game *Game) {
-	game.InRecap = false
-	game.TurnLog = nil
-	game.RecapDeadline = time.Time{}
 	game.RecapReason = ""
+	game.RecapPendingBoundary = gotItContinue
+	game.RecapDeadline = time.Time{}
+	game.TurnLog = nil
 	game.ScoresAtTurnStart = nil
 	game.RoundScoresAtTurnStart = nil
-}
-
-func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confirmRecapResult {
-	game.recomputeScoresFromLog()
-	game.rebuildPenaltyHoldFromLog()
-	pending := game.RecapPendingBoundary
-	r.clearRecap(game)
-	r.mergePenaltyHold(game)
-
-	// Recap may have opened for a round/game boundary, but revised Penalties put Entries back
-	// in the Hat — the Round continues with another Turn instead of ending.
-	if (pending == gotItRoundEnded || pending == gotItFinished) && len(game.Hat) > 0 {
-		pending = gotItContinue
-	}
-
-	switch pending {
-	case gotItFinished:
-		from := game.Stage
-		game.finish(now)
-		logStageChange(gameID, from, StageFinished)
-		return confirmRecapResult{
-			Boundary:   gotItFinished,
-			Scores:     game.scoresWire(),
-			Scoreboard: game.scoreboardWire(),
-		}
-	case gotItRoundEnded:
-		game.IntermissionUntil = now.Add(game.IntermissionDuration)
-		return confirmRecapResult{
-			Boundary:             gotItRoundEnded,
-			Scores:               game.scoresWire(),
-			HatSize:              len(game.Hat),
-			Turn:                 game.turnWire(),
-			Round:                game.Round,
-			RoundScores:          game.roundScoresWire(),
-			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
-		}
-	case gotItContinue, gotItEnterRecap, gotItTurnEnded:
-		fallthrough
-	default:
-		game.endTurn()
-		return confirmRecapResult{
-			Boundary: gotItContinue,
-			Scores:   game.scoresWire(),
-			HatSize:  len(game.Hat),
-			Turn:     game.turnWire(),
-		}
-	}
 }
 
 // ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
@@ -304,7 +235,7 @@ func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confi
 //nolint:cyclop // validates each revision outcome and FFA guesser rules in one place
 func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []turnLogRevisionCmd) (recapResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (recapResult, error) {
-		if !game.InRecap {
+		if !game.inRecap() {
 			return recapResult{}, commandError{Code: "NOT_IN_RECAP"}
 		}
 		for _, rev := range revisions {
@@ -352,12 +283,12 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []turnLo
 // ConfirmTurnRecap finalizes Turn recap: recompute scores, merge Penalty hold, advance rotation.
 func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (confirmRecapResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (confirmRecapResult, error) {
-		if !game.InRecap {
+		if !game.inRecap() {
 			return confirmRecapResult{}, commandError{Code: "NOT_IN_RECAP"}
 		}
 		now := r.now()
 		r.recordProgressLocked(game)
-		return r.finalizeRecap(gameID, game, now), nil
+		return r.confirmTurnClose(gameID, game, now), nil
 	}, guardDescriberRecap(playerID))
 }
 
@@ -366,7 +297,7 @@ func guardDescriberRecap(playerID string) gameGuard {
 		if game.Stage != StagePlay {
 			return commandError{Code: "WRONG_STAGE"}
 		}
-		if !game.InRecap {
+		if !game.inRecap() {
 			return commandError{Code: "NOT_IN_RECAP"}
 		}
 		if playerID == "" || playerID != game.DescriberID {
@@ -396,11 +327,11 @@ func (r *Registry) ExpireRecaps(now time.Time) []recapConfirmTransition {
 	defer r.mu.Unlock()
 	transitions := make([]recapConfirmTransition, 0)
 	for _, game := range r.games {
-		if game.Stage != StagePlay || !game.InRecap || game.RecapDeadline.IsZero() || !now.After(game.RecapDeadline) {
+		if game.Stage != StagePlay || !game.inRecap() || game.RecapDeadline.IsZero() || !now.After(game.RecapDeadline) {
 			continue
 		}
 		gameID := game.ID
-		result := r.finalizeRecap(gameID, game, now)
+		result := r.confirmTurnClose(gameID, game, now)
 		r.recordProgressLocked(game)
 		transitions = append(transitions, recapConfirmTransition{
 			GameID:  gameID,

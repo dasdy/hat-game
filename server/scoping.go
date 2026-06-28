@@ -94,13 +94,13 @@ func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) s
 		base.MyEntries = game.myEntriesWire(recipientPlayerID)
 	case StagePlay:
 		// Reveal the in-hand Entry to the Describer alone, and only mid-Turn (ADR 0002).
-		if base.Turn != nil && game.TurnActive && game.CurrentEntry != nil && recipientPlayerID == game.DescriberID {
+		if base.Turn != nil && game.inTurnProgress() && game.CurrentEntry != nil && recipientPlayerID == game.DescriberID {
 			turn := *base.Turn
 			turn.Entry = &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text}
 			base.Turn = &turn
 		}
 		// Turn recap log: Entry text for the Describer only (ADR 0010).
-		if game.InRecap && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
+		if game.inRecap() && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
 			summary := *base.TurnRecap
 			summary.Log = game.turnLogWire()
 			base.TurnRecap = &summary

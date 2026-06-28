@@ -69,6 +69,7 @@ penalizer's future Describer **Turns**).
 - Live −1 during the **Turn** is provisional until **Turn recap** confirm (ADR 0010, issue
   38).
 - Local **Penalty** parity shipped in issues 15/18 (`localEngine.ts`).
+- Turn-close and hat-draw centralized in [issue 39](../39-play-state-refactor.md).
 
 ## Progress
 

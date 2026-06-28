@@ -188,11 +188,10 @@ type Game struct {
 	// DescriberID is the Player describing the current Turn, chosen when the Turn becomes ready.
 	// "" marks a held Turn (no member to describe) — the Turn waits (see CLAUDE.md).
 	DescriberID string
-	// TurnActive is true once the Describer taps Start: the clock is running and an Entry is in
-	// hand. Before Start (awaiting the Describer) it is false and no Entry is revealed.
-	TurnActive bool
+	// Phase is the explicit Turn lifecycle phase (issue 39): awaitingStart → inProgress → recap.
+	Phase TurnPhase
 	// Deadline is the server-owned Turn deadline; clients only render the countdown to it (ADR
-	// 0002). Meaningful only while TurnActive.
+	// 0002). Meaningful only while Phase is inProgress.
 	Deadline time.Time
 	// CurrentEntry is the in-hand Entry, revealed to the Describer alone (hard invariant, ADR
 	// 0002). nil before Start and between Turns.
@@ -223,10 +222,8 @@ type Game struct {
 	// closes (ADR 0009, issue 37).
 	PenaltyHold []hatEntry
 
-	// --- Turn recap (ADR 0010, issue 38). Active while InRecap; cleared on confirm. ---
+	// --- Turn recap (ADR 0010, issue 38). Active while Phase is recap; cleared on confirm. ---
 
-	// InRecap is true after a Turn ends (timeout or Hat empty) until the Describer confirms recap.
-	InRecap bool
 	// TurnLog is the provisional per-Entry outcome list for the Turn being recapped.
 	TurnLog []turnLogEntry
 	// RecapDeadline is the server-owned auto-confirm deadline during recap.
@@ -267,6 +264,15 @@ func (g *Game) syncSealedRestriction(entryID, unitID string) {
 	}
 }
 
+// TurnPhase is the explicit Turn lifecycle within Play (issue 39).
+type TurnPhase int
+
+const (
+	PhaseAwaitingStart TurnPhase = iota
+	PhaseInProgress
+	PhaseRecap
+)
+
 const (
 	turnPhaseAwaitingStart = "awaitingStart"
 	turnPhaseInProgress    = "inProgress"
@@ -283,6 +289,25 @@ const (
 	// Turn ends immediately (leftover time discarded) and held Entries re-enter the Hat.
 	turnEndHatExhausted = "hatExhausted"
 )
+
+func (p TurnPhase) String() string {
+	switch p {
+	case PhaseAwaitingStart:
+		return turnPhaseAwaitingStart
+	case PhaseInProgress:
+		return turnPhaseInProgress
+	case PhaseRecap:
+		return turnPhaseRecap
+	default:
+		return turnPhaseAwaitingStart
+	}
+}
+
+// inTurnProgress reports whether the Turn clock is running and an Entry may be in hand.
+func (g *Game) inTurnProgress() bool { return g.Phase == PhaseInProgress }
+
+// inRecap reports whether the Turn is in the recap confirmation phase.
+func (g *Game) inRecap() bool { return g.Phase == PhaseRecap }
 
 // turnLogEntry is one row in the Turn recap log. Text is Describer-only on the wire (ADR 0002).
 type turnLogEntry struct {

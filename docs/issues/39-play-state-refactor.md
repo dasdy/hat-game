@@ -32,13 +32,13 @@ blocked on 37.
 
 ## Acceptance criteria
 
-- [ ] Server play engine models **Turn** phases explicitly; phase transitions are centralized
-- [ ] A single turn-close path handles normal end, timeout, and recap-confirm (stub ok until 38)
-- [ ] Hat draw and draw-restriction filtering live in one module callable from `GotIt`, `Penalty`, and `StartTurn`
-- [ ] Existing play-loop tests pass unchanged (behavior-preserving refactor)
-- [ ] New tests cover phase transitions and prove timeout / round-boundary / hat-empty paths still use the shared close pipeline
-- [ ] Client fold exposes a stable `turn.phase` (or equivalent) that `PlayView` can route on without nested ad-hoc flags
-- [ ] Issues 37 and 38 notes reference this refactor as the intended foundation
+- [x] Server play engine models **Turn** phases explicitly; phase transitions are centralized
+- [x] A single turn-close path handles normal end, timeout, and recap-confirm (stub ok until 38)
+- [x] Hat draw and draw-restriction filtering live in one module callable from `GotIt`, `Penalty`, and `StartTurn`
+- [x] Existing play-loop tests pass unchanged (behavior-preserving refactor)
+- [x] New tests cover phase transitions and prove timeout / round-boundary / hat-empty paths still use the shared close pipeline
+- [x] Client fold exposes a stable `turn.phase` (or equivalent) that `PlayView` can route on without nested ad-hoc flags
+- [x] Issues 37 and 38 notes reference this refactor as the intended foundation
 
 ## Blocked by
 
