@@ -79,6 +79,36 @@ func logRoundAutoStarted(gameID string, round int) {
 	withGame(gameID).Info("round auto-started", "round", round)
 }
 
+func logPenaltyReceived(gameID, playerID string, hatSize int, hasEntry bool) {
+	withGame(gameID).Info("penalty command",
+		"player_id", playerID,
+		"hat_size", hatSize,
+		"has_in_hand_entry", hasEntry,
+	)
+}
+
+func logPenaltyApplied(gameID, playerID string, boundary gotItBoundary, hatSize, penaltyHoldSize int) {
+	withGame(gameID).Info("penalty applied",
+		"player_id", playerID,
+		"boundary", penaltyBoundaryString(boundary),
+		"hat_size", hatSize,
+		"penalty_hold_size", penaltyHoldSize,
+	)
+}
+
+func penaltyBoundaryString(b gotItBoundary) string {
+	switch b {
+	case gotItContinue:
+		return "continue"
+	case gotItRoundEnded:
+		return "round_ended"
+	case gotItFinished:
+		return "finished"
+	default:
+		return "unknown"
+	}
+}
+
 func logCommandRejected(gameID, playerID, command, errorCode string) {
 	attrs := []any{"error_code", errorCode}
 	if command != "" {

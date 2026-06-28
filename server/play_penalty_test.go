@@ -265,6 +265,23 @@ func TestPenaltyRejectsNonDescriber(t *testing.T) {
 	}
 }
 
+func TestPenaltyRejectsWhenNoInHandEntryAfterLastHatEntryPenalized(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "only")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("first Penalty: %v", err)
+	}
+	_, err := reg.Penalty(gameID, players[0].Player.ID)
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {
+		t.Fatalf("second Penalty = %v, want TURN_NOT_ACTIVE", err)
+	}
+}
+
 func TestPenaltyRejectsWithoutActiveEntry(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()

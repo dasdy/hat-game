@@ -193,6 +193,34 @@ describe('PlayView', () => {
     expect(screen.getByText(/2 penalties/)).toBeInTheDocument()
   })
 
+  it('hides Penalty and Got it when the Describer has no in-hand Entry', () => {
+    render(
+      <PlayView
+        view={playView({
+          youId: 'p1',
+          hatSize: 0,
+          turn: {
+            phase: 'inProgress',
+            teamId: 't1',
+            describerId: 'p1',
+            deadline: Date.now() + 60000,
+          },
+        })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: /Penalty/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Got it/ }),
+    ).not.toBeInTheDocument()
+  })
+
   it('never shows the Entry to a guesser', () => {
     // The same Turn, but seen from p2 (a guesser on the active Team). The scoped server view
     // would carry no entry; even given one defensively, the guesser branch must not render it.
@@ -491,6 +519,35 @@ describe('PlayView Round 2 Drawing', () => {
     )
     expect(screen.getByRole('button', { name: /Got it/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Penalty/ })).toBeInTheDocument()
+  })
+
+  it('hides Drawing describer Penalty and Got it when there is no in-hand Entry', () => {
+    render(
+      <PlayView
+        view={drawingView({
+          youId: 'p1',
+          hatSize: 0,
+          turn: {
+            phase: 'inProgress',
+            teamId: 't1',
+            describerId: 'p1',
+            deadline: Date.now() + 60000,
+          },
+        })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Pen' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Penalty/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Got it/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('sends penalty from the Drawing describer controls', () => {
