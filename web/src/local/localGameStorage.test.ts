@@ -29,12 +29,27 @@ function fakeLocalStorage(): Storage {
 }
 
 const sampleGame: PersistedLocalGame = {
-  version: 1,
+  version: 2,
   id: 'local-1',
   stage: 'configuration',
   createdAt: 1_000,
   lastProgressAt: 1_000,
-  players: [{ id: 'p1', nickname: 'Host', isHost: true }],
+  hostId: 'p1',
+  activePlayerId: 'p1',
+  rosterLocked: false,
+  teams: [
+    { id: 't1', name: 'Team 1' },
+    { id: 't2', name: 'Team 2' },
+  ],
+  players: [{ id: 'p1', nickname: 'Host', teamId: '', isHost: true }],
+  entriesPerPlayer: 5,
+  turnDurationSec: 60,
+  intermissionDurationSec: 8,
+  playFormat: 'teams',
+  round2Mode: 'charades',
+  submissions: {},
+  hat: [],
+  seq: 0,
 }
 
 describe('localGameStorage', () => {
@@ -50,6 +65,21 @@ describe('localGameStorage', () => {
     writeLocalGame(sampleGame)
     expect(readLocalGame()).toEqual(sampleGame)
     expect(hasLocalGame()).toBe(true)
+  })
+
+  it('ignores v1 stub payloads', () => {
+    localStorage.setItem(
+      LOCAL_GAME_KEY,
+      JSON.stringify({
+        version: 1,
+        id: 'old',
+        stage: 'configuration',
+        createdAt: 1,
+        lastProgressAt: 1,
+        players: [],
+      }),
+    )
+    expect(readLocalGame()).toBeNull()
   })
 
   it('clears the stored game', () => {

@@ -1,26 +1,57 @@
-// Client-side persistence for one in-progress Local game (issue 13). Separate from online
+// Client-side persistence for one in-progress Local game (issues 13–14). Separate from online
 // rejoin tokens in storage.ts — never mix hat.localGame with hat.rejoin.*.
 
+import type {
+  EntryWire,
+  PlayFormat,
+  Round2Mode,
+  Stage,
+  TeamWire,
+} from '../game/protocol'
 import { hasLocalStorage } from '../safeStorage'
 
 export const LOCAL_GAME_KEY = 'hat.localGame'
 
-export type LocalStage = 'configuration' | 'submission' | 'play'
+export type LocalStage = Stage
 
-export interface LocalPlayer {
+export interface LocalPlayerPersisted {
   id: string
   nickname: string
+  teamId: string
   isHost: boolean
 }
 
-export interface PersistedLocalGame {
+export interface PersistedLocalGameV1 {
   version: 1
   id: string
   stage: LocalStage
   createdAt: number
   lastProgressAt: number
-  players: LocalPlayer[]
+  players: { id: string; nickname: string; isHost: boolean }[]
 }
+
+export interface PersistedLocalGameV2 {
+  version: 2
+  id: string
+  stage: LocalStage
+  createdAt: number
+  lastProgressAt: number
+  hostId: string
+  activePlayerId: string
+  rosterLocked: boolean
+  teams: TeamWire[]
+  players: LocalPlayerPersisted[]
+  entriesPerPlayer: number
+  turnDurationSec: number
+  intermissionDurationSec: number
+  playFormat: PlayFormat
+  round2Mode: Round2Mode
+  submissions: Record<string, EntryWire[]>
+  hat: EntryWire[]
+  seq: number
+}
+
+export type PersistedLocalGame = PersistedLocalGameV2
 
 function parsePersisted(raw: string | null): PersistedLocalGame | null {
   if (!raw) {
@@ -29,16 +60,10 @@ function parsePersisted(raw: string | null): PersistedLocalGame | null {
   try {
     const parsed: unknown = JSON.parse(raw)
     const candidate = parsed as Record<string, unknown>
-    if (
-      candidate.version === 1 &&
-      typeof candidate.id === 'string' &&
-      typeof candidate.stage === 'string' &&
-      typeof candidate.createdAt === 'number' &&
-      typeof candidate.lastProgressAt === 'number' &&
-      Array.isArray(candidate.players)
-    ) {
-      return candidate as unknown as PersistedLocalGame
+    if (candidate.version === 2) {
+      return candidate as unknown as PersistedLocalGameV2
     }
+    // v1 stub games from issue 13 are treated as absent — user starts fresh.
   } catch {
     // Corrupt payload — treat as absent.
   }

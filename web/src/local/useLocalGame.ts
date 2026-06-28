@@ -1,0 +1,186 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { GameActions } from '../game/gameActions'
+import type { GameView } from '../game/gameView'
+import {
+  createLocalEngineTransport,
+  restoreLocalEngineTransport,
+  type LocalEngineTransport,
+} from './LocalEngineTransport'
+import { useLocalReaper } from './useLocalReaper'
+
+export interface UseLocalGameResult {
+  view: GameView | null
+  errorCode: string | null
+  actions: GameActions
+}
+
+export function useLocalGame(
+  hostNickname: string,
+  resume: boolean,
+  onDiscarded: () => void,
+): UseLocalGameResult {
+  const [view, setView] = useState<GameView | null>(null)
+  const [errorCode, setErrorCode] = useState<string | null>(null)
+  const transportRef = useRef<LocalEngineTransport | null>(null)
+
+  useLocalReaper(onDiscarded)
+
+  useEffect(() => {
+    const transport = resume
+      ? restoreLocalEngineTransport()
+      : createLocalEngineTransport(hostNickname)
+    if (!transport) {
+      onDiscarded()
+      return
+    }
+    transportRef.current = transport
+    const unsubscribe = transport.subscribe({
+      onState: setView,
+      onError: setErrorCode,
+    })
+    return () => {
+      unsubscribe()
+      transportRef.current = null
+    }
+  }, [hostNickname, resume, onDiscarded])
+
+  const actions = useMemo(
+    () =>
+      bindLocalActions({
+        get current() {
+          return transportRef.current
+        },
+      }),
+    [],
+  )
+
+  return { view, errorCode, actions }
+}
+
+function bindLocalActions(transportRef: {
+  current: LocalEngineTransport | null
+}): GameActions {
+  const send = (fn: (actions: GameActions) => void) => {
+    const actions = transportRef.current?.getActions()
+    if (actions) {
+      fn(actions)
+    }
+  }
+  return {
+    pickTeam: (teamId) => {
+      send((actions) => {
+        actions.pickTeam(teamId)
+      })
+    },
+    assignTeam: (playerId, teamId) => {
+      send((actions) => {
+        actions.assignTeam(playerId, teamId)
+      })
+    },
+    renameTeam: (teamId, name) => {
+      send((actions) => {
+        actions.renameTeam(teamId, name)
+      })
+    },
+    addTeam: (name) => {
+      send((actions) => {
+        actions.addTeam(name)
+      })
+    },
+    removeTeam: (teamId) => {
+      send((actions) => {
+        actions.removeTeam(teamId)
+      })
+    },
+    updateSettings: (payload) => {
+      send((actions) => {
+        actions.updateSettings(payload)
+      })
+    },
+    setPlayFormat: (playFormat) => {
+      send((actions) => {
+        actions.setPlayFormat(playFormat)
+      })
+    },
+    lockRoster: () => {
+      send((actions) => {
+        actions.lockRoster()
+      })
+    },
+    submitEntry: (text) => {
+      send((actions) => {
+        actions.submitEntry(text)
+      })
+    },
+    startPlay: () => {
+      send((actions) => {
+        actions.startPlay()
+      })
+    },
+    startTurn: () => {
+      send((actions) => {
+        actions.startTurn()
+      })
+    },
+    gotIt: (guesserId) => {
+      send((actions) => {
+        actions.gotIt(guesserId)
+      })
+    },
+    penalty: () => {
+      send((actions) => {
+        actions.penalty()
+      })
+    },
+    addPlayer: (nickname) => {
+      send((actions) => {
+        actions.addPlayer(nickname)
+      })
+    },
+    removePlayer: (playerId) => {
+      send((actions) => {
+        actions.removePlayer(playerId)
+      })
+    },
+    activatePlayer: (playerId) => {
+      send((actions) => {
+        actions.activatePlayer(playerId)
+      })
+    },
+    strokeStart: (stroke) => {
+      send((actions) => {
+        actions.strokeStart(stroke)
+      })
+    },
+    strokePoints: (strokeId, points) => {
+      send((actions) => {
+        actions.strokePoints(strokeId, points)
+      })
+    },
+    strokeEnd: (stroke) => {
+      send((actions) => {
+        actions.strokeEnd(stroke)
+      })
+    },
+    strokeFill: (stroke) => {
+      send((actions) => {
+        actions.strokeFill(stroke)
+      })
+    },
+    strokeUndo: () => {
+      send((actions) => {
+        actions.strokeUndo()
+      })
+    },
+    strokeClear: () => {
+      send((actions) => {
+        actions.strokeClear()
+      })
+    },
+    recordStrokeBaselineSample: (strokeId, point) => {
+      send((actions) => {
+        actions.recordStrokeBaselineSample(strokeId, point)
+      })
+    },
+  }
+}
