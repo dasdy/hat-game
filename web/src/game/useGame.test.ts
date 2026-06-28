@@ -1,11 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CanvasView, ConnectionHandlers, GameView } from './connection'
+import type { CanvasView, GameView } from './connection'
+import type { GameTransportHandlers } from './GameTransport'
 import { useGame } from './useGame'
 
-// Capture the handlers the hook hands to GameConnection so the test can drive the connection
-// callbacks directly, and stub every command method so we can assert actions dispatch through.
-let handlers: ConnectionHandlers
+let handlers: GameTransportHandlers
 const connect = vi.fn()
 const close = vi.fn()
 const methods = {
@@ -36,21 +35,24 @@ const methods = {
 
 const construct = vi.fn()
 
-vi.mock('./connection', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./connection')>()
-  return {
-    ...actual,
-    GameConnection: class {
-      connect = connect
-      close = close
-      constructor(gameId: string, nickname: string, h: ConnectionHandlers) {
-        construct(gameId, nickname)
-        handlers = h
-        Object.assign(this, methods)
-      }
-    },
-  }
-})
+vi.mock('./WsTransport', () => ({
+  createWsTransport: (
+    gameId: string,
+    nickname: string,
+    h: GameTransportHandlers,
+  ) => {
+    construct(gameId, nickname)
+    handlers = h
+    return {
+      connect,
+      close,
+      subscribe: vi.fn(() => () => undefined),
+      getSnapshot: vi.fn(() => null),
+      send: vi.fn(),
+      connection: methods,
+    }
+  },
+}))
 
 function viewWith(overrides: Partial<GameView> = {}): GameView {
   return {
@@ -117,7 +119,7 @@ describe('useGame', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onError('WRONG_STAGE')
+      handlers.onError?.('WRONG_STAGE')
     })
     expect(result.current.status).toBe('error')
     expect(result.current.errorCode).toBe('WRONG_STAGE')
@@ -127,7 +129,7 @@ describe('useGame', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onEnded()
+      handlers.onEnded?.()
     })
     expect(result.current.status).toBe('ended')
   })
@@ -136,7 +138,7 @@ describe('useGame', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onSuperseded()
+      handlers.onSuperseded?.()
     })
     expect(result.current.status).toBe('superseded')
   })
@@ -145,7 +147,7 @@ describe('useGame', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onClosed()
+      handlers.onClosed?.()
     })
     expect(result.current.status).toBe('closed')
   })
@@ -154,10 +156,10 @@ describe('useGame', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onError('JOIN_FAILED')
+      handlers.onError?.('JOIN_FAILED')
     })
     act(() => {
-      handlers.onClosed()
+      handlers.onClosed?.()
     })
     expect(result.current.status).toBe('error')
   })
@@ -171,7 +173,7 @@ describe('useGame', () => {
     }
 
     act(() => {
-      handlers.onCanvas(canvas)
+      handlers.onCanvas?.(canvas)
     })
     expect(result.current.canvas).toBe(canvas)
   })
@@ -232,7 +234,7 @@ describe('useGame', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onSuperseded()
+      handlers.onSuperseded?.()
     })
     expect(result.current.status).toBe('superseded')
 
@@ -240,7 +242,6 @@ describe('useGame', () => {
       result.current.takeOver()
     })
     expect(result.current.status).toBe('connecting')
-    // Once on mount, once on takeover.
     expect(connect).toHaveBeenCalledTimes(2)
   })
 

@@ -31,12 +31,12 @@ and fold extractor so 14 can plug in without further `useGame` surgery.
 
 ## Acceptance criteria
 
-- [ ] `GameTransport` interface defined; `GameConnection` (or thin `WsTransport` wrapper) implements it
-- [ ] `foldGameEvent` is a pure function in a dedicated module with no DOM, WebSocket, or `localStorage` imports
-- [ ] `useGame` accepts a `GameTransport` factory or instance; existing online tests pass via mocked transport
-- [ ] `bindGameActions` / action mirror no longer uses `Reflect.apply`; action names are compile-time checked
-- [ ] Fold tests cover every event type in `protocol.ts` (or a documented subset with CI guard for drift)
-- [ ] No behavior change for online play in manual smoke test
+- [x] `GameTransport` interface defined; `GameConnection` (or thin `WsTransport` wrapper) implements it
+- [x] `foldGameEvent` is a pure function in a dedicated module with no DOM, WebSocket, or `localStorage` imports
+- [x] `useGame` accepts a `GameTransport` factory or instance; existing online tests pass via mocked transport
+- [x] `bindGameActions` / action mirror no longer uses `Reflect.apply`; action names are compile-time checked
+- [x] Fold tests cover every event type in `protocol.ts` (or a documented subset with CI guard for drift)
+- [x] No behavior change for online play in manual smoke test
 
 ## Blocked by
 
