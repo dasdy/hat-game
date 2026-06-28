@@ -163,7 +163,10 @@ func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
 		})
 	case gotItContinue:
 		h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
-			return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, describerID, view)
+			return turnEventPayload(
+				result.Turn, result.HatSize, result.Scores, result.TurnScore,
+				result.NextEntry, describerID, view,
+			)
 		})
 	}
 }
@@ -215,7 +218,10 @@ func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
 		})
 	case gotItContinue:
 		h.scopedBroadcast(gameID, eventEntryPenalized, nil, func(view RecipientView) any {
-			return turnEventPayload(result.Turn, result.HatSize, result.Scores, result.NextEntry, describerID, view)
+			return turnEventPayload(
+				result.Turn, result.HatSize, result.Scores, result.TurnScore,
+				result.NextEntry, describerID, view,
+			)
 		})
 	}
 }

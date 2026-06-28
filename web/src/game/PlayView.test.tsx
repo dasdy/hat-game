@@ -198,6 +198,21 @@ describe('PlayView', () => {
     expect(screen.getByText(/2 penalties/)).toBeInTheDocument()
   })
 
+  it('shows the hat count and running turn score on the Describer turn', () => {
+    render(
+      <PlayView
+        view={playView({ youId: 'p1', hatSize: 4, turnScore: 2 })}
+        actions={actions()}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/4 left/)).toBeInTheDocument()
+    expect(screen.getByText('Turn 2')).toBeInTheDocument()
+  })
+
   it('hides Penalty and Got it when the Describer has no in-hand Entry', () => {
     render(
       <PlayView

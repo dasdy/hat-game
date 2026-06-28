@@ -85,7 +85,7 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _
 		if result.Entry.ID != "" {
 			entry = &result.Entry
 		}
-		return turnEventPayload(result.Turn, result.HatSize, nil, entry, playerID, view)
+		return turnEventPayload(result.Turn, result.HatSize, nil, 0, entry, playerID, view)
 	})
 }
 
@@ -207,12 +207,18 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 // is taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
 // is omitted (turnStarted carries no score change).
 func turnEventPayload(
-	turn turnWire, hatSize int, scores map[string]int, entry *entryWire, describerID string, view RecipientView,
+	turn turnWire,
+	hatSize int,
+	scores map[string]int,
+	turnScore int,
+	entry *entryWire,
+	describerID string,
+	view RecipientView,
 ) any {
 	if entry != nil && view.RecipientPlayerID != "" && view.RecipientPlayerID == describerID {
 		turn.Entry = entry
 	}
-	payload := map[string]any{"turn": turn, "hatSize": hatSize}
+	payload := map[string]any{"turn": turn, "hatSize": hatSize, "turnScore": turnScore}
 	if scores != nil {
 		payload["scores"] = scores
 	}

@@ -51,6 +51,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		Round:                   g.Round,
 		Scores:                  g.scoresForSnapshot(),
 		Turn:                    g.turnForSnapshot(),
+		TurnScore:               g.turnScoreForSnapshot(),
 		RecapDeadline:           g.recapDeadlineForSnapshot(),
 		TurnRecap:               g.snapshotTurnRecapSummary(),
 		RoundScores:             g.roundScoresForSnapshot(),
@@ -93,6 +94,15 @@ func (g *Game) turnForSnapshot() *turnWire {
 	}
 	turn := g.turnWire()
 	return &turn
+}
+
+// turnScoreForSnapshot returns the running net Score of the in-progress Turn so a mid-Turn
+// reconnect shows the live turn HUD, or 0 otherwise (omitted from the wire when zero).
+func (g *Game) turnScoreForSnapshot() int {
+	if g.Stage != StagePlay || !g.TurnActive || g.InRecap {
+		return 0
+	}
+	return g.turnScoreFromLog()
 }
 
 // roundScoresForSnapshot returns the per-Round subtotals during Play (so a client can render the

@@ -55,6 +55,7 @@ export interface PersistedLocalGameV2 {
   sealedEntries?: EntryWire[]
   penaltyHold?: EntryWire[]
   turnPenaltyCount?: number
+  turnScore?: number
   teamOrder?: string[]
   activeTeamIdx?: number
   teamTurns?: Record<string, number>

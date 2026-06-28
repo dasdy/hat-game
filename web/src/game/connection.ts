@@ -57,7 +57,12 @@ import type {
 } from './protocol'
 
 export type { GameView, LobbyStartBlockReason } from './gameView'
-export { canHostCommands, lobbyStartBlockReason } from './gameView'
+export {
+  allPlayersSubmitted,
+  canHostCommands,
+  lobbyStartBlockReason,
+  rosterSubmissionProgress,
+} from './gameView'
 export type { GameActions } from './gameActions'
 export { bindGameActions } from './gameActions'
 
