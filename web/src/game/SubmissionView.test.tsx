@@ -208,17 +208,86 @@ describe('SubmissionView', () => {
     expect(screen.getByText('Waiting on Theo…')).toBeInTheDocument()
   })
 
-  it('renders the host start-play control for the host seat', () => {
+  it('renders the host start-play control when every player has submitted', () => {
     const acts = actions()
     render(
       <SubmissionView
-        view={submissionView()}
+        view={submissionView({
+          submissionProgress: {
+            doneCount: 1,
+            totalPlayers: 1,
+            players: [{ playerId: 'p1', count: 5, done: true }],
+          },
+        })}
         actions={acts}
         onLeave={vi.fn()}
       />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Seal hat & start ▶' }))
+    expect(acts.startPlay).toHaveBeenCalledTimes(1)
+    expect(
+      screen.queryByRole('button', { name: 'Start anyway ▶' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows start-anyway instead of seal when remote players are still submitting', () => {
+    const acts = actions()
+    render(
+      <SubmissionView
+        view={submissionView({
+          youId: 'p2',
+          seatedPlayerIds: ['p1', 'p2'],
+          myEntries: [
+            { id: 'e1', text: 'a' },
+            { id: 'e2', text: 'b' },
+            { id: 'e3', text: 'c' },
+            { id: 'e4', text: 'd' },
+            { id: 'e5', text: 'e' },
+          ],
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: 't1',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: 't1',
+              isHost: false,
+              connected: true,
+            },
+            {
+              id: 'p3',
+              nickname: 'Iris',
+              teamId: 't2',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          submissionProgress: {
+            doneCount: 2,
+            totalPlayers: 3,
+            players: [
+              { playerId: 'p1', count: 5, done: true },
+              { playerId: 'p2', count: 5, done: true },
+              { playerId: 'p3', count: 0, done: false },
+            ],
+          },
+        })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: 'Seal hat & start ▶' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Waiting on Iris…')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start anyway ▶' }))
     expect(acts.startPlay).toHaveBeenCalledTimes(1)
   })
 
@@ -234,6 +303,54 @@ describe('SubmissionView', () => {
     expect(
       screen.queryByRole('button', { name: 'Seal hat & start ▶' }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Start anyway ▶' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows roster-wide progress including remote players', () => {
+    render(
+      <SubmissionView
+        view={submissionView({
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: 't1',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: 't1',
+              isHost: false,
+              connected: true,
+            },
+            {
+              id: 'p3',
+              nickname: 'Iris',
+              teamId: 't2',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          submissionProgress: {
+            doneCount: 2,
+            totalPlayers: 2,
+            players: [
+              { playerId: 'p1', count: 5, done: true },
+              { playerId: 'p2', count: 5, done: true },
+            ],
+          },
+        })}
+        actions={actions()}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('2/3')).toBeInTheDocument()
+    expect(screen.getByText('Waiting on Iris…')).toBeInTheDocument()
   })
 
   it('gates a shared device behind a handoff once the active seat is done', () => {

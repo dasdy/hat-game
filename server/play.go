@@ -301,6 +301,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 			Boundary:  gotItContinue,
 			Scores:    game.scoresWire(),
 			HatSize:   len(game.Hat),
+			TurnScore: game.turnScoreFromLog(),
 			NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
 			Turn:      game.turnWire(),
 		}, nil
