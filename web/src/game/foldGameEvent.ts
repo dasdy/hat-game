@@ -280,16 +280,26 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
     }
     case 'turnRecapConfirmed': {
       const payload = env.payload as TurnRecapConfirmedPayload
+      // When the confirmed Turn also ends a Round or the Game, the same event carries the
+      // intermission/finish state so the client lands there directly — without flashing the next
+      // Describer's awaitingStart handoff (a shared-device glitch). The follow-up
+      // roundEnded/stageChanged events are then idempotent.
       return {
         kind: 'applied',
         view: reconcileHost({
           ...view,
+          stage: payload.stage ?? view.stage,
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
           turnPenaltyCount: 0,
           turnRecap: null,
           recapDeadline: null,
+          round: payload.round ?? view.round,
+          roundScores: payload.roundScores ?? view.roundScores,
+          intermissionDeadline:
+            payload.intermissionDeadline ?? view.intermissionDeadline,
+          scoreboard: payload.scoreboard ?? view.scoreboard,
         }),
       }
     }

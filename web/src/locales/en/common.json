@@ -207,7 +207,7 @@
       "playerScored": "{{name}} scored {{score}}",
       "runningScore": "RUNNING SCORE",
       "wordsBack": "{{count}} words go back in the hat",
-      "nextTurn": "Next: {{name}}'s turn ▶",
+      "nextTurn": "Confirm · next turn ▶",
       "confirmHandoff": "Confirm recap ▶"
     },
     "intermission": {

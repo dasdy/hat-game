@@ -70,18 +70,6 @@ export default function TurnRecapView({
     }))
   }, [isFFA, view.players, view.teams, view.scores])
 
-  const nextDescriberName = useMemo(() => {
-    if (!turn) {
-      return ''
-    }
-    const idx = view.players.findIndex((p) => p.id === turn.describerId)
-    if (isFFA && idx >= 0) {
-      const next = view.players[(idx + 1) % view.players.length]
-      return next.nickname
-    }
-    return describerName
-  }, [describerName, isFFA, turn, view.players])
-
   function toggleOutcome(entry: TurnLogEntryWire) {
     if (entry.outcome === 'missed') {
       return
@@ -195,7 +183,7 @@ export default function TurnRecapView({
                 actions.confirmTurnRecap()
               }}
             >
-              {t('flow.recap.nextTurn', { name: nextDescriberName })}
+              {t('flow.recap.nextTurn')}
             </ChunkyButton>
           )}
           <button

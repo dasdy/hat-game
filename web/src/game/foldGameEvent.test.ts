@@ -264,6 +264,32 @@ describe('foldDelta', () => {
     expect(view.turnRecap).toBeNull()
     expect(view.recapDeadline).toBeNull()
   })
+
+  it('lands on the intermission directly when a confirmed recap ends the Round', () => {
+    let view = baseView({
+      stage: 'play',
+      turn: { phase: 'recap', teamId: 't1', describerId: 'p1' },
+      turnRecap: { turnScore: 2, wordsReturning: 0 },
+      recapDeadline: 1_700_000_000_000,
+    })
+    view = appliedView(view, {
+      seq: 1,
+      type: 'turnRecapConfirmed',
+      payload: {
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+        scores: { t1: 2, t2: 0 },
+        hatSize: 0,
+        round: 1,
+        roundScores: [{ t1: 2, t2: 0 }],
+        intermissionDeadline: 1_700_000_060_000,
+      },
+    })
+    // The confirm event itself carries the intermission deadline, so PlayView renders the
+    // scoreboard without a one-frame flash of the next Describer's awaitingStart handoff.
+    expect(view.intermissionDeadline).toBe(1_700_000_060_000)
+    expect(view.turnRecap).toBeNull()
+    expect(view.recapDeadline).toBeNull()
+  })
 })
 
 describe('fold coverage drift guard', () => {

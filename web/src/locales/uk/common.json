@@ -207,7 +207,7 @@
       "playerScored": "{{name}} набрав(ла) {{score}}",
       "runningScore": "ПОТОЧНИЙ РАХУНОК",
       "wordsBack": "слів повертається у шляпу: {{count}}",
-      "nextTurn": "Далі: хід {{name}} ▶",
+      "nextTurn": "Підтвердити · наступний хід ▶",
       "confirmHandoff": "Підтвердити підсумок ▶"
     },
     "intermission": {

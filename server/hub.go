@@ -101,11 +101,10 @@ func (h *Hub) RecapConfirmed(transition recapConfirmTransition) {
 			"scoreboard": result.Scoreboard,
 		})
 	case gotItRoundEnded:
-		h.broadcast(transition.GameID, eventTurnRecapConfirmed, map[string]any{
-			"scores":  result.Scores,
-			"hatSize": result.HatSize,
-			"turn":    result.Turn,
-		})
+		// Carry the intermission fields on the confirm event itself (recapConfirmPayload includes
+		// round/roundScores/intermissionDeadline) so clients land on the scoreboard directly and
+		// never flash the next Describer's awaitingStart handoff between the two events.
+		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
 		h.broadcast(transition.GameID, eventRoundEnded, map[string]any{
 			"round":                result.Round,
 			"scores":               result.Scores,

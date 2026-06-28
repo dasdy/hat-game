@@ -593,6 +593,9 @@ export class GameConnection {
       case 'entryGuessed':
       case 'entryPenalized':
       case 'turnEnded':
+      case 'turnRecap':
+      case 'turnRecapRevised':
+      case 'turnRecapConfirmed':
       case 'roundEnded':
       case 'roundStarted':
         this.applyDelta(env)
@@ -863,6 +866,8 @@ export class GameConnection {
       env.type === 'entryGuessed' ||
       env.type === 'entryPenalized' ||
       env.type === 'turnEnded' ||
+      env.type === 'turnRecap' ||
+      env.type === 'turnRecapConfirmed' ||
       env.type === 'roundEnded' ||
       env.type === 'roundStarted'
     ) {

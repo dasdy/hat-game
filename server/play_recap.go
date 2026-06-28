@@ -116,7 +116,6 @@ func (g *Game) snapshotTurnBaselines() {
 
 func (g *Game) turnScoreFromLog() int {
 	score := 0
-	unit := g.activeTeamID()
 	describer := g.DescriberID
 	for _, row := range g.TurnLog {
 		switch row.Outcome {
@@ -126,7 +125,6 @@ func (g *Game) turnScoreFromLog() int {
 			} else {
 				score += 2
 				if row.GuesserID != "" && row.GuesserID != describer {
-					_ = unit
 					score++ // aggregate includes guesser credit in FFA preview
 				}
 			}
@@ -215,9 +213,6 @@ func (g *Game) rebuildPenaltyHoldFromLog() {
 		}
 		held := g.findSealedEntry(row.EntryID)
 		held.Text = row.Text
-		if held.Text == "" {
-			held.Text = g.findSealedEntry(row.EntryID).Text
-		}
 		held.RestrictedFromUnitID = unit
 		g.PenaltyHold = append(g.PenaltyHold, held)
 		g.syncSealedRestriction(held.ID, unit)
@@ -333,6 +328,9 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []turnLo
 			}
 			game.TurnLog[idx].Outcome = rev.Outcome
 		}
+		// Keep the live cumulative Scores in step with the revised log so the running
+		// scoreboard matches the turn-score preview before confirm (final recompute on confirm).
+		game.recomputeScoresFromLog()
 		return recapResult{
 			Boundary:       gotItEnterRecap,
 			Reason:         game.RecapReason,

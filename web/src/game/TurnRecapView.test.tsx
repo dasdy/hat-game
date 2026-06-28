@@ -115,7 +115,7 @@ describe('TurnRecapView', () => {
       />,
     )
     expect(screen.getByText('Marie Curie')).toBeInTheDocument()
-    expect(screen.getByText(/Next:.*turn/i)).toBeInTheDocument()
+    expect(screen.getByText(/next turn/i)).toBeInTheDocument()
   })
 
   it('shows secret message on Everyone tab for non-Describers', () => {

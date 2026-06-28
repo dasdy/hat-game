@@ -312,6 +312,13 @@ export interface TurnRecapConfirmedPayload {
   turn: TurnWire
   hatSize: number
   scores: Record<string, number>
+  /** Present when the confirmed Turn ended the Game. */
+  stage?: Stage
+  scoreboard?: Scoreboard
+  /** Present when the confirmed Turn ended a (non-final) Round: drives the intermission directly. */
+  round?: number
+  roundScores?: Record<string, number>[]
+  intermissionDeadline?: number
 }
 
 export interface ReviseTurnOutcomePayload {

@@ -745,6 +745,67 @@ describe('GameConnection', () => {
     expect(latest?.turn?.entry?.text).toBe('Rubber duck')
   })
 
+  it('dispatches a live turnRecap event into the recap phase', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'play',
+        hostId: 'p1',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+        ],
+        round: 1,
+        hatSize: 2,
+        scores: { t1: 0, t2: 0 },
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: 1000,
+          entry: { id: 'e1', text: 'Marie Curie' },
+        },
+      },
+    })
+    socket.receive({
+      seq: 1,
+      type: 'turnRecap',
+      payload: {
+        reason: 'timeout',
+        turn: {
+          phase: 'recap',
+          teamId: 't1',
+          describerId: 'p1',
+          recapDeadline: 5000,
+        },
+        scores: { t1: 0, t2: 0 },
+        hatSize: 2,
+        turnScore: 0,
+        wordsReturning: 1,
+        recapDeadline: 5000,
+        log: [{ entryId: 'e1', text: 'Marie Curie', outcome: 'missed' }],
+      },
+    })
+    const latest = states.at(-1)
+    expect(latest?.turn?.phase).toBe('recap')
+    expect(latest?.turnRecap?.wordsReturning).toBe(1)
+    expect(latest?.recapDeadline).toBe(5000)
+  })
+
   it('folds entryPenalized without a next Entry as an empty hand', () => {
     const { socket, states } = connect()
     socket.open()
