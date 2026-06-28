@@ -8,5 +8,8 @@
   { "id": "play-drawing", "filename": "07-play-drawing.png" },
   { "id": "intermission", "filename": "08-intermission.png" },
   { "id": "handoff", "filename": "09-handoff.png" },
-  { "id": "finished", "filename": "10-finished.png" }
+  { "id": "finished", "filename": "10-finished.png" },
+  { "id": "splash-resume", "filename": "11-splash-resume.png" },
+  { "id": "local-lobby", "filename": "12-local-lobby.png" },
+  { "id": "play-handoff", "filename": "13-play-handoff.png" }
 ]
