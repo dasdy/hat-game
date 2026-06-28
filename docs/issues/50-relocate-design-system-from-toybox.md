@@ -5,8 +5,8 @@
 Issue [30](30-remove-unwired-prototypes.md) removes unwired `toybox/screens.tsx` and
 `/drawing-demo` prototypes. It explicitly **keeps** `toybox/ui.tsx` — `Sticker`,
 `ChunkyButton`, `Pill`, `Stepper` — because production views import them today. Several
-issues ([26](done/26-split-lobbyview.md), [37](37-penalty-fail-entry.md),
-[38](38-turn-recap-scoreboard-ux.md)) reference `toybox/ui` as the design system.
+issues ([26](done/26-split-lobbyview.md), [37](done/37-penalty-fail-entry.md),
+[38](done/38-turn-recap-scoreboard-ux.md)) reference `toybox/ui` as the design system.
 
 ## Problem
 

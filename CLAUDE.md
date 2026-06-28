@@ -43,8 +43,9 @@ translates (ADR 0004).
 - **Penalty** (ADR 0009, online): Describer marks rule-break; −1 Score, Entry to **Penalty
   hold** until Turn closes, then re-enters Hat with draw restrictions. Local parity deferred
   (issues 15/18).
-- **Turn recap** (ADR 0010): accepted design, **not shipped** (issue 38). Live Got it /
-  Penalty scores are final for now; don't assume recap phase exists in code.
+- **Turn recap** (ADR 0010, online): **Turn** ends into recap; Describer confirms or edits
+  outcomes before rotation advances (server timeout backstop). Live Got it / **Penalty**
+  during play are provisional until recap confirm. Local engine still skips recap.
 - **Round boundary:** empty Hat mid-Turn ends Turn immediately; next Round refills Hat,
   resumes next Team/Player in rotation (pointers carry forward).
 - **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.

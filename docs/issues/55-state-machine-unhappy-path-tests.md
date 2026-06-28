@@ -74,7 +74,7 @@ rejections are untested (issue [18](18-free-for-all-local-play.md) still open).
    (`penalty`, `reviseTurnOutcome`, `confirmTurnRecap` error paths).
 5. **Local engine parity (TS)** — table-driven `dispatch()` rejection tests mirroring Go matrix
    for codes the local engine implements today; defer recap codes until local recap ships
-   (issue [38](38-turn-recap-scoreboard-ux.md)).
+   (issue [38](done/38-turn-recap-scoreboard-ux.md); online only — local recap still deferred).
 6. **Optional:** test or script diffing Go `commandError` codes against codes asserted in
    `_test.go` (feeds into issue 42 later).
 
@@ -124,7 +124,7 @@ rejections are untested (issue [18](18-free-for-all-local-play.md) still open).
 
 - None for Go play/submission/config gaps
 - Local recap rejection tests blocked on local recap implementation
-  ([38](38-turn-recap-scoreboard-ux.md) / [18](18-free-for-all-local-play.md) for FFA scoring)
+  ([38](done/38-turn-recap-scoreboard-ux.md) / [18](done/18-free-for-all-local-play.md) for FFA scoring)
 
 ## Notes
 
