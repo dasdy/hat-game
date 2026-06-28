@@ -32,6 +32,8 @@ export interface GameView {
   turn: TurnWire | null
   /** Penalties marked during the current in-progress Turn (issue 37). */
   turnPenaltyCount?: number
+  /** Running net Score earned during the current in-progress Turn (live turn HUD). */
+  turnScore?: number
   roundScores: Record<string, number>[]
   intermissionDeadline: number | null
   turnDurationSec: number
@@ -65,6 +67,7 @@ export const emptyGameView: GameView = {
   scores: {},
   turn: null,
   turnPenaltyCount: 0,
+  turnScore: 0,
   roundScores: [],
   intermissionDeadline: null,
   turnDurationSec: 60,
@@ -111,6 +114,38 @@ export function lobbyStartBlockReason(
     }
   }
   return null
+}
+
+/** Roster-wide submission progress merged with any known per-player counts. */
+export function rosterSubmissionProgress(
+  players: RosterPlayer[],
+  existing: SubmissionProgress | null,
+): SubmissionProgress {
+  const byId = new Map(
+    (existing?.players ?? []).map((player) => [player.playerId, player]),
+  )
+  const rosterPlayers = players.map((player) => {
+    const known = byId.get(player.id)
+    return known ?? { playerId: player.id, count: 0, done: false }
+  })
+  const doneCount = rosterPlayers.filter((player) => player.done).length
+  return {
+    doneCount,
+    totalPlayers: players.length,
+    players: rosterPlayers,
+  }
+}
+
+/** True when every roster Player has submitted all N Entries during Submission. */
+export function allPlayersSubmitted(view: GameView): boolean {
+  if (view.stage !== 'submission' || view.players.length === 0) {
+    return false
+  }
+  const progress = rosterSubmissionProgress(
+    view.players,
+    view.submissionProgress,
+  )
+  return progress.doneCount === progress.totalPlayers
 }
 
 /** Whether this client may send Host commands (ADR 0007 shared-device Host seat). */

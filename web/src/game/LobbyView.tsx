@@ -170,7 +170,9 @@ export default function LobbyView({
         {!isFFA && unassigned.length > 0 && (
           <Sticker className="mb-5 p-4">
             <p className="mb-2 text-sm font-semibold opacity-60">
-              {t('flow.lobby.unassigned')}
+              {t('flow.lobby.unassignedHint', {
+                names: unassigned.map((player) => player.nickname).join(', '),
+              })}
             </p>
             <div className="flex flex-wrap gap-2">
               {unassigned.map((player) => (
@@ -212,7 +214,18 @@ export default function LobbyView({
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {addingPlayer ? (
-                <>
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    const name = extraNickname.trim()
+                    if (name) {
+                      actions.addPlayer(name)
+                      setExtraNickname('')
+                      setAddingPlayer(false)
+                    }
+                  }}
+                >
                   <input
                     type="text"
                     value={extraNickname}
@@ -225,17 +238,14 @@ export default function LobbyView({
                   <ChunkyButton
                     variant="green"
                     className="px-4 py-2 text-sm"
-                    onClick={() => {
-                      actions.addPlayer(extraNickname)
-                      setExtraNickname('')
-                      setAddingPlayer(false)
-                    }}
+                    type="submit"
                   >
                     {t('flow.local.addPlayerConfirm')}
                   </ChunkyButton>
                   <ChunkyButton
                     variant="white"
                     className="px-4 py-2 text-sm"
+                    type="button"
                     onClick={() => {
                       setAddingPlayer(false)
                       setExtraNickname('')
@@ -243,7 +253,7 @@ export default function LobbyView({
                   >
                     {t('flow.local.cancel')}
                   </ChunkyButton>
-                </>
+                </form>
               ) : (
                 <ChunkyButton
                   variant="green"

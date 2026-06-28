@@ -87,6 +87,7 @@ type snapshotPayload struct {
 	Round                   int                     `json:"round,omitempty"`
 	Scores                  map[string]int          `json:"scores,omitempty"`
 	Turn                    *turnWire               `json:"turn,omitempty"`
+	TurnScore               int                     `json:"turnScore,omitempty"`
 	RecapDeadline           int64                   `json:"recapDeadline,omitempty"`
 	TurnRecap               *turnRecapSummaryWire   `json:"turnRecap,omitempty"`
 	// RoundScores and IntermissionDeadline are set during a between-Rounds intermission so a

@@ -467,6 +467,32 @@ describe('localEngine play', () => {
     expect(state.turnActive).toBe(true)
   })
 
+  it('tracks the running turnScore (+1 got, −1 penalty) and resets each turn', () => {
+    let state = reachPlay(['one', 'two', 'three'])
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    expect(state.turnScore).toBe(0)
+
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.turnScore).toBe(1)
+    expect(toSnapshot(state, describer).turnScore).toBe(1)
+
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 2000)
+    expect(state.turnScore).toBe(0)
+
+    // Timing out the turn returns to a clean slate for the next describer.
+    state = expireTurns(
+      state,
+      BASE_NOW + state.turnDurationSec * 1000 + 3000,
+    ).state
+    expect(state.turnScore).toBe(0)
+  })
+
   it('merges penalty hold back into the hat when the turn ends', () => {
     let state = reachPlay()
     const describer = state.describerId

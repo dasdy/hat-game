@@ -243,6 +243,8 @@ export default function PlayView({
         ruleHint={t(`${ruleKey}Hint`)}
         guessers={view.players.filter((player) => player.id !== youId)}
         penaltyCount={view.turnPenaltyCount ?? 0}
+        hatSize={view.hatSize}
+        turnScore={view.turnScore ?? 0}
         onGotIt={() => {
           actions.gotIt()
         }}
@@ -282,6 +284,34 @@ function PenaltyBadge({ count }: { count: number }) {
     <span className="border-ink bg-ink rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
       {t('flow.play.penaltyBadge', { count })}
     </span>
+  )
+}
+
+/**
+ * TurnHud surfaces the two live in-Turn figures everyone in the Turn can see: how many Entries
+ * are still drawable from the Hat (view.hatSize) and the running net Score earned this Turn
+ * (view.turnScore — distinct from the cumulative Scores). Shown to Describer, Guessers, and
+ * Watchers across the standard and Drawing layouts.
+ */
+function TurnHud({
+  hatSize,
+  turnScore,
+}: {
+  hatSize: number
+  turnScore: number
+}) {
+  const { t } = useTranslation()
+  const scoreLabel =
+    turnScore >= 0 ? `+${String(turnScore)}` : String(turnScore)
+  return (
+    <div className="flex items-center gap-2">
+      <span className="border-ink rounded-full border-4 bg-white px-[18px] py-1.5 text-lg font-bold">
+        {t('flow.play.hatLeft', { count: hatSize })}
+      </span>
+      <span className="border-ink bg-toy-green rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
+        {t('flow.play.turnScore', { score: scoreLabel })}
+      </span>
+    </div>
   )
 }
 
@@ -330,6 +360,8 @@ function DescriberPlayLayout({
   ruleHint,
   guessers,
   penaltyCount,
+  hatSize,
+  turnScore,
   onGotIt,
   onCredit,
   onPenalty,
@@ -345,6 +377,8 @@ function DescriberPlayLayout({
   ruleHint: string
   guessers: { id: string; nickname: string }[]
   penaltyCount: number
+  hatSize: number
+  turnScore: number
   onGotIt: () => void
   onCredit: (guesserId: string) => void
   onPenalty: () => void
@@ -361,9 +395,10 @@ function DescriberPlayLayout({
     <section
       className={`flex min-h-full flex-col items-center justify-center gap-5 p-9 ${PLAY_GRADIENT}`}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <Pill className="bg-toy-red text-[15px] text-white">{roleLabel}</Pill>
         <PenaltyBadge count={penaltyCount} />
+        <TurnHud hatSize={hatSize} turnScore={turnScore} />
       </div>
       <TimerDial
         size={200}
@@ -463,6 +498,7 @@ function GuesserPlayLayout({
         <div className="text-[28px] font-bold">{headline}</div>
         <div className="mt-1 text-[17px] font-medium opacity-55">{subline}</div>
       </div>
+      <TurnHud hatSize={view.hatSize} turnScore={view.turnScore ?? 0} />
       {isFFA ? (
         <FFAScoreRow view={view} />
       ) : isGuesser && opponent && activeTeam ? (
@@ -514,7 +550,7 @@ function DrawingPlayLayout({
       className={`flex min-h-full flex-col items-center gap-6 px-8 py-9 ${PLAY_GRADIENT}`}
     >
       {isDescriber ? (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <Pill className="bg-toy-red text-[15px] text-white">
             {youName
               ? t('flow.play.youDescribeNamed', { name: youName })
@@ -525,6 +561,7 @@ function DrawingPlayLayout({
       ) : (
         <Pill className="bg-toy-blue text-[17px] text-white">{banner}</Pill>
       )}
+      <TurnHud hatSize={view.hatSize} turnScore={view.turnScore ?? 0} />
       <TimerDial
         size={isDescriber ? 200 : 280}
         seconds={remaining}

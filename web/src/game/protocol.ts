@@ -118,6 +118,8 @@ export interface Snapshot {
   round?: number
   scores?: Record<string, number>
   turn?: TurnWire
+  /** Running net Score earned in the in-progress Turn, for a mid-Turn reconnect. */
+  turnScore?: number
   recapDeadline?: number
   turnRecap?: TurnRecapSummary
   /** Per-Round subtotals, present throughout Play so the scoreboard can render at any point. */
@@ -272,6 +274,8 @@ export interface StageChangedPayload {
 export interface TurnStartedPayload {
   turn: TurnWire
   hatSize: number
+  /** Running net Score earned this Turn so far (issue: live turn HUD); 0 at Start. */
+  turnScore: number
 }
 
 /** "Got it": +1 to the active Team and the next Entry drawn (Describer-only) while the Turn runs. */
@@ -279,6 +283,8 @@ export interface EntryGuessedPayload {
   turn: TurnWire
   hatSize: number
   scores: Record<string, number>
+  /** Running net Score earned this Turn so far (FFA aggregate: +2 Describer / +1 Guesser). */
+  turnScore: number
 }
 
 /** Penalty: −1 to the active scoring unit; the next Entry drawn (Describer-only) while the Turn runs. */
@@ -286,6 +292,8 @@ export interface EntryPenalizedPayload {
   turn: TurnWire
   hatSize: number
   scores: Record<string, number>
+  /** Running net Score earned this Turn so far. */
+  turnScore: number
 }
 
 /** The Turn ended: clock expired or the Hat had no drawable Entries (only Penalty hold remained). */
