@@ -1,5 +1,8 @@
 # 46 — E2E full gameplay path
 
+> **Superseded by [54 — Comprehensive E2E suite](54-comprehensive-e2e-suite.md).** Close when
+> Phase 1 smoke (E2E-I01) lands in issue 54.
+
 ## Context
 
 Playwright smoke coverage today exercises lobby create/join only. The critical path —
