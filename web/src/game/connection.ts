@@ -22,6 +22,7 @@ import type {
   Command,
   Envelope,
   EntryGuessedPayload,
+  EntryPenalizedPayload,
   EntrySubmittedPayload,
   EntryWire,
   ErrorPayload,
@@ -87,6 +88,8 @@ export interface GameView {
   round: number
   scores: Record<string, number>
   turn: TurnWire | null
+  /** Penalties marked during the current in-progress Turn (issue 37). Omitted in older fixtures. */
+  turnPenaltyCount?: number
   /** Per-Round subtotals (index 0 is Round 1); drives the scoreboard during Play. */
   roundScores: Record<string, number>[]
   /** Unix-millis deadline during a between-Rounds intermission, or null when a Round is active. */
@@ -146,6 +149,7 @@ const emptyView: GameView = {
   round: 0,
   scores: {},
   turn: null,
+  turnPenaltyCount: 0,
   roundScores: [],
   intermissionDeadline: null,
   turnDurationSec: 60,
@@ -340,6 +344,10 @@ export class GameConnection {
         ? { type: 'gotIt', payload: { guesserId } satisfies GotItPayload }
         : { type: 'gotIt' },
     )
+  }
+
+  penalty(): void {
+    this.send({ type: 'penalty' })
   }
 
   // The three stroke methods relay one Drawing frame to the server and optimistically fold it into
@@ -610,6 +618,7 @@ export class GameConnection {
       case 'entrySubmitted':
       case 'turnStarted':
       case 'entryGuessed':
+      case 'entryPenalized':
       case 'turnEnded':
       case 'roundEnded':
       case 'roundStarted':
@@ -800,6 +809,7 @@ export class GameConnection {
       round: snapshot.round ?? 0,
       scores: snapshot.scores ?? {},
       turn: snapshot.turn ?? null,
+      turnPenaltyCount: 0,
       roundScores: snapshot.roundScores ?? [],
       intermissionDeadline: snapshot.intermissionDeadline ?? null,
       turnDurationSec: snapshot.turnDurationSec ?? this.view.turnDurationSec,
@@ -984,6 +994,7 @@ export class GameConnection {
           ...this.view,
           turn: payload.turn,
           hatSize: payload.hatSize,
+          turnPenaltyCount: 0,
         }
         // A Drawing Turn opens on a blank canvas (ADR 0005).
         this.clearCanvas()
@@ -1001,6 +1012,18 @@ export class GameConnection {
         this.clearCanvas()
         break
       }
+      case 'entryPenalized': {
+        const payload = env.payload as EntryPenalizedPayload
+        this.view = {
+          ...this.view,
+          turn: payload.turn,
+          hatSize: payload.hatSize,
+          scores: payload.scores,
+          turnPenaltyCount: (this.view.turnPenaltyCount ?? 0) + 1,
+        }
+        this.clearCanvas()
+        break
+      }
       case 'turnEnded': {
         const payload = env.payload as TurnEndedPayload
         this.view = {
@@ -1008,6 +1031,7 @@ export class GameConnection {
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
+          turnPenaltyCount: 0,
         }
         this.clearCanvas()
         break
@@ -1022,6 +1046,7 @@ export class GameConnection {
           scores: payload.scores,
           roundScores: payload.roundScores,
           intermissionDeadline: payload.intermissionDeadline,
+          turnPenaltyCount: 0,
         }
         this.clearCanvas()
         break
@@ -1036,6 +1061,7 @@ export class GameConnection {
           scores: payload.scores,
           turn: payload.turn,
           intermissionDeadline: null,
+          turnPenaltyCount: 0,
         }
         this.clearCanvas()
         break
@@ -1191,6 +1217,7 @@ const GAME_COMMAND_METHODS = [
   'startPlay',
   'startTurn',
   'gotIt',
+  'penalty',
   'addPlayer',
   'removePlayer',
   'activatePlayer',

@@ -197,11 +197,15 @@ export default function PlayView({
         entryText={turn.entry?.text ?? ''}
         ruleHint={t(`${ruleKey}Hint`)}
         guessers={view.players.filter((player) => player.id !== youId)}
+        penaltyCount={view.turnPenaltyCount ?? 0}
         onGotIt={() => {
           actions.gotIt()
         }}
         onCredit={(guesserId) => {
           actions.gotIt(guesserId)
+        }}
+        onPenalty={() => {
+          actions.penalty()
         }}
         onLeave={onLeave}
       />
@@ -224,6 +228,52 @@ export default function PlayView({
   )
 }
 
+function PenaltyBadge({ count }: { count: number }) {
+  const { t } = useTranslation()
+  if (count <= 0) {
+    return null
+  }
+  return (
+    <span className="border-ink bg-ink rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
+      {t('flow.play.penaltyBadge', { count })}
+    </span>
+  )
+}
+
+function DescriberActionRow({
+  gotItLabel,
+  onGotIt,
+  onPenalty,
+}: {
+  gotItLabel: string
+  onGotIt: () => void
+  onPenalty: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div className="flex items-center gap-4">
+        <ChunkyButton
+          className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]"
+          onClick={onGotIt}
+        >
+          {gotItLabel}
+        </ChunkyButton>
+        <ChunkyButton
+          variant="red-outline"
+          onClick={onPenalty}
+          className="rounded-3xl border-[6px] px-8 py-5 text-2xl shadow-[7px_7px_0_#ff5a5f]"
+        >
+          {t('flow.play.penalty')}
+        </ChunkyButton>
+      </div>
+      <p className="max-w-[540px] text-center text-sm font-medium opacity-55">
+        {t('flow.play.penaltyHint')}
+      </p>
+    </div>
+  )
+}
+
 function DescriberPlayLayout({
   youName,
   teamName,
@@ -233,8 +283,10 @@ function DescriberPlayLayout({
   entryText,
   ruleHint,
   guessers,
+  penaltyCount,
   onGotIt,
   onCredit,
+  onPenalty,
   onLeave,
 }: {
   youName: string
@@ -245,8 +297,10 @@ function DescriberPlayLayout({
   entryText: string
   ruleHint: string
   guessers: { id: string; nickname: string }[]
+  penaltyCount: number
   onGotIt: () => void
   onCredit: (guesserId: string) => void
+  onPenalty: () => void
   onLeave: () => void
 }) {
   const { t } = useTranslation()
@@ -260,7 +314,10 @@ function DescriberPlayLayout({
     <section
       className={`flex min-h-full flex-col items-center justify-center gap-5 p-9 ${PLAY_GRADIENT}`}
     >
-      <Pill className="bg-toy-red text-[15px] text-white">{roleLabel}</Pill>
+      <div className="flex items-center gap-3">
+        <Pill className="bg-toy-red text-[15px] text-white">{roleLabel}</Pill>
+        <PenaltyBadge count={penaltyCount} />
+      </div>
       <TimerDial
         size={200}
         seconds={remaining}
@@ -279,14 +336,17 @@ function DescriberPlayLayout({
         {ruleHint}
       </p>
       {isFFA ? (
-        <FFADescriberActions guessers={guessers} onCredit={onCredit} />
+        <FFADescriberActions
+          guessers={guessers}
+          onCredit={onCredit}
+          onPenalty={onPenalty}
+        />
       ) : (
-        <ChunkyButton
-          className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]"
-          onClick={onGotIt}
-        >
-          {t('flow.play.gotIt')}
-        </ChunkyButton>
+        <DescriberActionRow
+          gotItLabel={t('flow.play.gotIt')}
+          onGotIt={onGotIt}
+          onPenalty={onPenalty}
+        />
       )}
       <LeaveButton onLeave={onLeave} />
     </section>
@@ -404,11 +464,14 @@ function DrawingPlayLayout({
       className={`flex min-h-full flex-col items-center gap-6 px-8 py-9 ${PLAY_GRADIENT}`}
     >
       {isDescriber ? (
-        <Pill className="bg-toy-red text-[15px] text-white">
-          {youName
-            ? t('flow.play.youDescribeNamed', { name: youName })
-            : t('flow.play.youDescribeFFA')}
-        </Pill>
+        <div className="flex items-center gap-3">
+          <Pill className="bg-toy-red text-[15px] text-white">
+            {youName
+              ? t('flow.play.youDescribeNamed', { name: youName })
+              : t('flow.play.youDescribeFFA')}
+          </Pill>
+          <PenaltyBadge count={view.turnPenaltyCount ?? 0} />
+        </div>
       ) : (
         <Pill className="bg-toy-blue text-[17px] text-white">{banner}</Pill>
       )}
@@ -480,16 +543,20 @@ function DrawingPlayLayout({
             onCredit={(guesserId) => {
               actions.gotIt(guesserId)
             }}
+            onPenalty={() => {
+              actions.penalty()
+            }}
           />
         ) : (
-          <ChunkyButton
-            className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]"
-            onClick={() => {
+          <DescriberActionRow
+            gotItLabel={t('flow.play.gotIt')}
+            onGotIt={() => {
               actions.gotIt()
             }}
-          >
-            {t('flow.play.gotIt')}
-          </ChunkyButton>
+            onPenalty={() => {
+              actions.penalty()
+            }}
+          />
         ))}
       <LeaveButton onLeave={onLeave} />
     </section>
@@ -551,27 +618,28 @@ function FFAScoreRow({ view }: { view: GameView }) {
 function FFADescriberActions({
   guessers,
   onCredit,
+  onPenalty,
 }: {
   guessers: { id: string; nickname: string }[]
   onCredit: (guesserId: string) => void
+  onPenalty: () => void
 }) {
   const { t } = useTranslation()
   if (guessers.length <= 1) {
     return (
-      <ChunkyButton
-        className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]"
-        onClick={() => {
+      <DescriberActionRow
+        gotItLabel={t('flow.play.gotIt')}
+        onGotIt={() => {
           if (guessers[0]) {
             onCredit(guessers[0].id)
           }
         }}
-      >
-        {t('flow.play.gotIt')}
-      </ChunkyButton>
+        onPenalty={onPenalty}
+      />
     )
   }
   return (
-    <div className="flex w-full max-w-md flex-col gap-2">
+    <div className="flex w-full max-w-md flex-col gap-3">
       <p className="text-center text-sm font-semibold opacity-60">
         {t('flow.play.whoGuessed')}
       </p>
@@ -588,6 +656,16 @@ function FFADescriberActions({
           </ChunkyButton>
         ))}
       </div>
+      <ChunkyButton
+        variant="red-outline"
+        onClick={onPenalty}
+        className="rounded-3xl border-[6px] px-8 py-4 text-xl shadow-[7px_7px_0_#ff5a5f]"
+      >
+        {t('flow.play.penalty')}
+      </ChunkyButton>
+      <p className="text-center text-sm font-medium opacity-55">
+        {t('flow.play.penaltyHint')}
+      </p>
     </div>
   )
 }
