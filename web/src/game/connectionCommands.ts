@@ -34,8 +34,11 @@ export interface ConnectionCommandContext {
   canvas: CanvasSync
 }
 
-export function pickTeam(ctx: ConnectionCommandContext, teamId: string): void {
-  ctx.send({
+export function pickTeam(
+  ctx: ConnectionCommandContext,
+  teamId: string,
+): boolean {
+  return ctx.send({
     type: 'pickTeam',
     payload: { teamId } satisfies PickTeamPayload,
   })
@@ -45,8 +48,8 @@ export function assignTeam(
   ctx: ConnectionCommandContext,
   playerId: string,
   teamId: string,
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'assignTeam',
     payload: { playerId, teamId } satisfies AssignTeamPayload,
   })
@@ -56,22 +59,25 @@ export function renameTeam(
   ctx: ConnectionCommandContext,
   teamId: string,
   name: string,
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'renameTeam',
     payload: { teamId, name } satisfies RenameTeamPayload,
   })
 }
 
-export function addTeam(ctx: ConnectionCommandContext, name?: string): void {
-  ctx.send({ type: 'addTeam', payload: { name } satisfies AddTeamPayload })
+export function addTeam(ctx: ConnectionCommandContext, name?: string): boolean {
+  return ctx.send({
+    type: 'addTeam',
+    payload: { name } satisfies AddTeamPayload,
+  })
 }
 
 export function removeTeam(
   ctx: ConnectionCommandContext,
   teamId: string,
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'removeTeam',
     payload: { teamId } satisfies RemoveTeamPayload,
   })
@@ -80,72 +86,78 @@ export function removeTeam(
 export function updateSettings(
   ctx: ConnectionCommandContext,
   payload: UpdateSettingsPayload,
-): void {
-  ctx.send({ type: 'updateSettings', payload })
+): boolean {
+  return ctx.send({ type: 'updateSettings', payload })
 }
 
 export function setPlayFormat(
   ctx: ConnectionCommandContext,
   playFormat: PlayFormat,
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'setPlayFormat',
     payload: { playFormat } satisfies SetPlayFormatPayload,
   })
 }
 
-export function lockRoster(ctx: ConnectionCommandContext): void {
-  ctx.send({ type: 'lockRoster' })
+export function lockRoster(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'lockRoster' })
 }
 
-export function submitEntry(ctx: ConnectionCommandContext, text: string): void {
-  ctx.send({
+export function submitEntry(
+  ctx: ConnectionCommandContext,
+  text: string,
+): boolean {
+  return ctx.send({
     type: 'submitEntry',
     payload: { text } satisfies SubmitEntryPayload,
   })
 }
 
-export function startPlay(ctx: ConnectionCommandContext): void {
-  ctx.send({ type: 'startPlay' })
+export function startPlay(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'startPlay' })
 }
 
-export function startNextRound(ctx: ConnectionCommandContext): void {
-  ctx.send({ type: 'startNextRound' })
+export function startNextRound(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'startNextRound' })
 }
 
-export function startTurn(ctx: ConnectionCommandContext): void {
-  ctx.send({ type: 'startTurn' })
+export function startTurn(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'startTurn' })
 }
 
-export function gotIt(ctx: ConnectionCommandContext, guesserId?: string): void {
-  ctx.send(
+export function gotIt(
+  ctx: ConnectionCommandContext,
+  guesserId?: string,
+): boolean {
+  return ctx.send(
     guesserId
       ? { type: 'gotIt', payload: { guesserId } satisfies GotItPayload }
       : { type: 'gotIt' },
   )
 }
 
-export function penalty(ctx: ConnectionCommandContext): void {
+export function penalty(ctx: ConnectionCommandContext): boolean {
   const view = ctx.getView()
   if (!view.turn?.entry) {
-    return
+    return false
   }
   logConnection('penalty_send', {
     gameId: ctx.gameId,
     hatSize: view.hatSize,
   })
-  ctx.send({ type: 'penalty' })
+  return ctx.send({ type: 'penalty' })
 }
 
-export function confirmTurnRecap(ctx: ConnectionCommandContext): void {
-  ctx.send({ type: 'confirmTurnRecap' })
+export function confirmTurnRecap(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'confirmTurnRecap' })
 }
 
 export function reviseTurnOutcome(
   ctx: ConnectionCommandContext,
   revisions: ReviseTurnOutcomePayload['revisions'],
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'reviseTurnOutcome',
     payload: { revisions } satisfies ReviseTurnOutcomePayload,
   })
@@ -196,8 +208,8 @@ export function strokeClear(ctx: ConnectionCommandContext): void {
 export function addPlayer(
   ctx: ConnectionCommandContext,
   nickname: string,
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'addPlayer',
     payload: { nickname } satisfies AddPlayerPayload,
   })
@@ -206,8 +218,8 @@ export function addPlayer(
 export function removePlayer(
   ctx: ConnectionCommandContext,
   playerId: string,
-): void {
-  ctx.send({
+): boolean {
+  return ctx.send({
     type: 'removePlayer',
     payload: { playerId } satisfies RemovePlayerPayload,
   })
@@ -216,13 +228,13 @@ export function removePlayer(
 export function activatePlayer(
   ctx: ConnectionCommandContext,
   playerId: string,
-): void {
+): boolean {
   const view = ctx.getView()
   ctx.setPendingActivation({ previousYouId: view.youId })
   persistActivePlayer(ctx.gameId, playerId)
   ctx.setView(foldOptimisticActivation(view, playerId))
   ctx.emit()
-  ctx.send({
+  return ctx.send({
     type: 'activatePlayer',
     payload: { playerId } satisfies ActivatePlayerPayload,
   })
@@ -235,59 +247,55 @@ export function sendCommand(
 ): boolean {
   switch (command.type) {
     case 'pickTeam':
-      pickTeam(ctx, (command.payload as PickTeamPayload).teamId)
-      return true
+      return pickTeam(ctx, (command.payload as PickTeamPayload).teamId)
     case 'assignTeam': {
       const p = command.payload as AssignTeamPayload
-      assignTeam(ctx, p.playerId, p.teamId)
-      return true
+      return assignTeam(ctx, p.playerId, p.teamId)
     }
     case 'renameTeam': {
       const p = command.payload as RenameTeamPayload
-      renameTeam(ctx, p.teamId, p.name)
-      return true
+      return renameTeam(ctx, p.teamId, p.name)
     }
     case 'addTeam':
-      addTeam(ctx, (command.payload as AddTeamPayload | undefined)?.name)
-      return true
+      return addTeam(ctx, (command.payload as AddTeamPayload | undefined)?.name)
     case 'removeTeam':
-      removeTeam(ctx, (command.payload as RemoveTeamPayload).teamId)
-      return true
+      return removeTeam(ctx, (command.payload as RemoveTeamPayload).teamId)
     case 'updateSettings':
-      updateSettings(ctx, command.payload as UpdateSettingsPayload)
-      return true
+      return updateSettings(ctx, command.payload as UpdateSettingsPayload)
     case 'setPlayFormat':
-      setPlayFormat(ctx, (command.payload as SetPlayFormatPayload).playFormat)
-      return true
+      return setPlayFormat(
+        ctx,
+        (command.payload as SetPlayFormatPayload).playFormat,
+      )
     case 'lockRoster':
-      lockRoster(ctx)
-      return true
+      return lockRoster(ctx)
     case 'submitEntry':
-      submitEntry(ctx, (command.payload as SubmitEntryPayload).text)
-      return true
+      return submitEntry(ctx, (command.payload as SubmitEntryPayload).text)
     case 'startPlay':
-      return ctx.send({ type: 'startPlay' })
+      return startPlay(ctx)
     case 'startNextRound':
-      startNextRound(ctx)
-      return true
+      return startNextRound(ctx)
     case 'startTurn':
-      startTurn(ctx)
-      return true
+      return startTurn(ctx)
     case 'gotIt':
-      gotIt(ctx, (command.payload as GotItPayload | undefined)?.guesserId)
-      return true
+      return gotIt(
+        ctx,
+        (command.payload as GotItPayload | undefined)?.guesserId,
+      )
     case 'penalty':
-      penalty(ctx)
-      return true
+      return penalty(ctx)
     case 'addPlayer':
-      addPlayer(ctx, (command.payload as AddPlayerPayload).nickname)
-      return true
+      return addPlayer(ctx, (command.payload as AddPlayerPayload).nickname)
     case 'removePlayer':
-      removePlayer(ctx, (command.payload as RemovePlayerPayload).playerId)
-      return true
+      return removePlayer(
+        ctx,
+        (command.payload as RemovePlayerPayload).playerId,
+      )
     case 'activatePlayer':
-      activatePlayer(ctx, (command.payload as ActivatePlayerPayload).playerId)
-      return true
+      return activatePlayer(
+        ctx,
+        (command.payload as ActivatePlayerPayload).playerId,
+      )
     case 'join':
     case 'requestSnapshot':
     case 'reclaimSeats':

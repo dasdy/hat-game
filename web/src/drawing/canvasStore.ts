@@ -33,7 +33,7 @@ export class CanvasStore {
     this.liveStroke = null
   }
 
-  /** Wipes strokes and bumps clearNonce when the in-hand Entry leaves play. Returns whether state changed. */
+  /** Wipes strokes and bumps clearNonce (Entry boundary, local clear, or relayed clear). Returns whether state changed. */
   clear(): boolean {
     if (this.strokes.length === 0 && this.liveStroke === null) {
       return false
@@ -80,13 +80,7 @@ export class CanvasStore {
   }
 
   strokeClear(): boolean {
-    if (this.strokes.length === 0 && this.liveStroke === null) {
-      return false
-    }
-    this.clearNonce += 1
-    this.strokes = []
-    this.liveStroke = null
-    return true
+    return this.clear()
   }
 
   applyStrokeStarted(payload: StrokeStartedPayload): void {
@@ -137,13 +131,7 @@ export class CanvasStore {
   }
 
   applyStrokeCleared(): boolean {
-    if (this.strokes.length === 0 && this.liveStroke === null) {
-      return false
-    }
-    this.clearNonce += 1
-    this.strokes = []
-    this.liveStroke = null
-    return true
+    return this.clear()
   }
 }
 
