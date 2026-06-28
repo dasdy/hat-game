@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"testing"
 	"time"
 )
@@ -154,4 +155,10 @@ func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, expireAt t
 	if stored.inRecap() {
 		confirmRecapOK(t, reg, gameID, stored.DescriberID)
 	}
+}
+
+// testHandler builds the HTTP handler with permissive security settings for tests.
+func testHandler(registry *Registry, hub *Hub) http.Handler {
+	sec := NewSecurity(SecurityConfig{})
+	return newServer(registry, hub, sec)
 }

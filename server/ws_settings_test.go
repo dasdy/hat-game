@@ -15,7 +15,7 @@ func strPtr(s string) *string { return &s }
 func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -49,7 +49,7 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 func TestWSUpdateSettingsRejectedForNonHost(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -71,7 +71,7 @@ func TestWSUpdateSettingsRejectedForNonHost(t *testing.T) {
 func TestWSUpdateSettingsRejectedOutsideConfiguration(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -95,7 +95,7 @@ func TestWSUpdateSettingsRejectedOutsideConfiguration(t *testing.T) {
 func TestWSUpdateSettingsRejectsMalformedCommand(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()

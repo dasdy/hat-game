@@ -14,8 +14,8 @@ func newTurnClockAt(r *Registry, now time.Time) *TurnClock {
 	return clock
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
-	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
@@ -86,8 +86,8 @@ func TestTurnClockRunStopsOnCancel(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
-	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	gameID, _, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck") //nolint:dogsled // only the game id is needed here

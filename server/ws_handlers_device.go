@@ -81,13 +81,13 @@ func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsCo
 		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
 		return
 	}
-	game := registry.Get(gameID)
-	if game == nil {
+	safe, ok := registry.HandoffSafe(gameID)
+	if !ok {
 		h.mu.Unlock()
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
 		return
 	}
-	if !handoffSafe(game) {
+	if !safe {
 		h.mu.Unlock()
 		h.sendError(gameID, conn, "NOT_HANDOFF_SAFE")
 		return

@@ -91,7 +91,7 @@ func assertRelayedStrokeStarted(t *testing.T, got map[string]any, wantX, wantY f
 func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	defer srv.Close()
 	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
 
@@ -132,7 +132,7 @@ func TestDrawingStrokeRelayFanOut(t *testing.T) {
 func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	defer srv.Close()
 	_, describer, watchers := startFFADrawingTurn(t, srv, registry)
 	if len(watchers) != 2 {
@@ -150,7 +150,7 @@ func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
 func TestDrawingStrokeFromNonDescriberDropped(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	defer srv.Close()
 	_, describer, watchers := startDrawingTurn(t, srv, registry)
 	watcher := watchers[0]
@@ -171,7 +171,7 @@ func TestDrawingStrokeFromNonDescriberDropped(t *testing.T) {
 func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	defer srv.Close()
 	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
 
@@ -213,7 +213,7 @@ func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
 func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	defer srv.Close()
 	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
 

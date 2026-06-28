@@ -196,16 +196,16 @@ func gotItRecapPayload(result gotItResult) map[string]any {
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
 // query parameter. The client receives a scoped snapshot immediately, then the live stream.
-func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {
+func (h *Hub) handleWS(registry *Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
-		if registry.Get(gameID) == nil {
+		if !registry.Exists(gameID) {
 			logger.Warn("ws connect rejected", "game_id", gameID, "reason", "unknown_game")
 			http.Error(writer, "unknown game", http.StatusNotFound)
 			return
 		}
 
-		socket, err := upgrader.Upgrade(writer, request, nil)
+		socket, err := sec.wsUpgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			withGame(gameID).Warn("ws upgrade failed", "err", err)
 			return // Upgrade already wrote the error response.

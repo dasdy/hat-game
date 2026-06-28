@@ -40,7 +40,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 	switch pending {
 	case gotItFinished:
 		from := game.Stage
-		game.finish()
+		game.finish(now)
 		logStageChange(gameID, from, StageFinished)
 		return confirmRecapResult{
 			Boundary:   gotItFinished,
