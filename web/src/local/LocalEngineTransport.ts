@@ -1,3 +1,4 @@
+import { CanvasStore } from '../drawing/canvasStore'
 import type { GameActions } from '../game/gameActions'
 import { foldSnapshot } from '../game/foldGameEvent'
 import type {
@@ -6,6 +7,7 @@ import type {
 } from '../game/GameTransport'
 import { emptyGameView, type GameView } from '../game/gameView'
 import type { Command, PlayFormat } from '../game/protocol'
+import { drawingCanvasKey } from './drawingCanvasKey'
 import {
   createLocalGame,
   dispatch,
@@ -14,13 +16,16 @@ import {
   toSnapshot,
   type LocalEngineState,
 } from './localEngine'
+import { startLocalTurnClock, type TurnClockStop } from './localTurnClock'
 
-/** In-process transport for Local games (issue 14, ADR 0006). */
+/** In-process transport for Local games (issues 14–15, ADR 0006). */
 export class LocalEngineTransport implements GameTransport {
   private state: LocalEngineState
   private view: GameView = emptyGameView
   private handlers: GameTransportHandlers | null = null
   private readonly commandSink: GameActions
+  private readonly canvas = new CanvasStore()
+  private turnClockStop: TurnClockStop | null = null
 
   constructor(state: LocalEngineState) {
     this.state = state
@@ -43,8 +48,17 @@ export class LocalEngineTransport implements GameTransport {
   subscribe(handlers: GameTransportHandlers): () => void {
     this.handlers = handlers
     handlers.onState(this.view)
+    this.emitCanvas()
+    this.turnClockStop = startLocalTurnClock(
+      () => this.state,
+      (state) => {
+        this.applyState(state)
+      },
+    )
     return () => {
       this.handlers = null
+      this.turnClockStop?.()
+      this.turnClockStop = null
     }
   }
 
@@ -67,7 +81,28 @@ export class LocalEngineTransport implements GameTransport {
       ...view,
       youId: this.state.activePlayerId,
       seatedPlayerIds: this.state.players.map((player) => player.id),
+      turnPenaltyCount: this.state.turnPenaltyCount,
     }
+  }
+
+  private applyState(state: LocalEngineState): void {
+    const prev = this.state
+    this.maybeClearCanvas(prev, state)
+    this.state = state
+    this.view = this.rebuildView()
+    persistState(this.state)
+    this.handlers?.onState(this.view)
+  }
+
+  private maybeClearCanvas(
+    prev: LocalEngineState,
+    next: LocalEngineState,
+  ): void {
+    if (drawingCanvasKey(prev) === drawingCanvasKey(next)) {
+      return
+    }
+    this.canvas.clear()
+    this.emitCanvas()
   }
 
   private runCommand(command: Command): void {
@@ -76,10 +111,15 @@ export class LocalEngineTransport implements GameTransport {
       this.handlers?.onError?.(result.code)
       return
     }
-    this.state = result.state
-    this.view = this.rebuildView()
-    persistState(this.state)
-    this.handlers?.onState(this.view)
+    this.applyState(result.state)
+  }
+
+  private canDraw(): boolean {
+    return this.state.activePlayerId === this.state.describerId
+  }
+
+  private emitCanvas(): void {
+    this.handlers?.onCanvas?.(this.canvas.getView())
   }
 
   private buildCommandSink(): GameActions {
@@ -118,13 +158,16 @@ export class LocalEngineTransport implements GameTransport {
         this.send({ type: 'startPlay' })
       },
       startTurn: () => {
-        this.handlers?.onError?.('WRONG_STAGE')
+        this.send({ type: 'startTurn' })
       },
-      gotIt: () => {
-        this.handlers?.onError?.('WRONG_STAGE')
+      gotIt: (guesserId) => {
+        this.send({
+          type: 'gotIt',
+          ...(guesserId ? { payload: { guesserId } } : {}),
+        })
       },
       penalty: () => {
-        this.handlers?.onError?.('WRONG_STAGE')
+        this.send({ type: 'penalty' })
       },
       addPlayer: (nickname) => {
         this.send({ type: 'addPlayer', payload: { nickname } })
@@ -135,12 +178,48 @@ export class LocalEngineTransport implements GameTransport {
       activatePlayer: (playerId) => {
         this.send({ type: 'activatePlayer', payload: { playerId } })
       },
-      strokeStart: () => undefined,
-      strokePoints: () => undefined,
-      strokeEnd: () => undefined,
-      strokeFill: () => undefined,
-      strokeUndo: () => undefined,
-      strokeClear: () => undefined,
+      strokeStart: (stroke) => {
+        if (!this.canDraw()) {
+          return
+        }
+        this.canvas.strokeStart(stroke)
+        this.emitCanvas()
+      },
+      strokePoints: (strokeId, points) => {
+        if (!this.canDraw()) {
+          return
+        }
+        this.canvas.strokePoints(strokeId, points)
+        this.emitCanvas()
+      },
+      strokeEnd: (stroke) => {
+        if (!this.canDraw()) {
+          return
+        }
+        this.canvas.strokeEnd(stroke)
+        this.emitCanvas()
+      },
+      strokeFill: (stroke) => {
+        if (!this.canDraw()) {
+          return
+        }
+        this.canvas.strokeFill(stroke)
+        this.emitCanvas()
+      },
+      strokeUndo: () => {
+        if (!this.canDraw()) {
+          return
+        }
+        this.canvas.strokeUndo()
+        this.emitCanvas()
+      },
+      strokeClear: () => {
+        if (!this.canDraw()) {
+          return
+        }
+        this.canvas.strokeClear()
+        this.emitCanvas()
+      },
       recordStrokeBaselineSample: () => undefined,
     }
   }

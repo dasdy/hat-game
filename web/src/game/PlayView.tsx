@@ -109,7 +109,7 @@ export default function PlayView({
   const ruleKey = ruleKeyForView(view)
   const seatedIds = view.seatedPlayerIds
   const describerOnDevice =
-    seatedIds.length > 1 && seatedIds.includes(turn.describerId)
+    turn.describerId !== '' && seatedIds.includes(turn.describerId)
   const needsDescriberHandoff =
     describerOnDevice &&
     turn.phase === 'awaitingStart' &&

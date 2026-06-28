@@ -149,6 +149,7 @@ function baseView(overrides: Partial<GameView>): GameView {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnPenaltyCount: 0,
     ...overrides,
   }
 }
@@ -193,7 +194,21 @@ function playView(overrides: Partial<GameView>): GameView {
   })
 }
 
-export const playDescriberView: GameView = playView({ youId: 'p1' })
+export const playDescriberView: GameView = playView({
+  youId: 'p1',
+  turnPenaltyCount: 2,
+})
+
+export const playHandoffView: GameView = playView({
+  youId: 'p2',
+  seatedPlayerIds: ['p1', 'p2', 'p3', 'p4'],
+  turn: {
+    phase: 'awaitingStart',
+    teamId: 't1',
+    describerId: 'p1',
+  },
+  turnPenaltyCount: 0,
+})
 
 export const playGuesserView: GameView = playView({
   youId: 'p2',
@@ -253,6 +268,9 @@ export type ScreenshotId =
   | 'intermission'
   | 'handoff'
   | 'finished'
+  | 'splash-resume'
+  | 'local-lobby'
+  | 'play-handoff'
 
 export interface ScreenshotManifestEntry {
   id: ScreenshotId

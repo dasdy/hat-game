@@ -4,7 +4,7 @@
 
 `web/src/game/connection.ts` is ~1,200 LOC and owns WebSocket transport, event folding,
 rejoin/`localStorage` persistence, canvas stroke batching, and command dispatch. Issues
-[40](40-game-transport-and-fold-extractor.md) extracts the fold; this slice finishes
+[40](done/40-game-transport-and-fold-extractor.md) extracts the fold; this slice finishes
 decomposing the remainder.
 
 ## Problem
