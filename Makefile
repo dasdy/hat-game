@@ -23,7 +23,7 @@ build: build-web
 
 test: build-web
 	cd $(WEB_DIR) && npm ci && npm test
-	go test -cover ./server/...
+	go test -race -cover ./server/...
 
 e2e: build
 	cd $(WEB_DIR) && npm run test:e2e

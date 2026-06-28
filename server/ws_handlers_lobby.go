@@ -71,16 +71,16 @@ func (h *Hub) handleAssignTeam(registry *Registry, gameID string, conn *wsConn, 
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	game := registry.Get(gameID)
-	if game == nil {
+	hostID, hasPlayer, ok := registry.HostAndPlayer(gameID, body.PlayerID)
+	if !ok {
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
 		return
 	}
-	if game.playerByID(body.PlayerID) == nil {
+	if !hasPlayer {
 		h.sendError(gameID, conn, "PLAYER_NOT_FOUND")
 		return
 	}
-	hostOK := mayExecuteHostCommand(conn, game.HostID)
+	hostOK := mayExecuteHostCommand(conn, hostID)
 	seatOK := conn.hasSeatedPlayer(body.PlayerID)
 	if !hostOK && !seatOK {
 		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")

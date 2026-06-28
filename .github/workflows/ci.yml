@@ -29,7 +29,9 @@ jobs:
       - run: cd web && npm ci
 
       - run: make check
-      - run: make test
+      - run: make build-web
+      - run: go test -race ./server/...
+      - run: cd web && npm test
       - run: make build
       - name: Install Playwright browser
         run: cd web && npx playwright install --with-deps chromium
