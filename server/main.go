@@ -46,6 +46,7 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 
 	registry := NewRegistry()
 	hub := NewHub()
+	security := NewSecurity(LoadSecurityConfig())
 	reaper := NewReaper(registry)
 	reaper.OnReap(hub.GameEnded)
 	reaper.OnHostChanged(hub.HostChanged)
@@ -61,7 +62,7 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(registry, hub),
+		Handler:           newServer(registry, hub, security),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

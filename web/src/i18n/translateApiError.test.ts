@@ -21,6 +21,12 @@ describe('translateErrorCode', () => {
     )
   })
 
+  it('maps RATE_LIMITED to its localized message', () => {
+    expect(translateErrorCode('RATE_LIMITED')).toBe(
+      'too many attempts — please wait and try again',
+    )
+  })
+
   it('falls back to a generic message for an unknown code', () => {
     expect(translateErrorCode('SOMETHING_NEW')).toBe('unknown error')
   })

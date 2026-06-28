@@ -19,7 +19,7 @@ import (
 func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 	registry := NewRegistry()
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	gameID, conns, all := reachPlayWS(t, srv, registry)

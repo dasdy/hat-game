@@ -4,8 +4,8 @@ import type { CanvasView, GameActions, GameView } from '../game/connection'
 import type { GameStatus } from '../game/useGame'
 import screenshotManifest from '../../screenshots/manifest.json'
 
-const JOIN_CODE = 'HATX7'
-const SHARE_LINK = 'http://localhost/?code=HATX7'
+const JOIN_CODE = 'HATX7K'
+const SHARE_LINK = 'http://localhost/?code=HATX7K'
 
 function noop(): void {
   // screenshot gallery — actions are inert

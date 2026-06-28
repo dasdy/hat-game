@@ -23,5 +23,6 @@
   "turnAlreadyActive": "the turn is already underway",
   "turnNotActive": "the turn hasn't started yet",
   "hatEmpty": "the Hat is empty — this round is done",
-  "superseded": "this game is open in another tab"
+  "superseded": "this game is open in another tab",
+  "rateLimited": "too many attempts — please wait and try again"
 }
