@@ -11,13 +11,13 @@ interface SplashViewProps {
   onJoin: (code: string) => void
   onPlayLocal: () => void
   onResumeLocal: () => void
-  onStartNewLocal: () => void
+  onAbandonResumableGame: () => void
 }
 
 /**
  * The entry screen: create a new Game (become Host) or join an existing one by its join code.
  * A code prefilled from a shared link lands here ready to submit. When a persisted Local game
- * exists, offers Resume vs Start new (issue 13).
+ * exists, offers Resume vs Start over; confirming abandonment returns here with full options.
  */
 export default function SplashView({
   initialCode = '',
@@ -28,7 +28,7 @@ export default function SplashView({
   onJoin,
   onPlayLocal,
   onResumeLocal,
-  onStartNewLocal,
+  onAbandonResumableGame,
 }: SplashViewProps) {
   const { t } = useTranslation()
   const [code, setCode] = useState(initialCode)
@@ -46,9 +46,9 @@ export default function SplashView({
     setConfirmStartNew(true)
   }
 
-  function handleConfirmStartNew() {
+  function handleConfirmAbandon() {
     setConfirmStartNew(false)
-    onStartNewLocal()
+    onAbandonResumableGame()
   }
 
   return (
@@ -95,7 +95,7 @@ export default function SplashView({
           <div className="flex flex-col gap-3">
             <ChunkyButton
               className="py-3 text-lg"
-              onClick={handleConfirmStartNew}
+              onClick={handleConfirmAbandon}
             >
               {t('flow.splash.abandonConfirmYes')}
             </ChunkyButton>

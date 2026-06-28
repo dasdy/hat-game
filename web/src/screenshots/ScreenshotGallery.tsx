@@ -52,7 +52,7 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
           onJoin={noopCallback}
           onPlayLocal={noopCallback}
           onResumeLocal={noopCallback}
-          onStartNewLocal={noopCallback}
+          onAbandonResumableGame={noopCallback}
         />
       )
     case 'splash-resume':
@@ -65,7 +65,7 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
           onJoin={noopCallback}
           onPlayLocal={noopCallback}
           onResumeLocal={noopCallback}
-          onStartNewLocal={noopCallback}
+          onAbandonResumableGame={noopCallback}
         />
       )
     case 'nickname':
