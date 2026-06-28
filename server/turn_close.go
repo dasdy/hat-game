@@ -18,7 +18,6 @@ func (r *Registry) closeTurnIntoRecap(
 		TurnScore:      game.turnScoreFromLog(),
 		WordsReturning: game.wordsReturningFromLog(),
 		RecapDeadline:  game.RecapDeadline.UnixMilli(),
-		Log:            game.turnLogWire(),
 	}
 }
 
