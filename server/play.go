@@ -244,7 +244,9 @@ type gotItResult struct {
 	Boundary gotItBoundary
 	Scores   map[string]int
 	HatSize  int
-	Turn     turnWire
+	// PenaltyHoldSize is the Penalty hold depth after a Penalty mutation (diagnostic logging).
+	PenaltyHoldSize int
+	Turn            turnWire
 	// Turn-continues only:
 	NextEntry *entryWire // the next in-hand Entry (Describer-private)
 	// Recap-entered (gotItEnterRecap):
@@ -298,12 +300,13 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 	game.drawEntry()
 	if game.CurrentEntry != nil {
 		return gotItResult{
-			Boundary:  gotItContinue,
-			Scores:    game.scoresWire(),
-			HatSize:   len(game.Hat),
-			TurnScore: game.turnScoreFromLog(),
-			NextEntry: &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-			Turn:      game.turnWire(),
+			Boundary:        gotItContinue,
+			Scores:          game.scoresWire(),
+			HatSize:         len(game.Hat),
+			PenaltyHoldSize: len(game.PenaltyHold),
+			TurnScore:       game.turnScoreFromLog(),
+			NextEntry:       &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
+			Turn:            game.turnWire(),
 		}, nil
 	}
 	// Drawable-empty — no in-hand Entry and nothing this unit may draw (ADR 0010). Enter Turn
@@ -324,6 +327,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 		Reason:          recap.Reason,
 		Scores:          recap.Scores,
 		HatSize:         recap.HatSize,
+		PenaltyHoldSize: len(game.PenaltyHold),
 		Turn:            recap.Turn,
 		TurnScore:       recap.TurnScore,
 		WordsReturning:  recap.WordsReturning,

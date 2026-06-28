@@ -14,8 +14,8 @@ func newReaperAt(r *Registry, now time.Time) *Reaper {
 	return rp
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsPrePlayPastTTL(t *testing.T) {
-	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
 	game := reg.Create() // stays in Configuration
@@ -44,8 +44,8 @@ func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsInPlayNoProgress(t *testing.T) {
-	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
 	game := reg.Create()
