@@ -21,32 +21,90 @@ persisted (issue 15 clears storage on scoreboard dismiss).
 This slice does not implement domain rules beyond a stub engine sufficient to prove resume,
 abandon, and idle discard. Full **Configuration** → **Submission** lands in issue 14.
 
+## Proposed approach
+
+### Module layout
+
+| Path | Role |
+|------|------|
+| `web/src/local/localGameStorage.ts` | `hat.localGame` persistence (separate from `hat.rejoin.*`) |
+| `web/src/local/localReaper.ts` | Pure idle-discard predicates; TTL mirrors `server/reaper.go` |
+| `web/src/local/useLocalReaper.ts` | Interval tick while a local game is active |
+| `web/src/local/stubEngine.ts` | Minimal in-process state until issue 14 replaces it |
+| `web/src/local/LocalGameShell.tsx` | Placeholder UI; persists on every transition |
+| `web/vite.config.ts` | `vite-plugin-pwa` — precache static assets only, no manifest |
+| `web/src/game/SplashView.tsx` | Play on device + Resume / Start new |
+| `web/src/game/GameApp.tsx` | Parallel `local` phase (not `GameRouter` / `useGame`) |
+
+### Storage schema
+
+```ts
+interface PersistedLocalGame {
+  version: 1
+  id: string
+  stage: 'configuration' | 'submission' | 'play'
+  createdAt: number      // unix ms
+  lastProgressAt: number // unix ms
+  players: { id: string; nickname: string; isHost: boolean }[]
+}
+```
+
+Key: `hat.localGame`. At most one in-progress game. **Finished** games are never written.
+
+### Client reaper parity
+
+| Server (`server/reaper.go`) | Client (`localReaper.ts`) |
+|-------------------------------|---------------------------|
+| `preplayTTL` = 15 min | `PREPLAY_TTL_MS` — discard when `stage !== 'play'` and elapsed |
+| `noProgressTTL` = 5 min | `NO_PROGRESS_TTL_MS` — discard when `stage === 'play'` and stale |
+| Progress bumps: `StartPlay`, `StartTurn`, `GotIt`, `ExpireTurns`, `AdvanceIntermissions` | Same events once issue 15 lands; stub exposes `bumpProgress` for tests |
+
+Splash mount: silently clear storage when `shouldDiscard` is true before offering Resume.
+
+### Service worker
+
+`vite-plugin-pwa` with `manifest: false`, precache hashed build assets + `index.html`,
+`navigateFallback` to `index.html`, denylist `/api` and `/ws`. Built `sw.js` embeds via
+`server/static/`. Registration runs in production builds only.
+
+### Non-goals (this slice)
+
+- `LocalEngineTransport`, `GameTransport` refactor (issue 40)
+- `protocol.ts` domain events or reducer fold
+- Handoff, Play loop, Penalty, Finished persistence
+- PWA manifest / install prompt
+- First-visit-offline UX
+
 ## Acceptance criteria
 
 ### Entry & offline cache
 
-- [ ] Splash shows a distinct **"Play on this device"** entry, separate from online create/join
-- [ ] A service worker caches the app shell and static assets; a repeat visit loads without network
-- [ ] No web app manifest or install prompt in v1
-- [ ] Service worker does not cache **Local game** state
+- [x] Splash shows a distinct **"Play on this device"** entry, separate from online create/join
+- [x] A service worker caches the app shell and static assets; a repeat visit loads without network
+- [x] No web app manifest or install prompt in v1
+- [x] Service worker does not cache **Local game** state
 
 ### Persistence & lifecycle
 
-- [ ] At most one in-progress **Local game** in client storage (`localStorage` or `IndexedDB`)
-- [ ] Splash detects an in-progress game and offers **Resume** vs **Start new**
-- [ ] **Start new** while a game exists prompts confirm, then abandons stored state
-- [ ] Client idle timeout: 15 minutes from creation to reach **Play**, else auto-discard
-- [ ] Client idle timeout: 5 minutes of no progress during **Play**, else auto-discard (same progress events as server reaper)
-- [ ] Stub local engine round-trips persisted state so Resume restores stage and roster
+- [x] At most one in-progress **Local game** in client storage (`localStorage` or `IndexedDB`)
+- [x] Splash detects an in-progress game and offers **Resume** vs **Start new**
+- [x] **Start new** while a game exists prompts confirm, then abandons stored state
+- [x] Client idle timeout: 15 minutes from creation to reach **Play**, else auto-discard
+- [x] Client idle timeout: 5 minutes of no progress during **Play**, else auto-discard (same progress events as server reaper)
+- [x] Stub local engine round-trips persisted state so Resume restores stage and roster
 
 ### Tests
 
-- [ ] Service worker serves cached shell offline after first visit
-- [ ] Resume / abandon / idle-discard behavior covered for persisted stub state
+- [x] Service worker serves cached shell offline after first visit
+- [x] Resume / abandon / idle-discard behavior covered for persisted stub state
 
 ## Blocked by
 
 - None — can start once the embedded SPA exists (ADR 0001)
+
+## Unblocks
+
+- [14 — Local lobby & Submission](14-local-lobby-and-submission.md)
 
 ## Notes
 
