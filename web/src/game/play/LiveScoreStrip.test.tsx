@@ -178,6 +178,31 @@ describe('LiveScoreStrip', () => {
     expect(screen.getByText('vs')).toBeInTheDocument()
   })
 
+  it('shows nothing for an in-turn teams watcher', () => {
+    const view = baseView({
+      youId: 'p3',
+      scores: { t1: 3, t2: 1 },
+    })
+    const turn = view.turn
+    if (!turn) {
+      throw new Error('expected turn')
+    }
+
+    const { container } = render(
+      <LiveScoreStrip
+        view={view}
+        turn={turn}
+        variant="inTurn"
+        isFFA={false}
+        isGuesser={false}
+      />,
+    )
+
+    expect(container.firstChild).toBeNull()
+    expect(screen.queryByText('Reds')).not.toBeInTheDocument()
+    expect(screen.queryByText('Blues')).not.toBeInTheDocument()
+  })
+
   it('shows team stickers in awaiting mode', () => {
     const view = baseView({
       turn: {

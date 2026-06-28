@@ -77,7 +77,10 @@ export default function LiveScoreStrip({
     return <ScoreStickers units={units} scores={view.scores} />
   }
 
-  if (variant === 'inTurn' && turn && isGuesser) {
+  if (variant === 'inTurn') {
+    if (!turn || !isGuesser) {
+      return null
+    }
     const opponent = view.teams.find((team) => team.id !== turn.teamId)
     const activeTeam = activeTeamForTurn(view, turn)
     if (opponent && activeTeam) {
