@@ -67,12 +67,19 @@ func testLogBuffer(t *testing.T) (*bytes.Buffer, func()) {
 		testLoggerMu.Unlock()
 	}
 }
+
+// TestSetLogger swaps the package logger; it must not run parallel with other tests.
+//
+//nolint:paralleltest // serializes on testLoggerMu while swapping the package logger
 func TestSetLogger(t *testing.T) {
-	t.Parallel()
+	testLoggerMu.Lock()
 	var buf bytes.Buffer
-	testLogger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	setLogger(testLogger)
-	t.Cleanup(func() { initLogger() })
+	prev := logger
+	setLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	t.Cleanup(func() {
+		setLogger(prev)
+		testLoggerMu.Unlock()
+	})
 
 	withGame("game-1").Info("test message", "key", "value")
 	if buf.Len() == 0 {
