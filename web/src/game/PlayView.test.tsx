@@ -5,137 +5,22 @@ import i18n from '../i18n'
 import type { GameView } from './connection'
 import PlayView from './PlayView'
 import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
-import type { GameActions } from './useGame'
-
-function actions(): GameActions {
-  return {
-    pickTeam: vi.fn(),
-    assignTeam: vi.fn(),
-    renameTeam: vi.fn(),
-    addTeam: vi.fn(),
-    removeTeam: vi.fn(),
-    updateSettings: vi.fn(),
-    setPlayFormat: vi.fn(),
-    lockRoster: vi.fn(),
-    submitEntry: vi.fn(),
-    startPlay: vi.fn(),
-    startNextRound: vi.fn(),
-    startTurn: vi.fn(),
-    gotIt: vi.fn(),
-    penalty: vi.fn(),
-    confirmTurnRecap: vi.fn(),
-    reviseTurnOutcome: vi.fn(),
-    addPlayer: vi.fn(),
-    removePlayer: vi.fn(),
-    activatePlayer: vi.fn(),
-    strokeStart: vi.fn(),
-    strokePoints: vi.fn(),
-    strokeEnd: vi.fn(),
-    strokeFill: vi.fn(),
-    strokeUndo: vi.fn(),
-    strokeClear: vi.fn(),
-    recordStrokeBaselineSample: vi.fn(),
-  }
-}
+import {
+  ffaInProgressView,
+  mockGameActions,
+  playInProgressView,
+} from './testFixtures'
 
 const emptyStrokeTraffic = emptyStrokeTrafficSnapshot()
 
 const emptyCanvas = { strokes: [], liveStroke: null, clearNonce: 0 }
 
-// A two-team game mid-play: p1 (Team 1) is the Describer, p2 (Team 1) guesses, p3 (Team 2) watches.
 function playView(overrides: Partial<GameView>): GameView {
-  return {
-    joinCode: 'HATX7',
-    stage: 'play',
-    hostId: 'p1',
-    youId: 'p1',
-    seatedPlayerIds: [],
-    teams: [
-      { id: 't1', name: 'Reds' },
-      { id: 't2', name: 'Blues' },
-    ],
-    players: [
-      {
-        id: 'p1',
-        nickname: 'Mara',
-        teamId: 't1',
-        isHost: true,
-        connected: true,
-      },
-      {
-        id: 'p2',
-        nickname: 'Theo',
-        teamId: 't1',
-        isHost: false,
-        connected: true,
-      },
-      {
-        id: 'p3',
-        nickname: 'Iris',
-        teamId: 't2',
-        isHost: false,
-        connected: true,
-      },
-    ],
-    entriesPerPlayer: 0,
-    myEntries: [],
-    submissionProgress: null,
-    hatSize: 3,
-    round: 1,
-    scores: { t1: 0, t2: 0 },
-    turn: {
-      phase: 'inProgress',
-      teamId: 't1',
-      describerId: 'p1',
-      deadline: Date.now() + 60000,
-      entry: { id: 'e1', text: 'Marie Curie' },
-    },
-    turnPenaltyCount: 0,
-    roundScores: [{ t1: 0, t2: 0 }],
-    intermissionDeadline: null,
-    turnDurationSec: 60,
-    intermissionDurationSec: 8,
-    scoreboard: null,
-    playFormat: 'teams',
-    round2Mode: 'charades',
-    turnRecap: null,
-    recapDeadline: null,
-    ...overrides,
-  }
+  return playInProgressView(overrides)
 }
 
-// A Free-for-all game mid-play: p1 describes, p2/p3 are guessers, scores keyed by Player ID.
 function ffaView(overrides: Partial<GameView>): GameView {
-  return playView({
-    playFormat: 'freeForAll',
-    players: [
-      { id: 'p1', nickname: 'Mara', teamId: '', isHost: true, connected: true },
-      {
-        id: 'p2',
-        nickname: 'Theo',
-        teamId: '',
-        isHost: false,
-        connected: true,
-      },
-      {
-        id: 'p3',
-        nickname: 'Iris',
-        teamId: '',
-        isHost: false,
-        connected: true,
-      },
-    ],
-    scores: { p1: 0, p2: 0, p3: 0 },
-    roundScores: [{ p1: 0, p2: 0, p3: 0 }],
-    turn: {
-      phase: 'inProgress',
-      teamId: 'p1',
-      describerId: 'p1',
-      deadline: Date.now() + 60000,
-      entry: { id: 'e1', text: 'Marie Curie' },
-    },
-    ...overrides,
-  })
+  return ffaInProgressView(overrides)
 }
 
 afterEach(() => {
@@ -148,7 +33,7 @@ beforeEach(async () => {
 
 describe('PlayView', () => {
   it('shows the Entry and scores it for the Describer', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <PlayView
         view={playView({ youId: 'p1' })}
@@ -169,7 +54,7 @@ describe('PlayView', () => {
   })
 
   it('sends penalty for the Teams Describer', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <PlayView
         view={playView({ youId: 'p1' })}
@@ -188,7 +73,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={playView({ youId: 'p1', turnPenaltyCount: 2 })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -202,7 +87,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={playView({ youId: 'p1', hatSize: 4, turnScore: 2 })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -226,7 +111,7 @@ describe('PlayView', () => {
             deadline: Date.now() + 60000,
           },
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -256,7 +141,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={view}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -271,7 +156,7 @@ describe('PlayView', () => {
   })
 
   it('lets the Describer start an awaiting turn', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     const view = playView({
       youId: 'p1',
       turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
@@ -298,7 +183,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={view}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -312,7 +197,7 @@ describe('PlayView', () => {
   })
 
   it('FFA describer credits the chosen guesser on Got it', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <PlayView
         view={ffaView({ youId: 'p1' })}
@@ -329,7 +214,7 @@ describe('PlayView', () => {
   })
 
   it('FFA describer sends penalty independently of guesser credit', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <PlayView
         view={ffaView({ youId: 'p1' })}
@@ -345,7 +230,7 @@ describe('PlayView', () => {
   })
 
   it('FFA defaults attribution with a single eligible guesser', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     const view = ffaView({
       youId: 'p1',
       players: [
@@ -394,7 +279,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={view}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -421,7 +306,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={view}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -448,7 +333,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={view}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -474,7 +359,7 @@ describe('PlayView', () => {
     render(
       <PlayView
         view={view}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -493,7 +378,7 @@ describe('PlayView', () => {
   })
 
   it('offers Start now during intermission and calls startNextRound', () => {
-    const act = actions()
+    const act = mockGameActions()
     const view = playView({
       youId: 'p1',
       round: 1,
@@ -547,7 +432,7 @@ describe('PlayView Round 2 Drawing', () => {
     render(
       <PlayView
         view={drawingView({ youId: 'p1' })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -582,7 +467,7 @@ describe('PlayView Round 2 Drawing', () => {
             deadline: Date.now() + 60000,
           },
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -599,7 +484,7 @@ describe('PlayView Round 2 Drawing', () => {
   })
 
   it('sends penalty from the Drawing describer controls', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <PlayView
         view={drawingView({ youId: 'p1' })}
@@ -620,7 +505,7 @@ describe('PlayView Round 2 Drawing', () => {
         view={drawingView({
           turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -643,7 +528,7 @@ describe('PlayView Round 2 Drawing', () => {
           youId: 'p3',
           turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}
@@ -668,7 +553,7 @@ describe('PlayView Round 2 Drawing', () => {
     render(
       <PlayView
         view={playView({ youId: 'p1', round: 2, round2Mode: 'charades' })}
-        actions={actions()}
+        actions={mockGameActions()}
         canvas={emptyCanvas}
         strokeTraffic={emptyStrokeTraffic}
         onLeave={vi.fn()}

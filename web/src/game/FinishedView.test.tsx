@@ -1,49 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import type { GameView } from './connection'
 import FinishedView from './FinishedView'
-
-function finishedView(overrides: Partial<GameView>): GameView {
-  return {
-    joinCode: 'HATX7',
-    stage: 'finished',
-    hostId: 'p1',
-    youId: 'p1',
-    seatedPlayerIds: [],
-    teams: [
-      { id: 't1', name: 'Reds' },
-      { id: 't2', name: 'Blues' },
-    ],
-    players: [],
-    entriesPerPlayer: 0,
-    myEntries: [],
-    submissionProgress: null,
-    hatSize: 0,
-    round: 3,
-    scores: { t1: 4, t2: 2 },
-    turn: null,
-    turnPenaltyCount: 0,
-    roundScores: [],
-    intermissionDeadline: null,
-    turnDurationSec: 60,
-    intermissionDurationSec: 8,
-    playFormat: 'teams',
-    round2Mode: 'charades',
-    turnRecap: null,
-    recapDeadline: null,
-    scoreboard: {
-      cumulative: { t1: 4, t2: 2 },
-      perRound: [
-        { t1: 2, t2: 0 },
-        { t1: 0, t2: 2 },
-        { t1: 2, t2: 0 },
-      ],
-      winners: ['t1'],
-    },
-    ...overrides,
-  }
-}
+import { finishedStageView } from './testFixtures'
 
 afterEach(() => {
   cleanup()
@@ -55,7 +14,7 @@ beforeEach(async () => {
 
 describe('FinishedView', () => {
   it('declares the cumulative winner and shows per-round subtotals', () => {
-    render(<FinishedView view={finishedView({})} onLeave={vi.fn()} />)
+    render(<FinishedView view={finishedStageView({})} onLeave={vi.fn()} />)
 
     expect(screen.getByText(/Reds wins/)).toBeInTheDocument()
     expect(screen.getByText('4')).toBeInTheDocument()
@@ -64,7 +23,7 @@ describe('FinishedView', () => {
   })
 
   it('ranks players (not teams) in Free-for-all', () => {
-    const view = finishedView({
+    const view = finishedStageView({
       playFormat: 'freeForAll',
       players: [
         {
@@ -102,7 +61,7 @@ describe('FinishedView', () => {
   })
 
   it('shows co-winners on a tie', () => {
-    const view = finishedView({
+    const view = finishedStageView({
       scores: { t1: 3, t2: 3 },
       scoreboard: {
         cumulative: { t1: 3, t2: 3 },

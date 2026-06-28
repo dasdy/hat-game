@@ -1,81 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import type { GameView } from './connection'
 import SubmissionView from './SubmissionView'
-import type { GameActions } from './useGame'
-
-function actions(): GameActions {
-  return {
-    pickTeam: vi.fn(),
-    assignTeam: vi.fn(),
-    renameTeam: vi.fn(),
-    addTeam: vi.fn(),
-    removeTeam: vi.fn(),
-    updateSettings: vi.fn(),
-    setPlayFormat: vi.fn(),
-    lockRoster: vi.fn(),
-    submitEntry: vi.fn(),
-    startPlay: vi.fn(),
-    startNextRound: vi.fn(),
-    startTurn: vi.fn(),
-    gotIt: vi.fn(),
-    penalty: vi.fn(),
-    confirmTurnRecap: vi.fn(),
-    reviseTurnOutcome: vi.fn(),
-    addPlayer: vi.fn(),
-    removePlayer: vi.fn(),
-    activatePlayer: vi.fn(),
-    strokeStart: vi.fn(),
-    strokePoints: vi.fn(),
-    strokeEnd: vi.fn(),
-    strokeFill: vi.fn(),
-    strokeUndo: vi.fn(),
-    strokeClear: vi.fn(),
-    recordStrokeBaselineSample: vi.fn(),
-  }
-}
-
-function submissionView(overrides: Partial<GameView> = {}): GameView {
-  return {
-    joinCode: 'HATX7',
-    stage: 'submission',
-    hostId: 'p1',
-    youId: 'p1',
-    seatedPlayerIds: [],
-    teams: [
-      { id: 't1', name: 'Reds' },
-      { id: 't2', name: 'Blues' },
-    ],
-    players: [
-      {
-        id: 'p1',
-        nickname: 'Mara',
-        teamId: 't1',
-        isHost: true,
-        connected: true,
-      },
-    ],
-    entriesPerPlayer: 5,
-    myEntries: [],
-    submissionProgress: null,
-    hatSize: 0,
-    round: 0,
-    scores: {},
-    turn: null,
-    turnPenaltyCount: 0,
-    roundScores: [],
-    intermissionDeadline: null,
-    turnDurationSec: 60,
-    intermissionDurationSec: 8,
-    scoreboard: null,
-    playFormat: 'teams',
-    round2Mode: 'charades',
-    turnRecap: null,
-    recapDeadline: null,
-    ...overrides,
-  }
-}
+import { mockGameActions, submissionStageView } from './testFixtures'
 
 afterEach(() => {
   cleanup()
@@ -89,8 +16,8 @@ describe('SubmissionView', () => {
   it('addresses the active player in the header', () => {
     render(
       <SubmissionView
-        view={submissionView()}
-        actions={actions()}
+        view={submissionStageView()}
+        actions={mockGameActions()}
         onLeave={vi.fn()}
       />,
     )
@@ -101,10 +28,10 @@ describe('SubmissionView', () => {
   })
 
   it('submits a trimmed entry via the Save button and clears the draft', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <SubmissionView
-        view={submissionView()}
+        view={submissionStageView()}
         actions={acts}
         onLeave={vi.fn()}
       />,
@@ -119,10 +46,10 @@ describe('SubmissionView', () => {
   })
 
   it('submits an entry on Enter', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <SubmissionView
-        view={submissionView()}
+        view={submissionStageView()}
         actions={acts}
         onLeave={vi.fn()}
       />,
@@ -136,10 +63,10 @@ describe('SubmissionView', () => {
   })
 
   it('ignores a blank draft and disables Save', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <SubmissionView
-        view={submissionView()}
+        view={submissionStageView()}
         actions={acts}
         onLeave={vi.fn()}
       />,
@@ -154,14 +81,14 @@ describe('SubmissionView', () => {
   it('hides the input and shows the done note once the limit is reached', () => {
     render(
       <SubmissionView
-        view={submissionView({
+        view={submissionStageView({
           entriesPerPlayer: 2,
           myEntries: [
             { id: 'e1', text: 'cat' },
             { id: 'e2', text: 'dog' },
           ],
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         onLeave={vi.fn()}
       />,
     )
@@ -173,7 +100,7 @@ describe('SubmissionView', () => {
   it('shows roster progress and who the hat is waiting on', () => {
     render(
       <SubmissionView
-        view={submissionView({
+        view={submissionStageView({
           players: [
             {
               id: 'p1',
@@ -199,7 +126,7 @@ describe('SubmissionView', () => {
             ],
           },
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         onLeave={vi.fn()}
       />,
     )
@@ -209,10 +136,10 @@ describe('SubmissionView', () => {
   })
 
   it('renders the host start-play control when every player has submitted', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <SubmissionView
-        view={submissionView({
+        view={submissionStageView({
           submissionProgress: {
             doneCount: 1,
             totalPlayers: 1,
@@ -232,10 +159,10 @@ describe('SubmissionView', () => {
   })
 
   it('shows start-anyway instead of seal when remote players are still submitting', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <SubmissionView
-        view={submissionView({
+        view={submissionStageView({
           youId: 'p2',
           seatedPlayerIds: ['p1', 'p2'],
           myEntries: [
@@ -294,8 +221,8 @@ describe('SubmissionView', () => {
   it('hides the start-play control when this seat is not the host', () => {
     render(
       <SubmissionView
-        view={submissionView({ youId: 'p2', hostId: 'p1' })}
-        actions={actions()}
+        view={submissionStageView({ youId: 'p2', hostId: 'p1' })}
+        actions={mockGameActions()}
         onLeave={vi.fn()}
       />,
     )
@@ -311,7 +238,7 @@ describe('SubmissionView', () => {
   it('shows roster-wide progress including remote players', () => {
     render(
       <SubmissionView
-        view={submissionView({
+        view={submissionStageView({
           players: [
             {
               id: 'p1',
@@ -344,7 +271,7 @@ describe('SubmissionView', () => {
             ],
           },
         })}
-        actions={actions()}
+        actions={mockGameActions()}
         onLeave={vi.fn()}
       />,
     )
@@ -354,10 +281,10 @@ describe('SubmissionView', () => {
   })
 
   it('gates a shared device behind a handoff once the active seat is done', () => {
-    const acts = actions()
+    const acts = mockGameActions()
     render(
       <SubmissionView
-        view={submissionView({
+        view={submissionStageView({
           youId: 'p1',
           seatedPlayerIds: ['p1', 'p2'],
           players: [

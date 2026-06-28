@@ -1,4 +1,4 @@
-.PHONY: dev dev-web dev-server build build-web ensure-static test e2e e2e-setup screenshots run clean fmt lint check
+.PHONY: dev dev-web dev-server build build-web ensure-static test test-coverage e2e e2e-setup screenshots run clean fmt lint check
 
 WEB_DIR := web
 STATIC_DIR := server/static
@@ -24,6 +24,10 @@ build: build-web
 test: build-web
 	cd $(WEB_DIR) && npm ci && npm test
 	go test -race -cover ./server/...
+
+test-coverage: build-web
+	cd $(WEB_DIR) && npm ci && npm run test:coverage
+	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
 
 e2e: build
 	cd $(WEB_DIR) && npm run test:e2e

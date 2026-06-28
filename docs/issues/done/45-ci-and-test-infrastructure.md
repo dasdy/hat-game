@@ -36,13 +36,13 @@ documents a Node version that may not match the CI image.
 
 ## Acceptance criteria
 
-- [ ] CI runs full Go test suite including embed step; clean checkout instructions match CI
-- [ ] README Node version matches CI; single source of truth for Node pin
-- [ ] Shared game-view test fixtures eliminate duplicated `mockActions` / snapshot boilerplate
-- [ ] Tests added for `TimerDial`, `ErrorBoundary`, `LanguageSwitcher`
-- [ ] Server shutdown / graceful stop covered by at least one automated test
-- [ ] Coverage reporting documented; optional non-blocking or baseline-threshold gate recorded in PR/CI config
-- [ ] Vitest exclude list for non-production dirs is intentional and documented
+- [x] CI runs full Go test suite including embed step; clean checkout instructions match CI
+- [x] README Node version matches CI; single source of truth for Node pin
+- [x] Shared game-view test fixtures eliminate duplicated `mockActions` / snapshot boilerplate
+- [x] Tests added for `TimerDial`, `ErrorBoundary`, `LanguageSwitcher`
+- [x] Server shutdown / graceful stop covered by at least one automated test
+- [x] Coverage reporting documented; optional non-blocking or baseline-threshold gate recorded in PR/CI config
+- [x] Vitest exclude list for non-production dirs is intentional and documented
 
 ## Blocked by
 
@@ -52,3 +52,5 @@ documents a Node version that may not match the CI image.
 
 - `-race` enforcement detail lives in [44](44-registry-lock-safety-and-race-ci.md); avoid duplicating job config.
 - Drawing tests are a separate slice: [49](49-drawing-surface-tests.md).
+- **Coverage baseline (2026-06-28):** Frontend — Statements 73.57%, Branches 67.45%, Functions 71.66%, Lines 73.45% (284 tests; `demos/`, `toybox/`, `screenshots/` excluded). Backend — 84.0% statements. Vitest thresholds: 70/65/69/70.
+- CI runs `make test-coverage` once after `make check` (no duplicate `make test` pass).
