@@ -257,4 +257,34 @@ describe('LocalEngineTransport drawing canvas', () => {
 
     vi.useRealTimers()
   })
+
+  it('applies penalty through the transport without wrongStage error', () => {
+    let state = setupFourPlayers()
+    state = apply(state, { type: 'lockRoster' })
+    for (const text of ['Marie Curie', 'Rubber duck']) {
+      state = apply(state, { type: 'submitEntry', payload: { text } })
+    }
+    state = apply(state, { type: 'startPlay' })
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+
+    const errors: string[] = []
+    const views: ReturnType<LocalEngineTransport['getSnapshot']>[] = []
+    const transport = new LocalEngineTransport(state)
+    transport.subscribe({
+      onState: (view) => views.push(view),
+      onError: (code) => errors.push(code),
+    })
+
+    transport.getActions().penalty()
+    expect(errors).toEqual([])
+    const latest = views[views.length - 1]
+    expect(latest?.turnPenaltyCount).toBe(1)
+    expect(latest?.scores[state.teams[0].id]).toBe(-1)
+  })
 })

@@ -81,6 +81,7 @@ export class LocalEngineTransport implements GameTransport {
       ...view,
       youId: this.state.activePlayerId,
       seatedPlayerIds: this.state.players.map((player) => player.id),
+      turnPenaltyCount: this.state.turnPenaltyCount,
     }
   }
 
@@ -166,7 +167,7 @@ export class LocalEngineTransport implements GameTransport {
         })
       },
       penalty: () => {
-        this.handlers?.onError?.('WRONG_STAGE')
+        this.send({ type: 'penalty' })
       },
       addPlayer: (nickname) => {
         this.send({ type: 'addPlayer', payload: { nickname } })

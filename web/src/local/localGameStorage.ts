@@ -53,6 +53,8 @@ export interface PersistedLocalGameV2 {
   round?: number
   scores?: Record<string, number>
   sealedEntries?: EntryWire[]
+  penaltyHold?: EntryWire[]
+  turnPenaltyCount?: number
   teamOrder?: string[]
   activeTeamIdx?: number
   teamTurns?: Record<string, number>

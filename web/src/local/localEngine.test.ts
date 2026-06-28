@@ -417,4 +417,48 @@ describe('localEngine play', () => {
     expect(restored?.currentEntry?.text).toBeTruthy()
     expect(restored?.describerId).toBe(describer)
   })
+
+  it('applies penalty −1 and holds the entry outside the hat mid-turn', () => {
+    let state = reachPlay()
+    const teamA = state.teams[0].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    const penalized = state.currentEntry
+    expect(penalized).not.toBeNull()
+
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    expect(state.scores[teamA]).toBe(-1)
+    expect(state.turnPenaltyCount).toBe(1)
+    expect(state.penaltyHold).toHaveLength(1)
+    expect(state.penaltyHold[0]?.text).toBe(penalized?.text)
+    expect(state.hat).toHaveLength(0)
+    expect(state.currentEntry).not.toBeNull()
+    expect(state.turnActive).toBe(true)
+  })
+
+  it('merges penalty hold back into the hat when the turn ends', () => {
+    let state = reachPlay()
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    expect(state.penaltyHold).toHaveLength(1)
+
+    state = expireTurns(
+      state,
+      BASE_NOW + state.turnDurationSec * 1000 + 2000,
+    ).state
+    expect(state.penaltyHold).toHaveLength(0)
+    expect(state.hat).toHaveLength(2)
+    expect(state.turnPenaltyCount).toBe(0)
+  })
 })
