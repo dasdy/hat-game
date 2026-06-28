@@ -30,7 +30,7 @@ Teams fresh.
 - [x] **Free-for-all**: team UI and team-count setting hidden; start blocked until ≥ 2 Players with reason in UI
 - [x] **Teams**: existing team assignment and ≥ 2 per Team start guard unchanged
 - [x] Play format changes propagate live to all clients
-- [ ] **Local game**: Host sets Play format from the single Configuration screen (issue 14)
+- [x] **Local game**: Host sets Play format from the single Configuration screen (issue 14)
 - [x] **Shared device**: FFA Configuration needs no team-picking Handoffs
 - [x] Only the Host can change Play format
 - [x] Tests cover format toggle, confirmation, freeze-on-lock, FFA start guard, and Teams regression
@@ -39,9 +39,3 @@ Teams fresh.
 
 - 03 — Teams & host controls in the lobby
 - 08 — Host-configurable settings
-
-## Notes
-
-- **Local game** acceptance criterion deferred to issue 14 (local engine not yet implemented).
-  Protocol and server domain include `playFormat` so issue 14 can wire the local lobby without
-  rework.
