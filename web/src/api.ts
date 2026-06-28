@@ -2,6 +2,7 @@ export type ApiErrorCode =
   | 'HEALTH_CHECK_FAILED'
   | 'GAME_NOT_FOUND'
   | 'CREATE_FAILED'
+  | 'RATE_LIMITED'
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode
@@ -13,6 +14,26 @@ export class ApiError extends Error {
     this.code = code
     this.params = params
   }
+}
+
+async function apiErrorFromResponse(
+  res: Response,
+  fallback: ApiErrorCode,
+): Promise<never> {
+  let code: ApiErrorCode = fallback
+  try {
+    const data = (await res.json()) as { code?: string }
+    if (
+      data.code === 'RATE_LIMITED' ||
+      data.code === 'GAME_NOT_FOUND' ||
+      data.code === 'CREATE_FAILED'
+    ) {
+      code = data.code
+    }
+  } catch {
+    // ignore malformed error bodies
+  }
+  throw new ApiError(code, { status: res.status })
 }
 
 export async function fetchHealth(): Promise<string> {
@@ -50,7 +71,7 @@ export async function createGame(
     body: options ? JSON.stringify(options) : undefined,
   })
   if (!res.ok) {
-    throw new ApiError('CREATE_FAILED', { status: res.status })
+    await apiErrorFromResponse(res, 'CREATE_FAILED')
   }
   return (await res.json()) as CreatedGame
 }
@@ -69,7 +90,7 @@ export interface ResolvedGame {
 export async function resolveCode(code: string): Promise<ResolvedGame> {
   const res = await fetch(`/api/games?code=${encodeURIComponent(code)}`)
   if (!res.ok) {
-    throw new ApiError('GAME_NOT_FOUND')
+    await apiErrorFromResponse(res, 'GAME_NOT_FOUND')
   }
   return (await res.json()) as ResolvedGame
 }

@@ -66,8 +66,9 @@ export class LocalEngineTransport implements GameTransport {
     return this.view
   }
 
-  send(command: Command): void {
+  send(command: Command): boolean {
     this.runCommand(command)
+    return true
   }
 
   getState(): LocalEngineState {

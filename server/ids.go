@@ -4,7 +4,7 @@ import "crypto/rand"
 
 const (
 	joinCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no easily-confused I/O/0/1
-	joinCodeLength   = 5
+	joinCodeLength   = 6
 	idAlphabet       = "abcdefghijklmnopqrstuvwxyz0123456789"
 	idLength         = 12
 	rejoinTokenLen   = 32

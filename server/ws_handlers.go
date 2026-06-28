@@ -85,12 +85,12 @@ func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) bool 
 	if !h.requireJoined(gameID, conn) {
 		return false
 	}
-	game := registry.Get(gameID)
-	if game == nil {
+	hostID, ok := registry.HostID(gameID)
+	if !ok {
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
 		return false
 	}
-	if !mayExecuteHostCommand(conn, game.HostID) {
+	if !mayExecuteHostCommand(conn, hostID) {
 		h.sendError(gameID, conn, "NOT_HOST")
 		return false
 	}

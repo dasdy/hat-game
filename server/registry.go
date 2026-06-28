@@ -76,6 +76,63 @@ func (r *Registry) Get(id string) *Game {
 	return r.games[id]
 }
 
+// Exists reports whether a Game with the given ID is live. Callers that only need presence
+// should use this instead of dereferencing Get's live pointer off-lock.
+func (r *Registry) Exists(id string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.games[id]
+	return ok
+}
+
+// HostID returns the Host Player ID for a live Game. The second result is false when the Game
+// is unknown.
+func (r *Registry) HostID(gameID string) (string, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	game, ok := r.games[gameID]
+	if !ok {
+		return "", false
+	}
+	return game.HostID, true
+}
+
+// HostAndPlayer returns the Host ID and whether playerID is seated, under the registry lock.
+// The third result is false when the Game is unknown.
+func (r *Registry) HostAndPlayer(gameID, playerID string) (string, bool, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return "", false, false
+	}
+	return game.HostID, game.playerByID(playerID) != nil, true
+}
+
+// HandoffSafe reports whether the Game is at a neutral point where the Active Player may switch
+// on a shared device (issue 10). The second result is false when the Game is unknown.
+func (r *Registry) HandoffSafe(gameID string) (bool, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	game, ok := r.games[gameID]
+	if !ok {
+		return false, false
+	}
+	return handoffSafe(game), true
+}
+
+// PenaltyContext captures Hat size and whether an Entry is in hand, for diagnostic logging before
+// a Penalty mutation. The third result is false when the Game is unknown.
+func (r *Registry) PenaltyContext(gameID string) (int, bool, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	game, exists := r.games[gameID]
+	if !exists {
+		return 0, false, false
+	}
+	return len(game.Hat), game.TurnActive && game.CurrentEntry != nil, true
+}
+
 // PlayerConnected reports a Player's live connection flag under the registry lock, so a reader
 // is ordered against the concurrent Disconnect/reconnect writes (which also hold the lock). The
 // second result reports whether the Player was found.
