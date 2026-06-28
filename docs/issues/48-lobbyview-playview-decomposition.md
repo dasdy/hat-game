@@ -5,8 +5,9 @@
 Issue [26](done/26-split-lobbyview.md) split stage routing, extracted lobby sub-components,
 and introduced `useLobbySelection`. `LobbyView` has since grown back to ~1,000+ LOC.
 `PlayView` (~700+ LOC) combines Teams and FFA layouts, Drawing controls, intermission,
-**Finished**, and duplicated score/role panels. Issues [37](37-penalty-fail-entry.md) and
-[38](38-turn-recap-scoreboard-ux.md) will add more branches.
+**Finished**, and duplicated score/role panels. Issues [37](done/37-penalty-fail-entry.md) and
+[38](done/38-turn-recap-scoreboard-ux.md) landed **Penalty**, **Turn recap**, and bar-chart
+scoreboards here.
 
 ## Problem
 

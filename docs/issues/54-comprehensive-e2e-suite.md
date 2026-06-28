@@ -63,7 +63,7 @@ timing stays in Go WS tests; E2E covers fast reconnect retains Host (G03).
 | [49](49-drawing-surface-tests.md) | Stroke compression, canvas unit tests | Round 2 drawing smoke in browser |
 | [52](52-connection-reconnect-ux.md) | — | Offline/disconnected action UX (H14) when shipped |
 
-**Out of scope:** Turn recap editing ([38](38-turn-recap-scoreboard-ux.md) — not shipped), exhaustive
+**Out of scope:** exhaustive
 error-code enumeration, stroke compression math.
 
 ## Explicit test case catalog
