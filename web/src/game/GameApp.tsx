@@ -1,7 +1,16 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { createGame, resolveCode } from '../api'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { translateApiError } from '../i18n/translateApiError'
+import { clearLocalGame } from '../local/localGameStorage'
+import LocalGameShell from '../local/LocalGameShell'
+import { readResumableLocalGame } from '../local/readResumableLocalGame'
+import {
+  createLocalGame,
+  persistState,
+  type StubEngineState,
+} from '../local/stubEngine'
 import { readNickname, writeNickname } from '../storage'
 import GameRouter from './GameRouter'
 import NicknameView from './NicknameView'
@@ -17,24 +26,62 @@ type Phase =
       link: string
       nickname: string
     }
+  | { name: 'local'; initialState?: StubEngineState }
 
-// A shared link lands as /?code=HATX7; pull the code out so the splash can prefill it.
 function codeFromUrl(): string {
   return (
     new URLSearchParams(window.location.search).get('code')?.toUpperCase() ?? ''
   )
 }
 
-/**
- * GameApp is the real, server-wired flow: Splash → Nickname → Lobby. It owns the pre-connection
- * steps (create / resolve a code) and hands a confirmed identity to GameRouter, which opens the
- * WebSocket. In dev, the Toybox design showcase is at `/toybox`; it is not included in
- * production builds.
- */
+function defaultHostNickname(): string {
+  const saved = readNickname().trim()
+  return saved || 'Host'
+}
+
 export default function GameApp() {
+  const { t } = useTranslation()
   const [phase, setPhase] = useState<Phase>({ name: 'splash' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [hasResumableGame, setHasResumableGame] = useState(
+    () => readResumableLocalGame() !== null,
+  )
+
+  const refreshSplash = useCallback(
+    (idleEnded = false) => {
+      setHasResumableGame(readResumableLocalGame() !== null)
+      setError(idleEnded ? t('flow.local.idleEnded') : null)
+      setPhase({ name: 'splash' })
+    },
+    [t],
+  )
+
+  function beginLocalGame(state: StubEngineState) {
+    persistState(state)
+    writeNickname(state.players.find((p) => p.isHost)?.nickname ?? 'Host')
+    setError(null)
+    setPhase({ name: 'local', initialState: state })
+  }
+
+  function handlePlayLocal() {
+    beginLocalGame(createLocalGame(defaultHostNickname()))
+  }
+
+  function handleResumeLocal() {
+    setError(null)
+    setPhase({ name: 'local' })
+  }
+
+  function handleStartNewLocal() {
+    clearLocalGame()
+    setHasResumableGame(false)
+    beginLocalGame(createLocalGame(defaultHostNickname()))
+  }
+
+  const handleLocalDiscarded = useCallback(() => {
+    refreshSplash(true)
+  }, [refreshSplash])
 
   async function handleCreate() {
     setBusy(true)
@@ -88,8 +135,7 @@ export default function GameApp() {
   }
 
   function backToSplash() {
-    setError(null)
-    setPhase({ name: 'splash' })
+    refreshSplash()
   }
 
   return (
@@ -103,8 +149,12 @@ export default function GameApp() {
           initialCode={codeFromUrl()}
           busy={busy}
           error={error}
+          hasResumableGame={hasResumableGame}
           onCreate={() => void handleCreate()}
           onJoin={(code) => void handleJoin(code)}
+          onPlayLocal={handlePlayLocal}
+          onResumeLocal={handleResumeLocal}
+          onStartNewLocal={handleStartNewLocal}
         />
       )}
 
@@ -124,6 +174,14 @@ export default function GameApp() {
           link={phase.link}
           nickname={phase.nickname}
           onLeave={backToSplash}
+        />
+      )}
+
+      {phase.name === 'local' && (
+        <LocalGameShell
+          initialState={phase.initialState}
+          onLeave={backToSplash}
+          onDiscarded={handleLocalDiscarded}
         />
       )}
     </div>

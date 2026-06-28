@@ -28,7 +28,14 @@
       "creating": "Creating…",
       "codeLabel": "Join with a code",
       "codePlaceholder": "HATX7",
-      "joinGame": "Join game"
+      "joinGame": "Join game",
+      "playLocal": "Play on this device",
+      "resumePrompt": "You have a game in progress on this device.",
+      "resumeGame": "Resume game",
+      "startNew": "Start new",
+      "abandonConfirm": "Start a new local game? Your in-progress game will be abandoned.",
+      "abandonConfirmYes": "Abandon and start new",
+      "abandonConfirmNo": "Keep current game"
     },
     "nickname": {
       "title": "What's your name?",
@@ -183,6 +190,18 @@
       "player": "Player",
       "roundShort": "R{{round}}",
       "total": "Total"
+    },
+    "local": {
+      "title": "Local game",
+      "stage": "Stage: {{stage}}",
+      "addPlayerLabel": "Add a player",
+      "addPlayerPlaceholder": "nickname",
+      "addPlayer": "Add player",
+      "lockRoster": "Lock roster ▶",
+      "startPlay": "Start play ▶",
+      "playStub": "Play loop lands in issue 15 — your game is saved on this device.",
+      "leave": "← Back to splash",
+      "idleEnded": "Your local game was discarded after sitting idle too long."
     }
   },
   "toybox": {

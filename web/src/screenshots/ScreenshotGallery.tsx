@@ -46,8 +46,12 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
         <SplashView
           busy={false}
           error={null}
+          hasResumableGame={false}
           onCreate={noopCallback}
           onJoin={noopCallback}
+          onPlayLocal={noopCallback}
+          onResumeLocal={noopCallback}
+          onStartNewLocal={noopCallback}
         />
       )
     case 'nickname':

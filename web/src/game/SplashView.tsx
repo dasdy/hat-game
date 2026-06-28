@@ -6,23 +6,33 @@ interface SplashViewProps {
   initialCode?: string
   busy: boolean
   error: string | null
+  hasResumableGame: boolean
   onCreate: () => void
   onJoin: (code: string) => void
+  onPlayLocal: () => void
+  onResumeLocal: () => void
+  onStartNewLocal: () => void
 }
 
 /**
  * The entry screen: create a new Game (become Host) or join an existing one by its join code.
- * A code prefilled from a shared link lands here ready to submit.
+ * A code prefilled from a shared link lands here ready to submit. When a persisted Local game
+ * exists, offers Resume vs Start new (issue 13).
  */
 export default function SplashView({
   initialCode = '',
   busy,
   error,
+  hasResumableGame,
   onCreate,
   onJoin,
+  onPlayLocal,
+  onResumeLocal,
+  onStartNewLocal,
 }: SplashViewProps) {
   const { t } = useTranslation()
   const [code, setCode] = useState(initialCode)
+  const [confirmStartNew, setConfirmStartNew] = useState(false)
 
   function submitJoin(event: SyntheticEvent) {
     event.preventDefault()
@@ -30,6 +40,15 @@ export default function SplashView({
     if (trimmed) {
       onJoin(trimmed)
     }
+  }
+
+  function handleStartNew() {
+    setConfirmStartNew(true)
+  }
+
+  function handleConfirmStartNew() {
+    setConfirmStartNew(false)
+    onStartNewLocal()
   }
 
   return (
@@ -43,42 +62,105 @@ export default function SplashView({
         </p>
       </div>
 
-      <ChunkyButton
-        className="px-9 py-6 text-2xl"
-        disabled={busy}
-        onClick={onCreate}
-      >
-        {busy ? t('flow.splash.creating') : t('flow.splash.createGame')}
-      </ChunkyButton>
+      {hasResumableGame && !confirmStartNew && (
+        <Sticker className="w-[320px] p-5">
+          <p className="mb-4 text-base font-semibold">
+            {t('flow.splash.resumePrompt')}
+          </p>
+          <div className="flex flex-col gap-3">
+            <ChunkyButton
+              className="py-3 text-lg"
+              disabled={busy}
+              onClick={onResumeLocal}
+            >
+              {t('flow.splash.resumeGame')}
+            </ChunkyButton>
+            <ChunkyButton
+              variant="yellow"
+              className="py-3 text-lg"
+              disabled={busy}
+              onClick={handleStartNew}
+            >
+              {t('flow.splash.startNew')}
+            </ChunkyButton>
+          </div>
+        </Sticker>
+      )}
 
-      <Sticker className="w-[320px] p-5">
-        <form onSubmit={submitJoin} className="flex flex-col gap-3">
-          <label
-            htmlFor="join-code"
-            className="text-left text-sm font-semibold opacity-60"
-          >
-            {t('flow.splash.codeLabel')}
-          </label>
-          <input
-            id="join-code"
-            value={code}
-            onChange={(event) => {
-              setCode(event.target.value.toUpperCase())
-            }}
-            placeholder={t('flow.splash.codePlaceholder')}
-            autoComplete="off"
-            className="border-ink bg-cream rounded-xl border-[3px] px-4 py-3 text-center text-2xl font-bold tracking-[0.3em] uppercase"
-          />
+      {confirmStartNew && (
+        <Sticker className="w-[320px] p-5">
+          <p className="mb-4 text-base font-semibold">
+            {t('flow.splash.abandonConfirm')}
+          </p>
+          <div className="flex flex-col gap-3">
+            <ChunkyButton
+              className="py-3 text-lg"
+              onClick={handleConfirmStartNew}
+            >
+              {t('flow.splash.abandonConfirmYes')}
+            </ChunkyButton>
+            <ChunkyButton
+              variant="yellow"
+              className="py-3 text-lg"
+              onClick={() => {
+                setConfirmStartNew(false)
+              }}
+            >
+              {t('flow.splash.abandonConfirmNo')}
+            </ChunkyButton>
+          </div>
+        </Sticker>
+      )}
+
+      {!hasResumableGame && !confirmStartNew && (
+        <>
           <ChunkyButton
-            type="submit"
-            variant="yellow"
-            className="py-3 text-lg"
-            disabled={busy || code.trim() === ''}
+            className="px-9 py-6 text-2xl"
+            disabled={busy}
+            onClick={onCreate}
           >
-            {t('flow.splash.joinGame')}
+            {busy ? t('flow.splash.creating') : t('flow.splash.createGame')}
           </ChunkyButton>
-        </form>
-      </Sticker>
+
+          <ChunkyButton
+            variant="green"
+            className="px-9 py-5 text-xl"
+            disabled={busy}
+            onClick={onPlayLocal}
+          >
+            {t('flow.splash.playLocal')}
+          </ChunkyButton>
+
+          <Sticker className="w-[320px] p-5">
+            <form onSubmit={submitJoin} className="flex flex-col gap-3">
+              <label
+                htmlFor="join-code"
+                className="text-left text-sm font-semibold opacity-60"
+              >
+                {t('flow.splash.codeLabel')}
+              </label>
+              <input
+                id="join-code"
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase())
+                }}
+                placeholder={t('flow.splash.codePlaceholder')}
+                autoComplete="off"
+                className="border-ink bg-cream rounded-xl border-[3px] px-4 py-3 text-center text-2xl font-bold tracking-[0.3em] uppercase"
+              />
+              <ChunkyButton
+                type="submit"
+                variant="yellow"
+                className="py-3 text-lg"
+                disabled={busy || code.trim() === ''}
+              >
+                {t('flow.splash.joinGame')}
+              </ChunkyButton>
+            </form>
+          </Sticker>
+        </>
+      )}
 
       {error && (
         <p role="alert" className="text-toy-red text-base font-semibold">

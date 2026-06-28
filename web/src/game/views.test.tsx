@@ -12,6 +12,13 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
+const splashNoResume = {
+  hasResumableGame: false,
+  onPlayLocal: vi.fn(),
+  onResumeLocal: vi.fn(),
+  onStartNewLocal: vi.fn(),
+}
+
 describe('SplashView', () => {
   it('prefills a code from a shared link and joins with it', () => {
     const onJoin = vi.fn()
@@ -22,6 +29,7 @@ describe('SplashView', () => {
         error={null}
         onCreate={vi.fn()}
         onJoin={onJoin}
+        {...splashNoResume}
       />,
     )
 
@@ -36,6 +44,7 @@ describe('SplashView', () => {
         error="no game found for that code"
         onCreate={vi.fn()}
         onJoin={vi.fn()}
+        {...splashNoResume}
       />,
     )
     expect(screen.getByRole('alert')).toHaveTextContent(
