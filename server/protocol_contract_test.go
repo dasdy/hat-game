@@ -100,49 +100,17 @@ func TestProtocolVocabManifestInSync(t *testing.T) {
 	writeGoldenOrAssert(t, protocolVocabPath, renderProtocolVocabJSON())
 }
 
-func TestServerEventTypesMatchProtocolConstants(t *testing.T) {
+func TestServerEventTypesDerivedFromProtocolGo(t *testing.T) {
 	t.Parallel()
-	seen := map[string]bool{
-		eventSnapshot:           true,
-		eventWelcome:            true,
-		eventError:              true,
-		eventPlayerJoined:       true,
-		eventPlayerRemoved:      true,
-		eventPlayerDisconnected: true,
-		eventHostChanged:        true,
-		eventGameEnded:          true,
-		eventTeamAdded:          true,
-		eventTeamRemoved:        true,
-		eventTeamRenamed:        true,
-		eventPlayerTeamChanged:  true,
-		eventSettingsChanged:    true,
-		eventStageChanged:       true,
-		eventEntrySubmitted:     true,
-		eventTurnStarted:        true,
-		eventEntryGuessed:       true,
-		eventEntryPenalized:     true,
-		eventTurnEnded:          true,
-		eventTurnRecap:          true,
-		eventTurnRecapRevised:   true,
-		eventTurnRecapConfirmed: true,
-		eventRoundEnded:         true,
-		eventRoundStarted:       true,
-		eventSeatsReclaimed:     true,
-		eventStrokeStarted:      true,
-		eventStrokePoints:       true,
-		eventStrokeEnded:        true,
-		eventStrokeFilled:       true,
-		eventStrokeUndone:       true,
-		eventStrokeCleared:      true,
+	parsed, err := parseProtocolGoServerEvents(protocolGoPath)
+	if err != nil {
+		t.Fatalf("parse protocol.go: %v", err)
 	}
-	for _, eventType := range serverEventTypes() {
-		if !seen[eventType] {
-			t.Fatalf("serverEventTypes() includes unknown constant %q", eventType)
-		}
-		delete(seen, eventType)
+	if len(parsed) < 2 {
+		t.Fatalf("parsed events = %v, want at least snapshot and welcome", parsed)
 	}
-	if len(seen) > 0 {
-		t.Fatalf("protocol.go event constants missing from serverEventTypes(): %v", sortedKeys(seen))
+	if parsed[0] != eventSnapshot {
+		t.Fatalf("first parsed event = %q, want %q", parsed[0], eventSnapshot)
 	}
 }
 
@@ -162,6 +130,29 @@ func TestClientCommandTypesMatchHandlers(t *testing.T) {
 func TestErrorCodesManifestInSync(t *testing.T) {
 	t.Parallel()
 	writeGoldenOrAssert(t, errorCodesPath, renderErrorCodesJSON())
+}
+
+func TestWireErrorCodesCoverKnownEmissions(t *testing.T) {
+	t.Parallel()
+	codes, err := scanEmittedWireErrorCodes(".")
+	if err != nil {
+		t.Fatalf("scan wire error codes: %v", err)
+	}
+	mustHave := []string{
+		"NOT_HOST",
+		"RATE_LIMITED",
+		"SUPERSEDED",
+		"WRONG_STAGE",
+	}
+	seen := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		seen[code] = true
+	}
+	for _, code := range mustHave {
+		if !seen[code] {
+			t.Fatalf("scanned codes missing %q; got %v", code, codes)
+		}
+	}
 }
 
 var translateErrorKeyRE = regexp.MustCompile(`(?m)^\s+([A-Z][A-Z0-9_]+):\s+'errors:`)
@@ -224,15 +215,6 @@ func TestTranslateAPIErrorCoversServerCodes(t *testing.T) {
 	}
 	assertServerCodesTranslated(t, clientSet)
 	assertClientKeysKnown(t, clientKeys)
-}
-
-func sortedKeys(set map[string]bool) []string {
-	keys := make([]string, 0, len(set))
-	for key := range set {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 func lobbyProtocolFixture() protocolFixtureFile {

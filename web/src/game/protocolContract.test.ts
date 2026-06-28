@@ -36,7 +36,16 @@ function unionMembers(source: string, typeName: string): string[] {
   const rest = source.slice(start + marker.length)
   const end = rest.search(/\nexport /)
   const block = end < 0 ? rest : rest.slice(0, end)
-  return [...block.matchAll(/\|\s*'([^']+)'/g)].map((match) => match[1])
+  const members: string[] = []
+  const inlineFirstRE = /^\s*'([^']+)'/
+  const inlineFirst = inlineFirstRE.exec(block)
+  if (inlineFirst) {
+    members.push(inlineFirst[1])
+  }
+  for (const match of block.matchAll(/\|\s*'([^']+)'/g)) {
+    members.push(match[1])
+  }
+  return members
 }
 
 function sorted(values: readonly string[]): string[] {
@@ -54,6 +63,11 @@ describe('protocol vocabulary matches Go manifest', () => {
   it('ServerEventType union matches testdata/protocol_vocab.json', () => {
     const fromTs = sorted(unionMembers(protocolSource, 'ServerEventType'))
     expect(fromTs).toEqual(sorted(protocolVocab.serverEvents))
+  })
+
+  it('unionMembers includes the first inline union arm', () => {
+    const source = "export type Demo = 'alpha' | 'beta'"
+    expect(unionMembers(source, 'Demo')).toEqual(['alpha', 'beta'])
   })
 
   it('ClientCommandType union matches testdata/protocol_vocab.json', () => {

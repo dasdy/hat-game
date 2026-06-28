@@ -12,9 +12,9 @@ When adding or changing a **server event** or **client command**:
 
 1. **Go wire types** — structs in `server/wire.go` and any command payload structs in
    `server/protocol.go`.
-2. **Go vocabulary** — add the `type` string to `serverEventTypes()` or ensure
-   `commandHandlers` in `server/ws_handlers.go` registers the command
-   (`server/protocol_contract.go`).
+2. **Go vocabulary** — add an `event*` constant in `server/protocol.go` or register the
+   command in `commandHandlers` (`server/ws_handlers.go`). Event names are parsed from
+   `protocol.go`; error codes are scanned from emission sites — no hand-maintained list.
 3. **Go handler / emitter** — implement the handler or broadcast site; return stable
    `commandError` codes for rejections (ADR 0004).
 4. **TypeScript contract** — extend `ServerEventType` / `ClientCommandType` and payload
