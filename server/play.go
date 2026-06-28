@@ -305,20 +305,12 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 			Turn:      game.turnWire(),
 		}, nil
 	}
-	if len(game.Hat) > 0 {
-		// Every remaining Entry is restricted for this unit; the Turn continues with no in-hand Entry.
-		return gotItResult{
-			Boundary: gotItContinue,
-			Scores:   game.scoresWire(),
-			HatSize:  len(game.Hat),
-			Turn:     game.turnWire(),
-		}, nil
-	}
-	// Hat drawable-empty — enter Turn recap before rotation or round boundary (ADR 0010).
+	// Drawable-empty — no in-hand Entry and nothing this unit may draw (ADR 0010). Enter Turn
+	// recap immediately instead of leaving the Turn clock running until timeout.
 	var pending gotItBoundary
 	reason := recapReasonHatEmpty
 	switch {
-	case len(game.PenaltyHold) > 0:
+	case len(game.PenaltyHold) > 0 || len(game.Hat) > 0:
 		pending = gotItContinue
 	case game.Round >= totalRounds:
 		pending = gotItFinished

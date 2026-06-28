@@ -234,6 +234,58 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	}
 }
 
+//nolint:cyclop // walks restricted-only Hat through recap entry
+func TestRestrictedOnlyHatEntersRecapImmediately(t *testing.T) {
+	t.Parallel()
+	reg := withShuffle(reverseShuffle)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	describerA := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describerA); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.Penalty(gameID, describerA); err != nil {
+		t.Fatalf("Penalty: %v", err)
+	}
+	res, err := reg.GotIt(gameID, describerA, "")
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if res.Boundary != gotItEnterRecap {
+		t.Fatalf("boundary = %v, want recap when only restricted Entries remain", res.Boundary)
+	}
+	stored := reg.Get(gameID)
+	if !stored.InRecap {
+		t.Fatal("expected recap when Describer cannot draw any remaining Hat Entry")
+	}
+	if stored.TurnActive {
+		t.Fatal("Turn clock should stop when drawable Hat is exhausted")
+	}
+	if !stored.Deadline.IsZero() {
+		t.Fatal("Turn deadline should be cleared on recap entry")
+	}
+	if len(stored.Hat) != 0 {
+		t.Fatalf("Hat = %d before confirm, want 0 (restricted Entry in Penalty hold)", len(stored.Hat))
+	}
+	if len(stored.PenaltyHold) != 1 {
+		t.Fatalf("PenaltyHold = %d, want 1 restricted Entry held", len(stored.PenaltyHold))
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describerA)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Boundary != gotItContinue {
+		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
+	}
+	stored = reg.Get(gameID)
+	if len(stored.Hat) != 1 {
+		t.Fatalf("Hat = %d after confirm, want 1 restricted Entry merged back", len(stored.Hat))
+	}
+	if reg.Get(gameID).activeTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", reg.Get(gameID).activeTeamID(), teamB)
+	}
+	_ = teamA
+}
+
 func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
