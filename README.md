@@ -89,12 +89,12 @@ make check    # lint + format check (CI gate)
 `server/static/` is build output only (gitignored). Go commands that compile the server
 (`make lint`, `make dev`, bare `go test ./server/...`) need a frontend build first — use
 `make build-web` or rely on `ensure-static` (run automatically by `make dev`, `make lint`,
-and `make test`). CI runs `make test`, which builds the embed before Go tests — match that
-locally with `make test`, not bare `go test`.
+and `make test`). CI runs `make test-coverage`, which builds the embed before Go tests — match
+that locally with `make test-coverage` (or `make test` for a faster loop without thresholds).
 
 **Coverage:** `make test-coverage` runs Vitest with v8 coverage (baseline thresholds in
 `web/vitest.config.ts`; `toybox/`, `demos/`, and `screenshots/` excluded as non-production)
-and prints Go statement coverage. CI runs the same target after `make test`.
+and prints Go statement coverage. CI runs this target once after `make check`.
 
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
 the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.

@@ -29,9 +29,7 @@ jobs:
       - run: cd web && npm ci
 
       - run: make check
-      - run: make test
-      - name: Coverage report (baseline thresholds)
-        run: make test-coverage
+      - run: make test-coverage
       - run: make build
       - name: Install Playwright browser
         run: cd web && npx playwright install --with-deps chromium
