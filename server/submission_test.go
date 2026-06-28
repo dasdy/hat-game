@@ -114,7 +114,7 @@ func TestStartPlaySetsUpRoundOneTurn(t *testing.T) {
 	if stored.Round != 1 {
 		t.Fatalf("round = %d, want 1", stored.Round)
 	}
-	if stored.TurnActive {
+	if stored.Phase == PhaseInProgress {
 		t.Fatalf("opening Turn should await Start, not be active")
 	}
 	if stored.activeTeamID() != teamA {

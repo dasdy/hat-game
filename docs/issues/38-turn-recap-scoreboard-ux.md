@@ -68,3 +68,4 @@ at **Finished**, bar-chart totals with per-**Round** breakdown.
 - ADR 0010 must land with or before this issue.
 - **Local game** engine parity tracked separately (issues 15/18); acceptance criteria target
   Online + production client first.
+- Recap phase lifecycle consolidated in [issue 39](39-play-state-refactor.md).

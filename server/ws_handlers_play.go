@@ -129,7 +129,7 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 	hasEntry := false
 	if game := registry.Get(gameID); game != nil {
 		hatSize = len(game.Hat)
-		hasEntry = game.TurnActive && game.CurrentEntry != nil
+		hasEntry = game.inTurnProgress() && game.CurrentEntry != nil
 	}
 	logPenaltyReceived(gameID, playerID, hatSize, hasEntry)
 	result, err := registry.Penalty(gameID, playerID)

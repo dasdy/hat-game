@@ -37,7 +37,7 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	if len(ended) != 1 || ended[0].GameID != gameID {
 		t.Fatalf("turn clock fired %v, want one transition for %q", ended, gameID)
 	}
-	if !reg.Get(gameID).InRecap {
+	if reg.Get(gameID).Phase != PhaseRecap {
 		t.Fatalf("Turn not in recap after the clock swept past the deadline")
 	}
 	// A second sweep finds nothing to do — the Turn already ended.
@@ -60,7 +60,7 @@ func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
 	// Within the window the clock leaves the Turn running.
 	clock := newTurnClockAt(reg, now.Add(defaultTurnDuration))
 	clock.sweep()
-	if !reg.Get(gameID).TurnActive {
+	if !reg.Get(gameID).inTurnProgress() {
 		t.Fatalf("turn clock ended a Turn before its deadline")
 	}
 }

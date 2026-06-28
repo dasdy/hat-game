@@ -33,6 +33,19 @@ import type {
   WelcomePayload,
 } from './protocol'
 
+/** Reset Turn-scoped HUD and recap fields when a Turn closes (issue 39). */
+export function clearTurnScopedFields(): Pick<
+  GameView,
+  'turnPenaltyCount' | 'turnScore' | 'turnRecap' | 'recapDeadline'
+> {
+  return {
+    turnPenaltyCount: 0,
+    turnScore: 0,
+    turnRecap: null,
+    recapDeadline: null,
+  }
+}
+
 /** Fold a scoped snapshot into the current view (replaces roster and resyncs baseline fields). */
 export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
   return reconcileHost({
@@ -273,10 +286,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
-          turnPenaltyCount: 0,
-          turnScore: 0,
-          turnRecap: null,
-          recapDeadline: null,
+          ...clearTurnScopedFields(),
         }),
       }
     }
@@ -302,10 +312,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
-          turnPenaltyCount: 0,
-          turnScore: 0,
-          turnRecap: null,
-          recapDeadline: null,
+          ...clearTurnScopedFields(),
           round: payload.round ?? view.round,
           roundScores: payload.roundScores ?? view.roundScores,
           intermissionDeadline:
@@ -324,10 +331,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           scores: payload.scores,
           roundScores: payload.roundScores,
           intermissionDeadline: payload.intermissionDeadline,
-          turnPenaltyCount: 0,
-          turnScore: 0,
-          turnRecap: null,
-          recapDeadline: null,
+          ...clearTurnScopedFields(),
         }),
       }
     }

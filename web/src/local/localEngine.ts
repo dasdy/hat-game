@@ -377,6 +377,7 @@ function zeroScores(state: LocalEngineState): Record<string, number> {
 }
 
 function turnWire(state: LocalEngineState): TurnWire {
+  // Phase model parity with online engine tracked in issue 39 / local issues 15–18.
   const view: TurnWire = {
     phase: state.turnActive ? 'inProgress' : 'awaitingStart',
     teamId: activeTeamId(state),

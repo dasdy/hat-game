@@ -20,7 +20,7 @@ func handoffSafe(game *Game) bool {
 		if !game.IntermissionUntil.IsZero() {
 			return true
 		}
-		return !game.TurnActive
+		return game.Phase != PhaseInProgress
 	default:
 		return false
 	}

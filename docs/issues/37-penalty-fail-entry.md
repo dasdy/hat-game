@@ -71,3 +71,4 @@ penalizer's future Describer **Turns**).
 - [`docs/issues/30-remove-unwired-prototypes.md`](30-remove-unwired-prototypes.md): capture
   recap/round bar-chart reference from `toybox/screens.tsx` before deleting if issue 30
   merges first.
+- Turn-close and hat-draw centralized in [issue 39](39-play-state-refactor.md).

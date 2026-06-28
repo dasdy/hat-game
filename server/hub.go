@@ -130,10 +130,17 @@ func (h *Hub) RoundStarted(transition roundTransition) {
 	h.broadcast(transition.GameID, eventRoundStarted, transition.Payload)
 }
 
-// GotItScored fans out the outcome of a scored Entry to every client watching the Game. The domain
-// classifies the boundary; this method maps that result to the wire event only — it never
-// re-derives game state. Wired from handleGotIt (issue 28).
+// GotItScored fans out the outcome of a scored Entry to every client watching the Game.
 func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
+	h.fanOutScoredEntry(gameID, describerID, eventEntryGuessed, result)
+}
+
+// PenaltyScored fans out the outcome of a penalized Entry to every client watching the Game.
+func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
+	h.fanOutScoredEntry(gameID, describerID, eventEntryPenalized, result)
+}
+
+func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, result gotItResult) {
 	switch result.Boundary {
 	case gotItEnterRecap:
 		h.TurnRecap(recapTransition{
@@ -162,7 +169,7 @@ func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
 			"intermissionDeadline": result.IntermissionDeadline,
 		})
 	case gotItContinue:
-		h.scopedBroadcast(gameID, eventEntryGuessed, nil, func(view RecipientView) any {
+		h.scopedBroadcast(gameID, continueEvent, nil, func(view RecipientView) any {
 			return turnEventPayload(
 				result.Turn, result.HatSize, result.Scores, result.TurnScore,
 				result.NextEntry, describerID, view,
@@ -185,45 +192,6 @@ func gotItRecapPayload(result gotItResult) map[string]any {
 		payload["log"] = result.Log
 	}
 	return payload
-}
-
-// PenaltyScored fans out the outcome of a penalized Entry to every client watching the Game.
-func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
-	switch result.Boundary {
-	case gotItEnterRecap:
-		h.TurnRecap(recapTransition{
-			GameID:      gameID,
-			DescriberID: describerID,
-			Payload:     gotItRecapPayload(result),
-		})
-	case gotItFinished:
-		h.broadcast(gameID, eventStageChanged, map[string]any{
-			"stage":      StageFinished.String(),
-			"scores":     result.Scores,
-			"scoreboard": result.Scoreboard,
-		})
-	case gotItTurnEnded:
-		h.broadcast(gameID, eventTurnEnded, map[string]any{
-			"reason":  turnEndHatExhausted,
-			"scores":  result.Scores,
-			"hatSize": result.HatSize,
-			"turn":    result.Turn,
-		})
-	case gotItRoundEnded:
-		h.broadcast(gameID, eventRoundEnded, map[string]any{
-			"round":                result.Round,
-			"scores":               result.Scores,
-			"roundScores":          result.RoundScores,
-			"intermissionDeadline": result.IntermissionDeadline,
-		})
-	case gotItContinue:
-		h.scopedBroadcast(gameID, eventEntryPenalized, nil, func(view RecipientView) any {
-			return turnEventPayload(
-				result.Turn, result.HatSize, result.Scores, result.TurnScore,
-				result.NextEntry, describerID, view,
-			)
-		})
-	}
 }
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>

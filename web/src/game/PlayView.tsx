@@ -8,6 +8,7 @@ import type { CanvasView, GameView } from './connection'
 import DrawingBoard from './DrawingBoard'
 import HandoffSplash from './HandoffSplash'
 import TurnRecapView from './TurnRecapView'
+import { playRoute } from './playPhase'
 import { ScoreColumn } from './ScoreColumn'
 import { teamColor } from './teamColors'
 import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
@@ -89,21 +90,30 @@ export default function PlayView({
   const { t } = useTranslation()
   const youId = view.youId
   const turn = view.turn
+  const route = playRoute(view)
   const remaining = useCountdown(
-    turn?.phase === 'inProgress' ? turn.deadline : undefined,
+    route === 'inProgress' ? turn?.deadline : undefined,
   )
 
-  if (view.intermissionDeadline != null) {
+  if (route === 'intermission') {
+    const intermissionDeadline = view.intermissionDeadline
+    if (intermissionDeadline == null) {
+      return (
+        <Centered>
+          <p className="text-xl font-bold">{t('flow.play.loading')}</p>
+        </Centered>
+      )
+    }
     return (
       <Intermission
         view={view}
-        deadline={view.intermissionDeadline}
+        deadline={intermissionDeadline}
         onStartNextRound={actions.startNextRound}
       />
     )
   }
 
-  if (turn?.phase === 'recap') {
+  if (route === 'recap' && turn) {
     const isDescriber = turn.describerId === youId
     const describerName =
       view.players.find((player) => player.id === turn.describerId)?.nickname ??
@@ -137,7 +147,7 @@ export default function PlayView({
     )
   }
 
-  if (!turn) {
+  if (route === 'loading' || !turn) {
     return (
       <Centered>
         <p className="text-xl font-bold">{t('flow.play.loading')}</p>

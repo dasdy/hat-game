@@ -224,7 +224,7 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 		t.Fatalf("score = %d, want -1", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if !stored.InRecap {
+	if stored.Phase != PhaseRecap {
 		t.Fatal("expected recap when last Entry penalized with only Penalty hold remaining")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
@@ -269,7 +269,7 @@ func TestGotItLastEntryWithPenaltyHoldEntersRecap(t *testing.T) {
 		t.Fatalf("score = %d, want 0 (-1 penalty +1 got it)", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if !stored.InRecap {
+	if stored.Phase != PhaseRecap {
 		t.Fatal("expected recap when Hat exhausted with Penalty hold remaining")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describerA)
@@ -311,7 +311,7 @@ func TestPenaltyThenGotItCoexist(t *testing.T) {
 		t.Fatalf("score = %d, want 0 (-1 penalty +1 got it)", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if !stored.InRecap {
+	if stored.Phase != PhaseRecap {
 		t.Fatal("expected recap after Hat drawable-empty with Penalty hold")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
@@ -355,7 +355,7 @@ func TestPenaltyRejectsAfterTurnEndsFromLastEntryPenalized(t *testing.T) {
 		t.Fatalf("first Penalty: %v", err)
 	}
 	stored := reg.Get(gameID)
-	if !stored.InRecap {
+	if stored.Phase != PhaseRecap {
 		t.Fatal("Turn should enter recap after penalizing the last Hat Entry")
 	}
 	_, err := reg.Penalty(gameID, describer)

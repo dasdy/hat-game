@@ -79,7 +79,7 @@ func (g *Game) requireDrawingDescriber(playerID string) bool {
 	return g.Stage == StagePlay &&
 		g.Round == drawingRound &&
 		g.Round2Mode == Round2ModeDrawing &&
-		g.TurnActive &&
+		g.inTurnProgress() &&
 		playerID != "" &&
 		playerID == g.DescriberID
 }

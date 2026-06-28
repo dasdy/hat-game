@@ -225,8 +225,8 @@ func assertHeldTurnUnchanged(t *testing.T, reg *Registry, gameID string, beforeT
 		t.Fatalf("rotation changed on held Turn: team %d→%d describer %q→%q",
 			beforeTeam, stored.ActiveTeamIdx, beforeDescriber, stored.DescriberID)
 	}
-	if stored.Stage != StagePlay || stored.TurnActive {
-		t.Fatalf("held Turn = stage %v active %v, want play awaiting Start", stored.Stage, stored.TurnActive)
+	if stored.Stage != StagePlay || stored.inTurnProgress() {
+		t.Fatalf("held Turn = stage %v phase %v, want play awaiting Start", stored.Stage, stored.Phase)
 	}
 }
 
@@ -281,8 +281,8 @@ func TestHeldTurnWaitsUntilReaper(t *testing.T) {
 	_ = teamA
 	_ = teamB
 	stored := reg.Get(gameID)
-	if stored.Stage != StagePlay || stored.TurnActive {
-		t.Fatalf("opening Turn = stage %v active %v, want play awaiting Start", stored.Stage, stored.TurnActive)
+	if stored.Stage != StagePlay || stored.inTurnProgress() {
+		t.Fatalf("opening Turn = stage %v phase %v, want play awaiting Start", stored.Stage, stored.Phase)
 	}
 	beforeTeam := stored.ActiveTeamIdx
 	beforeDescriber := stored.DescriberID
