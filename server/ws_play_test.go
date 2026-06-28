@@ -311,3 +311,29 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 	wsGuessActiveTurn(t, registry, gameID, conns, all)
 	assertWSFinishedScoreboard(t, drainAll(t, eventStageChanged, all...))
 }
+
+func TestWSStartNextRoundDuringIntermission(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	registry := withClock(now)
+	hub := NewHub()
+	srv := httptest.NewServer(newServer(registry, hub))
+	t.Cleanup(srv.Close)
+
+	gameID, conns, all := reachPlayWS(t, srv, registry)
+
+	wsGuessActiveTurn(t, registry, gameID, conns, all)
+	assertWSRoundEnded(t, 1, drainAll(t, eventRoundEnded, all...))
+
+	sendCommand(t, all[0], "startNextRound", struct{}{})
+	assertWSRoundStarted(t, 2, drainAll(t, eventRoundStarted, all...))
+
+	sendCommand(t, all[0], "requestSnapshot", struct{}{})
+	snap := payloadMap(t, expect(t, all[0], eventSnapshot))
+	if deadline, _ := snap["intermissionDeadline"].(float64); deadline != 0 {
+		t.Fatalf("snapshot intermissionDeadline = %v, want 0", snap["intermissionDeadline"])
+	}
+	if round, _ := snap["round"].(float64); int(round) != 2 {
+		t.Fatalf("snapshot round = %v, want 2", snap["round"])
+	}
+}

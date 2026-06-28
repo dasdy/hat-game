@@ -60,6 +60,17 @@ func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _
 
 // handleStartTurn begins the active Describer's Turn. The drawn Entry rides the turnStarted
 // event to the Describer alone (ADR 0002); every other recipient gets the Turn without it.
+func (h *Hub) handleStartNextRound(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	payload, err := registry.StartNextRound(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.RoundStarted(roundTransition{GameID: gameID, Payload: payload})
+}
+
 func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return

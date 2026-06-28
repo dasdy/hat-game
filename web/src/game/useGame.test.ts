@@ -18,6 +18,7 @@ const methods = {
   lockRoster: vi.fn(),
   submitEntry: vi.fn(),
   startPlay: vi.fn(),
+  startNextRound: vi.fn(),
   startTurn: vi.fn(),
   gotIt: vi.fn(),
   penalty: vi.fn(),

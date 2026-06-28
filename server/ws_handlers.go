@@ -21,6 +21,7 @@ var commandHandlers = map[string]commandHandler{
 	"lockRoster":      (*Hub).handleLockRoster,
 	"submitEntry":     (*Hub).handleSubmitEntry,
 	"startPlay":       (*Hub).handleStartPlay,
+	"startNextRound":  (*Hub).handleStartNextRound,
 	"startTurn":       (*Hub).handleStartTurn,
 	"gotIt":           (*Hub).handleGotIt,
 	"penalty":         (*Hub).handlePenalty,

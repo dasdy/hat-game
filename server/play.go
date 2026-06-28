@@ -477,6 +477,32 @@ type roundTransition struct {
 	Payload map[string]any
 }
 
+func guardInIntermission(g *Game) error {
+	if g.Stage != StagePlay || g.IntermissionUntil.IsZero() {
+		return commandError{Code: "NOT_IN_INTERMISSION"}
+	}
+	return nil
+}
+
+func roundStartedPayload(game *Game) map[string]any {
+	return map[string]any{
+		"round":   game.Round,
+		"hatSize": len(game.Hat),
+		"scores":  game.scoresWire(),
+		"turn":    game.turnWire(),
+	}
+}
+
+// StartNextRound ends the scoreboard intermission immediately and begins the next Round. Any joined
+// player may trigger it; the server clock auto-advance remains the backstop.
+func (r *Registry) StartNextRound(gameID string) (map[string]any, error) {
+	return mutateLocked(r, gameID, func(game *Game) (map[string]any, error) {
+		r.startNextRound(game)
+		r.recordProgressLocked(game)
+		return roundStartedPayload(game), nil
+	}, guardInIntermission)
+}
+
 // AdvanceIntermissions starts the next Round of every Game whose scoreboard intermission has
 // lapsed: the Team/Describer pointers carry forward (the next Team comes up), the Hat refills with
 // the sealed Entries, and the Round number ticks. It mirrors ExpireTurns — the server owns this
@@ -492,13 +518,8 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []roundTransition {
 		r.startNextRound(game)
 		r.recordProgressLocked(game)
 		transitions = append(transitions, roundTransition{
-			GameID: game.ID,
-			Payload: map[string]any{
-				"round":   game.Round,
-				"hatSize": len(game.Hat),
-				"scores":  game.scoresWire(),
-				"turn":    game.turnWire(),
-			},
+			GameID:  game.ID,
+			Payload: roundStartedPayload(game),
 		})
 	}
 	return transitions
