@@ -27,11 +27,11 @@ in this slice (see [46](46-e2e-full-gameplay-path.md) for E2E).
 
 ## Acceptance criteria
 
-- [ ] Unit tests for `useDrawingSurface` cover stroke capture and clear/reset
-- [ ] `DrawingBoard` test asserts rendered stroke count / readonly guard
-- [ ] `DrawingSurface` test covers describer interactive vs non-describer passive mode
-- [ ] Tests run in CI via `npm test`
-- [ ] New coverage visible in `test:coverage` report for drawing modules
+- [x] Unit tests for `useDrawingSurface` cover stroke capture and clear/reset
+- [x] `DrawingBoard` test asserts rendered stroke count / readonly guard
+- [x] `DrawingSurface` test covers describer interactive vs non-describer passive mode
+- [x] Tests run in CI via `npm test`
+- [x] New coverage visible in `test:coverage` report for drawing modules
 
 ## Blocked by
 
