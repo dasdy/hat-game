@@ -722,7 +722,12 @@ export function dispatch(
     case 'startTurn':
       return handleStartTurn(state, now)
     case 'gotIt':
-      return handleGotIt(state, now)
+      return handleGotIt(
+        state,
+        (command.payload as { guesserId?: string } | undefined)?.guesserId ??
+          '',
+        now,
+      )
     case 'penalty':
       return handlePenalty(state, now)
     default:
@@ -1288,7 +1293,68 @@ function handleStartTurn(state: LocalEngineState, now: number): EngineResult {
   )
 }
 
-function handleGotIt(state: LocalEngineState, now: number): EngineResult {
+function playerById(
+  state: LocalEngineState,
+  playerId: string,
+): LocalPlayer | undefined {
+  return state.players.find((player) => player.id === playerId)
+}
+
+function creditEntry(
+  state: LocalEngineState,
+  describerId: string,
+  guesserId: string,
+):
+  | {
+      scores: Record<string, number>
+      roundScores: LocalEngineState['roundScores']
+      turnScoreDelta: number
+    }
+  | { error: string } {
+  const roundIdx = state.round - 1
+  if (state.playFormat !== 'freeForAll') {
+    const teamId = activeTeamId(state)
+    return {
+      scores: { ...state.scores, [teamId]: (state.scores[teamId] ?? 0) + 1 },
+      roundScores: state.roundScores.map((round, index) =>
+        index === roundIdx
+          ? { ...round, [teamId]: (round[teamId] ?? 0) + 1 }
+          : { ...round },
+      ),
+      turnScoreDelta: 1,
+    }
+  }
+  if (
+    guesserId === '' ||
+    guesserId === describerId ||
+    playerById(state, guesserId) == null
+  ) {
+    return { error: 'INVALID_CREDIT' }
+  }
+  return {
+    scores: {
+      ...state.scores,
+      [describerId]: (state.scores[describerId] ?? 0) + 2,
+      [guesserId]: (state.scores[guesserId] ?? 0) + 1,
+    },
+    roundScores: state.roundScores.map((round, index) =>
+      index === roundIdx
+        ? {
+            ...round,
+            [describerId]: (round[describerId] ?? 0) + 2,
+            [guesserId]: (round[guesserId] ?? 0) + 1,
+          }
+        : { ...round },
+    ),
+    turnScoreDelta: 3,
+  }
+}
+
+function handleGotIt(
+  state: LocalEngineState,
+  guesserId: string,
+  now: number,
+): EngineResult {
   const stageErr = guardPlay(state)
   if (stageErr) {
     return err(stageErr)
@@ -1300,19 +1366,15 @@ function handleGotIt(state: LocalEngineState, now: number): EngineResult {
   if (!state.turnActive || state.currentEntry == null) {
     return err('TURN_NOT_ACTIVE')
   }
-  const teamId = activeTeamId(state)
-  const scores = { ...state.scores, [teamId]: (state.scores[teamId] ?? 0) + 1 }
-  const roundIdx = state.round - 1
-  const roundScores = state.roundScores.map((round, index) =>
-    index === roundIdx
-      ? { ...round, [teamId]: (round[teamId] ?? 0) + 1 }
-      : { ...round },
-  )
+  const credit = creditEntry(state, state.describerId, guesserId)
+  if ('error' in credit) {
+    return err(credit.error)
+  }
   let next: LocalEngineState = {
     ...state,
-    scores,
-    roundScores,
-    turnScore: state.turnScore + 1,
+    scores: credit.scores,
+    roundScores: credit.roundScores,
+    turnScore: state.turnScore + credit.turnScoreDelta,
     currentEntry: null,
   }
   const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)

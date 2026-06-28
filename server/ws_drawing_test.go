@@ -31,6 +31,43 @@ func startDrawingTurn(
 	return gameID, describer, watchers
 }
 
+// startFFADrawingTurn drives a three-player Free-for-all Game into a live Round 2 Drawing Turn.
+func startFFADrawingTurn(
+	t *testing.T, srv *httptest.Server, registry *Registry,
+) (string, *websocket.Conn, []*websocket.Conn) {
+	t.Helper()
+	game := registry.Create()
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	conns := map[string]*websocket.Conn{hostID: host, guestID: guest, otherID: other}
+	all := []*websocket.Conn{host, guest, other}
+
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
+	drainAll(t, eventSettingsChanged, all...)
+
+	sendCommand(t, host, "lockRoster", struct{}{})
+	drainAll(t, eventStageChanged, all...)
+	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "Marie Curie"})
+	drainAll(t, eventEntrySubmitted, all...)
+	sendCommand(t, host, "startPlay", struct{}{})
+	drainAll(t, eventStageChanged, all...)
+
+	stored := registry.Get(game.ID)
+	stored.Round2Mode = Round2ModeDrawing
+	stored.Round = drawingRound
+	describer := conns[stored.DescriberID]
+	sendCommand(t, describer, "startTurn", struct{}{})
+	drainAll(t, eventTurnStarted, all...)
+	watchers := make([]*websocket.Conn, 0, len(all)-1)
+	for _, c := range all {
+		if c != describer {
+			watchers = append(watchers, c)
+		}
+	}
+	return game.ID, describer, watchers
+}
+
 func assertRelayedStrokeStarted(t *testing.T, got map[string]any, wantX, wantY float64) {
 	t.Helper()
 	if got["id"] != "s1" {
@@ -89,6 +126,24 @@ func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	strokes, ok := snap["strokes"].([]any)
 	if !ok || len(strokes) != 1 {
 		t.Fatalf("late snapshot strokes = %v, want 1", snap["strokes"])
+	}
+}
+
+func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(newServer(registry, NewHub()))
+	defer srv.Close()
+	_, describer, watchers := startFFADrawingTurn(t, srv, registry)
+	if len(watchers) != 2 {
+		t.Fatalf("FFA drawing wants 2 non-Describers, got %d", len(watchers))
+	}
+
+	point := strokePoint{X: 0.25, Y: 0.5}
+	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
+	for _, w := range watchers {
+		got := payloadMap(t, expect(t, w, eventStrokeStarted))
+		assertRelayedStrokeStarted(t, got, 0.25, 0.5)
 	}
 }
 

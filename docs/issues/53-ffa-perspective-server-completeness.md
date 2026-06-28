@@ -35,7 +35,7 @@ payloads omit Entry text for non-Describers and include guesser fields for all o
 
 ## Blocked by
 
-- 17 — Free-for-all: Online Play (mostly complete; this closes server scoping gaps)
+- 17 — Free-for-all: Online Play (complete; this closes remaining server scoping gaps)
 
 ## Notes
 
