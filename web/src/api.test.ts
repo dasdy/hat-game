@@ -5,8 +5,8 @@ function okJson(body: unknown): Response {
   return { ok: true, json: () => Promise.resolve(body) } as Response
 }
 
-function failure(status = 500): Response {
-  return { ok: false, status, json: () => Promise.resolve({}) } as Response
+function failure(status = 500, body: unknown = {}): Response {
+  return { ok: false, status, json: () => Promise.resolve(body) } as Response
 }
 
 afterEach(() => {
@@ -60,6 +60,16 @@ describe('createGame', () => {
     })
     await expect(createGame()).rejects.toBeInstanceOf(ApiError)
   })
+
+  it('throws an ApiError with RATE_LIMITED when the server throttles', async () => {
+    stubFetch(failure(429, { code: 'RATE_LIMITED' }))
+
+    await expect(createGame()).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 'RATE_LIMITED',
+      params: { status: 429 },
+    })
+  })
 })
 
 describe('resolveCode', () => {
@@ -75,11 +85,21 @@ describe('resolveCode', () => {
   })
 
   it('throws an ApiError with GAME_NOT_FOUND for an unknown code', async () => {
-    stubFetch(failure(404))
+    stubFetch(failure(404, { code: 'GAME_NOT_FOUND' }))
 
     await expect(resolveCode('NOPE')).rejects.toMatchObject({
       name: 'ApiError',
       code: 'GAME_NOT_FOUND',
+    })
+  })
+
+  it('throws an ApiError with RATE_LIMITED when resolve is throttled', async () => {
+    stubFetch(failure(429, { code: 'RATE_LIMITED' }))
+
+    await expect(resolveCode('NOPE')).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 'RATE_LIMITED',
+      params: { status: 429 },
     })
   })
 })

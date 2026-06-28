@@ -13,7 +13,7 @@ import (
 func TestWSSendsSnapshotOnConnect(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -35,7 +35,7 @@ func TestWSSendsSnapshotOnConnect(t *testing.T) {
 func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -69,7 +69,7 @@ func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 func TestWSDisconnectHoldsSeat(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -103,7 +103,7 @@ func TestWSDisconnectHoldsSeat(t *testing.T) {
 func TestWSReconnectRestoresSeat(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -150,7 +150,7 @@ func TestWSHostTransfersAfterGrace(t *testing.T) {
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(dropped)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -190,7 +190,7 @@ func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(dropped)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -235,7 +235,7 @@ func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 func TestWSRequestSnapshotReturnsCurrentRoster(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -260,7 +260,7 @@ func TestWSRequestSnapshotReturnsCurrentRoster(t *testing.T) {
 func TestWSRejectsOutOfStageJoin(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -277,7 +277,7 @@ func TestWSRejectsOutOfStageJoin(t *testing.T) {
 
 func TestWSUnknownGameRejected(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer(newServer(NewRegistry(), NewHub()))
+	srv := httptest.NewServer(testHandler(NewRegistry(), NewHub()))
 	t.Cleanup(srv.Close)
 
 	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws?game=nope"
@@ -296,7 +296,7 @@ func TestWSGameEndedPushedOnReap(t *testing.T) {
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(created)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -329,7 +329,7 @@ func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
 	gameID, players, teamA, teamB := reachPlay(t, registry, "Marie Curie", "Rubber duck")

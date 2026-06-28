@@ -8,7 +8,7 @@ import (
 func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -55,7 +55,7 @@ func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 func TestWSSetPlayFormatBroadcastsSettings(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -81,7 +81,7 @@ func TestWSSetPlayFormatBroadcastsSettings(t *testing.T) {
 func TestWSSetPlayFormatRejectedForNonHost(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()
@@ -97,7 +97,7 @@ func TestWSSetPlayFormatRejectedForNonHost(t *testing.T) {
 func TestWSSetPlayFormatClearsTeamAssignments(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	srv := httptest.NewServer(newServer(registry, NewHub()))
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
 	game := registry.Create()

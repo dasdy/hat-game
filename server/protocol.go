@@ -2,10 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"net/http"
 	"time"
-
-	"github.com/gorilla/websocket"
 )
 
 const (
@@ -183,11 +180,4 @@ type activatePlayerCmd struct {
 type reclaimSeatsCmd struct {
 	RejoinTokens   []string `json:"rejoinTokens"`
 	ActivePlayerID string   `json:"activePlayerId,omitempty"`
-}
-
-// upgrader promotes an HTTP request to a WebSocket. CheckOrigin is permissive because the
-// frontend is served from the same origin as this binary (ADR 0001, single process, no
-// CORS); origin hardening is deferred until the game is exposed beyond a trusted network.
-var upgrader = websocket.Upgrader{
-	CheckOrigin: func(*http.Request) bool { return true },
 }
