@@ -268,7 +268,7 @@ func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confi
 	switch pending {
 	case gotItFinished:
 		from := game.Stage
-		game.finish()
+		game.finish(now)
 		logStageChange(gameID, from, StageFinished)
 		return confirmRecapResult{
 			Boundary:   gotItFinished,

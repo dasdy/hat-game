@@ -26,11 +26,11 @@ related methods duplicate raw `Lock`/`Unlock` boilerplate instead of the shared
 
 ## Acceptance criteria
 
-- [ ] No handler reads or mutates `*Game` off the registry lock contract documented in issue 09
-- [ ] Stroke-related registry methods use the shared guarded-mutation helper
-- [ ] CI runs `go test ./... -race` on every PR and is green
-- [ ] At least one test exercises concurrent WS handler + registry access without races
-- [ ] Existing behavior unchanged aside from race fixes
+- [x] No handler reads or mutates `*Game` off the registry lock contract documented in issue 09
+- [x] Stroke-related registry methods use the shared guarded-mutation helper
+- [x] CI runs `go test ./... -race` on every PR and is green
+- [x] At least one test exercises concurrent WS handler + registry access without races
+- [x] Existing behavior unchanged aside from race fixes
 
 ## Blocked by
 

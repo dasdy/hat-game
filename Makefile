@@ -23,11 +23,11 @@ build: build-web
 
 test: build-web
 	cd $(WEB_DIR) && npm ci && npm test
-	go test -cover ./server/...
+	go test -race -cover ./server/...
 
 test-coverage: build-web
 	cd $(WEB_DIR) && npm ci && npm run test:coverage
-	go test -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
+	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
 
 e2e: build
 	cd $(WEB_DIR) && npm run test:e2e

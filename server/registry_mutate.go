@@ -76,3 +76,22 @@ func (r *Registry) mutateLockedVoid(
 	}, guards...)
 	return err
 }
+
+// drawingMutate runs a Drawing Describer-only mutation under the registry write lock. It returns
+// false when the Game is missing or the sender is not the active Drawing Describer.
+//
+//nolint:ireturn // generic helper forwards the mutation closure's result type.
+func drawingMutate[T any](
+	registry *Registry,
+	gameID, playerID string,
+	mutate func(*Game) (T, bool),
+) (T, bool) {
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	game, ok := registry.games[gameID]
+	if !ok || !game.requireDrawingDescriber(playerID) {
+		var zero T
+		return zero, false
+	}
+	return mutate(game)
+}
