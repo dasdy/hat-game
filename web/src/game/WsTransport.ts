@@ -61,8 +61,8 @@ export class WsTransport implements GameTransport {
     return this.lastView
   }
 
-  send(command: Command): void {
-    this.connection.sendCommand(command)
+  send(command: Command): boolean {
+    return this.connection.sendCommand(command)
   }
 }
 

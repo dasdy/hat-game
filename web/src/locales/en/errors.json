@@ -36,5 +36,6 @@
   "invalidOutcome": "that outcome isn't allowed",
   "entryNotFound": "that entry isn't in this turn",
   "missedNotEditable": "missed entries can't be changed",
-  "invalidCredit": "pick a valid guesser"
+  "invalidCredit": "pick a valid guesser",
+  "rateLimited": "too many attempts — please wait and try again"
 }

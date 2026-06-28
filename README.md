@@ -11,7 +11,7 @@ Screenshots: [`docs/screenshots/`](docs/screenshots/).
 ## How it plays
 
 1. **Create & join.** The host creates a game; others join via short code or link
-  (e.g. `HATX7`). Nicknames are remembered in the browser.
+  (e.g. `HATX7K`). Nicknames are remembered in the browser.
 2. **Configuration (lobby).** Players self-pick teams; the host sets options and can
   reassign anyone. Start is blocked until every team has at least 2 players.
 3. **Submission.** The host locks the roster; each player writes N entries (names,
@@ -62,7 +62,7 @@ Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md]
 
 ## Development
 
-Prerequisites: Go 1.24+, Node 22+, Make. Optional: [pre-commit](https://pre-commit.com/).
+Prerequisites: Go 1.24+, Node 26+ (see `.nvmrc`), Make. Optional: [pre-commit](https://pre-commit.com/).
 
 ```bash
 make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173
@@ -78,6 +78,7 @@ make screenshots   # regenerate docs/screenshots/ — see docs/screenshots/READM
 
 ```bash
 make test     # build frontend, run Vitest + go test
+make test-coverage  # same, with frontend threshold gates + Go cover summary
 make build    # produce bin/hat
 make run      # build and start on :8080
 make fmt      # golangci-lint fmt + Prettier
@@ -88,10 +89,40 @@ make check    # lint + format check (CI gate)
 `server/static/` is build output only (gitignored). Go commands that compile the server
 (`make lint`, `make dev`, bare `go test ./server/...`) need a frontend build first — use
 `make build-web` or rely on `ensure-static` (run automatically by `make dev`, `make lint`,
-and `make test`).
+and `make test`). CI runs `make test-coverage`, which builds the embed before Go tests — match
+that locally with `make test-coverage` (or `make test` for a faster loop without thresholds).
+
+**Coverage:** `make test-coverage` runs Vitest with v8 coverage (baseline thresholds in
+`web/vitest.config.ts`; `toybox/`, `demos/`, and `screenshots/` excluded as non-production)
+and prints Go statement coverage. CI runs this target once after `make check`.
 
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
 the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.
+
+## Production deployment
+
+Hat ships as a single container with optional [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`docker-compose.yml`). TLS and WAF are expected at the edge; the app adds transport hardening for public exposure.
+
+```bash
+cp .env.example .env   # set TUNNEL_TOKEN and optional hardening vars
+docker compose up -d --build
+```
+
+| Variable | Dev default | Production recommendation |
+| -------- | ----------- | ------------------------ |
+| `HAT_ALLOWED_ORIGINS` | *(empty — allow all)* | Your public origin, e.g. `https://hat.example.com` |
+| `HAT_TRUST_PROXY` | `false` | `true` behind Cloudflare Tunnel or nginx |
+
+When `HAT_TRUST_PROXY` is set, client IP comes from `Cf-Connecting-Ip` (Cloudflare) or the
+**rightmost** `X-Forwarded-For` hop. Configure nginx to **append** the connecting client
+(`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`) — do not pass through a
+client-supplied XFF alone, or per-IP limits can be bypassed.
+
+**In-app limits** (per IP): game create (10/min, burst 3), join-code resolve (30/min, burst 10), WebSocket connect (20/min, burst 5). Repeated failed resolves for the same code trigger escalating lockouts. Excess requests return HTTP 429 with code `RATE_LIMITED`.
+
+**Join codes** are 6 characters from a 32-symbol alphabet (~1 billion combinations). Longer codes trade usability for brute-force resistance; rate limits and backoff are the primary guard.
+
+**Without a reverse proxy**, consider adding edge rate rules (Cloudflare, nginx `limit_req`) in addition to the in-app limits. Pin the `cloudflared` image digest in production (see comment in `docker-compose.yml`).
 
 ## Status
 

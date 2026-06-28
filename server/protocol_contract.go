@@ -85,6 +85,7 @@ func wireErrorCodes() []string {
 		"PLAYER_NOT_FOUND",
 		"ROSTER_LOCKED",
 		"ROSTER_NOT_READY",
+		"RATE_LIMITED",
 		"SETTINGS_BOUNDS",
 		"SUPERSEDED",
 		"TEAM_BOUNDS",

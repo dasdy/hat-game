@@ -42,6 +42,7 @@ const errorKeys: Record<string, string> = {
   INVALID_OUTCOME: 'errors:invalidOutcome',
   MISSED_NOT_EDITABLE: 'errors:missedNotEditable',
   INVALID_CREDIT: 'errors:invalidCredit',
+  RATE_LIMITED: 'errors:rateLimited',
 }
 
 /** translateErrorCode localizes a bare server error code, falling back to a generic message. */

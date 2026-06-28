@@ -12,7 +12,7 @@ func TestAddPlayerSeatsMultipleOnOneConnection(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -29,7 +29,7 @@ func TestAddPlayerThenRejectAfterLock(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -70,7 +70,7 @@ func TestActivatePlayerDescriberSecretAfterHandoff(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	shared, hostID, theoID, gameID := sharedDeviceReachPlay(t, srv, registry)
@@ -139,7 +139,7 @@ func TestHostCommandWhileNonHostActive(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -163,7 +163,7 @@ func TestDisconnectMarksAllSeatedPlayers(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -198,7 +198,7 @@ func TestReclaimSeatsPartialSuccess(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -244,7 +244,7 @@ func TestActivatePlayerRejectedMidTurn(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	gameID, conns, _ := reachPlayWS(t, srv, registry)
@@ -267,7 +267,7 @@ func TestSecondJoinRejected(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -286,7 +286,7 @@ func TestReclaimSeatDropsOldBinding(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -313,7 +313,7 @@ func TestJoinSupersedesDuplicateTab(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -358,7 +358,7 @@ func TestRemovePlayerDropsSeatFromRoster(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -384,7 +384,7 @@ func TestRemovePlayerRejectsHost(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -407,7 +407,7 @@ func TestRemovePlayerRejectsRemoteSeat(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -432,7 +432,7 @@ func TestRemovePlayerRejectedAfterLock(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()
@@ -473,7 +473,7 @@ func TestRemovePlayerReassignsActiveSeat(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
-	srv := httptest.NewServer(newServer(registry, hub))
+	srv := httptest.NewServer(testHandler(registry, hub))
 	defer srv.Close()
 
 	game := registry.Create()

@@ -32,7 +32,7 @@ No visual redesign — path and naming cleanup only.
 - [ ] `Sticker`, `ChunkyButton`, `Pill`, `Stepper` available from the new module path
 - [ ] `tsc -b`, `vite build`, and `npm test` pass
 - [ ] Issue 30 acceptance criteria still satisfiable (prototypes removed, primitives preserved)
-- [ ] Vitest coverage `include`/`exclude` updated if paths change ([45](45-ci-and-test-infrastructure.md))
+- [ ] Vitest coverage `include`/`exclude` updated if paths change ([45](done/45-ci-and-test-infrastructure.md))
 
 ## Blocked by
 
