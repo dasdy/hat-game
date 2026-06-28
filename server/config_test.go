@@ -12,7 +12,7 @@ const wrongStageCode = "WRONG_STAGE"
 func TestCreateHasDefaultTeams(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	if len(game.Teams) != 2 {
 		t.Fatalf("teams len = %d, want 2", len(game.Teams))
 	}
@@ -23,7 +23,7 @@ func TestCreateHasDefaultTeams(t *testing.T) {
 
 func TestCreateAppliesDefaultTimings(t *testing.T) {
 	t.Parallel()
-	game := NewRegistry().Create()
+	game := mustCreate(t, NewRegistry())
 	if game.TurnDuration != defaultTurnDuration {
 		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, defaultTurnDuration)
 	}
@@ -37,7 +37,7 @@ func TestCreateAppliesDefaultTimings(t *testing.T) {
 
 func TestCreateHonorsCustomTimings(t *testing.T) {
 	t.Parallel()
-	game := NewRegistry().Create(GameParams{
+	game := mustCreate(t, NewRegistry(), GameParams{
 		TurnDuration:         3 * time.Second,
 		IntermissionDuration: 2 * time.Second,
 	})
@@ -65,7 +65,7 @@ func TestGameParamsRejectsOutOfBounds(t *testing.T) {
 func TestPickTeamUpdatesPlayer(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara")
 	teamID := game.Teams[0].ID
 	if err := reg.PickTeam(game.ID, players[0].Player.ID, teamID); err != nil {
@@ -79,7 +79,7 @@ func TestPickTeamUpdatesPlayer(t *testing.T) {
 func TestLockRosterRejectedWhenNotReady(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
 
 	_, _, err := reg.LockRoster(game.ID)
@@ -92,7 +92,7 @@ func TestLockRosterRejectedWhenNotReady(t *testing.T) {
 func TestLockRosterAdvancesToSubmission(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 
@@ -114,7 +114,7 @@ func TestLockRosterAdvancesToSubmission(t *testing.T) {
 func TestAddRemoveTeamBounds(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	for range maxTeams - 2 {
 		if _, err := reg.AddTeam(game.ID, ""); err != nil {
@@ -141,7 +141,7 @@ func TestAddRemoveTeamBounds(t *testing.T) {
 func TestRemoveNonemptyTeamRejected(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara")
 	_ = reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID)
 	if err := reg.RemoveTeam(game.ID, game.Teams[0].ID); err == nil {
@@ -152,7 +152,7 @@ func TestRemoveNonemptyTeamRejected(t *testing.T) {
 func TestRenameTeam(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	name, err := reg.RenameTeam(game.ID, game.Teams[0].ID, "  "+renamedTeamName+"  ")
 	if err != nil {
 		t.Fatalf("RenameTeam: %v", err)
@@ -168,7 +168,7 @@ func TestRenameTeam(t *testing.T) {
 func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create() // defaults: "Team 1", "Team 2"
+	game := mustCreate(t, reg) // defaults: "Team 1", "Team 2"
 
 	// Grow to three so a removal is allowed, drop "Team 1", then auto-add: the freed name is
 	// reused rather than producing a second "Team 3" (which a naive len()+1 default would).
@@ -199,7 +199,7 @@ func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
 func TestUpdateSettingsHonorsBounds(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	low := minEntriesPerPlayer - 1
 	high := maxEntriesPerPlayer + 1
 	if _, err := reg.UpdateSettings(game.ID, &low, nil, nil); err == nil {
@@ -225,7 +225,7 @@ func TestUpdateSettingsHonorsBounds(t *testing.T) {
 func TestUpdateSettingsAppliesValues(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	wantN := 8
 	wantTurn := 90
 	settings, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil)
@@ -250,7 +250,7 @@ func TestUpdateSettingsAppliesValues(t *testing.T) {
 func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -265,7 +265,7 @@ func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	wantN := 8
 	wantTurn := 90
 	if _, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil); err != nil {
@@ -289,7 +289,7 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 func TestSubmissionHonorsConfiguredN(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	wantN := 8
 	if _, err := reg.UpdateSettings(game.ID, &wantN, nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
@@ -310,7 +310,7 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 
 func TestCreateDefaultsToTeamsFormat(t *testing.T) {
 	t.Parallel()
-	game := NewRegistry().Create()
+	game := mustCreate(t, NewRegistry())
 	if game.PlayFormat != PlayFormatTeams {
 		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
 	}
@@ -319,7 +319,7 @@ func TestCreateDefaultsToTeamsFormat(t *testing.T) {
 func TestSetPlayFormatClearsAssignments(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	result, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll)
@@ -346,7 +346,7 @@ func TestSetPlayFormatClearsAssignments(t *testing.T) {
 func TestPickTeamRejectedInFFA(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
 	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
@@ -361,7 +361,7 @@ func TestPickTeamRejectedInFFA(t *testing.T) {
 func TestLockRosterFFARequiresTwoPlayers(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara")
 	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
@@ -376,7 +376,7 @@ func TestLockRosterFFARequiresTwoPlayers(t *testing.T) {
 func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
 	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
@@ -393,7 +393,7 @@ func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
 func TestSetPlayFormatFrozenAfterLock(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
 	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
