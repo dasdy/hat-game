@@ -65,9 +65,16 @@ penalizer's future Describer **Turns**).
 
 ## Notes
 
-- ADR 0009 must land with or before this issue.
-- When issue 38 lands, live −1 during the **Turn** becomes provisional until **Turn recap**
-  confirm (ADR 0010); this slice can ship penalty during play first.
-- [`docs/issues/30-remove-unwired-prototypes.md`](30-remove-unwired-prototypes.md): capture
-  recap/round bar-chart reference from `toybox/screens.tsx` before deleting if issue 30
-  merges first.
+- ADR 0009 landed with this slice.
+- Live −1 during the **Turn** is provisional until **Turn recap** confirm (ADR 0010, issue
+  38).
+- Local **Penalty** parity shipped in issues 15/18 (`localEngine.ts`).
+
+## Progress
+
+**Complete.** Merged in PR #37. Follow-ups: PR #46 (disable **Penalty** when no in-hand
+Entry), PR #49 (enter recap when drawable **Hat** is exhausted but **Penalty hold**
+remains). Server logic in `server/play.go` (`Penalty`, `debitPenalty`, `drawEntry`
+restrictions); client controls in `web/src/game/PlayView.tsx`. Tests:
+`server/play_penalty_test.go`, `web/src/game/PlayView.test.tsx`,
+`web/src/game/connection.test.ts`, `web/src/local/localEngine.test.ts`.

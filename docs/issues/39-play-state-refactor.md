@@ -2,7 +2,7 @@
 
 ## Context
 
-Issues [37](37-penalty-fail-entry.md) and [38](38-turn-recap-scoreboard-ux.md) add **Penalty**
+Issues [37](done/37-penalty-fail-entry.md) and [38](done/38-turn-recap-scoreboard-ux.md) add **Penalty**
 hold, draw restrictions, and a **Turn recap** phase on top of the current play engine in
 `server/play.go`. ADR 0009 and ADR 0010 describe mechanics that cut across turn lifecycle,
 scoring, hat draw logic, and event scoping. The play loop today is a flat sequence of
