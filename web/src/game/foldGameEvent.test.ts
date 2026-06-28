@@ -191,6 +191,79 @@ describe('foldDelta', () => {
     expect(next.myEntries).toEqual([])
     expect(next.submissionProgress?.players[0]?.count).toBe(1)
   })
+
+  it('folds turnRecap into recap phase with scoped summary', () => {
+    const view = baseView({
+      stage: 'play',
+      turn: {
+        phase: 'inProgress',
+        teamId: 't1',
+        describerId: 'p1',
+        deadline: Date.now() + 60_000,
+      },
+    })
+    const next = appliedView(view, {
+      seq: 1,
+      type: 'turnRecap',
+      payload: {
+        reason: 'timeout',
+        turn: {
+          phase: 'recap',
+          teamId: 't1',
+          describerId: 'p1',
+          recapDeadline: 1_700_000_000_000,
+        },
+        scores: { t1: 2 },
+        hatSize: 4,
+        turnScore: 2,
+        wordsReturning: 0,
+        recapDeadline: 1_700_000_000_000,
+        log: [{ entryId: 'e1', text: 'Marie Curie', outcome: 'got' }],
+      },
+    })
+    expect(next.turn?.phase).toBe('recap')
+    expect(next.turnRecap?.turnScore).toBe(2)
+    expect(next.turnRecap?.log?.[0]?.text).toBe('Marie Curie')
+    expect(next.recapDeadline).toBe(1_700_000_000_000)
+    expect(next.turnPenaltyCount).toBe(0)
+  })
+
+  it('folds turnRecapRevised and turnRecapConfirmed', () => {
+    let view = baseView({
+      stage: 'play',
+      turn: { phase: 'recap', teamId: 't1', describerId: 'p1' },
+      turnRecap: { turnScore: 1, wordsReturning: 0 },
+      recapDeadline: 1_700_000_000_000,
+    })
+    view = appliedView(view, {
+      seq: 1,
+      type: 'turnRecapRevised',
+      payload: {
+        turn: { phase: 'recap', teamId: 't1', describerId: 'p1' },
+        scores: { t1: 0 },
+        hatSize: 3,
+        turnScore: 0,
+        wordsReturning: 1,
+        recapDeadline: 1_700_000_000_000,
+        log: [{ entryId: 'e1', text: 'word', outcome: 'penalty' }],
+      },
+    })
+    expect(view.turnRecap?.turnScore).toBe(0)
+    expect(view.turnRecap?.wordsReturning).toBe(1)
+
+    view = appliedView(view, {
+      seq: 2,
+      type: 'turnRecapConfirmed',
+      payload: {
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+        scores: { t1: 0, t2: 0 },
+        hatSize: 3,
+      },
+    })
+    expect(view.turn?.phase).toBe('awaitingStart')
+    expect(view.turnRecap).toBeNull()
+    expect(view.recapDeadline).toBeNull()
+  })
 })
 
 describe('fold coverage drift guard', () => {
@@ -214,6 +287,9 @@ describe('fold coverage drift guard', () => {
     'entryGuessed',
     'entryPenalized',
     'turnEnded',
+    'turnRecap',
+    'turnRecapRevised',
+    'turnRecapConfirmed',
     'roundEnded',
     'roundStarted',
     'seatsReclaimed',
