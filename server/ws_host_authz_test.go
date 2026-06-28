@@ -37,7 +37,6 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		{"addTeam", "addTeam", addTeamCmd{Name: "Hackers"}},
 		{"removeTeam", "removeTeam", removeTeamCmd{TeamID: teamA}},
 		{"renameTeam", "renameTeam", renameTeamCmd{TeamID: teamA, Name: "Renamed"}},
-		{"assignTeam", "assignTeam", assignTeamCmd{PlayerID: guestID, TeamID: teamA}},
 		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll}},
 		{"lockRoster", "lockRoster", struct{}{}},
 		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(4)}},

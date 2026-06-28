@@ -73,7 +73,16 @@ export default function DeviceSeatsPanel({
         </>
       )}
       {addingPlayer ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <form
+          className="flex flex-wrap items-center gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const name = extraNickname.trim()
+            if (name) {
+              onAddPlayer(name)
+            }
+          }}
+        >
           <label className="text-sm font-semibold opacity-60">
             {t('flow.lobby.addPlayerPrompt')}
           </label>
@@ -85,15 +94,7 @@ export default function DeviceSeatsPanel({
             className="border-ink rounded-xl border-3 px-3 py-2 text-lg font-semibold"
             placeholder={t('flow.nickname.placeholder')}
           />
-          <ChunkyButton
-            className="px-4 py-2"
-            onClick={() => {
-              const name = extraNickname.trim()
-              if (name) {
-                onAddPlayer(name)
-              }
-            }}
-          >
+          <ChunkyButton className="px-4 py-2" type="submit">
             {t('flow.lobby.addPlayerConfirm')}
           </ChunkyButton>
           <button
@@ -103,7 +104,7 @@ export default function DeviceSeatsPanel({
           >
             {t('flow.nickname.back')}
           </button>
-        </div>
+        </form>
       ) : (
         <button
           type="button"

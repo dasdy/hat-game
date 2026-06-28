@@ -89,7 +89,7 @@ func TestWSTeamRenameAddRemove(t *testing.T) {
 	}
 }
 
-func TestWSAssignTeamRequiresHost(t *testing.T) {
+func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
 	srv := httptest.NewServer(newServer(registry, NewHub()))
@@ -99,7 +99,7 @@ func TestWSAssignTeamRequiresHost(t *testing.T) {
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
-	expect(t, host, eventWelcome)
+	hostID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
 	expect(t, host, eventPlayerJoined)
 
 	guest := dialGame(t, srv, game.ID)
@@ -109,10 +109,27 @@ func TestWSAssignTeamRequiresHost(t *testing.T) {
 	expect(t, guest, eventPlayerJoined)
 	expect(t, host, eventPlayerJoined)
 
-	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: guestID, TeamID: game.Teams[0].ID})
-	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != "NOT_HOST" {
-		t.Fatalf("error code = %v, want NOT_HOST", payload["code"])
+	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: hostID, TeamID: game.Teams[0].ID})
+	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != "NOT_YOUR_PLAYER" {
+		t.Fatalf("error code = %v, want NOT_YOUR_PLAYER", payload["code"])
 	}
+
+	sendCommand(t, guest, "addPlayer", addPlayerCmd{Nickname: "Iris"})
+	irisID := asString(t, payloadMap(t, expect(t, guest, eventWelcome))["playerId"])
+	expect(t, guest, eventPlayerJoined)
+
+	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: irisID, TeamID: game.Teams[1].ID})
+	expect(t, guest, eventPlayerTeamChanged)
+	if registry.Get(game.ID).playerByID(irisID).TeamID != game.Teams[1].ID {
+		t.Fatalf("Iris should be seated on guest's team")
+	}
+
+	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: guestID, TeamID: game.Teams[0].ID})
+	expect(t, guest, eventPlayerTeamChanged)
+	if registry.Get(game.ID).playerByID(guestID).TeamID != game.Teams[0].ID {
+		t.Fatalf("guest should pick their own team via assignTeam on a seated seat")
+	}
+	_ = hostID
 }
 
 func TestWSLockRosterAdvancesStage(t *testing.T) {

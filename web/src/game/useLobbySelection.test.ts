@@ -120,7 +120,57 @@ describe('useLobbySelection', () => {
     expect(actions.pickTeam).not.toHaveBeenCalled()
   })
 
-  it('restricts non-host picks to self', () => {
+  it('lets a non-host assign a player seated on this device', () => {
+    vi.clearAllMocks()
+    const view = readyView({
+      youId: 'p2',
+      seatedPlayerIds: ['p2', 'p5'],
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: 't1',
+          isHost: true,
+          connected: true,
+        },
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        {
+          id: 'p5',
+          nickname: 'Iris',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        ...readyView().players.slice(2),
+      ],
+    })
+    const { result } = renderHook(() =>
+      useLobbySelection({
+        view,
+        actions,
+        hostControls: false,
+        isFFA: false,
+      }),
+    )
+
+    act(() => {
+      result.current.pickPlayer('', 'p5')
+    })
+    act(() => {
+      result.current.assignToTeam('t2')
+    })
+
+    expect(actions.assignTeam).toHaveBeenCalledWith('p5', 't2')
+    expect(actions.pickTeam).not.toHaveBeenCalled()
+  })
+
+  it('restricts non-host picks to self and seated players', () => {
     vi.clearAllMocks()
     const view = readyView({ youId: 'p3' })
     const { result } = renderHook(() =>

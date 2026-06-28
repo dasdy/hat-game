@@ -41,7 +41,7 @@ func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn,
 }
 
 func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if _, ok := h.requireHost(registry, gameID, conn); !ok {
+	if !h.requireHost(registry, gameID, conn) {
 		return
 	}
 	result, err := registry.StartPlay(gameID)
