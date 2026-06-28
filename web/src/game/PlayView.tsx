@@ -187,6 +187,7 @@ export default function PlayView({
   }
 
   if (isDescriber) {
+    const hasInHandEntry = Boolean(turn.entry?.id)
     return (
       <DescriberPlayLayout
         youName={youName}
@@ -195,6 +196,7 @@ export default function PlayView({
         remaining={remaining}
         totalSeconds={view.turnDurationSec}
         entryText={turn.entry?.text ?? ''}
+        hasInHandEntry={hasInHandEntry}
         ruleHint={t(`${ruleKey}Hint`)}
         guessers={view.players.filter((player) => player.id !== youId)}
         penaltyCount={view.turnPenaltyCount ?? 0}
@@ -281,6 +283,7 @@ function DescriberPlayLayout({
   remaining,
   totalSeconds,
   entryText,
+  hasInHandEntry,
   ruleHint,
   guessers,
   penaltyCount,
@@ -295,6 +298,7 @@ function DescriberPlayLayout({
   remaining: number
   totalSeconds: number
   entryText: string
+  hasInHandEntry: boolean
   ruleHint: string
   guessers: { id: string; nickname: string }[]
   penaltyCount: number
@@ -324,30 +328,33 @@ function DescriberPlayLayout({
         stroke="#ff5a5f"
         totalSeconds={totalSeconds}
       />
-      <div className="border-ink bg-toy-yellow [animation:tbpulse_3s_ease-in-out_infinite] rounded-[28px] border-[6px] px-[70px] py-9 text-center shadow-[9px_9px_0_#1a1a2e]">
-        <div className="mb-2 text-sm font-bold tracking-widest opacity-55">
-          {t('flow.play.describeThis')}
+      {hasInHandEntry && (
+        <div className="border-ink bg-toy-yellow [animation:tbpulse_3s_ease-in-out_infinite] rounded-[28px] border-[6px] px-[70px] py-9 text-center shadow-[9px_9px_0_#1a1a2e]">
+          <div className="mb-2 text-sm font-bold tracking-widest opacity-55">
+            {t('flow.play.describeThis')}
+          </div>
+          <div className="text-[56px] leading-none font-bold break-words">
+            {entryText}
+          </div>
         </div>
-        <div className="text-[56px] leading-none font-bold break-words">
-          {entryText}
-        </div>
-      </div>
+      )}
       <p className="max-w-[540px] text-center text-[15px] font-medium opacity-55">
         {ruleHint}
       </p>
-      {isFFA ? (
-        <FFADescriberActions
-          guessers={guessers}
-          onCredit={onCredit}
-          onPenalty={onPenalty}
-        />
-      ) : (
-        <DescriberActionRow
-          gotItLabel={t('flow.play.gotIt')}
-          onGotIt={onGotIt}
-          onPenalty={onPenalty}
-        />
-      )}
+      {hasInHandEntry &&
+        (isFFA ? (
+          <FFADescriberActions
+            guessers={guessers}
+            onCredit={onCredit}
+            onPenalty={onPenalty}
+          />
+        ) : (
+          <DescriberActionRow
+            gotItLabel={t('flow.play.gotIt')}
+            onGotIt={onGotIt}
+            onPenalty={onPenalty}
+          />
+        ))}
       <LeaveButton onLeave={onLeave} />
     </section>
   )
@@ -537,6 +544,7 @@ function DrawingPlayLayout({
         </p>
       )}
       {isDescriber &&
+        view.turn?.entry?.id &&
         (isFFA ? (
           <FFADescriberActions
             guessers={view.players.filter((player) => player.id !== view.youId)}

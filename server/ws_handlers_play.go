@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 )
 
@@ -111,10 +112,29 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 		return
 	}
 	playerID := conn.recipientPlayerID()
+	hatSize := 0
+	hasEntry := false
+	if game := registry.Get(gameID); game != nil {
+		hatSize = len(game.Hat)
+		hasEntry = game.TurnActive && game.CurrentEntry != nil
+	}
+	logPenaltyReceived(gameID, playerID, hatSize, hasEntry)
 	result, err := registry.Penalty(gameID, playerID)
-	if !h.handleDomainError(gameID, conn, err) {
+	if err != nil {
+		var cmdErr commandError
+		if errors.As(err, &cmdErr) {
+			h.sendError(gameID, conn, cmdErr.Code, "penalty")
+			return
+		}
+		logger.Error("unexpected command failure", "game_id", gameID, "command", "penalty", "err", err)
+		h.sendError(gameID, conn, "COMMAND_FAILED", "penalty")
 		return
 	}
+	penaltyHoldSize := 0
+	if game := registry.Get(gameID); game != nil {
+		penaltyHoldSize = len(game.PenaltyHold)
+	}
+	logPenaltyApplied(gameID, playerID, result.Boundary, result.HatSize, penaltyHoldSize)
 	h.PenaltyScored(gameID, playerID, result)
 }
 
