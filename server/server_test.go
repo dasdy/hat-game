@@ -199,8 +199,8 @@ func TestSPAFallback(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global and lose log lines
 func TestClientErrorEndpoint(t *testing.T) {
-	t.Parallel()
 	buf, restore := testLogBuffer(t)
 	defer restore()
 
