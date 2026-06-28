@@ -4,10 +4,14 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
-var logger *slog.Logger
+var (
+	logger   *slog.Logger
+	loggerMu sync.RWMutex
+)
 
 const logFormatJSON = "json"
 
@@ -20,7 +24,9 @@ func initLogger() {
 	} else {
 		handler = slog.NewTextHandler(os.Stdout, opts)
 	}
+	loggerMu.Lock()
 	logger = slog.New(handler)
+	loggerMu.Unlock()
 }
 
 func parseLogLevel(raw string) slog.Level {
@@ -44,12 +50,17 @@ func parseLogFormat(raw string) string {
 }
 
 func withGame(gameID string) *slog.Logger {
-	return logger.With("game_id", gameID)
+	loggerMu.RLock()
+	lg := logger
+	loggerMu.RUnlock()
+	return lg.With("game_id", gameID)
 }
 
 // setLogger swaps the package logger; tests use slog.New(slog.NewTextHandler(&buf, …)).
 func setLogger(l *slog.Logger) {
+	loggerMu.Lock()
 	logger = l
+	loggerMu.Unlock()
 }
 
 func logStageChange(gameID string, from, to Stage) {
@@ -121,7 +132,7 @@ func logCommandRejected(gameID, playerID, command, errorCode string) {
 	if playerID != "" {
 		attrs = append(attrs, "player_id", playerID)
 	}
-	lg := logger
+	lg := currentLogger()
 	if gameID != "" {
 		lg = withGame(gameID)
 	}
@@ -129,7 +140,7 @@ func logCommandRejected(gameID, playerID, command, errorCode string) {
 }
 
 func logStrokeTraffic(gameID, direction string, pointCount, payloadBytes int) {
-	lg := logger
+	lg := currentLogger()
 	if gameID != "" {
 		lg = withGame(gameID)
 	}
@@ -139,4 +150,11 @@ func logStrokeTraffic(gameID, direction string, pointCount, payloadBytes int) {
 		"bytes", payloadBytes,
 		"compression_enabled", strokeCompressionEnabled,
 	)
+}
+
+func currentLogger() *slog.Logger {
+	loggerMu.RLock()
+	lg := logger
+	loggerMu.RUnlock()
+	return lg
 }

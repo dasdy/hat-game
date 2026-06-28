@@ -230,5 +230,5 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 ## Notes
 
 - Supersedes [46](46-e2e-full-gameplay-path.md).
-- Builds on [45](45-ci-and-test-infrastructure.md) CI hygiene.
+- Builds on [45](done/45-ci-and-test-infrastructure.md) CI hygiene.
 - Drawing unit depth stays in [49](49-drawing-surface-tests.md).

@@ -14,6 +14,9 @@ const (
 	// noProgressTTL is how long an in-Play Game may sit with no progress before it is
 	// reaped. Progress events bump Game.LastProgressAt (once gameplay exists).
 	noProgressTTL = 5 * time.Minute
+	// finishedTTL is how long a Finished Game may remain in the registry before silent
+	// server-side cleanup (issue 43). Clients already saw the final board; no gameEnded push.
+	finishedTTL = 30 * time.Minute
 	// graceWindow is how long a disconnected seat is held before it affects the game: a
 	// dropped Host keeps the role this long, so a quick refresh retains it, and only then is
 	// the role handed to a connected Player. Finalized on the reaper's sweep (SweepGrace).
@@ -89,32 +92,38 @@ func (rp *Reaper) sweep() int {
 	}
 	reaped := 0
 	for _, game := range rp.registry.Snapshot() {
-		if rp.expired(game, now) {
-			reason := "preplay_expired"
-			age := now.Sub(game.CreatedAt)
-			if game.Stage == StagePlay {
-				reason = "no_progress"
-				age = now.Sub(game.LastProgressAt)
-			}
-			logGameReaped(game.ID, reason, game.Stage, age)
-			rp.registry.Delete(game.ID)
-			if rp.onReap != nil {
-				rp.onReap(game)
-			}
-			reaped++
+		reason, age, ok := rp.expired(game, now)
+		if !ok {
+			continue
 		}
+		logGameReaped(game.ID, reason, game.Stage, age)
+		rp.registry.Delete(game.ID)
+		// Finished games are silent cleanup — clients already saw the final board (issue 43).
+		if game.Stage != StageFinished && rp.onReap != nil {
+			rp.onReap(game)
+		}
+		reaped++
 	}
 	return reaped
 }
 
-func (rp *Reaper) expired(g Game, now time.Time) bool {
+func (rp *Reaper) expired(game Game, now time.Time) (string, time.Duration, bool) {
 	switch {
-	case g.Stage < StagePlay:
-		return now.Sub(g.CreatedAt) > preplayTTL
-	case g.Stage == StagePlay:
-		return now.Sub(g.LastProgressAt) > noProgressTTL
-	default:
-		// Finished games carry no timer here; they are removed by other means.
-		return false
+	case game.Stage < StagePlay:
+		age := now.Sub(game.CreatedAt)
+		if age > preplayTTL {
+			return "preplay_expired", age, true
+		}
+	case game.Stage == StagePlay:
+		age := now.Sub(game.LastProgressAt)
+		if age > noProgressTTL {
+			return "no_progress", age, true
+		}
+	case game.Stage == StageFinished:
+		age := now.Sub(game.FinishedAt)
+		if age > finishedTTL {
+			return "finished_expired", age, true
+		}
 	}
+	return "", 0, false
 }

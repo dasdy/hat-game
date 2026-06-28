@@ -19,6 +19,13 @@ export function computeRemaining(deadline: number | undefined): number {
   return Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
 }
 
+/**
+ * useCountdown renders the countdown to a server-owned deadline. The server is the timer
+ * authority (ADR 0002); this only re-derives the remaining seconds locally so the display ticks,
+ * and stays consistent across clients because every client counts down to the same timestamp.
+ * A 250 ms interval balances smooth dial updates with test stability (fake timers advance in
+ * coarse steps; sub-second polling would require more timer churn in Vitest).
+ */
 export function useCountdown(deadline: number | undefined): number {
   const [, setTick] = useState(0)
   useEffect(() => {
