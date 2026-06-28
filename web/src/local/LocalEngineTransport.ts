@@ -157,6 +157,9 @@ export class LocalEngineTransport implements GameTransport {
       startPlay: () => {
         this.send({ type: 'startPlay' })
       },
+      startNextRound: () => {
+        this.send({ type: 'startNextRound' })
+      },
       startTurn: () => {
         this.send({ type: 'startTurn' })
       },

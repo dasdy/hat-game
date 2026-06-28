@@ -705,6 +705,8 @@ export function dispatch(
       )
     case 'startPlay':
       return handleStartPlay(state, now)
+    case 'startNextRound':
+      return handleStartNextRound(state, now)
     case 'startTurn':
       return handleStartTurn(state, now)
     case 'gotIt':
@@ -1214,6 +1216,17 @@ function handleStartPlay(state: LocalEngineState, now: number): EngineResult {
     ],
     now,
   )
+}
+
+function handleStartNextRound(
+  state: LocalEngineState,
+  now: number,
+): EngineResult {
+  if (state.stage !== 'play' || state.intermissionUntil == null) {
+    return err('NOT_IN_INTERMISSION')
+  }
+  const next = startNextRound(state)
+  return ok({ ...next, lastProgressAt: now }, [], now)
 }
 
 function handleStartTurn(state: LocalEngineState, now: number): EngineResult {

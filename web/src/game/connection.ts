@@ -212,6 +212,10 @@ export class GameConnection {
     this.send({ type: 'startPlay' })
   }
 
+  startNextRound(): void {
+    this.send({ type: 'startNextRound' })
+  }
+
   startTurn(): void {
     this.send({ type: 'startTurn' })
   }
@@ -399,6 +403,9 @@ export class GameConnection {
         break
       case 'startPlay':
         this.startPlay()
+        break
+      case 'startNextRound':
+        this.startNextRound()
         break
       case 'startTurn':
         this.startTurn()

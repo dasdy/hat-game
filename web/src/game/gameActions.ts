@@ -11,6 +11,7 @@ type GameCommandMethod =
   | 'lockRoster'
   | 'submitEntry'
   | 'startPlay'
+  | 'startNextRound'
   | 'startTurn'
   | 'gotIt'
   | 'penalty'
@@ -63,6 +64,9 @@ export function bindGameActions(connectionRef: {
     },
     startPlay: () => {
       conn()?.startPlay()
+    },
+    startNextRound: () => {
+      conn()?.startNextRound()
     },
     startTurn: () => {
       conn()?.startTurn()
