@@ -33,6 +33,10 @@ const (
 	minIntermissionDuration     = time.Second
 	maxIntermissionDuration     = 30 * time.Second
 
+	defaultRecapDuration = 60 * time.Second
+	minRecapDuration     = time.Second
+	maxRecapDuration     = 120 * time.Second
+
 	settingsBoundsCode = "SETTINGS_BOUNDS"
 )
 
@@ -40,6 +44,7 @@ const (
 type GameParams struct {
 	TurnDuration         time.Duration
 	IntermissionDuration time.Duration
+	RecapDuration        time.Duration
 }
 
 // normalizeGameParams fills defaults and rejects explicit out-of-bounds overrides.
@@ -56,7 +61,13 @@ func normalizeGameParams(params GameParams) (GameParams, error) {
 	} else if intermission < minIntermissionDuration || intermission > maxIntermissionDuration {
 		return GameParams{}, commandError{Code: settingsBoundsCode}
 	}
-	return GameParams{TurnDuration: turn, IntermissionDuration: intermission}, nil
+	recap := params.RecapDuration
+	if recap == 0 {
+		recap = defaultRecapDuration
+	} else if recap < minRecapDuration || recap > maxRecapDuration {
+		return GameParams{}, commandError{Code: settingsBoundsCode}
+	}
+	return GameParams{TurnDuration: turn, IntermissionDuration: intermission, RecapDuration: recap}, nil
 }
 
 // gameParamsFromSeconds converts optional second counts from the create API into GameParams.

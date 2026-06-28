@@ -83,6 +83,8 @@ func perspectiveFor(scope *gameScope, recipientPlayerID string) PlayerPerspectiv
 // scopeSnapshot applies per-recipient filtering to a connect/resnapshot payload (ADR 0002).
 // It reads live Game fields (Stage, Submissions), so it must be called under the registry lock
 // (Registry.ScopedSnapshot), never against a Game fetched and read outside that lock.
+//
+//nolint:cyclop // submission, play, recap, and describer-only entry branches share one entry point
 func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) snapshotPayload {
 	if game == nil || recipientPlayerID == "" {
 		return base
@@ -96,6 +98,16 @@ func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) s
 			turn := *base.Turn
 			turn.Entry = &entryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text}
 			base.Turn = &turn
+		}
+		// Turn recap log: Entry text for the Describer only (ADR 0010).
+		if game.InRecap && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
+			summary := *base.TurnRecap
+			summary.Log = game.turnLogWire()
+			base.TurnRecap = &summary
+		} else if base.TurnRecap != nil {
+			summary := *base.TurnRecap
+			summary.Log = nil
+			base.TurnRecap = &summary
 		}
 	case StageConfiguration, StageFinished:
 		// No author/Describer-private overlay in these stages; the base view is already scoped.
@@ -116,8 +128,12 @@ func scopeEventPayload(payload any, scope *gameScope, view RecipientView) any {
 		if authorID, ok := object["playerId"].(string); ok && authorID != view.RecipientPlayerID {
 			delete(object, "entry")
 		}
+		if view.Perspective != PerspectiveDescriber {
+			delete(object, "log")
+		}
 	} else {
 		delete(object, "entry")
+		delete(object, "log")
 	}
 	return object
 }

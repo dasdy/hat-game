@@ -177,4 +177,7 @@ func wsGuessActiveTurn(
 		}
 	}
 	sendCommand(t, describer, "gotIt", struct{}{})
+	drainAll(t, eventTurnRecap, all...)
+	sendCommand(t, describer, "confirmTurnRecap", struct{}{})
+	drainAll(t, eventTurnRecapConfirmed, all...)
 }

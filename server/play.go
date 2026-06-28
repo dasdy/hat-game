@@ -115,14 +115,7 @@ func (g *Game) endTurn() {
 
 // turnWire builds the JSON view of the current Turn without the Describer-private Entry; the
 // Entry overlay is applied per-recipient by the caller (snapshot scoping or event build closure).
-func (g *Game) turnWire() turnWire {
-	view := turnWire{TeamID: g.activeTeamID(), DescriberID: g.DescriberID, Phase: turnPhaseAwaitingStart}
-	if g.TurnActive {
-		view.Phase = turnPhaseInProgress
-		view.Deadline = g.Deadline.UnixMilli()
-	}
-	return view
-}
+// Defined in play_recap.go (issue 38 adds recap phase).
 
 // scoresWire returns a copy of the Score map so callers can fan it out after releasing the
 // registry lock without racing a concurrent mutation.
@@ -173,6 +166,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 		now := r.now()
 		game.TurnActive = true
 		game.Deadline = now.Add(game.TurnDuration)
+		game.snapshotTurnBaselines()
 		game.drawEntry()
 		r.recordProgressLocked(game)
 		var entry entryWire
@@ -253,7 +247,14 @@ type gotItResult struct {
 	Turn     turnWire
 	// Turn-continues only:
 	NextEntry *entryWire // the next in-hand Entry (Describer-private)
-	// Round-ended only:
+	// Recap-entered (gotItEnterRecap):
+	Reason          string
+	TurnScore       int
+	WordsReturning  int
+	RecapDeadline   int64
+	PendingBoundary gotItBoundary
+	Log             []turnLogEntryWire // Describer-only; scoped at broadcast
+	// Round-ended only (after recap confirm):
 	Round                int              // the Round that just finished
 	RoundScores          []map[string]int // per-Round subtotals through the finished Round
 	IntermissionDeadline int64            // unix millis the next Round auto-advances at
@@ -293,7 +294,7 @@ func (g *Game) debitPenalty() {
 
 // resolveEntryOutcome classifies what happens after an Entry leaves the Describer's hand (Got it
 // or Penalty): the Turn continues, the Round ends, or the Game finishes.
-func (r *Registry) resolveEntryOutcome(gameID string, game *Game, now time.Time) (gotItResult, error) {
+func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, error) {
 	game.drawEntry()
 	if game.CurrentEntry != nil {
 		return gotItResult{
@@ -304,46 +305,30 @@ func (r *Registry) resolveEntryOutcome(gameID string, game *Game, now time.Time)
 			Turn:      game.turnWire(),
 		}, nil
 	}
-	if len(game.Hat) > 0 {
-		// Every remaining Entry is restricted for this unit; the Turn continues with no in-hand Entry.
-		return gotItResult{
-			Boundary: gotItContinue,
-			Scores:   game.scoresWire(),
-			HatSize:  len(game.Hat),
-			Turn:     game.turnWire(),
-		}, nil
+	// Drawable-empty — no in-hand Entry and nothing this unit may draw (ADR 0010). Enter Turn
+	// recap immediately instead of leaving the Turn clock running until timeout.
+	var pending gotItBoundary
+	reason := recapReasonHatEmpty
+	switch {
+	case len(game.PenaltyHold) > 0 || len(game.Hat) > 0:
+		pending = gotItContinue
+	case game.Round >= totalRounds:
+		pending = gotItFinished
+	default:
+		pending = gotItRoundEnded
 	}
-	if len(game.PenaltyHold) > 0 {
-		r.mergePenaltyHold(game)
-		game.endTurn()
-		return gotItResult{
-			Boundary: gotItTurnEnded,
-			Scores:   game.scoresWire(),
-			HatSize:  len(game.Hat),
-			Turn:     game.turnWire(),
-		}, nil
-	}
-	if game.Round >= totalRounds {
-		r.mergePenaltyHold(game)
-		from := game.Stage
-		game.finish()
-		logStageChange(gameID, from, StageFinished)
-		return gotItResult{
-			Boundary:   gotItFinished,
-			Scores:     game.scoresWire(),
-			Scoreboard: game.scoreboardWire(),
-		}, nil
-	}
-	r.mergePenaltyHold(game)
-	game.TurnActive = false
-	game.Deadline = time.Time{}
-	game.IntermissionUntil = now.Add(game.IntermissionDuration)
+	recap := r.beginRecap(game, now, reason, pending)
 	return gotItResult{
-		Boundary:             gotItRoundEnded,
-		Scores:               game.scoresWire(),
-		Round:                game.Round,
-		RoundScores:          game.roundScoresWire(),
-		IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
+		Boundary:        recap.Boundary,
+		Reason:          recap.Reason,
+		Scores:          recap.Scores,
+		HatSize:         recap.HatSize,
+		Turn:            recap.Turn,
+		TurnScore:       recap.TurnScore,
+		WordsReturning:  recap.WordsReturning,
+		RecapDeadline:   recap.RecapDeadline,
+		PendingBoundary: pending,
+		Log:             game.turnLogWire(),
 	}, nil
 }
 
@@ -360,9 +345,10 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		if err := game.creditEntry(playerID, guesserID); err != nil {
 			return gotItResult{}, err
 		}
+		game.appendTurnLogGot(guesserID)
 		now := r.now()
 		r.recordProgressLocked(game)
-		return r.resolveEntryOutcome(gameID, game, now)
+		return r.resolveEntryOutcome(game, now)
 	}, guardDescriberTurn(playerID))
 }
 
@@ -378,53 +364,37 @@ func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 		game.PenaltyHold = append(game.PenaltyHold, held)
 		game.syncSealedRestriction(held.ID, held.RestrictedFromUnitID)
 		game.debitPenalty()
+		game.appendTurnLogPenalty()
 		now := r.now()
 		r.recordProgressLocked(game)
-		return r.resolveEntryOutcome(gameID, game, now)
+		return r.resolveEntryOutcome(game, now)
 	}, guardDescriberTurn(playerID))
 }
 
-// turnTransition is a Turn that the server clock ended on its own (the deadline lapsed), ready
-// for the hub to broadcast as a turnEnded event. Payload is the fully built, Entry-free event
-// body (the next Turn is awaiting Start, so no Entry is in play).
-type turnTransition struct {
-	GameID  string
-	Round   int
-	TeamID  string
-	Payload map[string]any
-}
-
 // ExpireTurns ends every in-progress Turn whose deadline has lapsed: the in-hand Entry returns
-// to the Hat (no steal), the Turn passes to the next Team, and the no-progress clock is bumped.
-// It mirrors SweepGrace — the server owns the clock, so a driver ticks this and the hub fans out
-// the returned transitions. It returns one transition per Turn that actually expired.
-func (r *Registry) ExpireTurns(now time.Time) []turnTransition {
+// to the Hat (no steal) and the Turn enters recap. It mirrors SweepGrace — the server owns the
+// clock, so a driver ticks this and the hub fans out turnRecap events.
+func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	transitions := make([]turnTransition, 0)
+	transitions := make([]recapTransition, 0)
 	for _, game := range r.games {
-		if game.Stage != StagePlay || !game.IntermissionUntil.IsZero() || !game.TurnActive || !now.After(game.Deadline) {
+		if game.Stage != StagePlay || !game.IntermissionUntil.IsZero() ||
+			game.InRecap || !game.TurnActive || !now.After(game.Deadline) {
 			continue
 		}
 		if game.CurrentEntry != nil {
-			// The timed-out Entry goes back into the Hat (no steal); it can come out again later.
-			game.Hat = append(game.Hat, *game.CurrentEntry)
+			entry := *game.CurrentEntry
+			game.Hat = append(game.Hat, entry)
+			game.appendTurnLogMissed(entry)
 		}
-		round := game.Round
-		teamID := game.activeTeamID()
-		r.mergePenaltyHold(game)
-		game.endTurn()
+		describerID := game.DescriberID
+		r.beginRecap(game, now, recapReasonTimeout, gotItContinue)
 		r.recordProgressLocked(game)
-		transitions = append(transitions, turnTransition{
-			GameID: game.ID,
-			Round:  round,
-			TeamID: teamID,
-			Payload: map[string]any{
-				"reason":  turnEndTimeout,
-				"scores":  game.scoresWire(),
-				"hatSize": len(game.Hat),
-				"turn":    game.turnWire(),
-			},
+		transitions = append(transitions, recapTransition{
+			GameID:      game.ID,
+			DescriberID: describerID,
+			Payload:     buildTurnRecapPayload(game, true),
 		})
 	}
 	return transitions

@@ -55,6 +55,7 @@ func (r *Registry) Create(params ...GameParams) *Game {
 		LastProgressAt:       now,
 		TurnDuration:         normalized.TurnDuration,
 		IntermissionDuration: normalized.IntermissionDuration,
+		RecapDuration:        normalized.RecapDuration,
 		EntriesPerPlayer:     defaultEntriesPerPlayer,
 	}
 	// Keep generating until the join code is unique among live games.

@@ -57,6 +57,8 @@ const readyView: GameView = {
   scoreboard: null,
   playFormat: 'teams',
   round2Mode: 'charades',
+  turnRecap: null,
+  recapDeadline: null,
 }
 
 let mockStatus: GameStatus = 'joined'

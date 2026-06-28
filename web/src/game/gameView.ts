@@ -9,6 +9,7 @@ import type {
   Stage,
   TeamWire,
   TurnWire,
+  TurnRecapSummary,
 } from './protocol'
 
 /** The folded, render-ready view of a Game maintained from snapshot + events. */
@@ -38,6 +39,9 @@ export interface GameView {
   scoreboard: Scoreboard | null
   playFormat: PlayFormat
   round2Mode: Round2Mode
+  /** Aggregate Turn recap view (log is Describer-only). */
+  turnRecap: TurnRecapSummary | null
+  recapDeadline: number | null
 }
 
 export interface LobbyStartBlockReason {
@@ -68,6 +72,8 @@ export const emptyGameView: GameView = {
   scoreboard: null,
   playFormat: 'teams',
   round2Mode: 'charades',
+  turnRecap: null,
+  recapDeadline: null,
 }
 
 /** Returns an i18n key when the roster cannot be locked yet, or null when start is allowed. */

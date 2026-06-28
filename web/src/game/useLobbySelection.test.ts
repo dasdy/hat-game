@@ -49,6 +49,8 @@ function readyView(overrides: Partial<GameView> = {}): GameView {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
     ...overrides,
   }
 }

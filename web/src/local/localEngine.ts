@@ -1520,6 +1520,9 @@ function engineToGameView(state: LocalEngineState) {
     scoreboard: null,
     playFormat: state.playFormat,
     round2Mode: state.round2Mode,
+    turnRecap: null,
+    recapDeadline: null,
+    turnPenaltyCount: 0,
   }
 }
 

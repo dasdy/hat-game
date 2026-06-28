@@ -41,6 +41,20 @@ func playFFARoundCrediting(t *testing.T, reg *Registry, gameID, guesserID string
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
+		if res.Boundary == gotItEnterRecap {
+			confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+			if err != nil {
+				t.Fatalf("ConfirmTurnRecap: %v", err)
+			}
+			return gotItResult{
+				Boundary:             confirmed.Boundary,
+				Scores:               confirmed.Scores,
+				Scoreboard:           confirmed.Scoreboard,
+				Round:                confirmed.Round,
+				RoundScores:          confirmed.RoundScores,
+				IntermissionDeadline: confirmed.IntermissionDeadline,
+			}
+		}
 		if res.Boundary != gotItContinue {
 			return res
 		}
@@ -131,10 +145,7 @@ func TestFFATurnTimeoutAdvancesToNextPlayer(t *testing.T) {
 		t.Fatalf("StartTurn: %v", err)
 	}
 
-	transitions := reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
-	if len(transitions) != 1 {
-		t.Fatalf("ExpireTurns = %d transitions, want 1", len(transitions))
-	}
+	expireAndConfirmTurn(t, reg, gameID, now.Add(defaultTurnDuration+time.Second))
 	stored := reg.Get(gameID)
 	if stored.DescriberID != players[1].Player.ID {
 		t.Fatalf("Describer after timeout = %q, want next Player %q", stored.DescriberID, players[1].Player.ID)

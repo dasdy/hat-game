@@ -145,6 +145,16 @@ function bindLocalActions(transportRef: {
         actions.penalty()
       })
     },
+    confirmTurnRecap: () => {
+      send((actions) => {
+        actions.confirmTurnRecap()
+      })
+    },
+    reviseTurnOutcome: (revisions) => {
+      send((actions) => {
+        actions.reviseTurnOutcome(revisions)
+      })
+    },
     addPlayer: (nickname) => {
       send((actions) => {
         actions.addPlayer(nickname)

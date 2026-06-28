@@ -94,7 +94,8 @@ func reachPlay(t *testing.T, reg *Registry, entries ...string) (string, []joinRe
 	return game.ID, players, teamA, teamB
 }
 
-// Hat empties (no clock advance, so one Turn drains it), returning the round-boundary result.
+// playRoundToBoundary drains the Hat through Got it calls, confirms recap, and returns the
+// round-boundary result (after recap confirm when the Hat empties).
 func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) gotItResult {
 	t.Helper()
 	describer := reg.Get(gameID).DescriberID
@@ -106,8 +107,51 @@ func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) gotItResult
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
+		if res.Boundary == gotItEnterRecap {
+			confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+			if err != nil {
+				t.Fatalf("ConfirmTurnRecap: %v", err)
+			}
+			return gotItResult{
+				Boundary:             confirmed.Boundary,
+				Scores:               confirmed.Scores,
+				Round:                confirmed.Round,
+				RoundScores:          confirmed.RoundScores,
+				IntermissionDeadline: confirmed.IntermissionDeadline,
+				Scoreboard:           confirmed.Scoreboard,
+			}
+		}
 		if res.Boundary != gotItContinue {
 			return res
 		}
+	}
+}
+
+func confirmRecapOK(t *testing.T, reg *Registry, gameID, describerID string) confirmRecapResult {
+	t.Helper()
+	result, err := reg.ConfirmTurnRecap(gameID, describerID)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	return result
+}
+
+func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, expireAt time.Time) {
+	t.Helper()
+	stored := reg.Get(gameID)
+	if stored.InRecap {
+		confirmRecapOK(t, reg, gameID, stored.DescriberID)
+		return
+	}
+	if !stored.TurnActive {
+		return
+	}
+	transitions := reg.ExpireTurns(expireAt)
+	if len(transitions) != 1 {
+		t.Fatalf("ExpireTurns = %v, want 1", transitions)
+	}
+	stored = reg.Get(gameID)
+	if stored.InRecap {
+		confirmRecapOK(t, reg, gameID, stored.DescriberID)
 	}
 }

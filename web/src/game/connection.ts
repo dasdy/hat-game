@@ -35,6 +35,7 @@ import type {
   JoinPayload,
   PickTeamPayload,
   PlayFormat,
+  ReviseTurnOutcomePayload,
   PlayerRemovedPayload,
   ReclaimSeatsPayload,
   RemoveTeamPayload,
@@ -237,6 +238,17 @@ export class GameConnection {
       hatSize: this.view.hatSize,
     })
     this.send({ type: 'penalty' })
+  }
+
+  confirmTurnRecap(): void {
+    this.send({ type: 'confirmTurnRecap' })
+  }
+
+  reviseTurnOutcome(revisions: ReviseTurnOutcomePayload['revisions']): void {
+    this.send({
+      type: 'reviseTurnOutcome',
+      payload: { revisions } satisfies ReviseTurnOutcomePayload,
+    })
   }
 
   // The three stroke methods relay one Drawing frame to the server and optimistically fold it into
@@ -581,6 +593,9 @@ export class GameConnection {
       case 'entryGuessed':
       case 'entryPenalized':
       case 'turnEnded':
+      case 'turnRecap':
+      case 'turnRecapRevised':
+      case 'turnRecapConfirmed':
       case 'roundEnded':
       case 'roundStarted':
         this.applyDelta(env)
@@ -851,6 +866,8 @@ export class GameConnection {
       env.type === 'entryGuessed' ||
       env.type === 'entryPenalized' ||
       env.type === 'turnEnded' ||
+      env.type === 'turnRecap' ||
+      env.type === 'turnRecapConfirmed' ||
       env.type === 'roundEnded' ||
       env.type === 'roundStarted'
     ) {
