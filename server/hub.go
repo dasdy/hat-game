@@ -228,7 +228,7 @@ func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
 // query parameter. The client receives a scoped snapshot immediately, then the live stream.
-func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {
+func (h *Hub) handleWS(registry *Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
 		if registry.Get(gameID) == nil {
@@ -237,7 +237,7 @@ func (h *Hub) handleWS(registry *Registry) http.HandlerFunc {
 			return
 		}
 
-		socket, err := upgrader.Upgrade(writer, request, nil)
+		socket, err := sec.wsUpgrader.Upgrade(writer, request, nil)
 		if err != nil {
 			withGame(gameID).Warn("ws upgrade failed", "err", err)
 			return // Upgrade already wrote the error response.

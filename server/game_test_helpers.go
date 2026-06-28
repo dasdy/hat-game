@@ -160,6 +160,5 @@ func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, expireAt t
 // testHandler builds the HTTP handler with permissive security settings for tests.
 func testHandler(registry *Registry, hub *Hub) http.Handler {
 	sec := NewSecurity(SecurityConfig{})
-	initUpgrader(sec)
 	return newServer(registry, hub, sec)
 }

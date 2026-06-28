@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"os"
 	"strings"
+
+	"github.com/gorilla/websocket"
 )
 
 const rateLimitedCode = "RATE_LIMITED"
@@ -38,15 +40,20 @@ type Security struct {
 	Config       SecurityConfig
 	Limiter      *RateLimiter
 	JoinFailures *JoinFailureTracker
+	wsUpgrader   websocket.Upgrader
 }
 
 // NewSecurity returns a Security instance with default in-process limiters.
 func NewSecurity(cfg SecurityConfig) *Security {
-	return &Security{
+	sec := &Security{
 		Config:       cfg,
 		Limiter:      NewRateLimiter(),
 		JoinFailures: NewJoinFailureTracker(),
 	}
+	sec.wsUpgrader = websocket.Upgrader{
+		CheckOrigin: func(request *http.Request) bool { return sec.AllowOrigin(request) },
+	}
+	return sec
 }
 
 // ClientIP returns the remote address used for per-IP limits.
@@ -56,7 +63,7 @@ func (s *Security) ClientIP(request *http.Request) string {
 			return ip
 		}
 		if forwarded := request.Header.Get("X-Forwarded-For"); forwarded != "" {
-			if ip := strings.TrimSpace(strings.Split(forwarded, ",")[0]); ip != "" {
+			if ip := rightmostForwardedIP(forwarded); ip != "" {
 				return ip
 			}
 		}
@@ -66,6 +73,19 @@ func (s *Security) ClientIP(request *http.Request) string {
 		return request.RemoteAddr
 	}
 	return host
+}
+
+// rightmostForwardedIP returns the last X-Forwarded-For hop. A trusted reverse proxy must
+// append the connecting client (e.g. nginx $proxy_add_x_forwarded_for) so spoofed leftmost
+// values from the client are ignored.
+func rightmostForwardedIP(forwarded string) string {
+	parts := strings.Split(forwarded, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if ip := strings.TrimSpace(parts[i]); ip != "" {
+			return ip
+		}
+	}
+	return ""
 }
 
 // AllowOrigin reports whether the request Origin is permitted for WebSocket upgrades.

@@ -20,7 +20,7 @@ func newServer(registry *Registry, hub *Hub, sec *Security) http.Handler {
 	mux.HandleFunc("POST /api/games", handleCreateGame(registry))
 	mux.HandleFunc("GET /api/games", handleResolveCode(registry, sec))
 	mux.HandleFunc("POST /api/client-error", handleClientError())
-	mux.HandleFunc("GET /ws", hub.handleWS(registry))
+	mux.HandleFunc("GET /ws", hub.handleWS(registry, sec))
 
 	static, err := fs.Sub(staticFS, "static")
 	if err != nil {

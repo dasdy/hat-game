@@ -107,6 +107,11 @@ docker compose up -d --build
 | `HAT_ALLOWED_ORIGINS` | *(empty — allow all)* | Your public origin, e.g. `https://hat.example.com` |
 | `HAT_TRUST_PROXY` | `false` | `true` behind Cloudflare Tunnel or nginx |
 
+When `HAT_TRUST_PROXY` is set, client IP comes from `Cf-Connecting-Ip` (Cloudflare) or the
+**rightmost** `X-Forwarded-For` hop. Configure nginx to **append** the connecting client
+(`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`) — do not pass through a
+client-supplied XFF alone, or per-IP limits can be bypassed.
+
 **In-app limits** (per IP): game create (10/min, burst 3), join-code resolve (30/min, burst 10), WebSocket connect (20/min, burst 5). Repeated failed resolves for the same code trigger escalating lockouts. Excess requests return HTTP 429 with code `RATE_LIMITED`.
 
 **Join codes** are 6 characters from a 32-symbol alphabet (~1 billion combinations). Longer codes trade usability for brute-force resistance; rate limits and backoff are the primary guard.

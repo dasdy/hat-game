@@ -43,7 +43,6 @@ func run() error {
 	registry := NewRegistry()
 	hub := NewHub()
 	security := NewSecurity(LoadSecurityConfig())
-	initUpgrader(security)
 	reaper := NewReaper(registry)
 	reaper.OnReap(hub.GameEnded)
 	reaper.OnHostChanged(hub.HostChanged)

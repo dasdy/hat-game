@@ -109,6 +109,7 @@ type joinFailureEntry struct {
 	lockedUntil  time.Time
 	lastLockout  time.Time
 	lockoutCount int
+	lastSeen     time.Time
 }
 
 // JoinFailureTracker throttles repeated failed join-code lookups per IP and code.
@@ -134,11 +135,15 @@ func joinFailureKey(clientIP, code string) string {
 func (jt *JoinFailureTracker) IsLockedOut(clientIP, code string) bool {
 	jt.mu.Lock()
 	defer jt.mu.Unlock()
-	entry := jt.entries[joinFailureKey(clientIP, code)]
+	now := jt.now()
+	jt.evictStaleLocked(now)
+	key := joinFailureKey(clientIP, code)
+	entry := jt.entries[key]
 	if entry == nil {
 		return false
 	}
-	return jt.now().Before(entry.lockedUntil)
+	entry.lastSeen = now
+	return now.Before(entry.lockedUntil)
 }
 
 // RecordFailure increments the failure count and may start a lockout.
@@ -146,12 +151,14 @@ func (jt *JoinFailureTracker) RecordFailure(clientIP, code string) {
 	jt.mu.Lock()
 	defer jt.mu.Unlock()
 	now := jt.now()
+	jt.evictStaleLocked(now)
 	key := joinFailureKey(clientIP, code)
 	entry := jt.entries[key]
 	if entry == nil {
-		entry = &joinFailureEntry{windowStart: now}
+		entry = &joinFailureEntry{windowStart: now, lastSeen: now}
 		jt.entries[key] = entry
 	}
+	entry.lastSeen = now
 	if now.Sub(entry.windowStart) > joinFailureWindow {
 		entry.failures = 0
 		entry.windowStart = now
@@ -174,5 +181,15 @@ func (jt *JoinFailureTracker) RecordFailure(clientIP, code string) {
 func (jt *JoinFailureTracker) RecordSuccess(clientIP, code string) {
 	jt.mu.Lock()
 	defer jt.mu.Unlock()
+	now := jt.now()
+	jt.evictStaleLocked(now)
 	delete(jt.entries, joinFailureKey(clientIP, code))
+}
+
+func (jt *JoinFailureTracker) evictStaleLocked(now time.Time) {
+	for key, entry := range jt.entries {
+		if now.Sub(entry.lastSeen) > limiterStaleAfter {
+			delete(jt.entries, key)
+		}
+	}
 }

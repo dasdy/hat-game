@@ -33,9 +33,9 @@ func TestClientIPTrustProxy(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/games?code=ZZZZZZ", nil)
 	req.RemoteAddr = testRemoteAddr
-	req.Header.Set("X-Forwarded-For", "198.51.100.2, 203.0.113.1")
+	req.Header.Set("X-Forwarded-For", "10.0.0.1, 198.51.100.2")
 	if got := sec.ClientIP(req); got != "198.51.100.2" {
-		t.Fatalf("ClientIP = %q, want forwarded client", got)
+		t.Fatalf("ClientIP = %q, want rightmost forwarded hop", got)
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "/api/games?code=ZZZZZZ", nil)
@@ -139,12 +139,29 @@ func TestJoinFailureSuccessResetsBackoff(t *testing.T) {
 	}
 }
 
+func TestJoinFailureEntryEviction(t *testing.T) {
+	t.Parallel()
+	tracker := NewJoinFailureTracker()
+	now := time.Now()
+	tracker.now = func() time.Time { return now }
+	tracker.RecordFailure("203.0.113.1", "AAAAAA")
+	now = now.Add(limiterStaleAfter + time.Second)
+	if tracker.IsLockedOut("203.0.113.1", "AAAAAA") {
+		t.Fatal("stale entry should be evicted before lockout check")
+	}
+	for range joinFailureThreshold - 1 {
+		tracker.RecordFailure("203.0.113.1", "AAAAAA")
+	}
+	if tracker.IsLockedOut("203.0.113.1", "AAAAAA") {
+		t.Fatal("evicted tracker should need a full failure window again")
+	}
+}
+
 func TestWSOriginRejected(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
 	game := registry.Create()
 	sec := NewSecurity(SecurityConfig{AllowedOrigins: []string{"https://hat.example.com"}})
-	initUpgrader(sec)
 	handler := newServer(registry, NewHub(), sec)
 
 	req := httptest.NewRequest(http.MethodGet, "/ws?game="+game.ID, nil)
