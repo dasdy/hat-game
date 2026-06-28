@@ -43,6 +43,9 @@ const (
 	eventEntryGuessed       = "entryGuessed"
 	eventEntryPenalized     = "entryPenalized"
 	eventTurnEnded          = "turnEnded"
+	eventTurnRecap          = "turnRecap"
+	eventTurnRecapRevised   = "turnRecapRevised"
+	eventTurnRecapConfirmed = "turnRecapConfirmed"
 	eventRoundEnded         = "roundEnded"
 	eventRoundStarted       = "roundStarted"
 	eventSeatsReclaimed     = "seatsReclaimed"
@@ -149,6 +152,16 @@ type setPlayFormatCmd struct {
 // Teams, where the active Team scores with no individual attribution.
 type gotItCmd struct {
 	GuesserID string `json:"guesserId"`
+}
+
+type turnLogRevisionCmd struct {
+	EntryID   string `json:"entryId"`
+	Outcome   string `json:"outcome"`
+	GuesserID string `json:"guesserId,omitempty"`
+}
+
+type reviseTurnOutcomeCmd struct {
+	Revisions []turnLogRevisionCmd `json:"revisions"`
 }
 
 type submitEntryCmd struct {

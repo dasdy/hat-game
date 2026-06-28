@@ -43,6 +43,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		Teams:                   g.teamsWire(),
 		Players:                 players,
 		TurnDurationSec:         int(g.TurnDuration.Seconds()),
+		RecapDurationSec:        int(g.RecapDuration.Seconds()),
 		IntermissionDurationSec: int(g.IntermissionDuration.Seconds()),
 		EntriesPerPlayer:        g.entriesPerPlayerForSnapshot(),
 		SubmissionProgress:      g.submissionProgressForSnapshot(),
@@ -50,6 +51,8 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		Round:                   g.Round,
 		Scores:                  g.scoresForSnapshot(),
 		Turn:                    g.turnForSnapshot(),
+		RecapDeadline:           g.recapDeadlineForSnapshot(),
+		TurnRecap:               g.snapshotTurnRecapSummary(),
 		RoundScores:             g.roundScoresForSnapshot(),
 		IntermissionDeadline:    g.intermissionDeadlineForSnapshot(),
 		Scoreboard:              g.scoreboardForSnapshot(),
@@ -83,6 +86,9 @@ func (g *Game) scoresForSnapshot() map[string]int {
 // per-recipient by scopeSnapshot.
 func (g *Game) turnForSnapshot() *turnWire {
 	if g.Stage != StagePlay || !g.IntermissionUntil.IsZero() {
+		return nil
+	}
+	if !g.TurnActive && !g.InRecap && g.DescriberID == "" {
 		return nil
 	}
 	turn := g.turnWire()

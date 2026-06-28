@@ -23,13 +23,13 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 		t.Fatalf("StartTurn: %v", err)
 	}
 
-	var ended []turnTransition
+	var ended []recapTransition
 	buf, restore := testLogBuffer(t)
 	defer restore()
 	clock := newTurnClockAt(reg, now.Add(defaultTurnDuration+time.Second))
-	clock.OnTurnEnded(func(transition turnTransition) { ended = append(ended, transition) })
+	clock.OnTurnEnded(func(transition recapTransition) { ended = append(ended, transition) })
 
-	// Sweeping past the deadline ends the Turn once and fires the callback the hub wires to.
+	// Sweeping past the deadline enters recap once and fires the callback the hub wires to.
 	clock.sweep()
 	if !strings.Contains(buf.String(), "turn expired") {
 		t.Fatalf("turn clock log = %q, want turn expired", buf.String())
@@ -37,8 +37,8 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	if len(ended) != 1 || ended[0].GameID != gameID {
 		t.Fatalf("turn clock fired %v, want one transition for %q", ended, gameID)
 	}
-	if reg.Get(gameID).TurnActive {
-		t.Fatalf("Turn still active after the clock swept past the deadline")
+	if !reg.Get(gameID).InRecap {
+		t.Fatalf("Turn not in recap after the clock swept past the deadline")
 	}
 	// A second sweep finds nothing to do — the Turn already ended.
 	ended = nil

@@ -7,6 +7,9 @@ import { ChunkyButton, Pill, Sticker } from '../toybox/ui'
 import type { CanvasView, GameView } from './connection'
 import DrawingBoard from './DrawingBoard'
 import HandoffSplash from './HandoffSplash'
+import TurnRecapView from './TurnRecapView'
+import { ScoreColumn } from './ScoreColumn'
+import { teamColor } from './teamColors'
 import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { GameActions } from './useGame'
 import type { TurnWire } from './protocol'
@@ -84,6 +87,7 @@ export default function PlayView({
   onLeave,
 }: PlayViewProps) {
   const { t } = useTranslation()
+  const youId = view.youId
   const turn = view.turn
   const remaining = useCountdown(
     turn?.phase === 'inProgress' ? turn.deadline : undefined,
@@ -99,6 +103,40 @@ export default function PlayView({
     )
   }
 
+  if (turn?.phase === 'recap') {
+    const isDescriber = turn.describerId === youId
+    const describerName =
+      view.players.find((player) => player.id === turn.describerId)?.nickname ??
+      ''
+    const seatedIds = view.seatedPlayerIds
+    const describerOnDevice =
+      turn.describerId !== '' && seatedIds.includes(turn.describerId)
+    const needsRecapHandoff =
+      describerOnDevice && !isDescriber && view.turnRecap != null
+
+    if (needsRecapHandoff) {
+      return (
+        <HandoffSplash
+          playerName={describerName}
+          context={roundLabel(view, t)}
+          actionLabel={t('flow.recap.confirmHandoff')}
+          onConfirm={() => {
+            actions.activatePlayer(turn.describerId)
+          }}
+        />
+      )
+    }
+
+    return (
+      <TurnRecapView
+        view={view}
+        actions={actions}
+        isDescriber={isDescriber}
+        onLeave={onLeave}
+      />
+    )
+  }
+
   if (!turn) {
     return (
       <Centered>
@@ -107,7 +145,6 @@ export default function PlayView({
     )
   }
 
-  const youId = view.youId
   const isDescriber = turn.describerId === youId
   const describerName =
     view.players.find((player) => player.id === turn.describerId)?.nickname ??
@@ -710,20 +747,58 @@ function Intermission({
   const remaining = useCountdown(deadline)
   const finishedRound = view.round
   const subtotals = view.roundScores[finishedRound - 1] ?? {}
-  const rows =
-    view.playFormat === 'freeForAll'
-      ? [...view.players]
-          .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
-          .map((player) => ({ id: player.id, name: player.nickname }))
-      : view.teams.map((team) => ({ id: team.id, name: team.name }))
+  const isFFA = view.playFormat === 'freeForAll'
+
+  const units = isFFA
+    ? view.players.map((player, index) => ({
+        id: player.id,
+        name: player.nickname,
+        color: teamColor(index),
+        score: view.scores[player.id] ?? 0,
+        roundScore: subtotals[player.id] ?? 0,
+        chips: undefined,
+      }))
+    : view.teams.map((team, index) => ({
+        id: team.id,
+        name: team.name,
+        color: teamColor(index),
+        score: view.scores[team.id] ?? 0,
+        roundScore: subtotals[team.id] ?? 0,
+        chips: view.players
+          .filter((player) => player.teamId === team.id)
+          .map((player) => ({
+            id: player.id,
+            text: player.nickname,
+          })),
+      }))
+
+  const maxRoundScore = Math.max(1, ...units.map((u) => u.roundScore))
+  const maxHeight = 200
 
   return (
     <section className="flex min-h-full flex-col items-center justify-center gap-6 px-8 py-9 text-center">
-      <Pill className="bg-toy-green text-ink text-lg">
-        {t('flow.play.roundDone', { round: finishedRound })}
-      </Pill>
+      <div>
+        <div className="text-[17px] font-semibold opacity-50">
+          {t('flow.intermission.complete', { round: finishedRound })}
+        </div>
+        <h2 className="text-[42px] font-bold">
+          {t('flow.intermission.heading')}
+        </h2>
+      </div>
+      <div className="flex flex-wrap items-end justify-center gap-[22px]">
+        {units.map((unit) => (
+          <ScoreColumn
+            key={unit.id}
+            label={unit.name}
+            color={unit.color}
+            score={unit.roundScore}
+            height={Math.max(72, (unit.roundScore / maxRoundScore) * maxHeight)}
+            chips={unit.chips}
+          />
+        ))}
+      </div>
       <div className="flex flex-col items-center gap-1">
-        <div className="text-6xl font-bold tabular-nums">{remaining}</div>
+        <div className="text-4xl font-bold tabular-nums">{remaining}</div>
         <div className="text-sm font-semibold opacity-55">
           {t('flow.play.nextRoundIn')}
         </div>
@@ -731,21 +806,8 @@ function Intermission({
       <ChunkyButton onClick={onStartNextRound} className="px-10 py-4 text-xl">
         {t('flow.play.startNextRound')}
       </ChunkyButton>
-      <div className="flex w-full max-w-md flex-col gap-2">
-        {rows.map((row) => (
-          <Sticker
-            key={row.id}
-            className="flex items-center justify-between px-5 py-3"
-          >
-            <span className="text-lg font-bold">{row.name}</span>
-            <span className="text-sm font-semibold opacity-60">
-              {t('flow.play.roundPoints', { count: subtotals[row.id] ?? 0 })}
-            </span>
-            <span className="text-2xl font-bold tabular-nums">
-              {view.scores[row.id] ?? 0}
-            </span>
-          </Sticker>
-        ))}
+      <div className="border-ink bg-cream rounded-2xl border-4 px-6 py-2.5 text-base font-semibold">
+        {t('flow.intermission.allBack', { count: view.hatSize })}
       </div>
     </section>
   )

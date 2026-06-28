@@ -21,6 +21,8 @@ function actions(): GameActions {
     startTurn: vi.fn(),
     gotIt: vi.fn(),
     penalty: vi.fn(),
+    confirmTurnRecap: vi.fn(),
+    reviseTurnOutcome: vi.fn(),
     addPlayer: vi.fn(),
     removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
@@ -69,6 +71,8 @@ function submissionView(overrides: Partial<GameView> = {}): GameView {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
     ...overrides,
   }
 }

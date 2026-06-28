@@ -23,6 +23,8 @@ function actions(): GameActions {
     startTurn: vi.fn(),
     gotIt: vi.fn(),
     penalty: vi.fn(),
+    confirmTurnRecap: vi.fn(),
+    reviseTurnOutcome: vi.fn(),
     addPlayer: vi.fn(),
     removePlayer: vi.fn(),
     activatePlayer: vi.fn(),
@@ -96,6 +98,8 @@ function playView(overrides: Partial<GameView>): GameView {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
     ...overrides,
   }
 }
@@ -462,8 +466,11 @@ describe('PlayView', () => {
       />,
     )
 
-    expect(screen.getByText(/Round 1 done/)).toBeInTheDocument()
-    expect(screen.getByText(/next round starting/)).toBeInTheDocument()
+    expect(screen.getByText(/Round 1 of 3 complete/)).toBeInTheDocument()
+    expect(screen.getByText('Round scoreboard')).toBeInTheDocument()
+    expect(
+      screen.getByText(/All entries return to the hat/),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Got it/ }),

@@ -28,6 +28,8 @@ export const noopActions: GameActions = {
   startTurn: noop,
   gotIt: noop,
   penalty: noop,
+  confirmTurnRecap: noop,
+  reviseTurnOutcome: noop,
   addPlayer: noop,
   removePlayer: noop,
   activatePlayer: noop,
@@ -151,6 +153,8 @@ function baseView(overrides: Partial<GameView>): GameView {
     playFormat: 'teams',
     round2Mode: 'charades',
     turnPenaltyCount: 0,
+    turnRecap: null,
+    recapDeadline: null,
     ...overrides,
   }
 }

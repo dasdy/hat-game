@@ -30,6 +30,8 @@ function finishedView(overrides: Partial<GameView>): GameView {
     intermissionDurationSec: 8,
     playFormat: 'teams',
     round2Mode: 'charades',
+    turnRecap: null,
+    recapDeadline: null,
     scoreboard: {
       cumulative: { t1: 4, t2: 2 },
       perRound: [
@@ -56,11 +58,9 @@ describe('FinishedView', () => {
     render(<FinishedView view={finishedView({})} onLeave={vi.fn()} />)
 
     expect(screen.getByText(/Reds wins/)).toBeInTheDocument()
-    // Both teams and all three round columns render.
-    expect(screen.getByText('R1')).toBeInTheDocument()
-    expect(screen.getByText('R3')).toBeInTheDocument()
-    // The winner's cumulative total is shown.
     expect(screen.getByText('4')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.getByText('2 · 0 · 2')).toBeInTheDocument()
   })
 
   it('ranks players (not teams) in Free-for-all', () => {

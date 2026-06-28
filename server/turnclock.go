@@ -20,9 +20,10 @@ type TurnClock struct {
 	registry *Registry
 	now      func() time.Time
 	interval time.Duration
-	// onTurnEnded, if set, is called for each Turn a sweep expires. It is the hook the hub uses
-	// to broadcast turnEnded to connected clients.
-	onTurnEnded func(turnTransition)
+	// onTurnEnded, if set, is called for each Turn a sweep expires into recap.
+	onTurnEnded func(recapTransition)
+	// onRecapConfirmed, if set, is called for each recap auto-confirmed on deadline lapse.
+	onRecapConfirmed func(recapConfirmTransition)
 	// onRoundStarted, if set, is called for each Round a sweep auto-advances when its scoreboard
 	// intermission lapses. It is the hook the hub uses to broadcast roundStarted (issue 06).
 	onRoundStarted func(roundTransition)
@@ -38,10 +39,14 @@ func NewTurnClock(registry *Registry) *TurnClock {
 	}
 }
 
-// OnTurnEnded registers a callback invoked for each Turn a sweep expires. Passing nil clears it.
-// The clock stays unaware of the transport; the hub wires TurnEnded here.
-func (tc *TurnClock) OnTurnEnded(fn func(turnTransition)) {
+// OnTurnEnded registers a callback invoked for each Turn a sweep expires into recap.
+func (tc *TurnClock) OnTurnEnded(fn func(recapTransition)) {
 	tc.onTurnEnded = fn
+}
+
+// OnRecapConfirmed registers a callback invoked for each recap auto-confirmed on deadline lapse.
+func (tc *TurnClock) OnRecapConfirmed(fn func(recapConfirmTransition)) {
+	tc.onRecapConfirmed = fn
 }
 
 // OnRoundStarted registers a callback invoked for each Round a sweep auto-advances. Passing nil
@@ -70,9 +75,14 @@ func (tc *TurnClock) Run(ctx context.Context) {
 func (tc *TurnClock) sweep() {
 	now := tc.now()
 	for _, transition := range tc.registry.ExpireTurns(now) {
-		logTurnExpired(transition.GameID, transition.Round, transition.TeamID)
+		logTurnExpired(transition.GameID, 0, transition.DescriberID)
 		if tc.onTurnEnded != nil {
 			tc.onTurnEnded(transition)
+		}
+	}
+	for _, transition := range tc.registry.ExpireRecaps(now) {
+		if tc.onRecapConfirmed != nil {
+			tc.onRecapConfirmed(transition)
 		}
 	}
 	for _, transition := range tc.registry.AdvanceIntermissions(now) {

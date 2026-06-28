@@ -273,16 +273,19 @@ func TestWSTurnEndedOnClockSweep(t *testing.T) {
 	expect(t, conn, eventSnapshot)
 
 	clock := newTurnClockAt(registry, now.Add(defaultTurnDuration+time.Second))
-	clock.OnTurnEnded(hub.TurnEnded)
+	clock.OnTurnEnded(hub.TurnRecap)
 	clock.sweep()
 
-	ended := payloadMap(t, expect(t, conn, eventTurnEnded))
-	if ended["reason"] != turnEndTimeout {
-		t.Fatalf("turnEnded reason = %v, want %q", ended["reason"], turnEndTimeout)
+	recap := payloadMap(t, expect(t, conn, eventTurnRecap))
+	if recap["reason"] != recapReasonTimeout {
+		t.Fatalf("turnRecap reason = %v, want %q", recap["reason"], recapReasonTimeout)
 	}
-	turn := asObject(t, ended["turn"])
+	turn := asObject(t, recap["turn"])
 	if _, leaked := turn["entry"]; leaked {
-		t.Fatal("turnEnded leaked Entry text to a late joiner")
+		t.Fatal("turnRecap leaked Entry text to a late joiner")
+	}
+	if _, leaked := recap["log"]; leaked {
+		t.Fatal("turnRecap leaked log to a non-describer joiner")
 	}
 }
 
