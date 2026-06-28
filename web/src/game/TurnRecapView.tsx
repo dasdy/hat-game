@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Sticker } from '../toybox/ui'
 import type { GameView } from './connection'
@@ -12,26 +12,6 @@ interface TurnRecapViewProps {
   onLeave: () => void
 }
 
-function RoleTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`cursor-pointer px-[22px] py-2.5 text-[15px] font-bold ${active ? 'bg-ink text-cream' : 'text-ink bg-white'}`}
-    >
-      {children}
-    </button>
-  )
-}
-
 export default function TurnRecapView({
   view,
   actions,
@@ -41,9 +21,6 @@ export default function TurnRecapView({
   const { t } = useTranslation()
   const recap = view.turnRecap
   const turn = view.turn
-  const [tab, setTab] = useState<'describer' | 'everyone'>(
-    isDescriber ? 'describer' : 'everyone',
-  )
 
   const log: TurnLogEntryWire[] = recap?.log ?? []
   const turnScore = recap?.turnScore ?? 0
@@ -110,30 +87,9 @@ export default function TurnRecapView({
         </h2>
       </div>
 
-      {isDescriber && (
-        <div className="border-ink mb-4 flex overflow-hidden rounded-[14px] border-4">
-          <RoleTab
-            active={tab === 'describer'}
-            onClick={() => {
-              setTab('describer')
-            }}
-          >
-            {t('flow.recap.tabDescriber')}
-          </RoleTab>
-          <RoleTab
-            active={tab === 'everyone'}
-            onClick={() => {
-              setTab('everyone')
-            }}
-          >
-            {t('flow.recap.tabEveryone')}
-          </RoleTab>
-        </div>
-      )}
-
       <div className="flex w-full max-w-[900px] flex-col items-start gap-6 md:flex-row">
         <div className="flex-1">
-          {tab === 'describer' && isDescriber ? (
+          {isDescriber ? (
             <Sticker className="px-5 py-[18px]">
               <div className="mb-3 text-[13px] font-bold tracking-wide opacity-55">
                 {t('flow.recap.yourWords')}

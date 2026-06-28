@@ -121,7 +121,9 @@
       "playersDone": "Players done",
       "waitingOn": "Waiting on {{name}}…",
       "allDone": "All your entries are in — hang tight or nudge the host.",
-      "startPlay": "Seal hat & start ▶"
+      "startPlay": "Seal hat & start ▶",
+      "startPlayAnyway": "Start anyway ▶",
+      "startPlayAnywayHint": "Not everyone has finished — the hat seals with whatever is in so far."
     },
     "local": {
       "addPlayer": "Add player",
@@ -172,6 +174,8 @@
       "penalty": "⚑ Penalty −1",
       "penaltyBadge": "⚑ {{count}} penalty",
       "penaltyBadge_other": "⚑ {{count}} penalties",
+      "hatLeft": "🎩 {{count}} left",
+      "turnScore": "Turn {{score}}",
       "penaltyHint": "Penalty costs a point; the word returns to the hat after your turn.",
       "whoGuessed": "Who guessed it?",
       "describing": "{{name}} is describing",
@@ -194,8 +198,6 @@
       "turnOf": "{{name}}'s turn · {{team}}",
       "turnOfFFA": "{{name}}'s turn",
       "time": "Time! {{score}} this turn",
-      "tabDescriber": "Describer (you)",
-      "tabEveryone": "Everyone else",
       "yourWords": "YOUR WORDS · TAP ⚑ TO PENALIZE A RULE-BREAK",
       "penalty": "⚑ Penalty",
       "undo": "Undo",
@@ -325,16 +327,11 @@
     "recap": {
       "turnOf": "{{name}}'s turn · {{team}}",
       "time": "Time! {{score}} this turn",
-      "tabDescriber": "Describer (you)",
-      "tabEveryone": "Everyone else",
       "yourWords": "YOUR WORDS · TAP ⚑ TO PENALIZE A RULE-BREAK",
       "penalty": "⚑ Penalty",
       "undo": "Undo",
       "backInHat": "back in hat",
       "missed": "missed",
-      "secretTitle": "The words stay secret",
-      "secretBody": "Only {{name}} saw what came out of the hat. Everyone else just sees the score — so the same entries can come back out of the hat later.",
-      "teamScored": "{{team}} scored {{score}}",
       "runningScore": "RUNNING SCORE",
       "wordsBack": "{{count}} words go back in the hat",
       "nextTurn": "Next: {{name}}'s turn ▶"

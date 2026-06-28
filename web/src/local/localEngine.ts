@@ -62,6 +62,7 @@ export interface LocalEngineState {
   sealedEntries: HatEntry[]
   penaltyHold: HatEntry[]
   turnPenaltyCount: number
+  turnScore: number
   teamOrder: string[]
   activeTeamIdx: number
   teamTurns: Record<string, number>
@@ -87,6 +88,7 @@ function emptyPlayFields(): Pick<
   | 'sealedEntries'
   | 'penaltyHold'
   | 'turnPenaltyCount'
+  | 'turnScore'
   | 'teamOrder'
   | 'activeTeamIdx'
   | 'teamTurns'
@@ -101,6 +103,7 @@ function emptyPlayFields(): Pick<
     sealedEntries: [],
     penaltyHold: [],
     turnPenaltyCount: 0,
+    turnScore: 0,
     teamOrder: [],
     activeTeamIdx: 0,
     teamTurns: {},
@@ -233,6 +236,7 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     sealedEntries: state.sealedEntries,
     penaltyHold: state.penaltyHold,
     turnPenaltyCount: state.turnPenaltyCount,
+    turnScore: state.turnScore,
     teamOrder: state.teamOrder,
     activeTeamIdx: state.activeTeamIdx,
     teamTurns: state.teamTurns,
@@ -270,6 +274,7 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     sealedEntries: raw.sealedEntries ?? [],
     penaltyHold: raw.penaltyHold ?? [],
     turnPenaltyCount: raw.turnPenaltyCount ?? 0,
+    turnScore: raw.turnScore ?? 0,
     teamOrder: raw.teamOrder ?? [],
     activeTeamIdx: raw.activeTeamIdx ?? 0,
     teamTurns: raw.teamTurns ?? {},
@@ -336,6 +341,9 @@ export function toSnapshot(
       snapshot.turn = undefined
     } else if (state.stage === 'play') {
       snapshot.turn = scopedTurnWire(state, activePlayerId)
+      if (state.turnActive) {
+        snapshot.turnScore = state.turnScore
+      }
     }
     if (state.stage === 'finished') {
       snapshot.scoreboard = scoreboardWire(state)
@@ -527,7 +535,10 @@ function resolveEntryOutcome(
   }
   if (next.penaltyHold.length > 0) {
     next = endTurn(mergePenaltyHold(next))
-    return { state: { ...next, turnPenaltyCount: 0 }, boundary: 'turnEnded' }
+    return {
+      state: { ...next, turnPenaltyCount: 0, turnScore: 0 },
+      boundary: 'turnEnded',
+    }
   }
   if (next.round >= TOTAL_ROUNDS) {
     next = mergePenaltyHold(next)
@@ -540,6 +551,7 @@ function resolveEntryOutcome(
     deadline: null,
     intermissionUntil: now + next.intermissionDurationSec * 1000,
     turnPenaltyCount: 0,
+    turnScore: 0,
   }
   return { state: next, boundary: 'roundEnded' }
 }
@@ -584,7 +596,7 @@ export function expireTurns(
   }
   next = endTurn(mergePenaltyHold(next))
   return {
-    state: { ...next, lastProgressAt: now, turnPenaltyCount: 0 },
+    state: { ...next, lastProgressAt: now, turnPenaltyCount: 0, turnScore: 0 },
     changed: true,
   }
 }
@@ -1253,6 +1265,7 @@ function handleStartTurn(state: LocalEngineState, now: number): EngineResult {
     turnActive: true,
     deadline,
     turnPenaltyCount: 0,
+    turnScore: 0,
   })
   const seq = bumpSeq(next)
   next = { ...next, seq }
@@ -1265,6 +1278,7 @@ function handleStartTurn(state: LocalEngineState, now: number): EngineResult {
         type: 'turnStarted',
         payload: {
           hatSize: next.hat.length,
+          turnScore: 0,
           turn: turnWire(next),
           ...(entry ? { entry: entryWire(entry) } : {}),
         },
@@ -1298,6 +1312,7 @@ function handleGotIt(state: LocalEngineState, now: number): EngineResult {
     ...state,
     scores,
     roundScores,
+    turnScore: state.turnScore + 1,
     currentEntry: null,
   }
   const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
@@ -1315,6 +1330,7 @@ function handleGotIt(state: LocalEngineState, now: number): EngineResult {
           payload: {
             scores: next.scores,
             hatSize: next.hat.length,
+            turnScore: next.turnScore,
             turn: scopedTurnWire(next, next.describerId),
             ...(next.currentEntry
               ? { entry: entryWire(next.currentEntry) }
@@ -1402,6 +1418,7 @@ function handlePenalty(state: LocalEngineState, now: number): EngineResult {
     ...next,
     penaltyHold: [...next.penaltyHold, held],
     turnPenaltyCount: next.turnPenaltyCount + 1,
+    turnScore: next.turnScore - 1,
     scores: { ...next.scores, [unitId]: (next.scores[unitId] ?? 0) - 1 },
     roundScores: next.roundScores.map((round, index) =>
       index === roundIdx
@@ -1425,6 +1442,7 @@ function handlePenalty(state: LocalEngineState, now: number): EngineResult {
           payload: {
             scores: next.scores,
             hatSize: next.hat.length,
+            turnScore: next.turnScore,
             turn: scopedTurnWire(next, next.describerId),
             ...(next.currentEntry
               ? { entry: entryWire(next.currentEntry) }
@@ -1523,6 +1541,7 @@ function engineToGameView(state: LocalEngineState) {
     turnRecap: null,
     recapDeadline: null,
     turnPenaltyCount: 0,
+    turnScore: 0,
   }
 }
 

@@ -1,7 +1,12 @@
 // Pure GameView fold for snapshot and sequenced domain events (issue 40). No DOM, WebSocket, or
 // localStorage — connection and local transports own side effects and call these helpers.
 
-import { emptyGameView, reconcileHost, type GameView } from './gameView'
+import {
+  emptyGameView,
+  reconcileHost,
+  rosterSubmissionProgress,
+  type GameView,
+} from './gameView'
 import type {
   EntryGuessedPayload,
   EntryPenalizedPayload,
@@ -45,6 +50,7 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
     scores: snapshot.scores ?? {},
     turn: snapshot.turn ?? null,
     turnPenaltyCount: 0,
+    turnScore: snapshot.turnScore ?? 0,
     turnRecap: snapshot.turnRecap ?? null,
     recapDeadline:
       snapshot.recapDeadline ?? snapshot.turn?.recapDeadline ?? null,
@@ -227,6 +233,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turn: payload.turn,
           hatSize: payload.hatSize,
           turnPenaltyCount: 0,
+          turnScore: payload.turnScore,
         }),
       }
     }
@@ -239,6 +246,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
+          turnScore: payload.turnScore,
         }),
       }
     }
@@ -252,6 +260,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           hatSize: payload.hatSize,
           scores: payload.scores,
           turnPenaltyCount: (view.turnPenaltyCount ?? 0) + 1,
+          turnScore: payload.turnScore,
         }),
       }
     }
@@ -265,6 +274,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           hatSize: payload.hatSize,
           scores: payload.scores,
           turnPenaltyCount: 0,
+          turnScore: 0,
           turnRecap: null,
           recapDeadline: null,
         }),
@@ -293,6 +303,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           hatSize: payload.hatSize,
           scores: payload.scores,
           turnPenaltyCount: 0,
+          turnScore: 0,
           turnRecap: null,
           recapDeadline: null,
           round: payload.round ?? view.round,
@@ -314,6 +325,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           roundScores: payload.roundScores,
           intermissionDeadline: payload.intermissionDeadline,
           turnPenaltyCount: 0,
+          turnScore: 0,
           turnRecap: null,
           recapDeadline: null,
         }),
@@ -331,6 +343,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turn: payload.turn,
           intermissionDeadline: null,
           turnPenaltyCount: 0,
+          turnScore: 0,
         }),
       }
     }
@@ -433,13 +446,15 @@ function foldStageChanged(
   payload: StageChangedPayload,
 ): FoldDeltaResult {
   const finished = payload.stage === 'finished'
+  const enteringSubmission = payload.stage === 'submission'
   const next: GameView = {
     ...view,
     stage: payload.stage,
     hatSize: payload.hatSize ?? view.hatSize,
     entriesPerPlayer: payload.entriesPerPlayer ?? view.entriesPerPlayer,
-    submissionProgress:
-      payload.stage === 'submission' ? view.submissionProgress : null,
+    submissionProgress: enteringSubmission
+      ? rosterSubmissionProgress(view.players, view.submissionProgress)
+      : null,
     myEntries: payload.stage === 'play' ? [] : view.myEntries,
     round: payload.round ?? view.round,
     scores: payload.scores ?? view.scores,
@@ -448,7 +463,7 @@ function foldStageChanged(
     scoreboard: payload.scoreboard ?? view.scoreboard,
   }
   const needsSubmissionResnapshot =
-    payload.stage === 'submission' && !view.submissionProgress
+    enteringSubmission && !view.submissionProgress
   return {
     kind: 'applied',
     view: reconcileHost(next),
@@ -467,23 +482,24 @@ function foldEntrySubmitted(
     const myEntries = exists ? view.myEntries : [...view.myEntries, entry]
     next = { ...next, myEntries }
   }
-  if (next.submissionProgress) {
-    const players = next.submissionProgress.players.map((player) =>
-      player.playerId === payload.playerId
-        ? { ...player, count: payload.count, done: payload.done }
-        : player,
-    )
-    const doneCount = players.filter((player) => player.done).length
-    next = {
-      ...next,
-      submissionProgress: {
-        ...next.submissionProgress,
-        players,
-        doneCount,
-      },
-    }
+  if (view.stage !== 'submission') {
+    return next
   }
-  return next
+  const base = rosterSubmissionProgress(view.players, next.submissionProgress)
+  const players = base.players.map((player) =>
+    player.playerId === payload.playerId
+      ? { ...player, count: payload.count, done: payload.done }
+      : player,
+  )
+  const doneCount = players.filter((player) => player.done).length
+  return {
+    ...next,
+    submissionProgress: {
+      players,
+      doneCount,
+      totalPlayers: view.players.length,
+    },
+  }
 }
 
 /** Events handled outside the sequenced delta fold (strokes, welcome, snapshot). */
@@ -532,6 +548,7 @@ function foldTurnRecap(view: GameView, payload: TurnRecapPayload): GameView {
     hatSize: payload.hatSize,
     scores: payload.scores,
     turnPenaltyCount: 0,
+    turnScore: 0,
     turnRecap: {
       reason: payload.reason,
       turnScore: payload.turnScore,

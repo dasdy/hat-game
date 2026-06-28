@@ -121,7 +121,9 @@
       "playersDone": "Гравців готово",
       "waitingOn": "Чекаємо на {{name}}…",
       "allDone": "Усі ваші слова в шляпі — зачекайте або нагадайте ведучому.",
-      "startPlay": "Запечатати шляпу ▶"
+      "startPlay": "Запечатати шляпу ▶",
+      "startPlayAnyway": "Почати все одно ▶",
+      "startPlayAnywayHint": "Не всі закінчили — шляпа запечатається з тим, що вже є."
     },
     "local": {
       "addPlayer": "Додати гравця",
@@ -133,7 +135,7 @@
     "play": {
       "loading": "Починаємо раунд…",
       "roundBanner": "Раунд {{round}}",
-      "ruleAlias": "Алаяс",
+      "ruleAlias": "Еліас",
       "ruleAliasHint": "опишіть словами — не називайте саме слово",
       "ruleCharades": "Шаради",
       "ruleCharadesHint": "покажіть без слів",
@@ -158,7 +160,7 @@
         "medium": "M",
         "large": "L"
       },
-      "ruleOneWord": "Алаяс одним словом",
+      "ruleOneWord": "Еліас одним словом",
       "ruleOneWordHint": "лише одне слово",
       "secondsLeft": "секунд лишилось",
       "wordsLeft": "{{count}} у шляпі",
@@ -172,6 +174,8 @@
       "penalty": "⚑ Штраф −1",
       "penaltyBadge": "⚑ {{count}} штраф",
       "penaltyBadge_other": "⚑ {{count}} штрафів",
+      "hatLeft": "🎩 залишилось {{count}}",
+      "turnScore": "Хід {{score}}",
       "penaltyHint": "Штраф коштує бал; слово повернеться до шляпи після вашого ходу.",
       "whoGuessed": "Хто відгадав?",
       "describing": "{{name}} описує",
@@ -194,8 +198,6 @@
       "turnOf": "Хід {{name}} · {{team}}",
       "turnOfFFA": "Хід {{name}}",
       "time": "Час! {{score}} за цей хід",
-      "tabDescriber": "Ведучий (ви)",
-      "tabEveryone": "Усі інші",
       "yourWords": "ВАШІ СЛОВА · НАТИСНІТЬ ⚑, ЩОБ ОШТРАФУВАТИ ЗА ПОРУШЕННЯ",
       "penalty": "⚑ Штраф",
       "undo": "Скасувати",
@@ -252,13 +254,13 @@
       "pink": "Рожева команда"
     },
     "mode": {
-      "alias": "Аліас",
+      "alias": "Еліас",
       "aliasHint": "опиши це",
       "charades": "Шаради",
       "charadesHint": "покажи це",
       "scribble": "Малюнок",
       "scribbleHint": "намалюй це",
-      "oneWordAlias": "Аліас одним словом",
+      "oneWordAlias": "Еліас одним словом",
       "oneWordAliasHint": "лише одне слово"
     },
     "splash": {
@@ -296,7 +298,7 @@
       "waitingOn": "Очікуємо на {{name}}…"
     },
     "handoff": {
-      "banner": "РАУНД 1 · АЛІАС · ХІД 3",
+      "banner": "РАУНД 1 · ЕЛІАС · ХІД 3",
       "passTo": "Передайте пристрій гравцю",
       "youreUp": "{{name}} — ваш хід",
       "describingFor": "Описує для",
@@ -317,7 +319,7 @@
       "penalty": "⚑ Штраф −1"
     },
     "guess": {
-      "banner": "РАУНД 1 · АЛІАС",
+      "banner": "РАУНД 1 · ЕЛІАС",
       "describing": "{{name}} описує — викрикуйте свої здогадки!",
       "guessingFor": "Ви відгадуєте за {{team}} · слово бачить лише {{name}}",
       "vs": "проти"
@@ -325,16 +327,11 @@
     "recap": {
       "turnOf": "Хід {{name}} · {{team}}",
       "time": "Час! {{score}} за цей хід",
-      "tabDescriber": "Ведучий (ви)",
-      "tabEveryone": "Усі інші",
       "yourWords": "ВАШІ СЛОВА · НАТИСНІТЬ ⚑, ЩОБ ОШТРАФУВАТИ ЗА ПОРУШЕННЯ",
       "penalty": "⚑ Штраф",
       "undo": "Скасувати",
       "backInHat": "назад у шляпу",
       "missed": "пропущено",
-      "secretTitle": "Слова лишаються таємними",
-      "secretBody": "Лише {{name}} бачив, що вийшло зі шляпи. Усі інші бачать тільки рахунок — тож ті самі слова можуть знову випасти зі шляпи пізніше.",
-      "teamScored": "{{team}} набрала {{score}}",
       "runningScore": "ПОТОЧНИЙ РАХУНОК",
       "wordsBack": "слів повертається у шляпу: {{count}}",
       "nextTurn": "Далі: хід {{name}} ▶"
@@ -350,7 +347,7 @@
     },
     "round": {
       "complete": "Раунд 1 з 3 завершено",
-      "heading": "Аліас завершено — далі Шаради 🤹",
+      "heading": "Еліас завершено — далі Шаради 🤹",
       "allBack": "Усі 35 слів повертаються у шляпу · Синя описує першою",
       "startCharades": "Почати Шаради ▶"
     },

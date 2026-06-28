@@ -641,7 +641,6 @@ const RECAP_WORDS: RecapWord[] = [
 
 export function RecapScreen() {
   const { t } = useTranslation()
-  const [role, setRole] = useState<'describer' | 'players'>('describer')
   const [penalized, setPenalized] = useState<Record<number, boolean>>({})
 
   const penaltyCount = Object.values(penalized).filter(Boolean).length
@@ -663,114 +662,76 @@ export function RecapScreen() {
           {t('toybox.recap.time', { score: turnScoreLabel })}
         </h2>
       </div>
-      <div className="border-ink mb-4 flex overflow-hidden rounded-[14px] border-4">
-        <RoleTab
-          active={role === 'describer'}
-          onClick={() => {
-            setRole('describer')
-          }}
-        >
-          {t('toybox.recap.tabDescriber')}
-        </RoleTab>
-        <RoleTab
-          active={role === 'players'}
-          onClick={() => {
-            setRole('players')
-          }}
-        >
-          {t('toybox.recap.tabEveryone')}
-        </RoleTab>
-      </div>
       <div className="flex w-full max-w-[900px] items-start gap-6">
         <div className="flex-1">
-          {role === 'describer' ? (
-            <Sticker className="px-5 py-[18px]">
-              <div className="mb-3 text-[13px] font-bold tracking-wide opacity-55">
-                {t('toybox.recap.yourWords')}
-              </div>
-              <div className="flex flex-col gap-2.5">
-                {RECAP_WORDS.map((w, i) => {
-                  if (w.missed) {
-                    return (
-                      <div
-                        key={w.name}
-                        className="border-ink/30 bg-ink/5 flex items-center gap-2.5 rounded-[14px] border-[3px] border-dashed px-3.5 py-2.5"
-                      >
-                        <span className="border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 bg-[#9aa0b0] text-[13px] text-white">
-                          ↩
-                        </span>
-                        <span className="flex-1 text-left text-lg font-semibold opacity-60">
-                          {w.name}
-                        </span>
-                        <span className="text-[13px] font-bold opacity-50">
-                          {t('toybox.recap.missed')}
-                        </span>
-                        <span className="w-[26px] text-right text-[15px] font-bold opacity-40">
-                          0
-                        </span>
-                      </div>
-                    )
-                  }
-                  const isPen = penalized[i] ?? false
+          <Sticker className="px-5 py-[18px]">
+            <div className="mb-3 text-[13px] font-bold tracking-wide opacity-55">
+              {t('toybox.recap.yourWords')}
+            </div>
+            <div className="flex flex-col gap-2.5">
+              {RECAP_WORDS.map((w, i) => {
+                if (w.missed) {
                   return (
                     <div
                       key={w.name}
-                      className={`flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 ${isPen ? 'border-toy-red bg-toy-red/10 border-[3px] border-dashed' : 'border-ink bg-cream border-[3px]'}`}
+                      className="border-ink/30 bg-ink/5 flex items-center gap-2.5 rounded-[14px] border-[3px] border-dashed px-3.5 py-2.5"
                     >
-                      <span
-                        className={`border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] text-white ${isPen ? 'bg-toy-red' : 'bg-toy-green'}`}
-                      >
-                        {isPen ? '↩' : '✓'}
+                      <span className="border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 bg-[#9aa0b0] text-[13px] text-white">
+                        ↩
                       </span>
-                      <span
-                        className={`flex-1 text-left text-lg font-semibold ${isPen ? 'line-through opacity-70' : ''}`}
-                      >
+                      <span className="flex-1 text-left text-lg font-semibold opacity-60">
                         {w.name}
                       </span>
-                      {isPen && (
-                        <span className="text-toy-red text-[13px] font-bold">
-                          {t('toybox.recap.backInHat')}
-                        </span>
-                      )}
-                      <span
-                        className={`w-[26px] text-right text-[15px] font-bold ${isPen ? 'text-toy-red' : 'text-ink/45'}`}
-                      >
-                        {isPen ? '−1' : '+1'}
+                      <span className="text-[13px] font-bold opacity-50">
+                        {t('toybox.recap.missed')}
                       </span>
-                      <button
-                        onClick={() => {
-                          setPenalized((p) => ({ ...p, [i]: !p[i] }))
-                        }}
-                        className={`border-ink cursor-pointer rounded-[10px] border-2 px-2.5 py-1.5 text-xs font-bold ${isPen ? 'bg-toy-red text-white' : 'text-ink bg-white'}`}
-                      >
-                        {isPen
-                          ? t('toybox.recap.undo')
-                          : t('toybox.recap.penalty')}
-                      </button>
+                      <span className="w-[26px] text-right text-[15px] font-bold opacity-40">
+                        0
+                      </span>
                     </div>
                   )
-                })}
-              </div>
-            </Sticker>
-          ) : (
-            <Sticker className="flex min-h-[300px] flex-col items-center justify-center gap-3.5 px-6 py-8 text-center">
-              <div className="border-ink bg-cream flex h-16 w-16 items-center justify-center rounded-full border-4 text-3xl">
-                🔒
-              </div>
-              <div className="text-2xl font-bold">
-                {t('toybox.recap.secretTitle')}
-              </div>
-              <div className="max-w-[360px] text-base font-medium opacity-60">
-                {t('toybox.recap.secretBody', { name: 'Mara' })}
-              </div>
-              <div className="border-ink bg-toy-red rounded-2xl border-4 px-[22px] py-2.5 text-xl font-bold text-white">
-                {t('toybox.recap.teamScored', {
-                  team: t('toybox.team.red'),
-                  score: turnScoreLabel,
-                })}
-              </div>
-            </Sticker>
-          )}
+                }
+                const isPen = penalized[i] ?? false
+                return (
+                  <div
+                    key={w.name}
+                    className={`flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 ${isPen ? 'border-toy-red bg-toy-red/10 border-[3px] border-dashed' : 'border-ink bg-cream border-[3px]'}`}
+                  >
+                    <span
+                      className={`border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] text-white ${isPen ? 'bg-toy-red' : 'bg-toy-green'}`}
+                    >
+                      {isPen ? '↩' : '✓'}
+                    </span>
+                    <span
+                      className={`flex-1 text-left text-lg font-semibold ${isPen ? 'line-through opacity-70' : ''}`}
+                    >
+                      {w.name}
+                    </span>
+                    {isPen && (
+                      <span className="text-toy-red text-[13px] font-bold">
+                        {t('toybox.recap.backInHat')}
+                      </span>
+                    )}
+                    <span
+                      className={`w-[26px] text-right text-[15px] font-bold ${isPen ? 'text-toy-red' : 'text-ink/45'}`}
+                    >
+                      {isPen ? '−1' : '+1'}
+                    </span>
+                    <button
+                      onClick={() => {
+                        setPenalized((p) => ({ ...p, [i]: !p[i] }))
+                      }}
+                      className={`border-ink cursor-pointer rounded-[10px] border-2 px-2.5 py-1.5 text-xs font-bold ${isPen ? 'bg-toy-red text-white' : 'text-ink bg-white'}`}
+                    >
+                      {isPen
+                        ? t('toybox.recap.undo')
+                        : t('toybox.recap.penalty')}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </Sticker>
         </div>
         <div className="flex w-[258px] flex-none flex-col gap-3.5">
           <div className="border-ink bg-toy-red rounded-[22px] border-[5px] p-[18px] text-center text-white shadow-[6px_6px_0_#1a1a2e]">
@@ -802,25 +763,6 @@ export function RecapScreen() {
         </div>
       </div>
     </section>
-  )
-}
-
-function RoleTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`cursor-pointer px-[22px] py-2.5 text-[15px] font-bold ${active ? 'bg-ink text-cream' : 'text-ink bg-white'}`}
-    >
-      {children}
-    </button>
   )
 }
 

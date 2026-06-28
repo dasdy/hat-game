@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Sticker } from '../toybox/ui'
-import { canHostCommands, type GameView } from './connection'
+import {
+  allPlayersSubmitted,
+  canHostCommands,
+  rosterSubmissionProgress,
+  type GameView,
+} from './connection'
 import HandoffSplash from './HandoffSplash'
 import type { GameActions } from './useGame'
 
@@ -19,13 +24,17 @@ export default function SubmissionView({
   const { t } = useTranslation()
   const [draft, setDraft] = useState('')
   const hostControls = canHostCommands(view)
+  const rosterReady = allPlayersSubmitted(view)
   const limit = view.entriesPerPlayer
   const myCount = view.myEntries.length
   const canAddMore = myCount < limit
   const youName = view.players.find(
     (player) => player.id === view.youId,
   )?.nickname
-  const progress = view.submissionProgress
+  const progress =
+    view.stage === 'submission'
+      ? rosterSubmissionProgress(view.players, view.submissionProgress)
+      : view.submissionProgress
   const progressPct =
     progress && progress.totalPlayers > 0
       ? Math.round((progress.doneCount / progress.totalPlayers) * 100)
@@ -166,7 +175,7 @@ export default function SubmissionView({
             </Sticker>
           )}
 
-          {hostControls && (
+          {hostControls && rosterReady && (
             <ChunkyButton
               className="rounded-2xl border-4 py-3.5 text-xl"
               onClick={() => {
@@ -175,6 +184,23 @@ export default function SubmissionView({
             >
               {t('flow.submission.startPlay')}
             </ChunkyButton>
+          )}
+
+          {hostControls && !rosterReady && (
+            <div className="flex flex-col gap-2">
+              <p className="text-center text-sm font-medium opacity-55">
+                {t('flow.submission.startPlayAnywayHint')}
+              </p>
+              <ChunkyButton
+                variant="white"
+                className="rounded-2xl border-4 py-2.5 text-base"
+                onClick={() => {
+                  actions.startPlay()
+                }}
+              >
+                {t('flow.submission.startPlayAnyway')}
+              </ChunkyButton>
+            </div>
           )}
         </div>
       </div>
@@ -193,21 +219,28 @@ export default function SubmissionView({
 }
 
 function submissionHandoffTarget(view: GameView): string | null {
-  if (view.seatedPlayerIds.length <= 1 || !view.submissionProgress) {
+  if (view.seatedPlayerIds.length <= 1) {
+    return null
+  }
+  const progress =
+    view.stage === 'submission'
+      ? rosterSubmissionProgress(view.players, view.submissionProgress)
+      : view.submissionProgress
+  if (!progress) {
     return null
   }
   const active = view.youId
-  const activeProgress = view.submissionProgress.players.find(
+  const activeProgress = progress.players.find(
     (player) => player.playerId === active,
   )
   if (!activeProgress?.done) {
     return null
   }
   for (const playerId of view.seatedPlayerIds) {
-    const progress = view.submissionProgress.players.find(
+    const playerProgress = progress.players.find(
       (player) => player.playerId === playerId,
     )
-    if (progress && !progress.done && playerId !== active) {
+    if (playerProgress && !playerProgress.done && playerId !== active) {
       return playerId
     }
   }

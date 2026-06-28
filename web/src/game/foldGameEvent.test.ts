@@ -155,8 +155,79 @@ describe('foldDelta', () => {
     expect(next.submissionProgress?.players[0]?.count).toBe(1)
   })
 
+  it('tracks remote player progress when they were missing from submissionProgress', () => {
+    const view = baseView({
+      stage: 'submission',
+      players: [
+        ...baseView().players,
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: 't1',
+          isHost: false,
+          connected: true,
+        },
+        {
+          id: 'p3',
+          nickname: 'Iris',
+          teamId: 't2',
+          isHost: false,
+          connected: true,
+        },
+      ],
+      submissionProgress: {
+        doneCount: 2,
+        totalPlayers: 2,
+        players: [
+          { playerId: 'p1', count: 5, done: true },
+          { playerId: 'p2', count: 5, done: true },
+        ],
+      },
+    })
+    const next = appliedView(view, {
+      seq: 1,
+      type: 'entrySubmitted',
+      payload: { playerId: 'p3', count: 1, done: false },
+    })
+    expect(next.submissionProgress?.totalPlayers).toBe(3)
+    expect(next.submissionProgress?.doneCount).toBe(2)
+    expect(next.submissionProgress?.players[2]).toMatchObject({
+      playerId: 'p3',
+      count: 1,
+      done: false,
+    })
+  })
+
+  it('bootstraps roster-wide progress on stageChanged to submission', () => {
+    const view = baseView({
+      players: [
+        ...baseView().players,
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: 't1',
+          isHost: false,
+          connected: true,
+        },
+      ],
+    })
+    const result = foldDelta(view, {
+      seq: 1,
+      type: 'stageChanged',
+      payload: { stage: 'submission', entriesPerPlayer: 5 },
+    })
+    expect(result.kind).toBe('applied')
+    if (result.kind !== 'applied') {
+      throw new Error('expected applied fold')
+    }
+    expect(result.view.submissionProgress?.totalPlayers).toBe(2)
+    expect(result.view.submissionProgress?.players).toHaveLength(2)
+    expect(result.needsSubmissionResnapshot).toBe(true)
+  })
+
   it('does not expose entry text to non-authors', () => {
     const view = baseView({
+      stage: 'submission',
       youId: 'p2',
       seatedPlayerIds: ['p1', 'p2'],
       players: [
@@ -226,6 +297,63 @@ describe('foldDelta', () => {
     expect(next.turnRecap?.log?.[0]?.text).toBe('Marie Curie')
     expect(next.recapDeadline).toBe(1_700_000_000_000)
     expect(next.turnPenaltyCount).toBe(0)
+  })
+
+  it('tracks the running turnScore across the live Turn', () => {
+    let view = baseView({
+      stage: 'play',
+      turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+      turnScore: 5, // stale from a previous Turn
+    })
+    view = appliedView(view, {
+      seq: 1,
+      type: 'turnStarted',
+      payload: {
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: Date.now() + 60_000,
+        },
+        hatSize: 4,
+        turnScore: 0,
+      },
+    })
+    expect(view.turnScore).toBe(0)
+    view = appliedView(view, {
+      seq: 2,
+      type: 'entryGuessed',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
+        hatSize: 3,
+        scores: { t1: 1 },
+        turnScore: 1,
+      },
+    })
+    expect(view.turnScore).toBe(1)
+    view = appliedView(view, {
+      seq: 3,
+      type: 'entryPenalized',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
+        hatSize: 2,
+        scores: { t1: 0 },
+        turnScore: 0,
+      },
+    })
+    expect(view.turnScore).toBe(0)
+    expect(view.turnPenaltyCount).toBe(1)
+    view = appliedView(view, {
+      seq: 4,
+      type: 'turnEnded',
+      payload: {
+        reason: 'timeout',
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+        hatSize: 2,
+        scores: { t1: 0, t2: 0 },
+      },
+    })
+    expect(view.turnScore).toBe(0)
   })
 
   it('folds turnRecapRevised and turnRecapConfirmed', () => {
