@@ -290,6 +290,77 @@ describe('foldDelta', () => {
     expect(view.turnRecap).toBeNull()
     expect(view.recapDeadline).toBeNull()
   })
+
+  it('turnRecap after Penalty hold enters recap instead of turnEnded handoff', () => {
+    const view = baseView({
+      stage: 'play',
+      turn: {
+        phase: 'inProgress',
+        teamId: 't1',
+        describerId: 'p1',
+        deadline: Date.now() + 60_000,
+      },
+      turnPenaltyCount: 1,
+    })
+    const ended = appliedView(view, {
+      seq: 1,
+      type: 'turnEnded',
+      payload: {
+        reason: 'hatExhausted',
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+        scores: { t1: -1, t2: 0 },
+        hatSize: 1,
+      },
+    })
+    expect(ended.turn?.phase).toBe('awaitingStart')
+    expect(ended.turnRecap).toBeNull()
+
+    const recap = appliedView(view, {
+      seq: 1,
+      type: 'turnRecap',
+      payload: {
+        reason: 'hatEmpty',
+        turn: {
+          phase: 'recap',
+          teamId: 't1',
+          describerId: 'p1',
+          recapDeadline: 1_700_000_000_000,
+        },
+        scores: { t1: -1 },
+        hatSize: 0,
+        turnScore: -1,
+        wordsReturning: 1,
+        recapDeadline: 1_700_000_000_000,
+        log: [{ entryId: 'e1', text: 'word', outcome: 'penalty' }],
+      },
+    })
+    expect(recap.turn?.phase).toBe('recap')
+    expect(recap.turnRecap?.wordsReturning).toBe(1)
+    expect(recap.turnRecap?.log?.[0]?.outcome).toBe('penalty')
+  })
+
+  it('confirmed recap with returning words continues the Round instead of intermission', () => {
+    let view = baseView({
+      stage: 'play',
+      round: 1,
+      turn: { phase: 'recap', teamId: 't1', describerId: 'p1' },
+      turnRecap: { turnScore: -2, wordsReturning: 2 },
+      recapDeadline: 1_700_000_000_000,
+    })
+    view = appliedView(view, {
+      seq: 1,
+      type: 'turnRecapConfirmed',
+      payload: {
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+        scores: { t1: -2, t2: 0 },
+        hatSize: 2,
+      },
+    })
+    expect(view.intermissionDeadline).toBeNull()
+    expect(view.turn?.phase).toBe('awaitingStart')
+    expect(view.hatSize).toBe(2)
+    expect(view.round).toBe(1)
+  })
 })
 
 describe('fold coverage drift guard', () => {

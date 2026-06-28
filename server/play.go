@@ -314,22 +314,15 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 			Turn:     game.turnWire(),
 		}, nil
 	}
-	if len(game.PenaltyHold) > 0 {
-		r.mergePenaltyHold(game)
-		game.endTurn()
-		return gotItResult{
-			Boundary: gotItTurnEnded,
-			Scores:   game.scoresWire(),
-			HatSize:  len(game.Hat),
-			Turn:     game.turnWire(),
-		}, nil
-	}
-	// Hat empty — enter Turn recap before rotation or round boundary (ADR 0010).
+	// Hat drawable-empty — enter Turn recap before rotation or round boundary (ADR 0010).
 	var pending gotItBoundary
 	reason := recapReasonHatEmpty
-	if game.Round >= totalRounds {
+	switch {
+	case len(game.PenaltyHold) > 0:
+		pending = gotItContinue
+	case game.Round >= totalRounds:
 		pending = gotItFinished
-	} else {
+	default:
 		pending = gotItRoundEnded
 	}
 	recap := r.beginRecap(game, now, reason, pending)

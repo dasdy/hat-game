@@ -106,6 +106,134 @@ func TestRecapTimeoutAutoConfirms(t *testing.T) {
 	}
 }
 
+func TestTurnTimeoutWithPenaltiesEntersRecapBeforeHatEmpty(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck", "Tesla coil")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.Penalty(gameID, describer); err != nil {
+		t.Fatalf("Penalty: %v", err)
+	}
+	stored := reg.Get(gameID)
+	if len(stored.Hat) == 0 {
+		t.Fatal("Hat should still have Entries after one Penalty on a three-Entry Hat")
+	}
+	transitions := reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
+	if len(transitions) != 1 {
+		t.Fatalf("ExpireTurns = %d, want 1", len(transitions))
+	}
+	if !reg.Get(gameID).InRecap {
+		t.Fatal("expected recap when Turn times out with Penalties and Hat not empty")
+	}
+}
+
+//nolint:cyclop // walks Penalty-hold recap entry through confirm
+func TestPenaltyHoldEntersRecapInsteadOfImmediateTurnEnd(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, teamB := reachPlay(t, reg, "only")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	res, err := reg.Penalty(gameID, describer)
+	if err != nil {
+		t.Fatalf("Penalty: %v", err)
+	}
+	if res.Boundary != gotItEnterRecap {
+		t.Fatalf("boundary = %v, want recap", res.Boundary)
+	}
+	stored := reg.Get(gameID)
+	if !stored.InRecap {
+		t.Fatal("expected recap when Hat drawable-empty with Penalty hold")
+	}
+	if stored.TurnActive {
+		t.Fatal("Turn should not stay active during recap")
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Boundary != gotItContinue {
+		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 1 || !stored.IntermissionUntil.IsZero() {
+		t.Fatalf("Round ended early: round=%d intermission=%v", stored.Round, stored.IntermissionUntil)
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("Hat = %d after confirm, want 1 (penalized Entry merged)", len(stored.Hat))
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q after recap confirm", stored.activeTeamID(), teamB)
+	}
+	_ = teamA
+}
+
+//nolint:cyclop // walks round-boundary recap revision through confirm
+func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	res, err := reg.GotIt(gameID, describer, "")
+	if err != nil {
+		t.Fatalf("GotIt first: %v", err)
+	}
+	if res.Boundary != gotItContinue {
+		t.Fatalf("first GotIt boundary = %v, want continue", res.Boundary)
+	}
+	res, err = reg.GotIt(gameID, describer, "")
+	if err != nil {
+		t.Fatalf("GotIt second: %v", err)
+	}
+	if res.Boundary != gotItEnterRecap {
+		t.Fatalf("second GotIt boundary = %v, want recap", res.Boundary)
+	}
+	stored := reg.Get(gameID)
+	if stored.RecapPendingBoundary != gotItRoundEnded {
+		t.Fatalf("pending boundary = %v, want roundEnded", stored.RecapPendingBoundary)
+	}
+	revisions := make([]turnLogRevisionCmd, 0, len(stored.TurnLog))
+	for _, row := range stored.TurnLog {
+		revisions = append(revisions, turnLogRevisionCmd{
+			EntryID: row.EntryID,
+			Outcome: turnOutcomePenalty,
+		})
+	}
+	if _, err = reg.ReviseTurnOutcome(gameID, describer, revisions); err != nil {
+		t.Fatalf("ReviseTurnOutcome: %v", err)
+	}
+	var confirmed confirmRecapResult
+	confirmed, err = reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Boundary != gotItContinue {
+		t.Fatalf("confirm boundary = %v, want continue (round not over)", confirmed.Boundary)
+	}
+	stored = reg.Get(gameID)
+	if !stored.IntermissionUntil.IsZero() {
+		t.Fatal("Round intermission should not start when penalized Entries return to Hat")
+	}
+	if len(stored.Hat) != 2 {
+		t.Fatalf("Hat = %d after confirm, want 2 Entries back in Hat", len(stored.Hat))
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q after recap confirm", stored.activeTeamID(), teamB)
+	}
+	if confirmed.Scores[teamA] != -2 {
+		t.Fatalf("score = %d, want -2 after two Penalties", confirmed.Scores[teamA])
+	}
+}
+
 func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()

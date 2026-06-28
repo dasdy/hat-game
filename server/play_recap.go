@@ -257,10 +257,16 @@ func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confi
 	game.rebuildPenaltyHoldFromLog()
 	pending := game.RecapPendingBoundary
 	r.clearRecap(game)
+	r.mergePenaltyHold(game)
+
+	// Recap may have opened for a round/game boundary, but revised Penalties put Entries back
+	// in the Hat — the Round continues with another Turn instead of ending.
+	if (pending == gotItRoundEnded || pending == gotItFinished) && len(game.Hat) > 0 {
+		pending = gotItContinue
+	}
 
 	switch pending {
 	case gotItFinished:
-		r.mergePenaltyHold(game)
 		from := game.Stage
 		game.finish()
 		logStageChange(gameID, from, StageFinished)
@@ -270,7 +276,6 @@ func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confi
 			Scoreboard: game.scoreboardWire(),
 		}
 	case gotItRoundEnded:
-		r.mergePenaltyHold(game)
 		game.IntermissionUntil = now.Add(game.IntermissionDuration)
 		return confirmRecapResult{
 			Boundary:             gotItRoundEnded,
@@ -284,7 +289,6 @@ func (r *Registry) finalizeRecap(gameID string, game *Game, now time.Time) confi
 	case gotItContinue, gotItEnterRecap, gotItTurnEnded:
 		fallthrough
 	default:
-		r.mergePenaltyHold(game)
 		game.endTurn()
 		return confirmRecapResult{
 			Boundary: gotItContinue,
