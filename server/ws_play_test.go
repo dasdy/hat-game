@@ -14,7 +14,7 @@ func TestWSSnapshotIncludesTeams(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	conn := dialGame(t, srv, game.ID)
 	payload := payloadMap(t, expect(t, conn, eventSnapshot))
 	teams, isArray := payload["teams"].([]any)
@@ -32,7 +32,7 @@ func TestWSPickTeamBroadcast(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
@@ -60,7 +60,7 @@ func TestWSTeamRenameAddRemove(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
@@ -95,7 +95,7 @@ func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
@@ -138,7 +138,7 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 	_, thirdID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
@@ -176,7 +176,7 @@ func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)

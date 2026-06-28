@@ -14,7 +14,7 @@ smaller correctness and maintainability issues in hot paths.
 - **FFA / Teams naming** — `TeamOrder` and related fields act as rotation units for both
   Teams and Players, overloading "team" terminology (ADR 0008).
 - **`GetByJoinCode`** — O(n) linear scan over all games; worsened by
-  [43](43-finished-game-reaping.md) if finished games linger.
+  [43](done/43-finished-game-reaping.md) if finished games linger.
 - **`Registry.Create()`** — panics on failure instead of returning an error to the handler.
 - **`scopeEventPayload`** — mutates the event map in place; fragile if the same payload is
   scoped twice or retained for logging.
@@ -36,12 +36,12 @@ Lower-priority incremental slice — tackle when touching adjacent code:
 
 ## Acceptance criteria
 
-- [ ] Documented plan for package boundaries (even if phase 1 is only `registry` extracted)
-- [ ] Join-code lookup is O(1) average case via index updated on create/delete/reap
-- [ ] `Registry.Create` returns error; no panic on expected failures (e.g. code collision)
-- [ ] `scopeEventPayload` does not mutate shared maps unexpectedly; test covers double-scope
-- [ ] `StrokePoints` uses injectable clock in tests
-- [ ] Rotation-unit naming clarified in `CONTEXT.md` or code comments (Teams vs FFA Player unit)
+- [x] Documented plan for package boundaries (even if phase 1 is only `registry` extracted)
+- [x] Join-code lookup is O(1) average case via index updated on create/delete/reap
+- [x] `Registry.Create` returns error; no panic on expected failures (e.g. code collision)
+- [x] `scopeEventPayload` does not mutate shared maps unexpectedly; test covers double-scope
+- [x] `StrokePoints` uses injectable clock in tests
+- [x] Rotation-unit naming clarified in `CONTEXT.md` or code comments (Teams vs FFA Player unit)
 
 ## Blocked by
 

@@ -15,24 +15,26 @@ import (
 // registry write lock (via a mutating Registry method). For consistent reads, use
 // ScopedSnapshot or ScopeOf, which hold RLock for the full read.
 type Registry struct {
-	mu      sync.RWMutex
-	games   map[string]*Game
-	now     func() time.Time
-	shuffle func(n int, swap func(i, j int))
+	mu        sync.RWMutex
+	games     map[string]*Game
+	joinCodes map[string]string // join code → game ID; kept in sync on create/delete
+	now       func() time.Time
+	shuffle   func(n int, swap func(i, j int))
 }
 
 // NewRegistry returns an empty Registry using the wall clock.
 func NewRegistry() *Registry {
 	return &Registry{
-		games:   make(map[string]*Game),
-		now:     time.Now,
-		shuffle: rand.Shuffle,
+		games:     make(map[string]*Game),
+		joinCodes: make(map[string]string),
+		now:       time.Now,
+		shuffle:   rand.Shuffle,
 	}
 }
 
 // Create makes a new Game in the Configuration stage with a unique ID and short join
 // code, stores it, and returns it. Optional GameParams override timing defaults.
-func (r *Registry) Create(params ...GameParams) *Game {
+func (r *Registry) Create(params ...GameParams) (*Game, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -42,7 +44,7 @@ func (r *Registry) Create(params ...GameParams) *Game {
 	}
 	normalized, err := normalizeGameParams(raw)
 	if err != nil {
-		panic("registry.Create: " + err.Error())
+		return nil, err
 	}
 
 	now := r.now()
@@ -61,12 +63,13 @@ func (r *Registry) Create(params ...GameParams) *Game {
 	// Keep generating until the join code is unique among live games.
 	for {
 		game.JoinCode = newJoinCode()
-		if !r.joinCodeTakenLocked(game.JoinCode) {
+		if _, taken := r.joinCodes[game.JoinCode]; !taken {
 			break
 		}
 	}
 	r.games[game.ID] = game
-	return game
+	r.joinCodes[game.JoinCode] = game.ID
+	return game, nil
 }
 
 // Get returns the Game with the given ID, or nil if it does not exist.
@@ -156,12 +159,8 @@ func (r *Registry) GetByJoinCode(code string) (string, bool) {
 	want := strings.ToUpper(strings.TrimSpace(code))
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	for _, g := range r.games {
-		if g.JoinCode == want {
-			return g.ID, true
-		}
-	}
-	return "", false
+	id, ok := r.joinCodes[want]
+	return id, ok
 }
 
 // RecordProgress bumps a Game's no-progress clock to now. It is a no-op for an unknown Game
@@ -179,10 +178,13 @@ func (r *Registry) RecordProgress(id string) bool {
 }
 
 // Delete removes the Game with the given ID. It is a no-op if the Game is already gone.
-func (r *Registry) Delete(id string) {
+func (r *Registry) Delete(gameID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.games, id)
+	if game, ok := r.games[gameID]; ok {
+		delete(r.joinCodes, game.JoinCode)
+	}
+	delete(r.games, gameID)
 }
 
 // Len reports how many Games are currently live.
@@ -209,13 +211,4 @@ func (r *Registry) Snapshot() []Game {
 // advanced so the in-play reaper only fires on a genuinely stalled Game.
 func (r *Registry) recordProgressLocked(game *Game) {
 	game.LastProgressAt = r.now()
-}
-
-func (r *Registry) joinCodeTakenLocked(code string) bool {
-	for _, g := range r.games {
-		if g.JoinCode == code {
-			return true
-		}
-	}
-	return false
 }
