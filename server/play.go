@@ -403,12 +403,13 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 
 // finish advances the Game to Finished. Pointers are left as-is; the final scoreboard reads from
 // the cumulative Scores and per-Round subtotals. The caller must hold the registry lock.
-func (g *Game) finish() {
+func (g *Game) finish(now time.Time) {
 	if g.TurnActive {
 		g.TurnActive = false
 		g.Deadline = time.Time{}
 	}
 	g.Stage = StageFinished
+	g.FinishedAt = now
 	g.TurnActive = false
 	g.CurrentEntry = nil
 	g.DescriberID = ""
