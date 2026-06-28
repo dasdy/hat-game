@@ -16,7 +16,7 @@ const splashNoResume = {
   hasResumableGame: false,
   onPlayLocal: vi.fn(),
   onResumeLocal: vi.fn(),
-  onStartNewLocal: vi.fn(),
+  onAbandonResumableGame: vi.fn(),
 }
 
 describe('SplashView', () => {
@@ -50,6 +50,26 @@ describe('SplashView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'no game found for that code',
     )
+  })
+
+  it('calls onAbandonResumableGame after abandon confirmation', () => {
+    const onAbandonResumableGame = vi.fn()
+    render(
+      <SplashView
+        busy={false}
+        error={null}
+        hasResumableGame={true}
+        onCreate={vi.fn()}
+        onJoin={vi.fn()}
+        onPlayLocal={vi.fn()}
+        onResumeLocal={vi.fn()}
+        onAbandonResumableGame={onAbandonResumableGame}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon and return' }))
+    expect(onAbandonResumableGame).toHaveBeenCalledOnce()
   })
 })
 
