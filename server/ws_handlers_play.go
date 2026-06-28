@@ -79,7 +79,8 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _
 }
 
 // handleGotIt scores the in-hand Entry and draws the next. While the Turn continues it fans out
-// entryGuessed (the next Entry reaching the Describer only). When the Hat empties the Round is
+// entryGuessed (the next Entry reaching the Describer only). When the Hat is empty but Penalty hold
+// remains, the Turn ends immediately (turnEnded). When the Hat empties entirely the Round is
 // complete: a non-final Round fans out roundEnded (the scoreboard intermission); the final Round
 // finishes the Game and fans out the stage change with the final scoreboard.
 func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -105,7 +106,8 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 }
 
 // handlePenalty marks the in-hand Entry as a Penalty. While the Turn continues it fans out
-// entryPenalized (the next Entry reaching the Describer only). When the Hat empties the Round is
+// entryPenalized (the next Entry reaching the Describer only). When the Hat is empty but Penalty
+// hold remains, the Turn ends immediately (turnEnded). When the Hat empties entirely the Round is
 // complete: a non-final Round fans out roundEnded; the final Round finishes the Game.
 func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {

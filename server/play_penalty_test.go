@@ -207,10 +207,11 @@ func TestFFAPenaltyRestrictionBlocksPenalizerDescriber(t *testing.T) {
 	}
 }
 
+//nolint:cyclop // asserts penalty on last Entry ends Turn but not Round
 func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	gameID, players, teamA, _ := reachPlay(t, reg, "only")
+	gameID, players, teamA, teamB := reachPlay(t, reg, "only")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -218,11 +219,63 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	if res.Boundary != gotItContinue {
-		t.Fatalf("boundary = %v, want continue (Entry in Penalty hold)", res.Boundary)
+	if res.Boundary != gotItTurnEnded {
+		t.Fatalf("boundary = %v, want turnEnded (Hat empty, Entry in Penalty hold)", res.Boundary)
 	}
 	if res.Scores[teamA] != -1 {
 		t.Fatalf("score = %d, want -1", res.Scores[teamA])
+	}
+	stored := reg.Get(gameID)
+	if stored.TurnActive {
+		t.Fatal("Turn still active after last Entry penalized with only Penalty hold remaining")
+	}
+	if stored.Round != 1 || !stored.IntermissionUntil.IsZero() {
+		t.Fatalf("Round ended early: round=%d intermission=%v", stored.Round, stored.IntermissionUntil)
+	}
+	if len(stored.PenaltyHold) != 0 {
+		t.Fatalf("PenaltyHold = %d after turn end, want 0 (merged)", len(stored.PenaltyHold))
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("Hat = %d after turn end, want 1 (penalized Entry merged)", len(stored.Hat))
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q (rotation advanced)", stored.activeTeamID(), teamB)
+	}
+}
+
+func TestGotItLastEntryWithPenaltyHoldEndsTurn(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	describerA := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describerA); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.Penalty(gameID, describerA); err != nil {
+		t.Fatalf("Penalty: %v", err)
+	}
+	res, err := reg.GotIt(gameID, describerA, "")
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if res.Boundary != gotItTurnEnded {
+		t.Fatalf("boundary = %v, want turnEnded", res.Boundary)
+	}
+	if res.Scores[teamA] != 0 {
+		t.Fatalf("score = %d, want 0 (-1 penalty +1 got it)", res.Scores[teamA])
+	}
+	stored := reg.Get(gameID)
+	if stored.TurnActive {
+		t.Fatal("Turn still active after Hat exhausted with Penalty hold remaining")
+	}
+	if len(stored.PenaltyHold) != 0 {
+		t.Fatalf("PenaltyHold = %d, want 0 (merged on turn end)", len(stored.PenaltyHold))
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("Hat = %d, want 1 (penalized Entry merged)", len(stored.Hat))
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
 	}
 }
 
@@ -240,15 +293,18 @@ func TestPenaltyThenGotItCoexist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != gotItContinue {
-		t.Fatalf("boundary = %v, want continue (penalized Entry still in hold)", res.Boundary)
+	if res.Boundary != gotItTurnEnded {
+		t.Fatalf("boundary = %v, want turnEnded (penalized Entry merged on turn end)", res.Boundary)
 	}
 	if res.Scores[teamA] != 0 {
 		t.Fatalf("score = %d, want 0 (-1 penalty +1 got it)", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if len(stored.PenaltyHold) != 1 {
-		t.Fatalf("PenaltyHold = %d, want 1 mid-Turn", len(stored.PenaltyHold))
+	if len(stored.PenaltyHold) != 0 {
+		t.Fatalf("PenaltyHold = %d, want 0 after turn end", len(stored.PenaltyHold))
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("Hat = %d, want 1 (penalized Entry merged)", len(stored.Hat))
 	}
 }
 
@@ -265,7 +321,7 @@ func TestPenaltyRejectsNonDescriber(t *testing.T) {
 	}
 }
 
-func TestPenaltyRejectsWhenNoInHandEntryAfterLastHatEntryPenalized(t *testing.T) {
+func TestPenaltyRejectsAfterTurnEndsFromLastEntryPenalized(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, _, _ := reachPlay(t, reg, "only")
@@ -275,10 +331,14 @@ func TestPenaltyRejectsWhenNoInHandEntryAfterLastHatEntryPenalized(t *testing.T)
 	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("first Penalty: %v", err)
 	}
+	stored := reg.Get(gameID)
+	if stored.TurnActive {
+		t.Fatal("Turn should have ended after penalizing the last Hat Entry")
+	}
 	_, err := reg.Penalty(gameID, players[0].Player.ID)
 	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {
-		t.Fatalf("second Penalty = %v, want TURN_NOT_ACTIVE", err)
+	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_DESCRIBER" { //nolint:goconst // wire error code
+		t.Fatalf("second Penalty = %v, want NOT_DESCRIBER (Turn ended, rotation advanced)", err)
 	}
 }
 

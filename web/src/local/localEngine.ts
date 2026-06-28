@@ -512,7 +512,7 @@ function finishState(state: LocalEngineState): LocalEngineState {
   }
 }
 
-type GotItBoundary = 'continue' | 'roundEnded' | 'finished'
+type GotItBoundary = 'continue' | 'turnEnded' | 'roundEnded' | 'finished'
 
 function resolveEntryOutcome(
   state: LocalEngineState,
@@ -526,7 +526,8 @@ function resolveEntryOutcome(
     return { state: next, boundary: 'continue' }
   }
   if (next.penaltyHold.length > 0) {
-    return { state: next, boundary: 'continue' }
+    next = endTurn(mergePenaltyHold(next))
+    return { state: { ...next, turnPenaltyCount: 0 }, boundary: 'turnEnded' }
   }
   if (next.round >= TOTAL_ROUNDS) {
     next = mergePenaltyHold(next)
@@ -1312,6 +1313,25 @@ function handleGotIt(state: LocalEngineState, now: number): EngineResult {
     )
   }
 
+  if (boundary === 'turnEnded') {
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'turnEnded',
+          payload: {
+            reason: 'hatExhausted',
+            scores: next.scores,
+            hatSize: next.hat.length,
+            turn: scopedTurnWire(next, next.describerId),
+          },
+        },
+      ],
+      now,
+    )
+  }
+
   if (boundary === 'roundEnded') {
     return ok(
       next,
@@ -1396,6 +1416,25 @@ function handlePenalty(state: LocalEngineState, now: number): EngineResult {
             ...(next.currentEntry
               ? { entry: entryWire(next.currentEntry) }
               : {}),
+          },
+        },
+      ],
+      now,
+    )
+  }
+
+  if (boundary === 'turnEnded') {
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'turnEnded',
+          payload: {
+            reason: 'hatExhausted',
+            scores: next.scores,
+            hatSize: next.hat.length,
+            turn: scopedTurnWire(next, next.describerId),
           },
         },
       ],
