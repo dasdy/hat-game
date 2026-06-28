@@ -252,7 +252,7 @@ function DescriberActionRow({
   const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-center gap-4">
         <ChunkyButton
           className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]"
           onClick={onGotIt}
@@ -458,107 +458,156 @@ function DrawingPlayLayout({
 }) {
   const { t } = useTranslation()
   const banner = roundLabel(view, t)
+  const turn = view.turn
+  const activeTeam = turn
+    ? view.teams.find((team) => team.id === turn.teamId)
+    : undefined
+  const opponent = turn
+    ? view.teams.find((team) => team.id !== turn.teamId)
+    : undefined
+  const entryText = turn?.entry?.text ?? ''
+  const timerStroke = isDescriber ? '#ff5a5f' : '#2ec27e'
+
+  // The drawing turn is a two-pane workspace on desktop (status rail + canvas hero) and a
+  // canvas-first stack on mobile, so the timer and the canvas are always visible together.
+  // A single DrawingBoard instance is reflowed via a CSS grid (desktop) / flex column (mobile)
+  // rather than duplicated, which keeps the live canvas state intact.
+  const roleHeader = isDescriber ? (
+    <div className="flex items-center gap-3">
+      <Pill className="bg-toy-red text-[15px] text-white">
+        {youName
+          ? t('flow.play.youDescribeNamed', { name: youName })
+          : t('flow.play.youDescribeFFA')}
+      </Pill>
+      <PenaltyBadge count={view.turnPenaltyCount ?? 0} />
+    </div>
+  ) : (
+    <Pill className="bg-toy-blue text-center text-[15px] text-white lg:text-[17px]">
+      {banner}
+    </Pill>
+  )
+
+  const focusPanel = isDescriber ? (
+    entryText ? (
+      <div className="border-ink bg-toy-yellow w-full min-w-0 flex-1 [animation:tbpulse_3s_ease-in-out_infinite] rounded-[24px] border-[6px] px-5 py-3 text-center shadow-[7px_7px_0_#1a1a2e] lg:flex-none lg:px-6 lg:py-4">
+        <div className="mb-1 text-xs font-bold tracking-widest opacity-55">
+          {t('flow.play.describeThis')}
+        </div>
+        <div className="text-2xl leading-tight font-bold break-words lg:text-3xl">
+          {entryText}
+        </div>
+      </div>
+    ) : null
+  ) : (
+    <div className="min-w-0 flex-1 text-center lg:flex-none">
+      <div className="text-xl font-bold lg:text-2xl">
+        {youName
+          ? t('flow.play.guesserTitleNamed', { name: youName })
+          : t('flow.play.describing', { name: describerName })}
+      </div>
+      <div className="mt-1 text-sm font-medium opacity-55 lg:text-base">
+        {isFFA && isGuesser
+          ? t('flow.play.guessingFFANamed', { describer: describerName })
+          : isGuesser
+            ? t('flow.play.guessingForNamed', {
+                team: teamName,
+                describer: describerName,
+              })
+            : youName
+              ? t('flow.play.watcherNamed', { name: youName, team: teamName })
+              : t('flow.play.youWatch', { team: teamName })}
+      </div>
+    </div>
+  )
+
+  const lowerBlock = isDescriber ? (
+    <>
+      {isFFA ? (
+        <FFADescriberActions
+          guessers={view.players.filter((player) => player.id !== view.youId)}
+          onCredit={(guesserId) => {
+            actions.gotIt(guesserId)
+          }}
+          onPenalty={() => {
+            actions.penalty()
+          }}
+        />
+      ) : (
+        <DescriberActionRow
+          gotItLabel={t('flow.play.gotIt')}
+          onGotIt={() => {
+            actions.gotIt()
+          }}
+          onPenalty={() => {
+            actions.penalty()
+          }}
+        />
+      )}
+      <p className="max-w-md text-center text-sm font-medium opacity-55">
+        {t(`${ruleKey}Hint`)}
+      </p>
+    </>
+  ) : isFFA ? (
+    <FFAScoreRow view={view} />
+  ) : isGuesser && opponent && activeTeam ? (
+    <TeamVsRow
+      activeTeam={activeTeam}
+      opponent={opponent}
+      scores={view.scores}
+    />
+  ) : null
 
   return (
     <section
-      className={`flex min-h-full flex-col items-center gap-6 px-8 py-9 ${PLAY_GRADIENT}`}
+      className={`flex min-h-full flex-col gap-4 px-4 py-4 lg:grid lg:h-full lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 lg:gap-y-4 lg:overflow-hidden lg:px-8 lg:py-6 ${PLAY_GRADIENT}`}
     >
-      {isDescriber ? (
-        <div className="flex items-center gap-3">
-          <Pill className="bg-toy-red text-[15px] text-white">
-            {youName
-              ? t('flow.play.youDescribeNamed', { name: youName })
-              : t('flow.play.youDescribeFFA')}
-          </Pill>
-          <PenaltyBadge count={view.turnPenaltyCount ?? 0} />
+      <div className="flex shrink-0 flex-col items-center gap-3 lg:col-start-1 lg:row-start-1 lg:gap-4">
+        {roleHeader}
+        <div className="flex w-full items-center justify-center gap-4 lg:flex-col lg:gap-4">
+          <div className="shrink-0 lg:hidden">
+            <TimerDial
+              size={96}
+              seconds={remaining}
+              stroke={timerStroke}
+              totalSeconds={view.turnDurationSec}
+            />
+          </div>
+          <div className="hidden shrink-0 lg:block">
+            <TimerDial
+              size={150}
+              seconds={remaining}
+              stroke={timerStroke}
+              totalSeconds={view.turnDurationSec}
+            />
+          </div>
+          {focusPanel}
         </div>
-      ) : (
-        <Pill className="bg-toy-blue text-[17px] text-white">{banner}</Pill>
-      )}
-      <TimerDial
-        size={isDescriber ? 200 : 280}
-        seconds={remaining}
-        stroke={isDescriber ? '#ff5a5f' : '#2ec27e'}
-        totalSeconds={view.turnDurationSec}
-      />
-      {isDescriber && view.turn?.entry?.text && (
-        <div className="border-ink bg-toy-yellow w-full max-w-xl [animation:tbpulse_3s_ease-in-out_infinite] rounded-[28px] border-[6px] px-8 py-5 text-center shadow-[9px_9px_0_#1a1a2e]">
-          <div className="mb-1.5 text-sm font-bold tracking-widest opacity-55">
-            {t('flow.play.describeThis')}
-          </div>
-          <div className="text-4xl leading-tight font-bold break-words">
-            {view.turn.entry.text}
-          </div>
-        </div>
-      )}
-      {!isDescriber && (
-        <div className="text-center">
-          <div className="text-[28px] font-bold">
-            {youName
-              ? t('flow.play.guesserTitleNamed', { name: youName })
-              : t('flow.play.describing', { name: describerName })}
-          </div>
-          <div className="mt-1 text-[17px] font-medium opacity-55">
-            {isFFA && isGuesser
-              ? t('flow.play.guessingFFANamed', { describer: describerName })
-              : isGuesser
-                ? t('flow.play.guessingForNamed', {
-                    team: teamName,
-                    describer: describerName,
-                  })
-                : youName
-                  ? t('flow.play.watcherNamed', {
-                      name: youName,
-                      team: teamName,
-                    })
-                  : t('flow.play.youWatch', { team: teamName })}
-          </div>
-        </div>
-      )}
-      <DrawingBoard
-        isDescriber={isDescriber}
-        strokes={canvas.strokes}
-        liveStroke={canvas.liveStroke}
-        strokeTraffic={strokeTraffic}
-        clearNonce={canvas.clearNonce}
-        onStrokeStart={actions.strokeStart}
-        onStrokePoints={actions.strokePoints}
-        onStrokeEnd={actions.strokeEnd}
-        onFill={actions.strokeFill}
-        onUndo={actions.strokeUndo}
-        onClear={actions.strokeClear}
-        onRawSample={
-          import.meta.env.DEV ? actions.recordStrokeBaselineSample : undefined
-        }
-      />
-      {isDescriber && (
-        <p className="max-w-md text-center text-sm font-medium opacity-55">
-          {t(`${ruleKey}Hint`)}
-        </p>
-      )}
-      {isDescriber &&
-        (isFFA ? (
-          <FFADescriberActions
-            guessers={view.players.filter((player) => player.id !== view.youId)}
-            onCredit={(guesserId) => {
-              actions.gotIt(guesserId)
-            }}
-            onPenalty={() => {
-              actions.penalty()
-            }}
-          />
-        ) : (
-          <DescriberActionRow
-            gotItLabel={t('flow.play.gotIt')}
-            onGotIt={() => {
-              actions.gotIt()
-            }}
-            onPenalty={() => {
-              actions.penalty()
-            }}
-          />
-        ))}
-      <LeaveButton onLeave={onLeave} />
+      </div>
+
+      <div className="flex flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0">
+        <DrawingBoard
+          fill
+          isDescriber={isDescriber}
+          strokes={canvas.strokes}
+          liveStroke={canvas.liveStroke}
+          strokeTraffic={strokeTraffic}
+          clearNonce={canvas.clearNonce}
+          onStrokeStart={actions.strokeStart}
+          onStrokePoints={actions.strokePoints}
+          onStrokeEnd={actions.strokeEnd}
+          onFill={actions.strokeFill}
+          onUndo={actions.strokeUndo}
+          onClear={actions.strokeClear}
+          onRawSample={
+            import.meta.env.DEV ? actions.recordStrokeBaselineSample : undefined
+          }
+        />
+      </div>
+
+      <div className="flex shrink-0 flex-col items-center gap-4 lg:col-start-1 lg:row-start-2 lg:justify-center">
+        {lowerBlock}
+        <LeaveButton onLeave={onLeave} />
+      </div>
     </section>
   )
 }

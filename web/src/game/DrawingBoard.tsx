@@ -27,6 +27,12 @@ interface DrawingBoardProps {
   strokeTraffic?: StrokeTrafficSnapshot | null
   /** Bumps when the canvas is cleared; forces DrawingSurface replay. */
   clearNonce?: number
+  /**
+   * When true, the board grows to fill its parent (flex-1) instead of being capped at a fixed
+   * aspect ratio and max width. Used by the two-pane drawing play layout so the canvas can be
+   * the hero alongside the timer (issue 07 layout). Defaults to the legacy boxed sizing.
+   */
+  fill?: boolean
   onStrokeStart: (stroke: Stroke) => void
   onStrokePoints: (strokeId: string, points: StrokePoint[]) => void
   onStrokeEnd: (stroke: Stroke) => void
@@ -48,6 +54,7 @@ export default function DrawingBoard({
   replayNonce,
   strokeTraffic = null,
   clearNonce = 0,
+  fill = false,
   onStrokeStart,
   onStrokePoints,
   onStrokeEnd,
@@ -70,13 +77,21 @@ export default function DrawingBoard({
   )
 
   return (
-    <div className="flex w-full max-w-xl flex-col items-center gap-3">
+    <div
+      className={`flex w-full flex-col items-center gap-3 ${
+        fill ? 'lg:h-full lg:min-h-0' : 'max-w-xl'
+      }`}
+    >
       {isDescriber && (
-        <div className="border-ink rounded-full border-3 bg-white px-4 py-1.5 text-sm font-bold">
+        <div className="border-ink shrink-0 rounded-full border-3 bg-white px-4 py-1.5 text-sm font-bold">
           {t('flow.play.drawHonor')}
         </div>
       )}
-      <Sticker className="relative flex aspect-[4/3] w-full flex-col overflow-hidden [background-image:repeating-linear-gradient(45deg,#faf6ea_0_14px,#fff_14px_28px)]">
+      <Sticker
+        className={`relative flex w-full flex-col overflow-hidden bg-[repeating-linear-gradient(45deg,#faf6ea_0_14px,#fff_14px_28px)] ${
+          fill ? 'min-h-[45vh] flex-1 lg:min-h-0' : 'aspect-4/3'
+        }`}
+      >
         {showTrafficOverlay && <StrokeTrafficOverlay traffic={strokeTraffic} />}
         <DrawingSurface
           strokes={strokes}
@@ -96,7 +111,7 @@ export default function DrawingBoard({
         />
       </Sticker>
       {isDescriber && (
-        <div className="flex w-full flex-col items-center gap-2">
+        <div className="flex w-full shrink-0 flex-col items-center gap-2">
           <div className="flex flex-wrap justify-center gap-2">
             {(['pen', 'eraser', 'fill'] as const).map((item) => (
               <button
