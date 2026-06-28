@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log/slog"
 	"os"
+	"sync"
 	"testing"
 )
 
@@ -51,13 +52,19 @@ func TestParseLogFormat(t *testing.T) {
 	}
 }
 
+// testLoggerMu serializes tests that swap the package logger; parallel tests otherwise
+// race on the global and miss log lines in their buffer.
+var testLoggerMu sync.Mutex
+
 func testLogBuffer(t *testing.T) (*bytes.Buffer, func()) {
 	t.Helper()
+	testLoggerMu.Lock()
 	var buf bytes.Buffer
 	prev := logger
 	setLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	return &buf, func() {
 		setLogger(prev)
+		testLoggerMu.Unlock()
 	}
 }
 func TestSetLogger(t *testing.T) {

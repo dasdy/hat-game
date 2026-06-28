@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
+//nolint:paralleltest // captures the package logger; parallel runs race on the global and lose log lines
 func TestWSCommandRejectionsAreLogged(t *testing.T) {
-	t.Parallel()
-
 	registry := NewRegistry()
 	hub := NewHub()
 	srv := httptest.NewServer(newServer(registry, hub))
@@ -17,9 +16,6 @@ func TestWSCommandRejectionsAreLogged(t *testing.T) {
 	game := registry.Create()
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
-
-	buf, restore := testLogBuffer(t)
-	defer restore()
 
 	cases := []struct {
 		name     string
@@ -61,10 +57,15 @@ func TestWSCommandRejectionsAreLogged(t *testing.T) {
 		},
 	}
 
-	for _, tc := range cases {
-		tc.run()
-		if !strings.Contains(buf.String(), tc.wantCode) {
-			t.Fatalf("%s log = %q, want error_code %s", tc.name, buf.String(), tc.wantCode)
-		}
+	for _, testCase := range cases {
+		//nolint:paralleltest // subtests share one httptest server and live connections
+		t.Run(testCase.name, func(t *testing.T) {
+			buf, restore := testLogBuffer(t)
+			defer restore()
+			testCase.run()
+			if !strings.Contains(buf.String(), testCase.wantCode) {
+				t.Fatalf("log = %q, want error_code %s", buf.String(), testCase.wantCode)
+			}
+		})
 	}
 }
