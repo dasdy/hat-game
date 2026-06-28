@@ -26,6 +26,7 @@ export const noopActions: GameActions = {
   startPlay: noop,
   startTurn: noop,
   gotIt: noop,
+  penalty: noop,
   addPlayer: noop,
   removePlayer: noop,
   activatePlayer: noop,
