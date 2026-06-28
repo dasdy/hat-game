@@ -88,8 +88,8 @@ export interface GameView {
   round: number
   scores: Record<string, number>
   turn: TurnWire | null
-  /** Penalties marked during the current in-progress Turn (issue 37). */
-  turnPenaltyCount: number
+  /** Penalties marked during the current in-progress Turn (issue 37). Omitted in older fixtures. */
+  turnPenaltyCount?: number
   /** Per-Round subtotals (index 0 is Round 1); drives the scoreboard during Play. */
   roundScores: Record<string, number>[]
   /** Unix-millis deadline during a between-Rounds intermission, or null when a Round is active. */
@@ -1019,7 +1019,7 @@ export class GameConnection {
           turn: payload.turn,
           hatSize: payload.hatSize,
           scores: payload.scores,
-          turnPenaltyCount: this.view.turnPenaltyCount + 1,
+          turnPenaltyCount: (this.view.turnPenaltyCount ?? 0) + 1,
         }
         this.clearCanvas()
         break

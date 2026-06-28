@@ -197,7 +197,7 @@ export default function PlayView({
         entryText={turn.entry?.text ?? ''}
         ruleHint={t(`${ruleKey}Hint`)}
         guessers={view.players.filter((player) => player.id !== youId)}
-        penaltyCount={view.turnPenaltyCount}
+        penaltyCount={view.turnPenaltyCount ?? 0}
         onGotIt={() => {
           actions.gotIt()
         }}
@@ -470,7 +470,7 @@ function DrawingPlayLayout({
               ? t('flow.play.youDescribeNamed', { name: youName })
               : t('flow.play.youDescribeFFA')}
           </Pill>
-          <PenaltyBadge count={view.turnPenaltyCount} />
+          <PenaltyBadge count={view.turnPenaltyCount ?? 0} />
         </div>
       ) : (
         <Pill className="bg-toy-blue text-[17px] text-white">{banner}</Pill>
