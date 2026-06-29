@@ -1,0 +1,54 @@
+{
+  "description": "Representative in-progress Play Turn wire samples for protocol contract tests.",
+  "stage": "play_turn",
+  "events": [
+    {
+      "seq": 12,
+      "type": "turnStarted",
+      "payload": {
+        "hatSize": 7,
+        "turn": {
+          "phase": "inProgress",
+          "teamId": "team-red",
+          "describerId": "player-host",
+          "deadline": 1700000060000,
+          "entry": {
+            "id": "entry-drawn",
+            "text": "orbit"
+          }
+        },
+        "turnScore": 0
+      }
+    },
+    {
+      "seq": 13,
+      "type": "entryGuessed",
+      "payload": {
+        "hatSize": 6,
+        "scores": {
+          "team-blue": 0,
+          "team-red": 1
+        },
+        "turn": {
+          "phase": "inProgress",
+          "teamId": "team-red",
+          "describerId": "player-host",
+          "deadline": 1700000060000,
+          "entry": {
+            "id": "entry-next",
+            "text": "comet"
+          }
+        },
+        "turnScore": 1
+      }
+    }
+  ],
+  "commands": [
+    {
+      "type": "gotIt",
+      "payload": {
+        "guesserId": ""
+      }
+    }
+  ]
+}

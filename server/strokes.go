@@ -212,7 +212,7 @@ func (r *Registry) StrokePoints(gameID, playerID, strokeID string, points []stro
 		if game.LiveStroke == nil || game.LiveStroke.ID != strokeID {
 			return nil, false
 		}
-		return game.appendStrokePoints(points, time.Now()), true
+		return game.appendStrokePoints(points, r.now()), true
 	})
 	if !accepted {
 		return nil

@@ -125,7 +125,7 @@ func reachPlayWS(
 	t *testing.T, srv *httptest.Server, registry *Registry,
 ) (string, map[string]*websocket.Conn, []*websocket.Conn) {
 	t.Helper()
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)

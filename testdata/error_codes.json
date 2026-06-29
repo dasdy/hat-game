@@ -1,0 +1,52 @@
+{
+  "serverCodes": [
+    "ALREADY_JOINED",
+    "BAD_COMMAND",
+    "BAD_REQUEST",
+    "CANNOT_REMOVE_HOST",
+    "COMMAND_FAILED",
+    "ENTRY_INVALID",
+    "ENTRY_LIMIT",
+    "ENTRY_NOT_FOUND",
+    "GAME_NOT_FOUND",
+    "HAT_EMPTY",
+    "INVALID_CREDIT",
+    "INVALID_OUTCOME",
+    "INVALID_TOKEN",
+    "JOIN_FAILED",
+    "MISSED_NOT_EDITABLE",
+    "NAME_INVALID",
+    "NICKNAME_INVALID",
+    "NOT_DESCRIBER",
+    "NOT_HANDOFF_SAFE",
+    "NOT_HOST",
+    "NOT_IN_INTERMISSION",
+    "NOT_IN_RECAP",
+    "NOT_JOINED",
+    "NOT_TEAMS_FORMAT",
+    "NOT_YOUR_PLAYER",
+    "NOT_YOUR_SEAT",
+    "PLAYER_NOT_FOUND",
+    "RATE_LIMITED",
+    "ROSTER_LOCKED",
+    "ROSTER_NOT_READY",
+    "SETTINGS_BOUNDS",
+    "SUPERSEDED",
+    "TEAM_BOUNDS",
+    "TEAM_NOT_EMPTY",
+    "TEAM_NOT_FOUND",
+    "TURN_ALREADY_ACTIVE",
+    "TURN_NOT_ACTIVE",
+    "UNKNOWN_COMMAND",
+    "WRONG_STAGE"
+  ],
+  "untranslatedCodes": [
+    "BAD_COMMAND",
+    "BAD_REQUEST",
+    "UNKNOWN_COMMAND"
+  ],
+  "clientOnlyCodes": [
+    "CREATE_FAILED",
+    "HEALTH_CHECK_FAILED"
+  ]
+}

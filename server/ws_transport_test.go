@@ -16,7 +16,7 @@ func TestWSSendsSnapshotOnConnect(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	conn := dialGame(t, srv, game.ID)
 
 	payload := payloadMap(t, expect(t, conn, eventSnapshot))
@@ -38,7 +38,7 @@ func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 
 	// First client joins: drains its snapshot, then receives a private welcome (with a rejoin
 	// token) and the broadcast playerJoined.
@@ -72,7 +72,7 @@ func TestWSDisconnectHoldsSeat(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -106,7 +106,7 @@ func TestWSReconnectRestoresSeat(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -153,7 +153,7 @@ func TestWSHostTransfersAfterGrace(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -193,7 +193,7 @@ func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -238,7 +238,7 @@ func TestWSRequestSnapshotReturnsCurrentRoster(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	conn := dialGame(t, srv, game.ID)
 	expect(t, conn, eventSnapshot)
 	sendCommand(t, conn, "join", joinCmd{Nickname: "Mara"})
@@ -263,7 +263,7 @@ func TestWSRejectsOutOfStageJoin(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	registry.Get(game.ID).Stage = StagePlay
 
 	conn := dialGame(t, srv, game.ID)
@@ -299,7 +299,7 @@ func TestWSGameEndedPushedOnReap(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, hub))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	conn := dialGame(t, srv, game.ID)
 
 	// Drain the initial snapshot.

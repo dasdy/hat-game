@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -15,7 +16,7 @@ func TestRegistryCreateAssignsUniqueIDsAndCodes(t *testing.T) {
 	seenIDs := map[string]bool{}
 	seenCodes := map[string]bool{}
 	for range wantGames {
-		game := reg.Create()
+		game := mustCreate(t, reg)
 		if game.ID == "" || game.JoinCode == "" {
 			t.Fatalf("created game missing id/join code: %+v", game)
 		}
@@ -40,7 +41,7 @@ func TestRegistryCreateAssignsUniqueIDsAndCodes(t *testing.T) {
 func TestRegistryGetAndDelete(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	if got := reg.Get(game.ID); got == nil || got.ID != game.ID {
 		t.Fatalf("Get(%q) = %v, want the created game", game.ID, got)
@@ -59,7 +60,7 @@ func TestRegistryGetAndDelete(t *testing.T) {
 func TestRegistrySnapshotIsACopy(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	snap := reg.Snapshot()
 	if len(snap) != 1 {
@@ -92,7 +93,7 @@ func TestRecordProgressBumpsClock(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	// Advance the clock, then record progress and confirm the no-progress clock moved.
 	later := created.Add(3 * time.Minute)
@@ -116,7 +117,7 @@ func TestRecordProgressUnknownGame(t *testing.T) {
 func TestGetByJoinCode(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	// Lookup is case-insensitive and trims surrounding whitespace.
 	if id, ok := reg.GetByJoinCode("  " + strings.ToLower(game.JoinCode) + " "); !ok || id != game.ID {
@@ -127,12 +128,37 @@ func TestGetByJoinCode(t *testing.T) {
 	}
 }
 
+func TestGetByJoinCodeRemovedOnDelete(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	code := game.JoinCode
+
+	reg.Delete(game.ID)
+	if id, ok := reg.GetByJoinCode(code); ok || id != "" {
+		t.Fatalf("GetByJoinCode after delete = (%q, %v), want (\"\", false)", id, ok)
+	}
+}
+
+func TestRegistryCreateRejectsInvalidParams(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	_, err := reg.Create(GameParams{TurnDuration: 500 * time.Millisecond})
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != settingsBoundsCode {
+		t.Fatalf("Create invalid params = %v, want %s", err, settingsBoundsCode)
+	}
+	if reg.Len() != 0 {
+		t.Fatalf("Len after rejected Create = %d, want 0", reg.Len())
+	}
+}
+
 func TestRegistryConcurrentReads(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	games := make([]*Game, 20)
 	for i := range games {
-		games[i] = reg.Create()
+		games[i] = mustCreate(t, reg)
 	}
 
 	const readers = 32
@@ -176,7 +202,7 @@ func assertRegistryReads(t *testing.T, reg *Registry, games []*Game) {
 func TestRegistryConcurrentReadWrite(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	seed := reg.Create()
+	seed := mustCreate(t, reg)
 
 	const (
 		readers    = 16
@@ -205,7 +231,7 @@ func TestRegistryConcurrentReadWrite(t *testing.T) {
 		go func() {
 			defer waitGroup.Done()
 			for range iterations {
-				game := reg.Create()
+				game := mustCreate(t, reg)
 				reg.RecordProgress(game.ID)
 				if reg.Get(game.ID) == nil {
 					t.Errorf("Get after Create returned nil for %q", game.ID)

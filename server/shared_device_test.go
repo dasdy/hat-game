@@ -32,7 +32,7 @@ func TestHandoffSafe(t *testing.T) {
 func TestRemovePlayerFromRegistry(t *testing.T) {
 	t.Parallel()
 	reg := withClock(time.Unix(1_700_000_000, 0))
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host := joinPlayers(t, reg, game.ID, "Mara")[0]
 	theo := joinPlayers(t, reg, game.ID, "Theo")[0]
 

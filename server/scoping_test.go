@@ -167,3 +167,28 @@ func TestScopeEventPayloadStripsEntryForNonAuthor(t *testing.T) {
 		t.Fatalf("non-author event should strip entry, got %+v", result)
 	}
 }
+
+func TestScopeEventPayloadDoubleScopeDoesNotMutateOriginal(t *testing.T) {
+	t.Parallel()
+	scope := &gameScope{stage: StageSubmission}
+	payload := map[string]any{
+		"playerId": "author",
+		"entry":    entryWire{ID: "e1", Text: "secret"},
+		"log":      []turnLogEntry{{EntryID: "e1", Outcome: "guessed"}},
+	}
+	authorView := RecipientView{RecipientPlayerID: "author", Perspective: PerspectiveAuthor}
+	otherView := RecipientView{RecipientPlayerID: "other", Perspective: PerspectiveWatcher}
+
+	scopeEventPayload(payload, scope, otherView)
+	if payload["entry"] == nil {
+		t.Fatal("first scope mutated the shared payload map")
+	}
+
+	scopeEventPayload(payload, scope, authorView)
+	if payload["entry"] == nil {
+		t.Fatal("second scope mutated the shared payload map")
+	}
+	if payload["log"] == nil {
+		t.Fatal("second scope stripped log from the shared payload map")
+	}
+}
