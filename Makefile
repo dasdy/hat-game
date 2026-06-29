@@ -1,32 +1,50 @@
-.PHONY: dev dev-web dev-server build build-web ensure-static test test-coverage e2e e2e-setup screenshots run clean fmt lint check
+.PHONY: dev dev-web dev-server build build-web ensure-static test test-coverage e2e e2e-setup screenshots run clean fmt lint check deps
 
 WEB_DIR := web
 STATIC_DIR := server/static
+# Stamp lives inside node_modules so `npm ci` (which wipes the dir) and
+# `make clean` both invalidate it, forcing a reinstall next time.
+DEPS_STAMP := $(WEB_DIR)/node_modules/.install-stamp
+
+# Reinstall only when the lockfile or manifest is newer than the last install.
+$(DEPS_STAMP): $(WEB_DIR)/package-lock.json $(WEB_DIR)/package.json
+	cd $(WEB_DIR) && npm ci
+	@touch $@
+
+deps: $(DEPS_STAMP)
+
+# Logging (server/log.go): LOG_LEVEL = debug|info|warn|error, LOG_FORMAT = text|json.
+# Dev defaults to human-readable text at debug; override on the command line, e.g.
+#   make run LOG_LEVEL=info LOG_FORMAT=json
+LOG_LEVEL ?= debug
+LOG_FORMAT ?= text
+export LOG_LEVEL
+export LOG_FORMAT
 
 dev:
 	$(MAKE) -j2 dev-web dev-server
 
-dev-web:
+dev-web: deps
 	cd $(WEB_DIR) && npm run dev
 
-ensure-static:
+ensure-static: deps
 	@test -f $(STATIC_DIR)/index.html || (cd $(WEB_DIR) && npm run build)
 
 dev-server: ensure-static
 	cd server && go run .
 
-build-web:
-	cd $(WEB_DIR) && npm ci && npm run build
+build-web: deps
+	cd $(WEB_DIR) && npm run build
 
 build: build-web
 	go build -o bin/hat ./server
 
 test: build-web
-	cd $(WEB_DIR) && npm ci && npm test
+	cd $(WEB_DIR) && npm test
 	go test -race -cover ./server/...
 
 test-coverage: build-web
-	cd $(WEB_DIR) && npm ci && npm run test:coverage
+	cd $(WEB_DIR) && npm run test:coverage
 	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
 
 e2e: build

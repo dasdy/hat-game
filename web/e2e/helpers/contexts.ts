@@ -59,8 +59,9 @@ export interface SharedDeviceLobby {
 }
 
 async function joinHost(host: PlayerHandle, joinCode: string): Promise<void> {
+  // Opening a ?code= link auto-resolves the join code and lands straight on the prefilled
+  // nickname screen (no "Join game" tap), so just name the seat and enter the lobby.
   await host.page.goto(`/?code=${joinCode}`)
-  await host.page.getByRole('button', { name: 'Join game' }).click()
   await enterLobby(host.page, 'Host')
 }
 
@@ -92,8 +93,9 @@ export async function openFourPlayerGame(
 export async function openTwoPlayerGame(
   browser: Browser,
   request: APIRequestContext,
+  timers?: { turnDurationSec?: number; intermissionDurationSec?: number },
 ): Promise<TwoPlayerLobby> {
-  const game = await createTestGame(request)
+  const game = await createTestGame(request, timers)
   const host = await openPlayerContext(browser, 'Host')
   const guest = await openPlayerContext(browser, 'Guest')
 

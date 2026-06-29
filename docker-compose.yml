@@ -13,8 +13,9 @@ services:
     read_only: true
     environment:
       ADDR: ":8080"
-      LOG_FORMAT: json
-      LOG_LEVEL: info
+      # Logging (server/log.go): LOG_LEVEL = debug|info|warn|error, LOG_FORMAT = text|json.
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       # Production: restrict WebSocket origins and trust the tunnel for client IP.
       # HAT_ALLOWED_ORIGINS: https://hat.example.com
       # HAT_TRUST_PROXY: "true"

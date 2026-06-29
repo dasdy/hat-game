@@ -21,6 +21,9 @@ export default defineConfig({
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Cap every action (click, fill, …) so a missing element fails in seconds instead of
+    // hanging until the 120s test timeout. Generous enough for slow CI, far below test timeout.
+    actionTimeout: 15_000,
   },
   webServer: {
     command: serverCommand,

@@ -4,6 +4,7 @@ import { ApiError } from '../api'
 import i18n from '../i18n'
 import { LOCAL_GAME_KEY, writeLocalGame } from '../local/localGameStorage'
 import { createLocalGame, toPersisted } from '../local/localEngine'
+import { writeNickname } from '../storage'
 import GameApp from './GameApp'
 
 const { createGame, resolveCode } = vi.hoisted(() => ({
@@ -96,6 +97,42 @@ describe('GameApp routing', () => {
 
     expect(await screen.findByText('Joining game ABCDE')).toBeInTheDocument()
     expect(resolveCode).toHaveBeenCalledWith('ABCDE')
+  })
+
+  it('auto-joins into the lobby from a ?code= link when a nickname is saved', async () => {
+    writeNickname('Mara')
+    resolveCode.mockResolvedValue({ id: 'g2', link: 'http://h/?code=ABCDE' })
+    window.history.pushState({}, '', '/?code=ABCDE')
+    render(<GameApp />)
+
+    expect(await screen.findByTestId('lobby')).toHaveTextContent(
+      'lobby g2 Mara',
+    )
+    expect(resolveCode).toHaveBeenCalledWith('ABCDE')
+  })
+
+  it('auto-resolves a ?code= link to the nickname screen when no nickname is saved', async () => {
+    resolveCode.mockResolvedValue({ id: 'g2', link: 'http://h/?code=ABCDE' })
+    window.history.pushState({}, '', '/?code=ABCDE')
+    render(<GameApp />)
+
+    expect(await screen.findByText('Joining game ABCDE')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: "What's your name?" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Join game' })).toBeNull()
+  })
+
+  it('falls back to the splash with the code prefilled when auto-resolve fails', async () => {
+    resolveCode.mockRejectedValue(
+      new ApiError('GAME_NOT_FOUND', { status: 404 }),
+    )
+    window.history.pushState({}, '', '/?code=ABCDE')
+    render(<GameApp />)
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Join with a code')).toHaveValue('ABCDE')
   })
 
   it('shows a translated error and stays on splash when create fails', async () => {
