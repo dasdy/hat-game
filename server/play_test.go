@@ -92,6 +92,102 @@ func TestStartTurnRejectsNonDescriber(t *testing.T) {
 	}
 }
 
+func TestStartTurnRejectsWhenTurnAlreadyActive(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	before := reg.Get(gameID)
+	entryID := before.CurrentEntry.ID
+	deadline := before.Deadline
+	hatSize := len(before.Hat)
+
+	_, err := reg.StartTurn(gameID, describer)
+	assertCommandError(t, err, "TURN_ALREADY_ACTIVE")
+
+	after := reg.Get(gameID)
+	if after.Phase != PhaseInProgress {
+		t.Fatalf("phase = %v, want %v after rejected StartTurn", after.Phase, PhaseInProgress)
+	}
+	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {
+		t.Fatal("rejected StartTurn changed the in-hand Entry")
+	}
+	if !after.Deadline.Equal(deadline) {
+		t.Fatalf("deadline = %v, want %v after rejected StartTurn", after.Deadline, deadline)
+	}
+	if len(after.Hat) != hatSize {
+		t.Fatalf("hat size = %d, want %d after rejected StartTurn", len(after.Hat), hatSize)
+	}
+}
+
+func TestStartTurnRejectsEmptyHat(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg)
+	describer := players[0].Player.ID
+
+	_, err := reg.StartTurn(gameID, describer)
+	assertCommandError(t, err, "HAT_EMPTY")
+
+	stored := reg.Get(gameID)
+	if stored.Phase == PhaseInProgress {
+		t.Fatal("rejected StartTurn on empty Hat started the Turn")
+	}
+	if stored.CurrentEntry != nil {
+		t.Fatal("rejected StartTurn on empty Hat drew an Entry")
+	}
+	if len(stored.Hat) != 0 {
+		t.Fatalf("hat size = %d, want 0 after rejected StartTurn", len(stored.Hat))
+	}
+}
+
+func TestGotItRejectsWithoutActiveTurn(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+
+	_, err := reg.GotIt(gameID, describer, "")
+	assertCommandError(t, err, "TURN_NOT_ACTIVE")
+
+	stored := reg.Get(gameID)
+	if stored.CurrentEntry != nil {
+		t.Fatal("rejected GotIt without active Turn consumed or drew an Entry")
+	}
+	if stored.Scores[teamA] != 0 {
+		t.Fatalf("score after rejected GotIt = %d, want 0", stored.Scores[teamA])
+	}
+}
+
+func TestGotItRejectsNonDescriber(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	before := reg.Get(gameID)
+	if before.CurrentEntry == nil {
+		t.Fatal("StartTurn did not draw an Entry")
+	}
+	entryID := before.CurrentEntry.ID
+
+	_, err := reg.GotIt(gameID, players[1].Player.ID, "")
+	assertCommandError(t, err, "NOT_DESCRIBER")
+
+	after := reg.Get(gameID)
+	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {
+		t.Fatal("rejected GotIt by non-describer changed the in-hand Entry")
+	}
+	if after.Scores[teamA] != 0 {
+		t.Fatalf("score after rejected GotIt = %d, want 0", after.Scores[teamA])
+	}
+}
+
 //nolint:cyclop // one scenario asserts scoring, the next-draw, and the round boundary together
 func TestGotItScoresAndDrawsNext(t *testing.T) {
 	t.Parallel()

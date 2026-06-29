@@ -333,13 +333,29 @@ func TestPenaltyThenGotItCoexist(t *testing.T) {
 func TestPenaltyRejectsNonDescriber(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
+	before := reg.Get(gameID)
+	if before.CurrentEntry == nil {
+		t.Fatal("StartTurn did not draw an Entry")
+	}
+	entryID := before.CurrentEntry.ID
+
 	_, err := reg.Penalty(gameID, players[1].Player.ID)
-	if err == nil {
-		t.Fatal("Penalty by non-describer succeeded, want error")
+	assertCommandError(t, err, "NOT_DESCRIBER")
+
+	after := reg.Get(gameID)
+	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {
+		t.Fatal("rejected Penalty by non-describer changed the in-hand Entry")
+	}
+	if len(after.PenaltyHold) != 0 {
+		t.Fatalf("penalty hold = %d, want 0 after rejected Penalty", len(after.PenaltyHold))
+	}
+	if after.Scores[teamA] != 0 {
+		t.Fatalf("score after rejected Penalty = %d, want 0", after.Scores[teamA])
 	}
 }
 
