@@ -11,6 +11,7 @@ function AwaitingStart({
   teamName,
   isFFA,
   hatEmpty,
+  actionsDisabled = false,
   onStart,
 }: {
   isDescriber: boolean
@@ -18,6 +19,7 @@ function AwaitingStart({
   teamName: string
   isFFA: boolean
   hatEmpty: boolean
+  actionsDisabled?: boolean
   onStart: () => void
 }) {
   const { t } = useTranslation()
@@ -36,7 +38,11 @@ function AwaitingStart({
             ? t('flow.play.youDescribeFFA')
             : t('flow.play.youDescribeFor', { team: teamName })}
         </p>
-        <ChunkyButton className="px-10 py-4" onClick={onStart}>
+        <ChunkyButton
+          className="px-10 py-4"
+          disabled={actionsDisabled}
+          onClick={onStart}
+        >
           {t('flow.play.startTurn')}
         </ChunkyButton>
       </>
@@ -60,6 +66,7 @@ export default function AwaitingStartPanel({
   describerName,
   teamName,
   isFFA,
+  actionsDisabled = false,
   onStart,
   onLeave,
 }: {
@@ -68,6 +75,7 @@ export default function AwaitingStartPanel({
   describerName: string
   teamName: string
   isFFA: boolean
+  actionsDisabled?: boolean
   onStart: () => void
   onLeave: () => void
 }) {
@@ -88,6 +96,7 @@ export default function AwaitingStartPanel({
           teamName={teamName}
           isFFA={isFFA}
           hatEmpty={view.hatSize === 0}
+          actionsDisabled={actionsDisabled}
           onStart={onStart}
         />
       </div>

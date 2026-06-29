@@ -1,4 +1,10 @@
+import type { Stroke, StrokePoint } from '../drawing/types'
 import type { GameConnection } from './connection'
+import type {
+  PlayFormat,
+  ReviseTurnOutcomePayload,
+  UpdateSettingsPayload,
+} from './protocol'
 
 type GameCommandMethod =
   | 'pickTeam'
@@ -27,93 +33,130 @@ type GameCommandMethod =
   | 'strokeUndo'
   | 'strokeClear'
 
-/** Compile-time-checked command surface for stage views and hooks. */
-export type GameActions = Pick<GameConnection, GameCommandMethod> & {
-  recordStrokeBaselineSample: GameConnection['recordStrokeBaselineSample']
+/** UI-facing command surface; delivery failures surface via onSendFailed, not return values. */
+export type GameActions = {
+  [K in GameCommandMethod]: GameConnection[K] extends (
+    ...args: infer Args
+  ) => boolean
+    ? (...args: Args) => void
+    : never
+} & {
+  recordStrokeBaselineSample: (strokeId: string, point: StrokePoint) => void
 }
 
-export function bindGameActions(connectionRef: {
-  current: GameConnection | null
-}): GameActions {
+interface BindOptions {
+  onSendFailed?: () => void
+}
+
+function reportSend(ok: boolean | undefined, onSendFailed?: () => void): void {
+  if (ok === false) {
+    onSendFailed?.()
+  }
+}
+
+export function bindGameActions(
+  connectionRef: {
+    current: GameConnection | null
+  },
+  options?: BindOptions,
+): GameActions {
   const conn = () => connectionRef.current
+  const onSendFailed = options?.onSendFailed
+  const send = <Args extends unknown[]>(
+    run: (connection: GameConnection, ...args: Args) => boolean,
+  ) => {
+    return (...args: Args): void => {
+      const connection = conn()
+      if (!connection) {
+        onSendFailed?.()
+        return
+      }
+      reportSend(run(connection, ...args), onSendFailed)
+    }
+  }
+
   return {
-    pickTeam: (teamId) => {
-      conn()?.pickTeam(teamId)
-    },
-    assignTeam: (playerId, teamId) => {
-      conn()?.assignTeam(playerId, teamId)
-    },
-    renameTeam: (teamId, name) => {
-      conn()?.renameTeam(teamId, name)
-    },
-    addTeam: (name) => {
-      conn()?.addTeam(name)
-    },
-    removeTeam: (teamId) => {
-      conn()?.removeTeam(teamId)
-    },
-    updateSettings: (payload) => {
-      conn()?.updateSettings(payload)
-    },
-    setPlayFormat: (playFormat) => {
-      conn()?.setPlayFormat(playFormat)
-    },
-    lockRoster: () => {
-      conn()?.lockRoster()
-    },
-    submitEntry: (text) => {
-      conn()?.submitEntry(text)
-    },
-    startPlay: () => {
-      conn()?.startPlay()
-    },
-    startNextRound: () => {
-      conn()?.startNextRound()
-    },
-    startTurn: () => {
-      conn()?.startTurn()
-    },
-    gotIt: (guesserId) => {
-      conn()?.gotIt(guesserId)
-    },
-    penalty: () => {
-      conn()?.penalty()
-    },
-    confirmTurnRecap: () => {
-      conn()?.confirmTurnRecap()
-    },
-    reviseTurnOutcome: (revisions) => {
-      conn()?.reviseTurnOutcome(revisions)
-    },
-    addPlayer: (nickname) => {
-      conn()?.addPlayer(nickname)
-    },
-    removePlayer: (playerId) => {
-      conn()?.removePlayer(playerId)
-    },
-    activatePlayer: (playerId) => {
-      conn()?.activatePlayer(playerId)
-    },
-    strokeStart: (stroke) => {
-      conn()?.strokeStart(stroke)
-    },
-    strokePoints: (strokeId, points) => {
-      conn()?.strokePoints(strokeId, points)
-    },
-    strokeEnd: (stroke) => {
-      conn()?.strokeEnd(stroke)
-    },
-    strokeFill: (stroke) => {
-      conn()?.strokeFill(stroke)
-    },
-    strokeUndo: () => {
-      conn()?.strokeUndo()
-    },
-    strokeClear: () => {
-      conn()?.strokeClear()
-    },
+    pickTeam: send((c, teamId) => c.pickTeam(teamId)),
+    assignTeam: send((c, playerId, teamId) => c.assignTeam(playerId, teamId)),
+    renameTeam: send((c, teamId, name) => c.renameTeam(teamId, name)),
+    addTeam: send((c, name) => c.addTeam(name)),
+    removeTeam: send((c, teamId) => c.removeTeam(teamId)),
+    updateSettings: send((c, payload: UpdateSettingsPayload) =>
+      c.updateSettings(payload),
+    ),
+    setPlayFormat: send((c, playFormat: PlayFormat) =>
+      c.setPlayFormat(playFormat),
+    ),
+    lockRoster: send((c) => c.lockRoster()),
+    submitEntry: send((c, text) => c.submitEntry(text)),
+    startPlay: send((c) => c.startPlay()),
+    startNextRound: send((c) => c.startNextRound()),
+    startTurn: send((c) => c.startTurn()),
+    gotIt: send((c, guesserId?: string) => c.gotIt(guesserId)),
+    penalty: send((c) => c.penalty()),
+    confirmTurnRecap: send((c) => c.confirmTurnRecap()),
+    reviseTurnOutcome: send(
+      (c, revisions: ReviseTurnOutcomePayload['revisions']) =>
+        c.reviseTurnOutcome(revisions),
+    ),
+    addPlayer: send((c, nickname) => c.addPlayer(nickname)),
+    removePlayer: send((c, playerId) => c.removePlayer(playerId)),
+    activatePlayer: send((c, playerId) => c.activatePlayer(playerId)),
+    strokeStart: send((c, stroke: Stroke) => c.strokeStart(stroke)),
+    strokePoints: send((c, strokeId, points: StrokePoint[]) =>
+      c.strokePoints(strokeId, points),
+    ),
+    strokeEnd: send((c, stroke: Stroke) => c.strokeEnd(stroke)),
+    strokeFill: send((c, stroke: Stroke) => c.strokeFill(stroke)),
+    strokeUndo: send((c) => c.strokeUndo()),
+    strokeClear: send((c) => c.strokeClear()),
     recordStrokeBaselineSample: (strokeId, point) => {
       conn()?.recordStrokeBaselineSample(strokeId, point)
     },
+  }
+}
+
+export function guardGameActions(
+  actions: GameActions,
+  isOnline: () => boolean,
+  onSendFailed: () => void,
+): GameActions {
+  const guard = <Args extends unknown[]>(fn: (...args: Args) => void) => {
+    return (...args: Args): void => {
+      if (!isOnline()) {
+        onSendFailed()
+        return
+      }
+      fn(...args)
+    }
+  }
+
+  return {
+    pickTeam: guard(actions.pickTeam),
+    assignTeam: guard(actions.assignTeam),
+    renameTeam: guard(actions.renameTeam),
+    addTeam: guard(actions.addTeam),
+    removeTeam: guard(actions.removeTeam),
+    updateSettings: guard(actions.updateSettings),
+    setPlayFormat: guard(actions.setPlayFormat),
+    lockRoster: guard(actions.lockRoster),
+    submitEntry: guard(actions.submitEntry),
+    startPlay: guard(actions.startPlay),
+    startNextRound: guard(actions.startNextRound),
+    startTurn: guard(actions.startTurn),
+    gotIt: guard(actions.gotIt),
+    penalty: guard(actions.penalty),
+    confirmTurnRecap: guard(actions.confirmTurnRecap),
+    reviseTurnOutcome: guard(actions.reviseTurnOutcome),
+    addPlayer: guard(actions.addPlayer),
+    removePlayer: guard(actions.removePlayer),
+    activatePlayer: guard(actions.activatePlayer),
+    strokeStart: guard(actions.strokeStart),
+    strokePoints: guard(actions.strokePoints),
+    strokeEnd: guard(actions.strokeEnd),
+    strokeFill: guard(actions.strokeFill),
+    strokeUndo: guard(actions.strokeUndo),
+    strokeClear: guard(actions.strokeClear),
+    recordStrokeBaselineSample: guard(actions.recordStrokeBaselineSample),
   }
 }

@@ -104,6 +104,14 @@
       "removePlayer": "Remove seat",
       "removePlayerAria": "Remove {{name}} from this device"
     },
+    "connection": {
+      "joining": "Connecting…",
+      "reconnecting": "Reconnecting…",
+      "reconnectingBody": "Lost the thread for a sec — grabbing your seat back. No points lost.",
+      "retry": "Retry now",
+      "commandFailed": "Couldn't send — reconnecting…",
+      "lost": "Connection lost — couldn't rejoin this game."
+    },
     "handoff": {
       "passTo": "Pass the device to",
       "youreUp": "{{name}} — you're up",

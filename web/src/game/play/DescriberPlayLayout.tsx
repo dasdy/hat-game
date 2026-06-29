@@ -20,6 +20,7 @@ export default function DescriberPlayLayout({
   penaltyCount,
   hatSize,
   turnScore,
+  actionsDisabled = false,
   onGotIt,
   onCredit,
   onPenalty,
@@ -37,6 +38,7 @@ export default function DescriberPlayLayout({
   penaltyCount: number
   hatSize: number
   turnScore: number
+  actionsDisabled?: boolean
   onGotIt: () => void
   onCredit: (guesserId: string) => void
   onPenalty: () => void
@@ -72,12 +74,14 @@ export default function DescriberPlayLayout({
         (isFFA ? (
           <FFADescriberActions
             guessers={guessers}
+            actionsDisabled={actionsDisabled}
             onCredit={onCredit}
             onPenalty={onPenalty}
           />
         ) : (
           <DescriberActionRow
             gotItLabel={t('flow.play.gotIt')}
+            actionsDisabled={actionsDisabled}
             onGotIt={onGotIt}
             onPenalty={onPenalty}
           />

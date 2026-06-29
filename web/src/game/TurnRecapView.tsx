@@ -9,6 +9,7 @@ interface TurnRecapViewProps {
   view: GameView
   actions: GameActions
   isDescriber: boolean
+  actionsDisabled?: boolean
   onLeave: () => void
 }
 
@@ -16,6 +17,7 @@ export default function TurnRecapView({
   view,
   actions,
   isDescriber,
+  actionsDisabled = false,
   onLeave,
 }: TurnRecapViewProps) {
   const { t } = useTranslation()
@@ -135,6 +137,7 @@ export default function TurnRecapView({
             <ChunkyButton
               variant="yellow"
               className="rounded-[20px] py-4"
+              disabled={actionsDisabled}
               onClick={() => {
                 actions.confirmTurnRecap()
               }}

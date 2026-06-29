@@ -3,10 +3,12 @@ import { ChunkyButton } from '../../toybox/ui'
 
 export function DescriberActionRow({
   gotItLabel,
+  actionsDisabled = false,
   onGotIt,
   onPenalty,
 }: {
   gotItLabel: string
+  actionsDisabled?: boolean
   onGotIt: () => void
   onPenalty: () => void
 }) {
@@ -16,6 +18,7 @@ export function DescriberActionRow({
       <div className="flex items-center gap-4">
         <ChunkyButton
           className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]"
+          disabled={actionsDisabled}
           onClick={onGotIt}
         >
           {gotItLabel}
@@ -23,6 +26,7 @@ export function DescriberActionRow({
         <ChunkyButton
           variant="red-outline"
           onClick={onPenalty}
+          disabled={actionsDisabled}
           className="rounded-3xl border-[6px] px-8 py-5 text-2xl shadow-[7px_7px_0_#ff5a5f]"
         >
           {t('flow.play.penalty')}
@@ -37,10 +41,12 @@ export function DescriberActionRow({
 
 export function FFADescriberActions({
   guessers,
+  actionsDisabled = false,
   onCredit,
   onPenalty,
 }: {
   guessers: { id: string; nickname: string }[]
+  actionsDisabled?: boolean
   onCredit: (guesserId: string) => void
   onPenalty: () => void
 }) {
@@ -49,6 +55,7 @@ export function FFADescriberActions({
     return (
       <DescriberActionRow
         gotItLabel={t('flow.play.gotIt')}
+        actionsDisabled={actionsDisabled}
         onGotIt={() => {
           if (guessers[0]) {
             onCredit(guessers[0].id)
@@ -68,6 +75,7 @@ export function FFADescriberActions({
           <ChunkyButton
             key={guesser.id}
             className="py-3 text-lg"
+            disabled={actionsDisabled}
             onClick={() => {
               onCredit(guesser.id)
             }}
@@ -79,6 +87,7 @@ export function FFADescriberActions({
       <ChunkyButton
         variant="red-outline"
         onClick={onPenalty}
+        disabled={actionsDisabled}
         className="rounded-3xl border-[6px] px-8 py-4 text-xl shadow-[7px_7px_0_#ff5a5f]"
       >
         {t('flow.play.penalty')}

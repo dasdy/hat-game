@@ -29,12 +29,12 @@ Coordinate with [41](41-split-connection-ts.md) so transport API changes and UX 
 
 ## Acceptance criteria
 
-- [ ] Visible reconnecting indicator while socket is down and client is retrying
-- [ ] Primary actions disabled or debounced when disconnected; user sees why
-- [ ] Failed command while offline shows translated feedback (not silent drop)
-- [ ] `gameEnded` (reaped or natural finish) vs connection lost use distinct user-facing messages
-- [ ] Tests cover reconnecting banner and ended-state rendering
-- [ ] No change to server reconnect semantics
+- [x] Visible reconnecting indicator while socket is down and client is retrying
+- [x] Primary actions disabled or debounced when disconnected; user sees why
+- [x] Failed command while offline shows translated feedback (not silent drop)
+- [x] `gameEnded` (reaped or natural finish) vs connection lost use distinct user-facing messages
+- [x] Tests cover reconnecting banner and ended-state rendering
+- [x] No change to server reconnect semantics
 
 ## Blocked by
 

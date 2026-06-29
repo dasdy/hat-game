@@ -22,18 +22,24 @@ const readyView: GameView = gameView({
 
 let mockStatus: GameStatus = 'joined'
 let mockView: GameView | null = readyView
+let mockEndedReason: 'reaped' | 'connectionLost' | null = null
+let mockCommandBlocked = false
 
 const mockTakeOver = vi.fn()
+const mockRetryConnection = vi.fn()
 
 vi.mock('./useGame', () => ({
   useGame: () => ({
     status: mockStatus,
     view: mockView,
     errorCode: null,
+    endedReason: mockEndedReason,
+    commandBlocked: mockCommandBlocked,
     actions: mockActions,
     canvas: { strokes: [], liveStroke: null, clearNonce: 0 },
     strokeTraffic: {},
     takeOver: mockTakeOver,
+    retryConnection: mockRetryConnection,
   }),
 }))
 
@@ -57,6 +63,8 @@ afterEach(() => {
 beforeEach(async () => {
   mockStatus = 'joined'
   mockView = readyView
+  mockEndedReason = null
+  mockCommandBlocked = false
   await i18n.changeLanguage('en')
 })
 
@@ -75,8 +83,41 @@ function renderRouter() {
 describe('GameRouter', () => {
   it('shows ended message when the game was reaped', () => {
     mockStatus = 'ended'
+    mockEndedReason = 'reaped'
     renderRouter()
     expect(screen.getByText('This game has ended.')).toBeInTheDocument()
+  })
+
+  it('shows connection-lost message when reconnect gives up', () => {
+    mockStatus = 'ended'
+    mockEndedReason = 'connectionLost'
+    renderRouter()
+    expect(
+      screen.getByText("Connection lost — couldn't rejoin this game."),
+    ).toBeInTheDocument()
+  })
+
+  it('shows connecting copy while waiting for the first snapshot', () => {
+    mockStatus = 'connecting'
+    mockView = null
+    renderRouter()
+    expect(screen.getByText('Connecting…')).toBeInTheDocument()
+  })
+
+  it('shows reconnecting banner during play when the socket is down', () => {
+    mockStatus = 'closed'
+    mockView = { ...readyView, stage: 'play' }
+    renderRouter()
+    expect(screen.getByRole('status')).toHaveTextContent('Reconnecting…')
+    expect(screen.getByTestId('play')).toBeInTheDocument()
+  })
+
+  it('offers retry on the reconnecting banner', () => {
+    mockStatus = 'closed'
+    mockView = readyView
+    renderRouter()
+    fireEvent.click(screen.getByRole('button', { name: /Retry now/ }))
+    expect(mockRetryConnection).toHaveBeenCalledTimes(1)
   })
 
   it('offers a takeover screen when the seat was opened in another tab', () => {

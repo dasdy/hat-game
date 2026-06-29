@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import { translateErrorCode } from '../i18n/translateApiError'
 import { ChunkyButton } from '../toybox/ui'
+import ConnectionBanner from './ConnectionBanner'
+import { isOnline, isReconnecting } from './connectionUx'
 import FinishedView from './FinishedView'
 import LobbyView from './LobbyView'
 import PlayView from './PlayView'
@@ -14,6 +17,33 @@ interface GameRouterProps {
   link: string
   nickname: string
   onLeave: () => void
+}
+
+function GameStageShell({
+  showBanner,
+  joinCode,
+  commandBlocked,
+  onRetry,
+  children,
+}: {
+  showBanner: boolean
+  joinCode: string
+  commandBlocked: boolean
+  onRetry: () => void
+  children: ReactNode
+}) {
+  return (
+    <>
+      {showBanner && (
+        <ConnectionBanner
+          joinCode={joinCode}
+          commandBlocked={commandBlocked}
+          onRetry={onRetry}
+        />
+      )}
+      {children}
+    </>
+  )
 }
 
 /**
@@ -29,8 +59,21 @@ export default function GameRouter({
   onLeave,
 }: GameRouterProps) {
   const { t } = useTranslation()
-  const { status, view, errorCode, actions, canvas, strokeTraffic, takeOver } =
-    useGame(gameId, nickname)
+  const {
+    status,
+    view,
+    errorCode,
+    endedReason,
+    commandBlocked,
+    actions,
+    canvas,
+    strokeTraffic,
+    takeOver,
+    retryConnection,
+  } = useGame(gameId, nickname)
+
+  const connectionOffline = !isOnline(status)
+  const showBanner = isReconnecting(status, view)
 
   if (status === 'error') {
     return (
@@ -46,9 +89,13 @@ export default function GameRouter({
   }
 
   if (status === 'ended') {
+    const endedMessage =
+      endedReason === 'connectionLost'
+        ? t('flow.connection.lost')
+        : t('flow.lobby.ended')
     return (
       <Centered>
-        <p className="text-xl font-bold">{t('flow.lobby.ended')}</p>
+        <p className="text-xl font-bold">{endedMessage}</p>
         <ChunkyButton className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
@@ -76,43 +123,80 @@ export default function GameRouter({
   }
 
   if (view?.stage === 'submission') {
-    return <SubmissionView view={view} actions={actions} onLeave={onLeave} />
+    return (
+      <GameStageShell
+        showBanner={showBanner}
+        joinCode={joinCode}
+        commandBlocked={commandBlocked}
+        onRetry={retryConnection}
+      >
+        <SubmissionView
+          view={view}
+          actions={actions}
+          connectionOffline={connectionOffline}
+          onLeave={onLeave}
+        />
+      </GameStageShell>
+    )
   }
 
   if (view?.stage === 'play') {
     return (
-      <PlayView
-        view={view}
-        actions={actions}
-        canvas={canvas}
-        strokeTraffic={strokeTraffic}
-        onLeave={onLeave}
-      />
+      <GameStageShell
+        showBanner={showBanner}
+        joinCode={joinCode}
+        commandBlocked={commandBlocked}
+        onRetry={retryConnection}
+      >
+        <PlayView
+          view={view}
+          actions={actions}
+          canvas={canvas}
+          strokeTraffic={strokeTraffic}
+          connectionOffline={connectionOffline}
+          onLeave={onLeave}
+        />
+      </GameStageShell>
     )
   }
 
   if (view?.stage === 'finished') {
-    return <FinishedView view={view} onLeave={onLeave} />
+    return (
+      <GameStageShell
+        showBanner={showBanner}
+        joinCode={joinCode}
+        commandBlocked={commandBlocked}
+        onRetry={retryConnection}
+      >
+        <FinishedView view={view} onLeave={onLeave} />
+      </GameStageShell>
+    )
   }
 
   if (!view) {
     return (
       <Centered>
-        <p className="text-xl font-bold">
-          {t('flow.lobby.startBlockedWaiting')}
-        </p>
+        <p className="text-xl font-bold">{t('flow.connection.joining')}</p>
       </Centered>
     )
   }
 
   return (
-    <LobbyView
+    <GameStageShell
+      showBanner={showBanner}
       joinCode={joinCode}
-      link={link}
-      status={status}
-      view={view}
-      actions={actions}
-      onLeave={onLeave}
-    />
+      commandBlocked={commandBlocked}
+      onRetry={retryConnection}
+    >
+      <LobbyView
+        joinCode={joinCode}
+        link={link}
+        status={status}
+        view={view}
+        actions={actions}
+        connectionOffline={connectionOffline}
+        onLeave={onLeave}
+      />
+    </GameStageShell>
   )
 }

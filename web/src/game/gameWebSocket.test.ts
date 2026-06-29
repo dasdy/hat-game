@@ -66,4 +66,26 @@ describe('GameWebSocket', () => {
     FakeWebSocket.instances[0].open()
     expect(onOpen).toHaveBeenCalledOnce()
   })
+
+  it('retryNow opens a socket immediately instead of waiting for backoff', () => {
+    vi.useFakeTimers()
+    try {
+      const ws = new GameWebSocket('game-1', {
+        onOpen: vi.fn(),
+        onMessage: vi.fn(),
+        onClose: vi.fn(),
+        onReconnectGiveUp: vi.fn(),
+      })
+      ws.connect()
+      const socket = FakeWebSocket.instances[0]
+      socket.open()
+      socket.close()
+      expect(FakeWebSocket.instances).toHaveLength(1)
+
+      ws.retryNow()
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

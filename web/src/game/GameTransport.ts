@@ -1,12 +1,13 @@
 import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { CanvasView } from './canvasSync'
+import type { EndedReason } from './connection'
 import type { Command } from './protocol'
 import type { GameView } from './gameView'
 
 export interface GameTransportHandlers {
   onState: (view: GameView) => void
   onError?: (code: string) => void
-  onEnded?: () => void
+  onEnded?: (reason: EndedReason) => void
   onClosed?: () => void
   onSuperseded?: () => void
   onCanvas?: (canvas: CanvasView) => void

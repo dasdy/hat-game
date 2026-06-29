@@ -8,10 +8,12 @@ import { useCountdown } from './playUtils'
 export default function IntermissionBoard({
   view,
   deadline,
+  actionsDisabled = false,
   onStartNextRound,
 }: {
   view: GameView
   deadline: number
+  actionsDisabled?: boolean
   onStartNextRound: () => void
 }) {
   const { t } = useTranslation()
@@ -74,7 +76,11 @@ export default function IntermissionBoard({
           {t('flow.play.nextRoundIn')}
         </div>
       </div>
-      <ChunkyButton onClick={onStartNextRound} className="px-10 py-4 text-xl">
+      <ChunkyButton
+        onClick={onStartNextRound}
+        disabled={actionsDisabled}
+        className="px-10 py-4 text-xl"
+      >
         {t('flow.play.startNextRound')}
       </ChunkyButton>
       <div className="border-ink bg-cream rounded-2xl border-4 px-6 py-2.5 text-base font-semibold">

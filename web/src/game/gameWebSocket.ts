@@ -59,6 +59,18 @@ export class GameWebSocket {
     this.stopped = true
   }
 
+  /** Open a socket immediately instead of waiting for the scheduled backoff. */
+  retryNow(): void {
+    if (this.stopped || this.socket?.readyState === WebSocket.OPEN) {
+      return
+    }
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.openSocket()
+  }
+
   /**
    * Send a command on the wire. Returns false when the socket is not open — the command was not
    * sent. Callers that require delivery should check the return value.
@@ -69,6 +81,10 @@ export class GameWebSocket {
     }
     this.socket.send(JSON.stringify(command))
     return true
+  }
+
+  isOpen(): boolean {
+    return this.socket?.readyState === WebSocket.OPEN
   }
 
   private openSocket(): void {
