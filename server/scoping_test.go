@@ -94,7 +94,27 @@ func TestPerspectiveFor(t *testing.T) {
 		{"empty recipient", &gameScope{stage: StagePlay, describerID: "d1"}, "", PerspectiveWatcher},
 		{"submission author", &gameScope{stage: StageSubmission}, "p1", PerspectiveAuthor},
 		{"play describer", &gameScope{stage: StagePlay, describerID: "d1"}, "d1", PerspectiveDescriber},
-		{"play guesser", &gameScope{stage: StagePlay, describerID: "d1"}, "g1", PerspectiveWatcher},
+		{
+			"teams active guesser",
+			&gameScope{
+				stage: StagePlay, describerID: "d1", playFormat: PlayFormatTeams,
+				activeUnitID: "team-a", playerTeams: map[string]string{"g1": "team-a"},
+			},
+			"g1", PerspectiveGuesser,
+		},
+		{
+			"teams watcher",
+			&gameScope{
+				stage: StagePlay, describerID: "d1", playFormat: PlayFormatTeams,
+				activeUnitID: "team-a", playerTeams: map[string]string{"w1": "team-b"},
+			},
+			"w1", PerspectiveWatcher,
+		},
+		{
+			"ffa guesser",
+			&gameScope{stage: StagePlay, describerID: "d1", playFormat: PlayFormatFreeForAll},
+			"g1", PerspectiveGuesser,
+		},
 		{"finished watcher", &gameScope{stage: StageFinished}, "p1", PerspectiveWatcher},
 	}
 	for _, tc := range cases {
@@ -190,5 +210,22 @@ func TestScopeEventPayloadDoubleScopeDoesNotMutateOriginal(t *testing.T) {
 	}
 	if payload["log"] == nil {
 		t.Fatal("second scope stripped log from the shared payload map")
+	}
+}
+
+func TestScopeEventPayloadStripsLogForNonDescriber(t *testing.T) {
+	t.Parallel()
+	scope := &gameScope{stage: StagePlay, describerID: "d1", playFormat: PlayFormatFreeForAll}
+	payload := map[string]any{
+		"log": []turnLogEntry{{EntryID: "e1", Outcome: "guessed"}},
+	}
+	describerView := RecipientView{RecipientPlayerID: "d1", Perspective: PerspectiveDescriber}
+	guesserView := RecipientView{RecipientPlayerID: "g1", Perspective: PerspectiveGuesser}
+
+	if result, ok := scopeEventPayload(payload, scope, describerView).(map[string]any); !ok || result["log"] == nil {
+		t.Fatal("describer should keep recap log in event payload")
+	}
+	if result, ok := scopeEventPayload(payload, scope, guesserView).(map[string]any); !ok || result["log"] != nil {
+		t.Fatalf("guesser event should strip log, got %+v", result)
 	}
 }
