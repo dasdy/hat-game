@@ -80,12 +80,16 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.scopedBroadcast(gameID, eventTurnStarted, nil, func(view RecipientView) any {
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return
+	}
+	h.scopedBroadcast(gameID, eventTurnStarted, &scope, func(view RecipientView) any {
 		var entry *entryWire
 		if result.Entry.ID != "" {
 			entry = &result.Entry
 		}
-		return turnEventPayload(result.Turn, result.HatSize, nil, 0, entry, playerID, view)
+		return turnEventPayload(result.Turn, result.HatSize, nil, 0, entry, view)
 	})
 }
 
@@ -113,7 +117,11 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.GotItScored(gameID, playerID, result)
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return
+	}
+	h.GotItScored(gameID, playerID, result, scope)
 }
 
 // handlePenalty marks the in-hand Entry as a Penalty. While the Turn continues it fans out
@@ -144,7 +152,11 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 		return
 	}
 	logPenaltyApplied(gameID, playerID, result.Boundary, result.HatSize, result.PenaltyHoldSize)
-	h.PenaltyScored(gameID, playerID, result)
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return
+	}
+	h.PenaltyScored(gameID, playerID, result, scope)
 }
 
 func (h *Hub) handleConfirmTurnRecap(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
@@ -198,9 +210,8 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 }
 
 // turnEventPayload builds a per-recipient Turn event body.
-// (mirroring the snapshot) only when this recipient is the Describer (describerID), upholding the
-// Entry-secrecy invariant (ADR 0002); everyone else gets the Turn without it. The turn argument
-// is taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
+// The Entry overlay is attached only for PerspectiveDescriber (ADR 0002). The turn argument is
+// taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
 // is omitted (turnStarted carries no score change).
 func turnEventPayload(
 	turn turnWire,
@@ -208,10 +219,9 @@ func turnEventPayload(
 	scores map[string]int,
 	turnScore int,
 	entry *entryWire,
-	describerID string,
 	view RecipientView,
 ) any {
-	if entry != nil && view.RecipientPlayerID != "" && view.RecipientPlayerID == describerID {
+	if entry != nil && view.Perspective == PerspectiveDescriber {
 		turn.Entry = entry
 	}
 	payload := map[string]any{"turn": turn, "hatSize": hatSize, "turnScore": turnScore}

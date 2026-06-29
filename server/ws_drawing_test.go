@@ -36,24 +36,8 @@ func startFFADrawingTurn(
 	t *testing.T, srv *httptest.Server, registry *Registry,
 ) (string, *websocket.Conn, []*websocket.Conn) {
 	t.Helper()
-	game := mustCreate(t, registry)
-	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
-	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
-	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
-	conns := map[string]*websocket.Conn{hostID: host, guestID: guest, otherID: other}
-	all := []*websocket.Conn{host, guest, other}
-
-	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
-	drainAll(t, eventSettingsChanged, all...)
-
-	sendCommand(t, host, "lockRoster", struct{}{})
-	drainAll(t, eventStageChanged, all...)
-	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "Marie Curie"})
-	drainAll(t, eventEntrySubmitted, all...)
-	sendCommand(t, host, "startPlay", struct{}{})
-	drainAll(t, eventStageChanged, all...)
-
-	stored := registry.Get(game.ID)
+	gameID, conns, all := reachFFAPlayWS(t, srv, registry)
+	stored := registry.Get(gameID)
 	stored.Round2Mode = Round2ModeDrawing
 	stored.Round = drawingRound
 	describer := conns[stored.DescriberID]
@@ -65,7 +49,7 @@ func startFFADrawingTurn(
 			watchers = append(watchers, c)
 		}
 	}
-	return game.ID, describer, watchers
+	return gameID, describer, watchers
 }
 
 func assertRelayedStrokeStarted(t *testing.T, got map[string]any, wantX, wantY float64) {
