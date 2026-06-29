@@ -186,3 +186,73 @@ missed) and, in Free-for-all, credited Guesser before confirming and passing pla
 next Turn. Other Players see aggregate turn score only — Entry text stays Describer-private
 (ADR 0010, ADR 0002).
 _Avoid_: turn summary, debrief
+
+## Ukrainian glossary (українська)
+
+Canonical Ukrainian for player-facing terms, governing `web/src/locales/uk/`. One word per
+concept across **all** strings (production *and* toybox). The English terms above are the
+source of truth; this maps each to its Ukrainian rendering and lists the variants to avoid.
+Pin terms here before translating new copy so the language never drifts.
+
+**Register:** address a single Player informally with **ти** — party-game warmth («Твій
+хід», «Кидай слова в шляпу», «Малюй»). Address the whole group with plural **ви**
+(«Відгадуйте за команду»). The plural-ви form is also the default for any text not aimed at
+one named Player. Never mix registers within a single screen's address to one Player.
+
+**Alias → «Еліас»**: the game's name and its Round 1 / Round 3 mode. Transcribe the brand
+one way, always.
+_Уникати_: Алаяс, Елайас, Аліас, Alias.
+
+**Round → «Раунд»**: a naturalized borrowing, kept for familiarity (we are pragmatic about
+settled anglicisms).
+_Уникати_: Коло, Тур, Цикл.
+
+**Turn → «хід»**: one Player's or Team's timed window.
+_Уникати_: раунд (reserved for **Раунд**), підхід, спроба.
+
+**Entry → «слово»**: the player-authored item, even when it is a phrase or name — kept
+friendly to match «Кидайте слова в шляпу». Accepts mild imprecision for warmth.
+_Уникати_: запис, картка, фант, елемент.
+
+**Hat → «Шляпа»**: the game title and the shared pool of Entries.
+_Уникати_: капелюх, мішок, банк.
+
+**Host → «Організатор»**: the Player with lobby authority (settings, teams, start).
+_Уникати_: Хост, Ведучий (that is the **Describer**), Господар, Адмін.
+
+**Describer → «Ведучий»**: the per-Turn clue-giver. Distinct from the **Організатор**.
+_Уникати_: Описувач, Пояснювач, Ведучий гри (ambiguous with Host).
+
+**Guesser → «Відгадувач»** (noun); imperative «Відгадуй» / «Відгадуйте». The Player(s)
+trying to identify the Entry.
+_Уникати_: вгадувач, угадувач.
+
+**Mode labels** — a parallel set of **nouns**: Round 1 → «Еліас»; Round 3 → «Еліас одним
+словом»; Round 2 Charades → «Шаради»; Round 2 Drawing → «Малюнок» (the noun, matching
+Еліас/Шаради — the *verb* stays «Малюй» / «Малюйте»).
+_Уникати_: Малювання (as the mode label), Скрібл, Scribble.
+
+**Got it → «Вгадано!»**: impersonal, so the shared button dodges the ти/ви split.
+_Уникати_: Вгадали, Вгадав.
+
+**Score → «рахунок»**: the running total. A single point is a **«бал»** («+1 бал», «Бали
+не втрачено»).
+_Уникати_: очки, лік.
+
+**Penalty → «Штраф»**: the Describer-marked rule-break.
+_Уникати_: Фол, Порушення (as a noun), Пропуск.
+
+**Team → «Команда»**.
+_Уникати_: група, сторона.
+
+**Free-for-all → «Кожен за себе»**: the Play format with no Teams.
+_Уникати_: соло, батл-рояль, кожен сам за себе.
+
+**Play format → «Формат гри»**.
+_Уникати_: режим гри, режим.
+
+**Handoff → «Передача»** (пристрою): passing the device between seated Players.
+_Уникати_: передавання, свап.
+
+**Turn recap → «Підсумок ходу»**: the post-Turn review.
+_Уникати_: підсумок раунду, дебрифінг.

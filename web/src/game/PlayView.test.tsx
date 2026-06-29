@@ -446,7 +446,9 @@ describe('PlayView Round 2 Drawing', () => {
     expect(screen.getByRole('button', { name: 'Eraser' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fill' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /brush/i })).toHaveLength(3)
+    expect(
+      screen.getByRole('slider', { name: 'Brush size' }),
+    ).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(
       DRAWING_PALETTE.length,
     )

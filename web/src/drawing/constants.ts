@@ -30,6 +30,12 @@ export type BrushSizeKey = keyof typeof BRUSH_SIZES
 
 export const MEDIUM_BRUSH_WIDTH = BRUSH_SIZES.medium
 
+// Continuous brush-width range for the Describer's slider (issue 12 follow-up). The old "large"
+// (10px) lands at (10-1)/(16-1) = 60% of the track, so the new max is noticeably fatter.
+export const MIN_BRUSH_WIDTH = 1
+export const MAX_BRUSH_WIDTH = 16
+export const DEFAULT_BRUSH_WIDTH = 5
+
 // Stroke compression (issue 36): batching + min-distance on Describer outbound path.
 export const STROKE_COMPRESSION_ENABLED = true
 /** Max interval between batched strokePoints sends (~25 msg/s). */

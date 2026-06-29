@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createGame, resolveCode } from '../api'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { translateApiError } from '../i18n/translateApiError'
+import { DEV_INDEX_PATH } from '../devRoutes'
 import { clearLocalGame } from '../local/localGameStorage'
 import LocalGameRouter from '../local/LocalGameRouter'
 import { readResumableLocalGame } from '../local/readResumableLocalGame'
@@ -42,6 +43,42 @@ export default function GameApp() {
   const [hasResumableGame, setHasResumableGame] = useState(
     () => readResumableLocalGame() !== null,
   )
+
+  // Opening a shared link (?code=…) resolves the join code on load instead of waiting for the
+  // splash "Join game" tap. With a saved nickname we go straight to the lobby (the socket
+  // auto-sends the join on open); otherwise we land on the prefilled nickname screen. Runs once on
+  // mount, so returning to the splash later never re-triggers it. Resolve failure falls back to the
+  // splash with the code prefilled.
+  useEffect(() => {
+    const code = codeFromUrl()
+    if (!code) {
+      return
+    }
+    void (async () => {
+      try {
+        const resolved = await resolveCode(code)
+        const saved = readNickname().trim()
+        if (saved) {
+          setPhase({
+            name: 'lobby',
+            gameId: resolved.id,
+            joinCode: code,
+            link: resolved.link,
+            nickname: saved,
+          })
+        } else {
+          setPhase({
+            name: 'nickname',
+            gameId: resolved.id,
+            joinCode: code,
+            link: resolved.link,
+          })
+        }
+      } catch (err) {
+        setError(translateApiError(err))
+      }
+    })()
+  }, [])
 
   const refreshSplash = useCallback(
     (idleEnded = false) => {
@@ -131,6 +168,15 @@ export default function GameApp() {
 
   return (
     <div className="bg-cream text-ink relative h-screen w-full overflow-auto">
+      {import.meta.env.DEV && (
+        <a
+          href={DEV_INDEX_PATH}
+          className="bg-cream/80 text-ink absolute top-4 left-4 z-10 rounded-lg px-2.5 py-1 text-xs font-bold underline opacity-60 hover:opacity-100"
+        >
+          dev
+        </a>
+      )}
+
       <div className="bg-cream/80 absolute top-4 right-4 z-10 rounded-lg px-2.5 py-1">
         <LanguageSwitcher />
       </div>
