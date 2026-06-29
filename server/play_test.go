@@ -86,10 +86,7 @@ func TestStartTurnRejectsNonDescriber(t *testing.T) {
 
 	// players[1] is on the active Team but is not the Describer for this Turn.
 	_, err := reg.StartTurn(gameID, players[1].Player.ID)
-	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_DESCRIBER" {
-		t.Fatalf("StartTurn by non-describer = %v, want NOT_DESCRIBER", err)
-	}
+	assertCommandError(t, err, notDescriberCode)
 }
 
 func TestStartTurnRejectsWhenTurnAlreadyActive(t *testing.T) {
@@ -177,7 +174,7 @@ func TestGotItRejectsNonDescriber(t *testing.T) {
 	entryID := before.CurrentEntry.ID
 
 	_, err := reg.GotIt(gameID, players[1].Player.ID, "")
-	assertCommandError(t, err, "NOT_DESCRIBER")
+	assertCommandError(t, err, notDescriberCode)
 
 	after := reg.Get(gameID)
 	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {

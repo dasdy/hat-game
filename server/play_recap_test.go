@@ -62,15 +62,14 @@ func TestFFARecapReviseGuesser(t *testing.T) {
 		t.Fatalf("GotIt: %v", err)
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
-	if _, err := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
+	_, err := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
 		{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: mara},
-	}); err == nil {
-		t.Fatal("expected invalid credit when guesser is Describer")
-	}
-	if _, err := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
+	})
+	assertCommandError(t, err, invalidCreditCode)
+	if _, reviseErr := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
 		{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: theo},
-	}); err != nil {
-		t.Fatalf("ReviseTurnOutcome: %v", err)
+	}); reviseErr != nil {
+		t.Fatalf("ReviseTurnOutcome: %v", reviseErr)
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, mara)
 	if err != nil {
@@ -313,4 +312,127 @@ func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	if _, hasLog := payload["log"]; hasLog {
 		t.Fatal("non-describer payload must not include log")
 	}
+}
+
+// reachRecap drives a single-Entry Game into the recap phase: the Describer Starts, scores the lone
+// Entry to empty the Hat, and the Turn enters recap awaiting confirm.
+func reachRecap(t *testing.T, reg *Registry, gameID, describerID string) {
+	t.Helper()
+	if _, err := reg.StartTurn(gameID, describerID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.GotIt(gameID, describerID, ""); err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if reg.Get(gameID).Phase != PhaseRecap {
+		t.Fatal("expected recap after the Hat emptied")
+	}
+}
+
+func TestRecapCommandsRejectWrongStage(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	// A freshly created Game is in Configuration, never Play: recap commands are out of stage.
+	game := mustCreate(t, reg)
+
+	_, confirmErr := reg.ConfirmTurnRecap(game.ID, "anyone")
+	assertCommandError(t, confirmErr, "WRONG_STAGE")
+
+	_, reviseErr := reg.ReviseTurnOutcome(game.ID, "anyone", nil)
+	assertCommandError(t, reviseErr, "WRONG_STAGE")
+}
+
+func TestRecapCommandsRejectNotInRecap(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+
+	// The Turn is in progress, not recap, so the recap commands are rejected before any mutation.
+	_, confirmErr := reg.ConfirmTurnRecap(gameID, describer)
+	assertCommandError(t, confirmErr, "NOT_IN_RECAP")
+
+	_, reviseErr := reg.ReviseTurnOutcome(gameID, describer, nil)
+	assertCommandError(t, reviseErr, "NOT_IN_RECAP")
+
+	if reg.Get(gameID).Phase != PhaseInProgress {
+		t.Fatal("rejected recap command changed the Turn phase")
+	}
+}
+
+func TestRecapCommandsRejectNonDescriber(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	reachRecap(t, reg, gameID, describer)
+	scoreBefore := reg.Get(gameID).Scores[teamA]
+
+	_, confirmErr := reg.ConfirmTurnRecap(gameID, players[1].Player.ID)
+	assertCommandError(t, confirmErr, notDescriberCode)
+
+	_, reviseErr := reg.ReviseTurnOutcome(gameID, players[1].Player.ID, nil)
+	assertCommandError(t, reviseErr, notDescriberCode)
+
+	stored := reg.Get(gameID)
+	if stored.Phase != PhaseRecap {
+		t.Fatal("rejected non-describer recap command left the recap phase")
+	}
+	if stored.Scores[teamA] != scoreBefore {
+		t.Fatalf("rejected non-describer recap command changed the score: %d -> %d", scoreBefore, stored.Scores[teamA])
+	}
+}
+
+func TestReviseTurnOutcomeRejectsInvalidOutcome(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	reachRecap(t, reg, gameID, describer)
+	entryID := reg.Get(gameID).TurnLog[0].EntryID
+
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+		{EntryID: entryID, Outcome: "bogus"},
+	})
+	assertCommandError(t, err, "INVALID_OUTCOME")
+}
+
+func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	reachRecap(t, reg, gameID, describer)
+
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+		{EntryID: "no-such-entry", Outcome: turnOutcomePenalty},
+	})
+	assertCommandError(t, err, "ENTRY_NOT_FOUND")
+}
+
+func TestReviseTurnOutcomeRejectsMissedNotEditable(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	// Letting the Turn time out with an Entry in hand logs that Entry as a "missed" row, which the
+	// Describer cannot reclassify during recap.
+	reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
+	stored := reg.Get(gameID)
+	if stored.Phase != PhaseRecap || len(stored.TurnLog) == 0 {
+		t.Fatalf("expected a recap with a missed log row, got phase=%v log=%d", stored.Phase, len(stored.TurnLog))
+	}
+	missedID := stored.TurnLog[0].EntryID
+
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+		{EntryID: missedID, Outcome: turnOutcomeGot},
+	})
+	assertCommandError(t, err, "MISSED_NOT_EDITABLE")
 }
