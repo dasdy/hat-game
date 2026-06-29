@@ -49,6 +49,6 @@ Behavior-preserving refactors only in this slice; feature work stays in 37/38.
 
 ## Notes
 
-- Coordinate with [39](39-play-state-refactor.md) for `turn.phase` routing.
+- Coordinate with [39](done/39-play-state-refactor.md) for `turn.phase` routing.
 - Toybox reference screens: capture patterns before issue 30 deletes `toybox/screens.tsx`.
 - **FinishedBoard:** satisfied by existing `FinishedView.tsx` (router-owned); not duplicated into PlayView.
