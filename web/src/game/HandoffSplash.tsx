@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Pill } from '../toybox/ui'
+import { ChunkyButton, Pill } from '../ui/primitives'
 
 interface HandoffSplashProps {
   playerName: string

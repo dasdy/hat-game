@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import TimerDial from '../../components/TimerDial'
-import { Pill } from '../../toybox/ui'
+import { Pill } from '../../ui/primitives'
 import { DescriberActionRow, FFADescriberActions } from './DescriberActions'
 import PlayEntryCard from './PlayEntryCard'
 import PlayLeaveButton from './PlayLeaveButton'

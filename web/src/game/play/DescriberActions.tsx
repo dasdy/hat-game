@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton } from '../../toybox/ui'
+import { ChunkyButton } from '../../ui/primitives'
 
 export function DescriberActionRow({
   gotItLabel,
