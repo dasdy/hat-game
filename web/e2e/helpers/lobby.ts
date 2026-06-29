@@ -44,16 +44,29 @@ export async function assignPlayerToTeam(
   teamName: string,
 ): Promise<void> {
   await hostPage
-    .locator('button')
-    .filter({ has: hostPage.getByText(nickname, { exact: true }) })
+    .getByRole('button', { name: new RegExp(nickname) })
     .first()
     .click()
-  const teamColumn = hostPage.locator('div.min-h-\\[232px\\]').filter({
-    has: hostPage.getByRole('button', { name: new RegExp(`^${teamName}`) }),
-  })
-  await teamColumn
-    .getByRole('button', { name: new RegExp(`move ${nickname} here`) })
+  await teamColumnFor(hostPage, teamName)
+    .getByRole('button', { name: new RegExp(`move ${nickname} here`, 'i') })
     .click()
+}
+
+function teamColumnFor(page: Page, teamName: string) {
+  return page.locator('div.min-h-\\[232px\\]').filter({ hasText: teamName })
+}
+
+function teamHeader(page: Page, teamName: string) {
+  return teamColumnFor(page, teamName).getByRole('button', {
+    name: new RegExp(`^${teamName}`),
+  })
+}
+
+export async function expectTeamName(
+  page: Page,
+  teamName: string,
+): Promise<void> {
+  await expect(teamColumnFor(page, teamName)).toBeVisible({ timeout: 15_000 })
 }
 
 export async function balanceTeams(
@@ -75,18 +88,29 @@ export async function setEntriesPerPlayer(
   const value = stepper.locator('span.text-3xl')
   const decrement = stepper.getByRole('button', { name: '–' })
   const increment = stepper.getByRole('button', { name: '+' })
+  await expect(value).toBeVisible()
   for (let guard = 0; guard < 20; guard += 1) {
-    const current = Number((await value.textContent()) ?? '0')
-    if (Number.isNaN(current) || current === count) {
+    const text = (await value.textContent())?.trim() ?? ''
+    const current = Number(text)
+    if (Number.isNaN(current)) {
+      throw new Error(`setEntriesPerPlayer: could not parse value "${text}"`)
+    }
+    if (current === count) {
       return
     }
     if (current > count) {
       if (await decrement.isDisabled()) {
-        return
+        throw new Error(
+          `setEntriesPerPlayer: cannot go below ${String(current)} to reach ${String(count)}`,
+        )
       }
+      const next = current - 1
       await decrement.click()
+      await expect(value).toHaveText(String(next))
     } else {
+      const next = current + 1
       await increment.click()
+      await expect(value).toHaveText(String(next))
     }
   }
   throw new Error(`setEntriesPerPlayer: could not reach ${String(count)}`)
@@ -97,4 +121,106 @@ export async function lockRoster(hostPage: Page): Promise<void> {
   await expect(
     hostPage.getByRole('heading', { name: /toss in your \d+ entries/i }),
   ).toBeVisible({ timeout: 15_000 })
+}
+
+export async function addTeam(hostPage: Page): Promise<void> {
+  await hostPage.getByRole('button', { name: 'Add a team' }).click()
+}
+
+export async function removeEmptyTeam(
+  hostPage: Page,
+  teamName: string,
+): Promise<void> {
+  const teamColumn = teamColumnFor(hostPage, teamName)
+  await teamColumn.getByRole('button', { name: 'Remove team' }).click()
+}
+
+export async function renameTeam(
+  hostPage: Page,
+  teamName: string,
+  newName: string,
+): Promise<void> {
+  await teamHeader(hostPage, teamName).click()
+  const input = hostPage.locator(
+    'input.border-ink.text-ink.min-w-0.flex-1.rounded-\\[10px\\]',
+  )
+  await input.fill(newName)
+  await input.press('Enter')
+}
+
+export async function pickOwnTeam(
+  guestPage: Page,
+  teamName: string,
+  nickname: string,
+): Promise<void> {
+  const moveHere = teamColumnFor(guestPage, teamName).getByRole('button', {
+    name: new RegExp(`move ${nickname} here`, 'i'),
+  })
+  await expect(moveHere).toBeVisible({ timeout: 15_000 })
+  await moveHere.click()
+}
+
+export async function setPlayFormat(
+  hostPage: Page,
+  format: 'Teams' | 'Free-for-all',
+  options: { confirm?: boolean } = {},
+): Promise<void> {
+  const button = hostPage.getByRole('button', { name: format })
+  await button.scrollIntoViewIfNeeded()
+  await button.click()
+  if (options.confirm) {
+    await hostPage.getByRole('button', { name: 'Switch' }).click()
+  }
+}
+
+export async function setRound2Mode(
+  hostPage: Page,
+  mode: 'Charades' | 'Drawing',
+): Promise<void> {
+  await hostPage.getByRole('button', { name: mode }).click()
+}
+
+export async function expectLockStartDisabled(hostPage: Page): Promise<void> {
+  await expect(
+    hostPage.getByRole('button', { name: /Lock & start/ }),
+  ).toBeDisabled()
+}
+
+export async function expectLockStartEnabled(hostPage: Page): Promise<void> {
+  await expect(
+    hostPage.getByRole('button', { name: /Lock & start/ }),
+  ).toBeEnabled()
+}
+
+export async function expectStartBlocked(
+  hostPage: Page,
+  reason: RegExp,
+): Promise<void> {
+  await expect(hostPage.getByText(reason)).toBeVisible()
+}
+
+export async function expectPlayerOnTeam(
+  page: Page,
+  nickname: string,
+  teamName: string,
+): Promise<void> {
+  await expect(
+    teamColumnFor(page, teamName).getByRole('button', {
+      name: new RegExp(nickname),
+    }),
+  ).toBeVisible({ timeout: 15_000 })
+}
+
+export async function expectNoTeamColumns(page: Page): Promise<void> {
+  await expect(
+    page.getByRole('button', { name: 'Add a team' }),
+  ).not.toBeVisible()
+  await expect(
+    page.locator('p.text-sm.font-semibold').filter({ hasText: /^Players$/ }),
+  ).toBeVisible()
+}
+
+export async function expectTeamColumns(page: Page): Promise<void> {
+  await expectTeamName(page, 'Team 1')
+  await expectTeamName(page, 'Team 2')
 }

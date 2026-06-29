@@ -1,6 +1,17 @@
 import { expect, type Page } from '@playwright/test'
-import { balanceTeams, lockRoster } from './lobby'
-import type { FourPlayerLobby } from './contexts'
+import type { PlayerHandle } from './contexts'
+import {
+  balanceTeams,
+  expectNoTeamColumns,
+  lockRoster,
+  setEntriesPerPlayer,
+  setPlayFormat,
+} from './lobby'
+import type {
+  FourPlayerLobby,
+  ThreePlayerLobby,
+  TwoPlayerLobby,
+} from './contexts'
 
 export async function submitAllEntries(
   page: Page,
@@ -105,4 +116,52 @@ export async function reachTeamsTurnInProgress(
     describerPage.getByRole('button', { name: /Confirm · next turn/ }),
   ).toBeVisible({ timeout: 10_000 })
   return { describerPage, otherPages }
+}
+
+export interface FFATurnInProgress {
+  describerPage: Page
+  guesserPage: Page
+  watcherPage: Page
+}
+
+export async function reachFFATurnInProgress(
+  lobby: TwoPlayerLobby | ThreePlayerLobby,
+  options: { entriesPerPlayer?: number; creditNickname?: string } = {},
+): Promise<FFATurnInProgress> {
+  const entries = options.entriesPerPlayer ?? 3
+  const guests =
+    'guests' in lobby ? lobby.guests : ([lobby.guest] as [PlayerHandle])
+  const { host, all } = lobby
+
+  await setPlayFormat(host.page, 'Free-for-all')
+  await expectNoTeamColumns(host.page)
+  await setEntriesPerPlayer(host.page, entries)
+  await lockRoster(host.page)
+
+  for (const player of all) {
+    await submitAllEntries(player.page, entries, player.label)
+  }
+
+  await startPlay(host.page)
+
+  const describerPage = await findDescriberPage(
+    all.map((player) => player.page),
+  )
+  await startTurn(describerPage)
+
+  const creditNickname =
+    options.creditNickname ??
+    guests.find((player) => player.page !== describerPage)?.label ??
+    guests[0].label
+  const guesser =
+    guests.find((player) => player.label === creditNickname) ?? guests[0]
+  await describerPage
+    .getByRole('button', { name: creditNickname, exact: true })
+    .click()
+
+  const guesserPage = guesser.page
+  const watcherPage =
+    guests.find((player) => player.page !== guesserPage)?.page ?? guesserPage
+
+  return { describerPage, guesserPage, watcherPage }
 }
