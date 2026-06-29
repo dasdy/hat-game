@@ -1,10 +1,19 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 	"time"
 )
+
+func assertCommandError(t *testing.T, err error, wantCode string) {
+	t.Helper()
+	var cmdErr commandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != wantCode {
+		t.Fatalf("error = %v, want code %s", err, wantCode)
+	}
+}
 
 const renamedTeamName = "Blues"
 
