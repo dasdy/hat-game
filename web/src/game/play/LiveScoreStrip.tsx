@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Sticker } from '../../toybox/ui'
+import { Sticker } from '../../ui/primitives'
 import type { GameView } from '../connection'
 import type { TurnWire } from '../protocol'
 import { activeTeamForTurn } from './playUtils'

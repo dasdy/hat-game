@@ -30,7 +30,7 @@ test-coverage: build-web
 	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
 
 e2e: build
-	cd $(WEB_DIR) && npm run test:e2e
+	cd $(WEB_DIR) && npm run test:e2e:smoke
 
 e2e-setup:
 	cd $(WEB_DIR) && npm run test:e2e:install

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Sticker, Stepper } from '../toybox/ui'
+import { ChunkyButton, Sticker, Stepper } from '../ui/primitives'
 import type { GameActions, GameView } from './connection'
 import type { LobbyStartBlockReason } from './connection'
 import {

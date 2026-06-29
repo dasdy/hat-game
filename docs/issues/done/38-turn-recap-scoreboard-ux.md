@@ -68,7 +68,7 @@ at **Finished**, bar-chart totals with per-**Round** breakdown.
 - ADR 0010 landed with this slice.
 - **Local game** engine still skips recap and advances directly to `turnEnded`/`roundEnded`
   (`LocalEngineTransport.ts`); full local parity remains a follow-up.
-- Recap phase lifecycle consolidated in [issue 39](../39-play-state-refactor.md).
+- Recap phase lifecycle consolidated in [issue 39](39-play-state-refactor.md).
 
 ## Progress
 

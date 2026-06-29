@@ -79,7 +79,10 @@ func (h *Hub) HostChanged(change hostChange) {
 // TurnRecap broadcasts a Turn entering recap to everyone watching the Game. The log with Entry
 // text reaches the Describer alone (ADR 0010). Wired to ExpireTurns and GotIt/Penalty boundaries.
 func (h *Hub) TurnRecap(transition recapTransition) {
-	scope := gameScope{stage: StagePlay, describerID: transition.DescriberID}
+	scope := transition.Scope
+	if scope.describerID == "" {
+		scope = gameScope{stage: StagePlay, describerID: transition.DescriberID}
+	}
 	h.scopedBroadcast(transition.GameID, eventTurnRecap, &scope, func(view RecipientView) any {
 		payload := maps.Clone(transition.Payload)
 		if view.RecipientPlayerID != transition.DescriberID {
@@ -131,21 +134,25 @@ func (h *Hub) RoundStarted(transition roundTransition) {
 }
 
 // GotItScored fans out the outcome of a scored Entry to every client watching the Game.
-func (h *Hub) GotItScored(gameID, describerID string, result gotItResult) {
-	h.fanOutScoredEntry(gameID, describerID, eventEntryGuessed, result)
+func (h *Hub) GotItScored(gameID, describerID string, result gotItResult, scope gameScope) {
+	h.fanOutScoredEntry(gameID, describerID, eventEntryGuessed, result, scope)
 }
 
 // PenaltyScored fans out the outcome of a penalized Entry to every client watching the Game.
-func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult) {
-	h.fanOutScoredEntry(gameID, describerID, eventEntryPenalized, result)
+func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult, scope gameScope) {
+	h.fanOutScoredEntry(gameID, describerID, eventEntryPenalized, result, scope)
 }
 
-func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, result gotItResult) {
+func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, result gotItResult, scope gameScope) {
 	switch result.Boundary {
 	case gotItEnterRecap:
+		if scope.describerID == "" {
+			scope = gameScope{stage: StagePlay, describerID: describerID}
+		}
 		h.TurnRecap(recapTransition{
 			GameID:      gameID,
 			DescriberID: describerID,
+			Scope:       scope,
 			Payload:     gotItRecapPayload(result),
 		})
 	case gotItFinished:
@@ -169,10 +176,13 @@ func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, resul
 			"intermissionDeadline": result.IntermissionDeadline,
 		})
 	case gotItContinue:
-		h.scopedBroadcast(gameID, continueEvent, nil, func(view RecipientView) any {
+		if scope.describerID == "" {
+			scope = gameScope{stage: StagePlay, describerID: describerID}
+		}
+		h.scopedBroadcast(gameID, continueEvent, &scope, func(view RecipientView) any {
 			return turnEventPayload(
 				result.Turn, result.HatSize, result.Scores, result.TurnScore,
-				result.NextEntry, describerID, view,
+				result.NextEntry, view,
 			)
 		})
 	}

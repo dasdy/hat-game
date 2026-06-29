@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Sticker } from '../toybox/ui'
+import { ChunkyButton, Sticker } from '../ui/primitives'
 import type { GameView } from './connection'
 import type { GameActions } from './useGame'
 import type { TurnLogEntryWire, TurnOutcome } from './protocol'

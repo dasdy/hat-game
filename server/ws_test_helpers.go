@@ -154,6 +154,30 @@ func reachPlayWS(
 	return game.ID, conns, all
 }
 
+// reachFFAPlayWS drives a 3-player Free-for-all Game over the wire into Play with one Entry
+// submitted. It returns the Game ID, connections keyed by Player ID, and all connections.
+func reachFFAPlayWS(
+	t *testing.T, srv *httptest.Server, registry *Registry,
+) (string, map[string]*websocket.Conn, []*websocket.Conn) {
+	t.Helper()
+	game := mustCreate(t, registry)
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	conns := map[string]*websocket.Conn{hostID: host, guestID: guest, otherID: other}
+	all := []*websocket.Conn{host, guest, other}
+
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
+	drainAll(t, eventSettingsChanged, all...)
+	sendCommand(t, host, "lockRoster", struct{}{})
+	drainAll(t, eventStageChanged, all...)
+	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "Marie Curie"})
+	drainAll(t, eventEntrySubmitted, all...)
+	sendCommand(t, host, "startPlay", struct{}{})
+	drainAll(t, eventStageChanged, all...)
+	return game.ID, conns, all
+}
+
 // wsGuessActiveTurn plays the active Describer's single-Entry Turn over the wire: it starts the
 // Turn (asserting the Entry reaches the Describer alone — the secrecy invariant), then marks the
 // lone Entry guessed so the Hat empties and the Round boundary fires.

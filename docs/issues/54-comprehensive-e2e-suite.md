@@ -195,19 +195,19 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 
 ### Phase 1 — Infrastructure + smoke (PR tier)
 
-- [ ] Shared E2E helpers; short-timer game factory
-- [ ] `@smoke`: E2E-I01 Teams happy path
-- [ ] `@smoke`: E2E-A01–A03, A06–A07, B01, J01–J02
-- [ ] `@smoke`: E2E-G01 reconnect in lobby
-- [ ] `@smoke`: E2E-H01, H08
-- [ ] CI runs `@smoke` on every PR; failure artifacts enabled
+- [x] Shared E2E helpers; short-timer game factory
+- [x] `@smoke`: E2E-I01 Teams happy path
+- [x] `@smoke`: E2E-A01–A03, A06–A07, B01, J01–J02
+- [x] `@smoke`: E2E-G01 reconnect in lobby
+- [x] `@smoke`: E2E-H01, H08
+- [x] CI runs `@smoke` on every PR; failure artifacts enabled
 
 ### Phase 2 — Lobby & format matrix (`@full`)
 
-- [ ] Team CRUD + assignment perspectives (C*, B02)
-- [ ] FFA toggle + guards (D01–D07)
-- [ ] Round 2 mode toggle + freeze (E01–E02)
-- [ ] User removal (F*)
+- [x] Team CRUD + assignment perspectives (C*, B02)
+- [x] FFA toggle + guards (D01–D07)
+- [x] Round 2 mode toggle + freeze (E01–E02)
+- [x] User removal (F*)
 
 ### Phase 3 — Shared device & local depth (`@full`)
 

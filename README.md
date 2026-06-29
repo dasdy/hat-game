@@ -93,7 +93,7 @@ and `make test`). CI runs `make test-coverage`, which builds the embed before Go
 that locally with `make test-coverage` (or `make test` for a faster loop without thresholds).
 
 **Coverage:** `make test-coverage` runs Vitest with v8 coverage (baseline thresholds in
-`web/vitest.config.ts`; `toybox/`, `demos/`, and `screenshots/` excluded as non-production)
+`web/vitest.config.ts`; `dev/` and `screenshots/` excluded as non-production)
 and prints Go statement coverage. CI runs this target once after `make check`.
 
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before

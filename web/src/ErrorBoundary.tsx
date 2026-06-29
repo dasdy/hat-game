@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import Centered from './components/Centered'
 import i18n from './i18n'
 import { reportError } from './observability'
-import { ChunkyButton, Sticker } from './toybox/ui'
+import { ChunkyButton, Sticker } from './ui/primitives'
 
 interface ErrorBoundaryProps {
   children: ReactNode

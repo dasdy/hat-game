@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import LanguageSwitcher from '../components/LanguageSwitcher'
+import LanguageSwitcher from '../../components/LanguageSwitcher'
 import {
   RoundScoreScreen,
   DescriberScreen,

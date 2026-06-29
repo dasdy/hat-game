@@ -347,6 +347,7 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 		transitions = append(transitions, recapTransition{
 			GameID:      game.ID,
 			DescriberID: describerID,
+			Scope:       scopeFromGame(game),
 			Payload:     buildTurnRecapPayload(game, true),
 		})
 	}

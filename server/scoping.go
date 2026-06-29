@@ -48,7 +48,31 @@ type gameScope struct {
 	stage Stage
 	// describerID is the current Turn's Describer during Play, or "" otherwise. It is the seam
 	// for the Entry-secrecy invariant: only the Describer's events and snapshot carry the Entry.
-	describerID string
+	describerID  string
+	playFormat   PlayFormat
+	activeUnitID string            // Team ID (Teams) or Player ID (FFA) — same as activeTeamID()
+	playerTeams  map[string]string // Player ID → Team ID; populated for Teams only
+}
+
+// scopeFromGame captures the immutable scoping state from a Game. The caller must hold the
+// registry lock.
+func scopeFromGame(game *Game) gameScope {
+	if game == nil {
+		return gameScope{}
+	}
+	scope := gameScope{
+		stage:        game.Stage,
+		describerID:  game.DescriberID,
+		playFormat:   game.PlayFormat,
+		activeUnitID: game.activeTeamID(),
+	}
+	if game.PlayFormat == PlayFormatTeams {
+		scope.playerTeams = make(map[string]string, len(game.Players))
+		for _, player := range game.Players {
+			scope.playerTeams[player.ID] = player.TeamID
+		}
+	}
+	return scope
 }
 
 // recipientView builds the scoping context for one connection watching a Game.
@@ -72,11 +96,18 @@ func perspectiveFor(scope *gameScope, recipientPlayerID string) PlayerPerspectiv
 	if scope.stage == StageSubmission {
 		return PerspectiveAuthor
 	}
-	if scope.stage == StagePlay && recipientPlayerID == scope.describerID {
+	if scope.stage != StagePlay {
+		return PerspectiveWatcher
+	}
+	if recipientPlayerID == scope.describerID {
 		return PerspectiveDescriber
 	}
-	// Guesser vs. watcher hinges on Team membership, which scoping does not need: only the
-	// Describer is Entry-privileged, and the client classifies guesser/watcher from its roster.
+	if scope.playFormat == PlayFormatFreeForAll {
+		return PerspectiveGuesser
+	}
+	if teamID := scope.playerTeams[recipientPlayerID]; teamID != "" && teamID == scope.activeUnitID {
+		return PerspectiveGuesser
+	}
 	return PerspectiveWatcher
 }
 
