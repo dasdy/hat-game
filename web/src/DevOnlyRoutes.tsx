@@ -1,8 +1,8 @@
 import { Suspense, lazy } from 'react'
 import { matchDevRoute } from './devRoutes'
 
-const ToyboxApp = lazy(() => import('./toybox/ToyboxApp'))
-const DrawingDemo = lazy(() => import('./demos/DrawingDemo'))
+const ToyboxApp = lazy(() => import('./dev/toybox/ToyboxApp'))
+const DrawingDemo = lazy(() => import('./dev/demos/DrawingDemo'))
 const ScreenshotGallery = lazy(() => import('./screenshots/ScreenshotGallery'))
 
 export default function DevOnlyRoutes() {

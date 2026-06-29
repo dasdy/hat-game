@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Sticker } from '../toybox/ui'
+import { ChunkyButton, Sticker } from '../ui/primitives'
 import type { GameView } from './connection'
 import DeviceSeatsPanel from './DeviceSeatsPanel'
 import PlayerChip from './PlayerChip'

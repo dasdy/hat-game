@@ -9,7 +9,7 @@ import DrawingSurface from '../drawing/DrawingSurface'
 import StrokeTrafficOverlay from '../drawing/StrokeTrafficOverlay'
 import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import type { DrawingTool, Stroke, StrokePoint } from '../drawing/types'
-import { Sticker } from '../toybox/ui'
+import { Sticker } from '../ui/primitives'
 
 const PALETTE_SWATCHES_PER_ROW = 4
 
