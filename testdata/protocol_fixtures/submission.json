@@ -1,0 +1,86 @@
+{
+  "description": "Representative Submission-stage wire samples for protocol contract tests.",
+  "stage": "submission",
+  "events": [
+    {
+      "seq": 4,
+      "type": "snapshot",
+      "payload": {
+        "id": "fixture-submission-game",
+        "joinCode": "SUB01",
+        "stage": "submission",
+        "hostId": "player-host",
+        "teams": [
+          {
+            "id": "team-red",
+            "name": "Reds"
+          },
+          {
+            "id": "team-blue",
+            "name": "Blues"
+          }
+        ],
+        "players": [
+          {
+            "id": "player-host",
+            "nickname": "Mara",
+            "teamId": "team-red",
+            "isHost": true,
+            "connected": true
+          },
+          {
+            "id": "player-guest",
+            "nickname": "Theo",
+            "teamId": "team-blue",
+            "isHost": false,
+            "connected": true
+          }
+        ],
+        "entriesPerPlayer": 5,
+        "myEntries": [
+          {
+            "id": "entry-1",
+            "text": "orbit"
+          }
+        ],
+        "submissionProgress": {
+          "doneCount": 0,
+          "totalPlayers": 2,
+          "players": [
+            {
+              "playerId": "player-host",
+              "count": 1,
+              "done": false
+            },
+            {
+              "playerId": "player-guest",
+              "count": 0,
+              "done": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "type": "entrySubmitted",
+      "payload": {
+        "count": 2,
+        "done": false,
+        "entry": {
+          "id": "entry-2",
+          "text": "comet"
+        },
+        "playerId": "player-host"
+      }
+    }
+  ],
+  "commands": [
+    {
+      "type": "submitEntry",
+      "payload": {
+        "text": "nebula"
+      }
+    }
+  ]
+}

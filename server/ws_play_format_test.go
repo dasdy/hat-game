@@ -11,7 +11,7 @@ func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -58,7 +58,7 @@ func TestWSSetPlayFormatBroadcastsSettings(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest := dialGame(t, srv, game.ID)
 	expect(t, guest, eventSnapshot)
@@ -84,7 +84,7 @@ func TestWSSetPlayFormatRejectedForNonHost(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -100,7 +100,7 @@ func TestWSSetPlayFormatClearsTeamAssignments(t *testing.T) {
 	srv := httptest.NewServer(testHandler(registry, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 

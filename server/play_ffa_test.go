@@ -11,7 +11,7 @@ import (
 // Players in rotation (join) order — players[0] is the opening Describer.
 func reachFFAPlay(t *testing.T, reg *Registry, names []string, entries ...string) (string, []joinResult) {
 	t.Helper()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, names...)
 	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)

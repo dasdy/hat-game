@@ -35,7 +35,7 @@ func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
-	game := reg.Create(GameParams{TurnDuration: 3 * time.Second})
+	game := mustCreate(t, reg, GameParams{TurnDuration: 3 * time.Second})
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -57,7 +57,7 @@ func TestStartTurnHonorsLobbyConfiguredTurnDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	wantTurn := 90
 	if _, err := reg.UpdateSettings(game.ID, nil, &wantTurn, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
@@ -345,7 +345,7 @@ func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
-	game := reg.Create(GameParams{IntermissionDuration: 2 * time.Second})
+	game := mustCreate(t, reg, GameParams{IntermissionDuration: 2 * time.Second})
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)

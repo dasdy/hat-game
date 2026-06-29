@@ -73,6 +73,15 @@ Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets 
 Describer confirm or correct outcomes before the next Turn starts (ADR 0010).
 _Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round**)
 
+**Rotation unit**:
+The entity that owns a Turn slot in round-robin order during Play. In **Teams**, each
+rotation unit is a **Team** (identified by Team ID). In **Free-for-all**, each rotation
+unit is a **Player** (identified by Player ID). Server code stores the frozen order in
+`TeamOrder` and keys `Scores` / `TeamTurns` by unit ID — legacy field names from before
+Free-for-all (ADR 0008); new code and docs should say "rotation unit" when the format
+may be either Teams or Free-for-all.
+_Avoid_: active team (when the format may be Free-for-all)
+
 **Describer**:
 The one Player who conveys Entries during a Turn, following the current Round's rule.
 In the **Teams** Play format, the Describer is on the active Team; the role rotates

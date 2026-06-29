@@ -9,7 +9,7 @@ import (
 func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	first, err := reg.Join(game.ID, "Mara", "", "")
 	if err != nil {
@@ -40,9 +40,9 @@ func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
 func TestJoinRejections(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	playing := reg.Create()
+	playing := mustCreate(t, reg)
 	reg.Get(playing.ID).Stage = StagePlay
-	lobby := reg.Create()
+	lobby := mustCreate(t, reg)
 
 	cases := []struct {
 		name     string
@@ -70,7 +70,7 @@ func TestDisconnectHoldsSeat(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(created)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 
 	// Disconnect marks the seat held, not removed: the Player stays in the roster, the Host
@@ -105,7 +105,7 @@ func TestDisconnectHoldsSeat(t *testing.T) {
 func TestJoinReclaimsSeatByToken(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	reg.Get(game.ID).Stage = StagePlay // reclaim must work in any stage, not just Configuration
 	reg.Disconnect(game.ID, host.Player.ID)
@@ -142,7 +142,7 @@ func TestJoinReclaimsSeatByToken(t *testing.T) {
 func TestJoinDedupesFirstJoinRaceByClientKey(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 
 	mustJoin := func(nick, token, key string) joinResult {
 		t.Helper()
@@ -182,7 +182,7 @@ func TestSweepGraceTransfersHostAfterWindow(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
@@ -213,7 +213,7 @@ func TestSweepGraceKeepsHostWhenNoConnectedSuccessor(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
@@ -232,7 +232,7 @@ func TestJoinReclaimAfterTransferReturnsAsPlainPlayer(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(dropped)
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)

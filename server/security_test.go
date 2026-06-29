@@ -160,7 +160,7 @@ func TestJoinFailureEntryEviction(t *testing.T) {
 func TestWSOriginRejected(t *testing.T) {
 	t.Parallel()
 	registry := NewRegistry()
-	game := registry.Create()
+	game := mustCreate(t, registry)
 	sec := NewSecurity(SecurityConfig{AllowedOrigins: []string{"https://hat.example.com"}})
 	handler := newServer(registry, NewHub(), sec)
 

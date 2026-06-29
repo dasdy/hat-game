@@ -15,6 +15,16 @@ func withClock(now time.Time) *Registry {
 	return r
 }
 
+// mustCreate calls Registry.Create and fails the test on error.
+func mustCreate(t *testing.T, reg *Registry, params ...GameParams) *Game {
+	t.Helper()
+	game, err := reg.Create(params...)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	return game
+}
+
 // withShuffle pins Hat draw order for tests. Each shuffle call runs the next function in order;
 // the last function repeats for any further shuffles.
 func withShuffle(shuffles ...func(n int, swap func(i, j int))) *Registry {
@@ -79,7 +89,7 @@ func lockRosterOK(t *testing.T, reg *Registry, gameID string) {
 // Players, and the two Team IDs in TeamOrder order.
 func reachPlay(t *testing.T, reg *Registry, entries ...string) (string, []joinResult, string, string) {
 	t.Helper()
-	game := reg.Create()
+	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	teamA, teamB := game.Teams[0].ID, game.Teams[1].ID
 	assignAllToTeams(t, reg, game.ID, teamA, teamB, players)
