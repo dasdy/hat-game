@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { createGame, resolveCode } from '../api'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { translateApiError } from '../i18n/translateApiError'
+import { DEV_INDEX_PATH } from '../devRoutes'
 import { clearLocalGame } from '../local/localGameStorage'
 import LocalGameRouter from '../local/LocalGameRouter'
 import { readResumableLocalGame } from '../local/readResumableLocalGame'
@@ -167,6 +168,15 @@ export default function GameApp() {
 
   return (
     <div className="bg-cream text-ink relative h-screen w-full overflow-auto">
+      {import.meta.env.DEV && (
+        <a
+          href={DEV_INDEX_PATH}
+          className="bg-cream/80 text-ink absolute top-4 left-4 z-10 rounded-lg px-2.5 py-1 text-xs font-bold underline opacity-60 hover:opacity-100"
+        >
+          dev
+        </a>
+      )}
+
       <div className="bg-cream/80 absolute top-4 right-4 z-10 rounded-lg px-2.5 py-1">
         <LanguageSwitcher />
       </div>

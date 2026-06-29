@@ -50,7 +50,9 @@ export default function DrawingPlayLayout({
   // The drawing turn is a two-pane workspace on desktop (status rail + canvas hero) and a
   // canvas-first stack on mobile, so the timer and the canvas are always visible together. A
   // single DrawingBoard instance is reflowed via a CSS grid (desktop) / flex column (mobile)
-  // rather than duplicated, which keeps the live canvas state intact.
+  // rather than duplicated, which keeps the live canvas state intact. The grid is `items-start` so
+  // the rail rows hug the top; the canvas column opts back into `self-stretch` (below) so it fills
+  // its row span instead of collapsing to a content-height strip.
   const roleHeader = isDescriber ? (
     <div className="flex flex-wrap items-center justify-center gap-3">
       <Pill className="bg-toy-red text-[15px] text-white">
@@ -107,7 +109,7 @@ export default function DrawingPlayLayout({
         </div>
       </div>
 
-      <div className="flex w-full max-w-xl flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:max-w-none">
+      <div className="flex w-full max-w-xl flex-col lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:max-w-none lg:self-stretch">
         <DrawingBoard
           fill
           isDescriber={isDescriber}
