@@ -82,11 +82,11 @@ rejections are untested (issue [18](18-free-for-all-local-play.md) still open).
 
 ### Go — play loop
 
-- [ ] `StartTurn` rejects with `TURN_ALREADY_ACTIVE` when turn already active; no mutation
-- [ ] `StartTurn` rejects with `HAT_EMPTY` when Hat is empty at Start tap; no mutation
-- [ ] `GotIt` rejects with `TURN_NOT_ACTIVE` when no active entry / turn inactive; no mutation
-- [ ] `GotIt` rejects with `NOT_DESCRIBER` for non-describer (code asserted)
-- [ ] `Penalty` rejects with `NOT_DESCRIBER` (code asserted, not just `err != nil`)
+- [x] `StartTurn` rejects with `TURN_ALREADY_ACTIVE` when turn already active; no mutation
+- [x] `StartTurn` rejects with `HAT_EMPTY` when Hat is empty at Start tap; no mutation
+- [x] `GotIt` rejects with `TURN_NOT_ACTIVE` when no active entry / turn inactive; no mutation
+- [x] `GotIt` rejects with `NOT_DESCRIBER` for non-describer (code asserted)
+- [x] `Penalty` rejects with `NOT_DESCRIBER` (code asserted, not just `err != nil`)
 
 ### Go — recap
 

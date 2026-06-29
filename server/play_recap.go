@@ -311,6 +311,7 @@ func guardDescriberRecap(playerID string) gameGuard {
 type recapTransition struct {
 	GameID      string
 	DescriberID string
+	Scope       gameScope
 	Payload     map[string]any
 }
 

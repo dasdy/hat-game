@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Pill } from '../../toybox/ui'
+import { ChunkyButton, Pill } from '../../ui/primitives'
 import type { GameView } from '../connection'
 import LiveScoreStrip from './LiveScoreStrip'
 import PlayLeaveButton from './PlayLeaveButton'

@@ -110,6 +110,9 @@ func TestHubGotItScoredContinue(t *testing.T) {
 		HatSize:   2,
 		Turn:      turnWire{Phase: "inProgress", TeamID: "team-a", DescriberID: describerID},
 		NextEntry: &entryWire{ID: "e2", Text: "secret"},
+	}, gameScope{
+		stage: StagePlay, describerID: describerID, playFormat: PlayFormatTeams,
+		activeUnitID: "team-a", playerTeams: map[string]string{describerID: "team-a"},
 	})
 
 	describerMsg := payloadMap(t, <-describer.send)
@@ -145,7 +148,7 @@ func TestHubGotItScoredTurnEnded(t *testing.T) {
 		Scores:   map[string]int{"team-a": 0},
 		HatSize:  1,
 		Turn:     turnWire{Phase: "awaitingStart", TeamID: "team-b", DescriberID: "d2"},
-	})
+	}, gameScope{})
 
 	msg := <-conn.send
 	if msg.Type != eventTurnEnded {
@@ -173,7 +176,7 @@ func TestHubGotItScoredRoundEnded(t *testing.T) {
 		Round:                1,
 		RoundScores:          []map[string]int{{"team-a": 2}},
 		IntermissionDeadline: 1_700_000_000_000,
-	})
+	}, gameScope{})
 
 	msg := <-conn.send
 	if msg.Type != eventRoundEnded {
@@ -215,7 +218,7 @@ func TestHubGotItScoredFinished(t *testing.T) {
 			PerRound:   []map[string]int{{"team-a": 2}, {"team-a": 2}, {"team-a": 2}},
 			Winners:    []string{"team-a"},
 		},
-	})
+	}, gameScope{})
 
 	msg := <-conn.send
 	if msg.Type != eventStageChanged {

@@ -2,7 +2,7 @@
 
 ## Context
 
-Issues [37](done/37-penalty-fail-entry.md) and [38](done/38-turn-recap-scoreboard-ux.md) add **Penalty**
+Issues [37](37-penalty-fail-entry.md) and [38](38-turn-recap-scoreboard-ux.md) add **Penalty**
 hold, draw restrictions, and a **Turn recap** phase on top of the current play engine in
 `server/play.go`. ADR 0009 and ADR 0010 describe mechanics that cut across turn lifecycle,
 scoring, hat draw logic, and event scoping. The play loop today is a flat sequence of
@@ -48,3 +48,12 @@ blocked on 37.
 
 - Do not change protocol event names in this slice unless required for phase visibility; prefer snapshot fields.
 - **Local game** engine (issues 14–15) should mirror the same phase model when Play lands locally.
+
+## Progress
+
+**Complete.** Merged in PR #65. Server: `TurnPhase` on `Game` (`server/domain.go`);
+phase helpers in `server/turn_phase.go`; hat draw/restrictions in `server/hat_draw.go`;
+shared close pipeline in `server/turn_close.go` (`closeTurnIntoRecap`, `confirmTurnClose`).
+Client: `turn.phase` folded in `web/src/game/foldGameEvent.ts`; `playRoute()` in
+`web/src/game/playPhase.ts` routes `PlayView` branches. Tests: `server/play_phase_test.go`,
+existing play-loop suites unchanged.

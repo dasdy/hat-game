@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton } from '../../toybox/ui'
+import { ChunkyButton } from '../../ui/primitives'
 import type { GameView } from '../connection'
 import { ScoreColumn } from '../ScoreColumn'
 import { teamColor } from '../teamColors'

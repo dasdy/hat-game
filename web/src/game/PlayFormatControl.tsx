@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton } from '../toybox/ui'
+import { ChunkyButton } from '../ui/primitives'
 import type { PlayFormat } from './protocol'
 
 interface PlayFormatControlProps {

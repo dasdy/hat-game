@@ -24,7 +24,7 @@ func (r *Registry) ScopeOf(gameID string) (gameScope, bool) {
 	if !exists {
 		return gameScope{}, false
 	}
-	return gameScope{stage: game.Stage, describerID: game.DescriberID}, true
+	return scopeFromGame(game), true
 }
 
 // buildSnapshot assembles the base roster view. The caller must hold the registry lock.
