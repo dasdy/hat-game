@@ -23,14 +23,13 @@ export default defineConfig({
       provider: 'v8',
       reporter: [['text', { skipFull: false }], 'text-summary'],
       include: ['src/**/*.{ts,tsx}'],
-      // Non-production dirs excluded from coverage metrics (issue 30, 45):
-      // toybox/ — design showcase + ui primitives (primitives are imported by game views);
-      // demos/ — drawing UX prototype; screenshots/ — README gallery tooling (dev-only).
+      // Non-production dirs excluded from coverage metrics (issues 30, 45):
+      // dev/ — toybox showcase + drawing prototype (dev-only routes);
+      // screenshots/ — README gallery tooling (dev-only).
       exclude: [
         'src/**/*.test.{ts,tsx}',
         'src/test-setup.ts',
-        'src/demos/**',
-        'src/toybox/**',
+        'src/dev/**',
         'src/screenshots/**',
       ],
       // Baseline floors from issue 21/45 — fail CI if coverage drops materially.

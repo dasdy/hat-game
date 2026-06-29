@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import TimerDial from '../components/TimerDial'
-import { ChunkyButton, Pill, Sticker } from './ui'
+import TimerDial from '../../components/TimerDial'
+import { ChunkyButton, Pill, Sticker } from '../../ui/primitives'
 
 /**
  * The 11 Toybox screens, ported from the design export (Toybox flow). These are

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Sticker } from '../toybox/ui'
+import { ChunkyButton, Sticker } from '../ui/primitives'
 import {
   allPlayersSubmitted,
   canHostCommands,

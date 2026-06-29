@@ -1,8 +1,8 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
 
 /**
- * Toybox "sticker" primitives — the playful look is a chunky ink border plus a hard
- * offset shadow (no blur). These keep the dense styling DRY across the 11 screens.
+ * Shipped Hat UI primitives — chunky ink border plus a hard offset shadow (no blur).
+ * Used across production game views for cards, buttons, chips, and steppers.
  */
 
 interface StickerProps {
@@ -37,7 +37,7 @@ type ChunkyButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant
 }
 
-/** A big tactile action button in one of the Toybox color variants. */
+/** A big tactile action button in one of the Hat color variants. */
 export function ChunkyButton({
   variant = 'green',
   className = '',
