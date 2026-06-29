@@ -50,4 +50,4 @@ Lower-priority incremental slice — tackle when touching adjacent code:
 ## Notes
 
 - Not a blocker for features; prefer small PRs per bullet.
-- Full domain extraction can follow after penalty/recap play refactor ([39](39-play-state-refactor.md)).
+- Full domain extraction can follow after penalty/recap play refactor ([39](done/39-play-state-refactor.md)).
