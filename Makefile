@@ -3,6 +3,14 @@
 WEB_DIR := web
 STATIC_DIR := server/static
 
+# Logging (server/log.go): LOG_LEVEL = debug|info|warn|error, LOG_FORMAT = text|json.
+# Dev defaults to human-readable text at debug; override on the command line, e.g.
+#   make run LOG_LEVEL=info LOG_FORMAT=json
+LOG_LEVEL ?= debug
+LOG_FORMAT ?= text
+export LOG_LEVEL
+export LOG_FORMAT
+
 dev:
 	$(MAKE) -j2 dev-web dev-server
 
