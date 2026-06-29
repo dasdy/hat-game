@@ -357,3 +357,55 @@ func TestWSStartNextRoundDuringIntermission(t *testing.T) {
 		t.Fatalf("snapshot round = %v, want 2", snap["round"])
 	}
 }
+
+// TestWSPlayCommandRejectionsMapDomainCodes pins that the play-command handlers translate domain
+// rejections to wire error codes for the sender alone: a non-Describer penalty maps NOT_DESCRIBER,
+// and recap commands sent outside recap map NOT_IN_RECAP. These cover the error paths in
+// handlePenalty, handleConfirmTurnRecap, and handleReviseTurnOutcome (issue 55).
+func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	gameID, conns, all := reachPlayWS(t, srv, registry)
+	describerID := registry.Get(gameID).DescriberID
+	describer := conns[describerID]
+	var guest *websocket.Conn
+	for id, conn := range conns {
+		if id != describerID {
+			guest = conn
+			break
+		}
+	}
+	if guest == nil {
+		t.Fatal("expected a non-describer connection")
+	}
+
+	// Start the Turn so the in-hand Entry exists; the rejections below are about actor and phase,
+	// not an inactive Turn.
+	sendCommand(t, describer, "startTurn", struct{}{})
+	drainAll(t, eventTurnStarted, all...)
+
+	// A non-Describer penalty is rejected before any scoring (handlePenalty error path).
+	sendCommand(t, guest, "penalty", struct{}{})
+	if code := payloadMap(t, expect(t, guest, eventError))["code"]; code != "NOT_DESCRIBER" {
+		t.Fatalf("penalty by non-describer error code = %v, want NOT_DESCRIBER", code)
+	}
+
+	// Recap commands during an in-progress Turn are out of phase (handleConfirmTurnRecap /
+	// handleReviseTurnOutcome error paths).
+	sendCommand(t, describer, "confirmTurnRecap", struct{}{})
+	if code := payloadMap(t, expect(t, describer, eventError))["code"]; code != "NOT_IN_RECAP" {
+		t.Fatalf("confirmTurnRecap outside recap error code = %v, want NOT_IN_RECAP", code)
+	}
+	sendCommand(t, describer, "reviseTurnOutcome", reviseTurnOutcomeCmd{})
+	if code := payloadMap(t, expect(t, describer, eventError))["code"]; code != "NOT_IN_RECAP" {
+		t.Fatalf("reviseTurnOutcome outside recap error code = %v, want NOT_IN_RECAP", code)
+	}
+
+	// No rejection mutated the live Turn.
+	if stored := registry.Get(gameID); stored.Phase != PhaseInProgress {
+		t.Fatalf("Turn phase = %v, want still in progress after rejected commands", stored.Phase)
+	}
+}

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -163,6 +164,50 @@ func TestRenameTeam(t *testing.T) {
 	if reg.Get(game.ID).Teams[0].Name != renamedTeamName {
 		t.Fatalf("stored name = %q, want %s", reg.Get(game.ID).Teams[0].Name, renamedTeamName)
 	}
+}
+
+func TestRenameTeamRejectsUnknownTeam(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+
+	_, err := reg.RenameTeam(game.ID, "no-such-team", renamedTeamName)
+	assertCommandError(t, err, "TEAM_NOT_FOUND")
+}
+
+func TestRenameTeamRejectsInvalidName(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	teamID := game.Teams[0].ID
+	original := game.Teams[0].Name
+
+	for _, name := range []string{"", "   ", strings.Repeat("x", maxTeamNameLen+1)} {
+		_, err := reg.RenameTeam(game.ID, teamID, name)
+		assertCommandError(t, err, "NAME_INVALID")
+	}
+	if reg.Get(game.ID).Teams[0].Name != original {
+		t.Fatalf("rejected rename changed the Team name to %q", reg.Get(game.ID).Teams[0].Name)
+	}
+}
+
+func TestPickTeamRejectsUnknownTeam(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	player := joinPlayers(t, reg, game.ID, "Mara")[0].Player.ID
+
+	err := reg.PickTeam(game.ID, player, "no-such-team")
+	assertCommandError(t, err, "TEAM_NOT_FOUND")
+}
+
+func TestPickTeamRejectsUnknownPlayer(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+
+	err := reg.PickTeam(game.ID, "no-such-player", game.Teams[0].ID)
+	assertCommandError(t, err, "PLAYER_NOT_FOUND")
 }
 
 func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
