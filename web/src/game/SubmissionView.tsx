@@ -13,12 +13,14 @@ import type { GameActions } from './useGame'
 interface SubmissionViewProps {
   view: GameView
   actions: GameActions
+  connectionOffline?: boolean
   onLeave: () => void
 }
 
 export default function SubmissionView({
   view,
   actions,
+  connectionOffline = false,
   onLeave,
 }: SubmissionViewProps) {
   const { t } = useTranslation()
@@ -127,7 +129,7 @@ export default function SubmissionView({
                 variant="yellow"
                 className="px-3 py-1 text-sm"
                 onClick={submitDraft}
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || connectionOffline}
               >
                 {t('flow.submission.save')}
               </ChunkyButton>
@@ -178,6 +180,7 @@ export default function SubmissionView({
           {hostControls && rosterReady && (
             <ChunkyButton
               className="rounded-2xl border-4 py-3.5 text-xl"
+              disabled={connectionOffline}
               onClick={() => {
                 actions.startPlay()
               }}
@@ -194,6 +197,7 @@ export default function SubmissionView({
               <ChunkyButton
                 variant="white"
                 className="rounded-2xl border-4 py-2.5 text-base"
+                disabled={connectionOffline}
                 onClick={() => {
                   actions.startPlay()
                 }}

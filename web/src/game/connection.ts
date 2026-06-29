@@ -80,10 +80,12 @@ export type { GameActions } from './gameActions'
 export { bindGameActions } from './gameActions'
 export type { CanvasView } from './canvasSync'
 
+export type EndedReason = 'reaped' | 'connectionLost'
+
 export interface ConnectionHandlers {
   onState: (view: GameView) => void
   onError: (code: string) => void
-  onEnded: () => void
+  onEnded: (reason: EndedReason) => void
   onClosed: () => void
   /** This seat was reclaimed by another tab of the same browser (issue 19): stop and offer takeover. */
   onSuperseded: () => void
@@ -147,7 +149,7 @@ export class GameConnection {
         this.handlers.onClosed()
       },
       onReconnectGiveUp: () => {
-        this.handlers.onEnded()
+        this.handlers.onEnded('connectionLost')
       },
     })
   }
@@ -156,112 +158,141 @@ export class GameConnection {
     this.ws.connect()
   }
 
+  retryConnection(): void {
+    this.ws.retryNow()
+  }
+
   close(): void {
     this.ws.close()
   }
 
-  pickTeam(teamId: string): void {
-    pickTeam(this.commandCtx, teamId)
+  pickTeam(teamId: string): boolean {
+    return pickTeam(this.commandCtx, teamId)
   }
 
-  assignTeam(playerId: string, teamId: string): void {
-    assignTeam(this.commandCtx, playerId, teamId)
+  assignTeam(playerId: string, teamId: string): boolean {
+    return assignTeam(this.commandCtx, playerId, teamId)
   }
 
-  renameTeam(teamId: string, name: string): void {
-    renameTeam(this.commandCtx, teamId, name)
+  renameTeam(teamId: string, name: string): boolean {
+    return renameTeam(this.commandCtx, teamId, name)
   }
 
-  addTeam(name?: string): void {
-    addTeam(this.commandCtx, name)
+  addTeam(name?: string): boolean {
+    return addTeam(this.commandCtx, name)
   }
 
-  removeTeam(teamId: string): void {
-    removeTeam(this.commandCtx, teamId)
+  removeTeam(teamId: string): boolean {
+    return removeTeam(this.commandCtx, teamId)
   }
 
-  updateSettings(payload: UpdateSettingsPayload): void {
-    updateSettings(this.commandCtx, payload)
+  updateSettings(payload: UpdateSettingsPayload): boolean {
+    return updateSettings(this.commandCtx, payload)
   }
 
-  setPlayFormat(playFormat: PlayFormat): void {
-    setPlayFormat(this.commandCtx, playFormat)
+  setPlayFormat(playFormat: PlayFormat): boolean {
+    return setPlayFormat(this.commandCtx, playFormat)
   }
 
-  lockRoster(): void {
-    lockRoster(this.commandCtx)
+  lockRoster(): boolean {
+    return lockRoster(this.commandCtx)
   }
 
-  submitEntry(text: string): void {
-    submitEntry(this.commandCtx, text)
+  submitEntry(text: string): boolean {
+    return submitEntry(this.commandCtx, text)
   }
 
-  startPlay(): void {
-    startPlay(this.commandCtx)
+  startPlay(): boolean {
+    return startPlay(this.commandCtx)
   }
 
-  startNextRound(): void {
-    startNextRound(this.commandCtx)
+  startNextRound(): boolean {
+    return startNextRound(this.commandCtx)
   }
 
-  startTurn(): void {
-    startTurn(this.commandCtx)
+  startTurn(): boolean {
+    return startTurn(this.commandCtx)
   }
 
-  gotIt(guesserId?: string): void {
-    gotIt(this.commandCtx, guesserId)
+  gotIt(guesserId?: string): boolean {
+    return gotIt(this.commandCtx, guesserId)
   }
 
-  penalty(): void {
-    penalty(this.commandCtx)
+  penalty(): boolean {
+    return penalty(this.commandCtx)
   }
 
-  confirmTurnRecap(): void {
-    confirmTurnRecap(this.commandCtx)
+  confirmTurnRecap(): boolean {
+    return confirmTurnRecap(this.commandCtx)
   }
 
-  reviseTurnOutcome(revisions: ReviseTurnOutcomePayload['revisions']): void {
-    reviseTurnOutcome(this.commandCtx, revisions)
+  reviseTurnOutcome(revisions: ReviseTurnOutcomePayload['revisions']): boolean {
+    return reviseTurnOutcome(this.commandCtx, revisions)
   }
 
-  strokeStart(stroke: Stroke): void {
+  strokeStart(stroke: Stroke): boolean {
+    if (!this.ws.isOpen()) {
+      return false
+    }
     strokeStart(this.commandCtx, stroke)
+    return true
   }
 
-  strokePoints(strokeId: string, points: StrokePoint[]): void {
+  strokePoints(strokeId: string, points: StrokePoint[]): boolean {
+    if (!this.ws.isOpen()) {
+      return false
+    }
     strokePoints(this.commandCtx, strokeId, points)
+    return true
   }
 
-  recordStrokeBaselineSample(strokeId: string, point: StrokePoint): void {
+  recordStrokeBaselineSample(strokeId: string, point: StrokePoint): boolean {
     recordStrokeBaselineSample(this.commandCtx, strokeId, point)
+    return true
   }
 
-  strokeEnd(stroke: Stroke): void {
+  strokeEnd(stroke: Stroke): boolean {
+    if (!this.ws.isOpen()) {
+      return false
+    }
     strokeEnd(this.commandCtx, stroke)
+    return true
   }
 
-  strokeFill(stroke: Stroke): void {
+  strokeFill(stroke: Stroke): boolean {
+    if (!this.ws.isOpen()) {
+      return false
+    }
     strokeFill(this.commandCtx, stroke)
+    return true
   }
 
-  strokeUndo(): void {
+  strokeUndo(): boolean {
+    if (!this.ws.isOpen()) {
+      return false
+    }
     strokeUndo(this.commandCtx)
+    return true
   }
 
-  strokeClear(): void {
+  strokeClear(): boolean {
+    if (!this.ws.isOpen()) {
+      return false
+    }
     strokeClear(this.commandCtx)
+    return true
   }
 
-  addPlayer(nickname: string): void {
-    addPlayer(this.commandCtx, nickname)
+  addPlayer(nickname: string): boolean {
+    return addPlayer(this.commandCtx, nickname)
   }
 
-  removePlayer(playerId: string): void {
-    removePlayer(this.commandCtx, playerId)
+  removePlayer(playerId: string): boolean {
+    return removePlayer(this.commandCtx, playerId)
   }
 
-  activatePlayer(playerId: string): void {
-    activatePlayer(this.commandCtx, playerId)
+  activatePlayer(playerId: string): boolean {
+    return activatePlayer(this.commandCtx, playerId)
   }
 
   sendCommand(command: Command): boolean {
@@ -347,7 +378,7 @@ export class GameConnection {
       case 'gameEnded':
         this.ws.stopReconnect()
         logConnection('game_ended', { gameId: this.gameId })
-        this.handlers.onEnded()
+        this.handlers.onEnded('reaped')
         break
     }
   }

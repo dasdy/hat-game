@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setCurrentGameId } from '../observability'
-import type { CanvasView, GameView } from './connection'
-import { bindGameActions, type GameActions } from './gameActions'
+import type { CanvasView, EndedReason, GameView } from './connection'
+import {
+  bindGameActions,
+  guardGameActions,
+  type GameActions,
+} from './gameActions'
 import type { GameTransportHandlers } from './GameTransport'
 import { createWsTransport, type WsTransport } from './WsTransport'
 import {
@@ -10,6 +14,7 @@ import {
 } from '../drawing/strokeTraffic'
 
 export type { GameActions } from './gameActions'
+export type { EndedReason } from './connection'
 
 export type GameStatus =
   | 'connecting'
@@ -20,15 +25,23 @@ export type GameStatus =
   | 'superseded'
 
 const emptyCanvas: CanvasView = { strokes: [], liveStroke: null, clearNonce: 0 }
+const COMMAND_BLOCKED_MS = 3000
+
+function noopSendFailed(): void {
+  /* replaced once the transport effect runs */
+}
 
 export interface UseGameResult {
   status: GameStatus
   view: GameView | null
   errorCode: string | null
+  endedReason: EndedReason | null
+  commandBlocked: boolean
   actions: GameActions
   canvas: CanvasView
   strokeTraffic: StrokeTrafficSnapshot
   takeOver: () => void
+  retryConnection: () => void
 }
 
 export type GameTransportFactory = (
@@ -48,11 +61,31 @@ export function useGame(
   const [view, setView] = useState<GameView | null>(null)
   const [status, setStatus] = useState<GameStatus>('connecting')
   const [errorCode, setErrorCode] = useState<string | null>(null)
+  const [endedReason, setEndedReason] = useState<EndedReason | null>(null)
+  const [commandBlocked, setCommandBlocked] = useState(false)
   const [canvas, setCanvas] = useState<CanvasView>(emptyCanvas)
   const [strokeTraffic, setStrokeTraffic] = useState<StrokeTrafficSnapshot>(
     emptyStrokeTrafficSnapshot(),
   )
   const transportRef = useRef<WsTransport | null>(null)
+  const commandBlockedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  )
+  const [actions, setActions] = useState<GameActions>(() =>
+    guardGameActions(
+      bindGameActions({ current: null }),
+      () => false,
+      noopSendFailed,
+    ),
+  )
+
+  useEffect(() => {
+    return () => {
+      if (commandBlockedTimerRef.current !== null) {
+        clearTimeout(commandBlockedTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     setCurrentGameId(gameId)
@@ -73,7 +106,8 @@ export function useGame(
         setErrorCode(code)
         setStatus('error')
       },
-      onEnded: () => {
+      onEnded: (reason) => {
+        setEndedReason(reason)
         setStatus('ended')
       },
       onClosed: () => {
@@ -95,15 +129,27 @@ export function useGame(
     }
   }, [gameId, nickname, transportFactory])
 
-  const actions = useMemo(
-    () =>
-      bindGameActions({
+  useEffect(() => {
+    const onSendFailed = () => {
+      setCommandBlocked(true)
+      if (commandBlockedTimerRef.current !== null) {
+        clearTimeout(commandBlockedTimerRef.current)
+      }
+      commandBlockedTimerRef.current = setTimeout(() => {
+        setCommandBlocked(false)
+        commandBlockedTimerRef.current = null
+      }, COMMAND_BLOCKED_MS)
+    }
+    const base = bindGameActions(
+      {
         get current() {
           return transportRef.current?.connection ?? null
         },
-      }),
-    [],
-  )
+      },
+      { onSendFailed },
+    )
+    setActions(guardGameActions(base, () => status === 'joined', onSendFailed))
+  }, [status])
 
   const takeOver = useMemo(
     () => () => {
@@ -113,5 +159,24 @@ export function useGame(
     [],
   )
 
-  return { status, view, errorCode, actions, canvas, strokeTraffic, takeOver }
+  const retryConnection = useMemo(
+    () => () => {
+      setStatus('connecting')
+      transportRef.current?.retryConnection()
+    },
+    [],
+  )
+
+  return {
+    status,
+    view,
+    errorCode,
+    endedReason,
+    commandBlocked,
+    actions,
+    canvas,
+    strokeTraffic,
+    takeOver,
+    retryConnection,
+  }
 }

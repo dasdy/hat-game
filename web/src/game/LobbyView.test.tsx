@@ -12,6 +12,7 @@ function renderLobby(
   overrides: {
     status?: GameStatus
     view?: GameView
+    connectionOffline?: boolean
   } = {},
 ) {
   return render(
@@ -21,6 +22,7 @@ function renderLobby(
       status={overrides.status ?? 'joined'}
       view={overrides.view ?? lobbyReadyView()}
       actions={mockActions}
+      connectionOffline={overrides.connectionOffline}
       onLeave={vi.fn()}
     />,
   )
@@ -36,6 +38,20 @@ beforeEach(async () => {
 })
 
 describe('LobbyView', () => {
+  it('disables lock and start when the connection is offline', () => {
+    renderLobby({ status: 'closed', connectionOffline: true })
+
+    expect(screen.getByRole('button', { name: /Lock & start/ })).toBeDisabled()
+  })
+
+  it('shows disconnected hint in the lobby header when closed', () => {
+    renderLobby({ status: 'closed' })
+
+    expect(
+      screen.getByText('Disconnected — trying to recover…'),
+    ).toBeInTheDocument()
+  })
+
   it('enables lock and start for a ready host roster', () => {
     renderLobby()
 

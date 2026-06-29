@@ -3,6 +3,7 @@ import {
   GameConnection,
   type ConnectionHandlers,
   type CanvasView,
+  type EndedReason,
 } from './connection'
 import type { Command } from './protocol'
 import type { GameView } from './gameView'
@@ -26,8 +27,8 @@ export class WsTransport implements GameTransport {
       onError: (code) => {
         handlers.onError?.(code)
       },
-      onEnded: () => {
-        handlers.onEnded?.()
+      onEnded: (reason: EndedReason) => {
+        handlers.onEnded?.(reason)
       },
       onClosed: () => {
         handlers.onClosed?.()
@@ -51,6 +52,10 @@ export class WsTransport implements GameTransport {
 
   close(): void {
     this.connection.close()
+  }
+
+  retryConnection(): void {
+    this.connection.retryConnection()
   }
 
   subscribe(): () => void {

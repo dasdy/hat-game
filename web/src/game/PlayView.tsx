@@ -18,6 +18,7 @@ interface PlayViewProps {
   actions: GameActions
   canvas: CanvasView
   strokeTraffic: StrokeTrafficSnapshot
+  connectionOffline?: boolean
   onLeave: () => void
 }
 
@@ -34,6 +35,7 @@ export default function PlayView({
   actions,
   canvas,
   strokeTraffic,
+  connectionOffline = false,
   onLeave,
 }: PlayViewProps) {
   const { t } = useTranslation()
@@ -57,6 +59,7 @@ export default function PlayView({
       <IntermissionBoard
         view={view}
         deadline={intermissionDeadline}
+        actionsDisabled={connectionOffline}
         onStartNextRound={actions.startNextRound}
       />
     )
@@ -91,6 +94,7 @@ export default function PlayView({
         view={view}
         actions={actions}
         isDescriber={isDescriber}
+        actionsDisabled={connectionOffline}
         onLeave={onLeave}
       />
     )
@@ -151,6 +155,7 @@ export default function PlayView({
         describerName={describerName}
         teamName={activeTeam?.name ?? ''}
         isFFA={isFFA}
+        actionsDisabled={connectionOffline}
         onStart={actions.startTurn}
         onLeave={onLeave}
       />
@@ -193,6 +198,7 @@ export default function PlayView({
         penaltyCount={view.turnPenaltyCount ?? 0}
         hatSize={view.hatSize}
         turnScore={view.turnScore ?? 0}
+        actionsDisabled={connectionOffline}
         onGotIt={() => {
           actions.gotIt()
         }}

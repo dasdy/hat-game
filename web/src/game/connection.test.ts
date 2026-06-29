@@ -423,7 +423,7 @@ describe('GameConnection', () => {
         vi.advanceTimersByTime(6000)
       }
 
-      expect(onEnded).toHaveBeenCalledTimes(1)
+      expect(onEnded).toHaveBeenCalledWith('connectionLost')
       const settled = FakeWebSocket.instances.length
       // No further sockets are opened once it has given up.
       vi.advanceTimersByTime(60000)
@@ -449,7 +449,7 @@ describe('GameConnection', () => {
       const socket = FakeWebSocket.instances[0]
       socket.open()
       socket.receive({ seq: 1, type: 'gameEnded', payload: null })
-      expect(onEnded).toHaveBeenCalledTimes(1)
+      expect(onEnded).toHaveBeenCalledWith('reaped')
 
       const settled = FakeWebSocket.instances.length
       socket.close()

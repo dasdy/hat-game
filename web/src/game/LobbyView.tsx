@@ -18,6 +18,7 @@ interface LobbyViewProps {
   status: GameStatus
   view: GameView
   actions: GameActions
+  connectionOffline?: boolean
   onLeave: () => void
 }
 
@@ -32,6 +33,7 @@ export default function LobbyView({
   status,
   view,
   actions,
+  connectionOffline = false,
   onLeave,
 }: LobbyViewProps) {
   const isLocal = mode === 'local'
@@ -170,7 +172,7 @@ export default function LobbyView({
             view={view}
             isFFA={isFFA}
             hostControls={hostControls}
-            canStart={canStart}
+            canStart={canStart && !connectionOffline}
             startBlock={startBlock}
             pendingFormat={pendingFormat}
             onRequestPlayFormat={requestPlayFormat}

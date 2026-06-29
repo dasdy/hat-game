@@ -7,6 +7,7 @@ import { useGame } from './useGame'
 let handlers: GameTransportHandlers
 const connect = vi.fn()
 const close = vi.fn()
+const retryConnection = vi.fn()
 const methods = {
   pickTeam: vi.fn(),
   assignTeam: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock('./WsTransport', () => ({
     return {
       connect,
       close,
+      retryConnection,
       subscribe: vi.fn(() => () => undefined),
       getSnapshot: vi.fn(() => null),
       send: vi.fn(),
@@ -130,13 +132,24 @@ describe('useGame', () => {
     expect(result.current.errorCode).toBe('WRONG_STAGE')
   })
 
-  it('moves to ended when the game is reaped', () => {
+  it('moves to ended with reaped reason when the game is reaped', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onEnded?.()
+      handlers.onEnded?.('reaped')
     })
     expect(result.current.status).toBe('ended')
+    expect(result.current.endedReason).toBe('reaped')
+  })
+
+  it('moves to ended with connectionLost reason when reconnect gives up', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onEnded?.('connectionLost')
+    })
+    expect(result.current.status).toBe('ended')
+    expect(result.current.endedReason).toBe('connectionLost')
   })
 
   it('moves to superseded when another tab reclaims the seat', () => {
@@ -185,6 +198,9 @@ describe('useGame', () => {
 
   it('dispatches actions through the underlying connection', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
+    act(() => {
+      handlers.onState(viewWith({ youId: 'p1' }))
+    })
     const { actions } = result.current
 
     actions.pickTeam('t1')
@@ -224,6 +240,9 @@ describe('useGame', () => {
 
   it('dispatches drawing-stroke actions through the connection', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
+    act(() => {
+      handlers.onState(viewWith({ youId: 'p1' }))
+    })
     const stroke = { id: 's1', color: '#000', width: 4, points: [] }
 
     result.current.actions.strokeStart(stroke)
@@ -233,6 +252,47 @@ describe('useGame', () => {
     expect(methods.strokeStart).toHaveBeenCalledWith(stroke)
     expect(methods.strokePoints).toHaveBeenCalledWith('s1', [{ x: 1, y: 2 }])
     expect(methods.strokeEnd).toHaveBeenCalledWith(stroke)
+  })
+
+  it('retryConnection returns to connecting and retries the transport', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onClosed?.()
+    })
+    expect(result.current.status).toBe('closed')
+
+    act(() => {
+      result.current.retryConnection()
+    })
+    expect(result.current.status).toBe('connecting')
+    expect(retryConnection).toHaveBeenCalledTimes(1)
+  })
+
+  it('surfaces commandBlocked when an action is sent while offline', () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+      act(() => {
+        handlers.onState(viewWith({ youId: 'p1' }))
+      })
+      act(() => {
+        handlers.onClosed?.()
+      })
+
+      act(() => {
+        result.current.actions.lockRoster()
+      })
+      expect(result.current.commandBlocked).toBe(true)
+
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(result.current.commandBlocked).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('takeOver returns to connecting and reconnects in place', () => {
