@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  BRUSH_SIZES,
+  DEFAULT_BRUSH_WIDTH,
   DRAWING_PALETTE,
-  type BrushSizeKey,
+  MAX_BRUSH_WIDTH,
+  MIN_BRUSH_WIDTH,
 } from '../drawing/constants'
 import DrawingSurface from '../drawing/DrawingSurface'
 import StrokeTrafficOverlay from '../drawing/StrokeTrafficOverlay'
@@ -27,6 +28,12 @@ interface DrawingBoardProps {
   strokeTraffic?: StrokeTrafficSnapshot | null
   /** Bumps when the canvas is cleared; forces DrawingSurface replay. */
   clearNonce?: number
+  /**
+   * When true, the board grows to fill its parent (flex-1) instead of being capped at a fixed
+   * aspect ratio and max width. Used by the two-pane drawing play layout so the canvas can be
+   * the hero alongside the timer. Defaults to the legacy boxed sizing.
+   */
+  fill?: boolean
   onStrokeStart: (stroke: Stroke) => void
   onStrokePoints: (strokeId: string, points: StrokePoint[]) => void
   onStrokeEnd: (stroke: Stroke) => void
@@ -48,6 +55,7 @@ export default function DrawingBoard({
   replayNonce,
   strokeTraffic = null,
   clearNonce = 0,
+  fill = false,
   onStrokeStart,
   onStrokePoints,
   onStrokeEnd,
@@ -59,9 +67,8 @@ export default function DrawingBoard({
   const { t } = useTranslation()
   const [color, setColor] = useState<string>(DRAWING_PALETTE[0])
   const [tool, setTool] = useState<DrawingTool>('pen')
-  const [brushSize, setBrushSize] = useState<BrushSizeKey>('medium')
+  const [brushWidth, setBrushWidth] = useState<number>(DEFAULT_BRUSH_WIDTH)
 
-  const brushWidth = BRUSH_SIZES[brushSize]
   const canUndo = isDescriber && strokes.length > 0 && liveStroke === null
   const canClear = isDescriber && (strokes.length > 0 || liveStroke !== null)
   const showTrafficOverlay = import.meta.env.DEV && isDescriber
@@ -70,13 +77,21 @@ export default function DrawingBoard({
   )
 
   return (
-    <div className="flex w-full max-w-xl flex-col items-center gap-3">
+    <div
+      className={`flex w-full flex-col items-center gap-3 ${
+        fill ? 'lg:h-full lg:min-h-0' : 'max-w-xl'
+      }`}
+    >
       {isDescriber && (
-        <div className="border-ink rounded-full border-3 bg-white px-4 py-1.5 text-sm font-bold">
+        <div className="border-ink shrink-0 rounded-full border-3 bg-white px-4 py-1.5 text-sm font-bold">
           {t('flow.play.drawHonor')}
         </div>
       )}
-      <Sticker className="relative flex aspect-[4/3] w-full flex-col overflow-hidden [background-image:repeating-linear-gradient(45deg,#faf6ea_0_14px,#fff_14px_28px)]">
+      <Sticker
+        className={`relative flex w-full flex-col overflow-hidden [background-image:repeating-linear-gradient(45deg,#faf6ea_0_14px,#fff_14px_28px)] ${
+          fill ? 'min-h-[45vh] flex-1 lg:min-h-0' : 'aspect-[4/3]'
+        }`}
+      >
         {showTrafficOverlay && <StrokeTrafficOverlay traffic={strokeTraffic} />}
         <DrawingSurface
           strokes={strokes}
@@ -96,7 +111,7 @@ export default function DrawingBoard({
         />
       </Sticker>
       {isDescriber && (
-        <div className="flex w-full flex-col items-center gap-2">
+        <div className="flex w-full shrink-0 flex-col items-center gap-2">
           <div className="flex flex-wrap justify-center gap-2">
             {(['pen', 'eraser', 'fill'] as const).map((item) => (
               <button
@@ -120,27 +135,37 @@ export default function DrawingBoard({
             ))}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {(Object.keys(BRUSH_SIZES) as BrushSizeKey[]).map((size) => (
-              <button
-                key={size}
-                type="button"
-                aria-label={t(`flow.play.brushSize.${size}`)}
-                aria-pressed={brushSize === size}
-                disabled={!active || tool === 'fill'}
-                onClick={() => {
-                  setBrushSize(size)
-                }}
-                className={`border-ink flex h-8 w-8 items-center justify-center rounded-full border-[3px] font-bold transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
-                  active ? 'cursor-pointer' : ''
-                } ${
-                  brushSize === size
-                    ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
-                    : ''
-                }`}
+            <label className="flex items-center gap-2">
+              <span
+                className="border-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[3px] bg-white"
+                aria-hidden="true"
               >
-                {t(`flow.play.brushSizeShort.${size}`)}
-              </button>
-            ))}
+                <span
+                  className="rounded-full"
+                  style={{
+                    width: brushWidth,
+                    height: brushWidth,
+                    background: tool === 'eraser' ? '#d4d4d4' : color,
+                  }}
+                />
+              </span>
+              <input
+                type="range"
+                aria-label={t('flow.play.brushSize')}
+                min={MIN_BRUSH_WIDTH}
+                max={MAX_BRUSH_WIDTH}
+                step={1}
+                value={brushWidth}
+                disabled={!active || tool === 'fill'}
+                onChange={(event) => {
+                  setBrushWidth(Number(event.target.value))
+                }}
+                style={{ accentColor: color }}
+                className={`h-2 w-28 disabled:cursor-not-allowed disabled:opacity-40 ${
+                  active && tool !== 'fill' ? 'cursor-pointer' : ''
+                }`}
+              />
+            </label>
             <button
               type="button"
               aria-label={t('flow.play.undo')}

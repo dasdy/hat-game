@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   dispatchPointer,
@@ -57,6 +57,18 @@ describe('DrawingBoard', () => {
     expect(screen.getByRole('button', { name: 'Fill' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('slider', { name: 'Brush size' }),
+    ).toBeInTheDocument()
+  })
+
+  it('disables the brush-size slider while the fill tool is active', () => {
+    render(<DrawingBoard {...boardProps({ isDescriber: true })} />)
+
+    const slider = screen.getByRole('slider', { name: 'Brush size' })
+    expect(slider).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Fill' }))
+    expect(slider).toBeDisabled()
   })
 
   it('hides describer tools and keeps the canvas read-only for guessers', () => {

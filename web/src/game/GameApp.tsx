@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createGame, resolveCode } from '../api'
 import LanguageSwitcher from '../components/LanguageSwitcher'
@@ -42,6 +42,42 @@ export default function GameApp() {
   const [hasResumableGame, setHasResumableGame] = useState(
     () => readResumableLocalGame() !== null,
   )
+
+  // Opening a shared link (?code=…) resolves the join code on load instead of waiting for the
+  // splash "Join game" tap. With a saved nickname we go straight to the lobby (the socket
+  // auto-sends the join on open); otherwise we land on the prefilled nickname screen. Runs once on
+  // mount, so returning to the splash later never re-triggers it. Resolve failure falls back to the
+  // splash with the code prefilled.
+  useEffect(() => {
+    const code = codeFromUrl()
+    if (!code) {
+      return
+    }
+    void (async () => {
+      try {
+        const resolved = await resolveCode(code)
+        const saved = readNickname().trim()
+        if (saved) {
+          setPhase({
+            name: 'lobby',
+            gameId: resolved.id,
+            joinCode: code,
+            link: resolved.link,
+            nickname: saved,
+          })
+        } else {
+          setPhase({
+            name: 'nickname',
+            gameId: resolved.id,
+            joinCode: code,
+            link: resolved.link,
+          })
+        }
+      } catch (err) {
+        setError(translateApiError(err))
+      }
+    })()
+  }, [])
 
   const refreshSplash = useCallback(
     (idleEnded = false) => {

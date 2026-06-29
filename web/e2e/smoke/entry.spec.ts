@@ -30,8 +30,8 @@ test(
     const host = await hostContext.newPage()
     const guest = await guestContext.newPage()
 
+    // Opening a ?code= link auto-resolves straight to the nickname screen (no Join tap).
     await host.goto(`/?code=${game.joinCode}`)
-    await host.getByRole('button', { name: 'Join game' }).click()
     await enterLobby(host, 'Host')
 
     await joinByCode(guest, game.joinCode, 'Guest')
