@@ -204,10 +204,10 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 
 ### Phase 2 — Lobby & format matrix (`@full`)
 
-- [ ] Team CRUD + assignment perspectives (C*, B02)
-- [ ] FFA toggle + guards (D01–D07)
-- [ ] Round 2 mode toggle + freeze (E01–E02)
-- [ ] User removal (F*)
+- [x] Team CRUD + assignment perspectives (C*, B02)
+- [x] FFA toggle + guards (D01–D07)
+- [x] Round 2 mode toggle + freeze (E01–E02)
+- [x] User removal (F*)
 
 ### Phase 3 — Shared device & local depth (`@full`)
 
