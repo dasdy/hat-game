@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -52,8 +53,52 @@ func TestSubmitEntryRejectsOverLimit(t *testing.T) {
 			t.Fatalf("SubmitEntry: %v", err)
 		}
 	}
-	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "one more"); err == nil {
-		t.Fatal("SubmitEntry past limit should fail")
+	_, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "one more")
+	assertCommandError(t, err, "ENTRY_LIMIT")
+}
+
+func TestSubmitEntryRejectsInvalidText(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	author := players[0].Player.ID
+
+	for _, text := range []string{"", "   ", strings.Repeat("x", maxEntryLen+1)} {
+		_, err := reg.SubmitEntry(game.ID, author, text)
+		assertCommandError(t, err, "ENTRY_INVALID")
+	}
+	if len(reg.Get(game.ID).Submissions[author]) != 0 {
+		t.Fatal("rejected SubmitEntry stored an Entry")
+	}
+}
+
+func TestSubmitEntryRejectsUnknownPlayer(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+
+	_, err := reg.SubmitEntry(game.ID, "no-such-player", "Marie Curie")
+	assertCommandError(t, err, "PLAYER_NOT_FOUND")
+}
+
+func TestStartPlayRejectsWrongStage(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	// A freshly created Game is still in Configuration, so StartPlay (a Submission-stage command)
+	// is out of stage.
+	game := mustCreate(t, reg)
+
+	_, err := reg.StartPlay(game.ID)
+	assertCommandError(t, err, "WRONG_STAGE")
+
+	if reg.Get(game.ID).Stage != StageConfiguration {
+		t.Fatal("rejected StartPlay advanced the stage")
 	}
 }
 

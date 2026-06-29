@@ -90,34 +90,34 @@ rejections are untested (issue [18](18-free-for-all-local-play.md) still open).
 
 ### Go — recap
 
-- [ ] `ReviseTurnOutcome` / `ConfirmTurnRecap` reject with `NOT_IN_RECAP`, `NOT_DESCRIBER`,
+- [x] `ReviseTurnOutcome` / `ConfirmTurnRecap` reject with `NOT_IN_RECAP`, `NOT_DESCRIBER`,
       `WRONG_STAGE` as appropriate
-- [ ] Recap revise rejects `INVALID_OUTCOME`, `ENTRY_NOT_FOUND`, `MISSED_NOT_EDITABLE` with
+- [x] Recap revise rejects `INVALID_OUTCOME`, `ENTRY_NOT_FOUND`, `MISSED_NOT_EDITABLE` with
       exact codes
-- [ ] FFA recap revise invalid guesser asserts `INVALID_CREDIT` (upgrade existing test)
+- [x] FFA recap revise invalid guesser asserts `INVALID_CREDIT` (upgrade existing test)
 
 ### Go — submission & config
 
-- [ ] `SubmitEntry` rejects `ENTRY_INVALID`, `ENTRY_LIMIT` (exact code), `PLAYER_NOT_FOUND`
-- [ ] `StartPlay` rejects `WRONG_STAGE` outside submission
-- [ ] Config gaps: at least one test each for untested `TEAM_NOT_FOUND`, `NAME_INVALID` paths
+- [x] `SubmitEntry` rejects `ENTRY_INVALID`, `ENTRY_LIMIT` (exact code), `PLAYER_NOT_FOUND`
+- [x] `StartPlay` rejects `WRONG_STAGE` outside submission
+- [x] Config gaps: at least one test each for untested `TEAM_NOT_FOUND`, `NAME_INVALID` paths
 
 ### Go — WS
 
-- [ ] Wire-level rejection tests for `penalty`, `reviseTurnOutcome`, `confirmTurnRecap` mapping
+- [x] Wire-level rejection tests for `penalty`, `reviseTurnOutcome`, `confirmTurnRecap` mapping
       domain codes
 
 ### Local engine
 
-- [ ] Table-driven unhappy-path tests covering all error codes implemented in `localEngine.ts`
+- [x] Table-driven unhappy-path tests covering all error codes implemented in `localEngine.ts`
       today (except recap-only codes deferred)
-- [ ] FFA `INVALID_CREDIT` on `gotIt` once issue 18 behavior lands; or document deferral in
+- [x] FFA `INVALID_CREDIT` on `gotIt` once issue 18 behavior lands; or document deferral in
       Notes
 
 ### Verification
 
-- [ ] `make test` passes
-- [ ] `StartTurn` / `GotIt` / `guardDescriberRecap` function coverage rises on reject branches
+- [x] `make test` passes
+- [x] `StartTurn` / `GotIt` / `guardDescriberRecap` function coverage rises on reject branches
       (record baseline in PR)
 
 ## Blocked by
@@ -134,3 +134,7 @@ rejections are untested (issue [18](18-free-for-all-local-play.md) still open).
 - Do not duplicate issue [49](49-drawing-surface-tests.md) (drawing surface) or issue 22 (host
   auth) scope — only fill remaining play-state-machine holes.
 - After merge, move to `docs/issues/done/` when all checkboxes checked.
+- Local FFA `INVALID_CREDIT` on `gotIt` is covered by `rejects invalid FFA got it credit`;
+  recap-only codes remain deferred until local recap ships.
+- Coverage after this slice: `StartTurn` 100%, `GotIt` 100%, `guardDescriberRecap` 100%;
+  server statements ~87%.

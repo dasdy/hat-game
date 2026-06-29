@@ -16,6 +16,7 @@ func assertCommandError(t *testing.T, err error, wantCode string) {
 }
 
 const renamedTeamName = "Blues"
+const notDescriberCode = "NOT_DESCRIBER"
 
 // place games at a precise point in time.
 func withClock(now time.Time) *Registry {
