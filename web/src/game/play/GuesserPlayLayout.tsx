@@ -1,5 +1,5 @@
 import TimerDial from '../../components/TimerDial'
-import { Pill } from '../../toybox/ui'
+import { Pill } from '../../ui/primitives'
 import type { GameView } from '../connection'
 import type { TurnWire } from '../protocol'
 import GuesserHeadlines from './GuesserHeadlines'

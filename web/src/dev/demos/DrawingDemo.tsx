@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { STROKE_COMPRESSION_ENABLED } from '../drawing/constants'
-import { estimateStrokePointsPayloadBytes } from '../drawing/strokeCompression'
+import { STROKE_COMPRESSION_ENABLED } from '../../drawing/constants'
+import { estimateStrokePointsPayloadBytes } from '../../drawing/strokeCompression'
 import {
   emptyStrokeTrafficSnapshot,
   type StrokeTrafficSnapshot,
-} from '../drawing/strokeTraffic'
-import type { Stroke, StrokePoint } from '../drawing/types'
-import DrawingBoard from '../game/DrawingBoard'
-import { ChunkyButton, Pill } from '../toybox/ui'
+} from '../../drawing/strokeTraffic'
+import type { Stroke, StrokePoint } from '../../drawing/types'
+import DrawingBoard from '../../game/DrawingBoard'
+import { ChunkyButton, Pill } from '../../ui/primitives'
 import { DEMO_TURN_SECONDS, MOCK_ENTRIES } from './drawing/constants'
 
 type DemoPhase = 'awaitingStart' | 'inProgress'

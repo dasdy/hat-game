@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import { translateErrorCode } from '../i18n/translateApiError'
-import { ChunkyButton } from '../toybox/ui'
+import { ChunkyButton } from '../ui/primitives'
 import FinishedView from './FinishedView'
 import LobbyView from './LobbyView'
 import PlayView from './PlayView'
