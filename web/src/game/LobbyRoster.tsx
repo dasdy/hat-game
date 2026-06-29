@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Sticker } from '../toybox/ui'
+import { Sticker } from '../ui/primitives'
 import { MIN_TEAMS } from './lobbyBounds'
 import type { RosterPlayer, TeamWire } from './protocol'
 import PlayerChip from './PlayerChip'
