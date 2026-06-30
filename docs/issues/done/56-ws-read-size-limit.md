@@ -16,12 +16,12 @@ against the in-memory, no-DB server (ADR 0001). The per-Game stroke token bucket
 
 ## Acceptance criteria
 
-- [ ] `conn.ws.SetReadLimit(maxMessageSize)` is set immediately after a successful upgrade
-- [ ] `maxMessageSize` is a named constant, comfortably above the largest legitimate payload
+- [x] `conn.ws.SetReadLimit(maxMessageSize)` is set immediately after a successful upgrade
+- [x] `maxMessageSize` is a named constant, comfortably above the largest legitimate payload
       (`reviseTurnOutcome` with a full turn log) — start at 1 MiB and document the reasoning
-- [ ] A server test sends an over-limit frame and asserts the connection is closed without a panic
+- [x] A server test sends an over-limit frame and asserts the connection is closed without a panic
       or unbounded allocation
-- [ ] Oversized-frame close does not leak the seat (seat is released as on any disconnect)
+- [x] Oversized-frame close does not leak the seat (seat is released as on any disconnect)
 
 ## Blocked by
 
