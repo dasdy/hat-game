@@ -17,8 +17,8 @@ translates (ADR 0004).
 **Two rule engines:** Go for **Online games** (server-owned clock, ADR 0002); TypeScript
 **Local game** engine shipped (issues 13–18, ADR 0006). **Intentional local gaps:** no
 **Turn recap** (advances on `turnEnded`); online-only concerns (rejoin, host transfer,
-server reapers) N/A. Domain changes must update *both* when the behavior applies to both.
-`web/src/game/protocol.ts` is the wire contract *and* the local engine UI API — not
+server reapers) N/A. Domain changes must update _both_ when the behavior applies to both.
+`web/src/game/protocol.ts` is the wire contract _and_ the local engine UI API — not
 transport-only.
 
 `make dev` (Vite HMR + Go), `make test` (Vitest + `go test`), `make e2e` (`@smoke`).
@@ -52,9 +52,9 @@ transport-only.
   resumes next Team/Player in rotation (pointers carry forward).
 - **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.
 - **Honor-system rules** (ADR 0003) — app shows Round rule; server does not enforce speech,
-  gesture, or canvas content. Rounds: Alias → Charades *or drawing* (Host setting) →
+  gesture, or canvas content. Rounds: Alias → Charades _or drawing_ (Host setting) →
   one-word Alias.
-- **Drawing Round 2** (ADR 0005): live strokes relayed *outside* the sequenced event log;
+- **Drawing Round 2** (ADR 0005): live strokes relayed _outside_ the sequenced event log;
   server keeps a per-Entry stroke buffer for reconnect only.
 - **Multi-tab** (ADR 0011): newest tab wins — duplicate seat reclaim supersedes the old
   socket (`SUPERSEDED`, no auto-reconnect). First-join race deduped via persisted client key.
@@ -68,7 +68,8 @@ Pre-play: reach Play within **15 min** or reaped. During Play: **5 min** no-prog
 ## Feature development
 
 One slice at a time: pick from `docs/issues/`, branch from `main`, implement, check off
-criteria in the issue file, open a PR, move to `docs/issues/done/` when merged and complete.
+criteria in the issue file, open a PR, move to `docs/issues/done/` in scope of
+same PR to mark it as complete if nothing is left to do.
 
 ## Git
 
