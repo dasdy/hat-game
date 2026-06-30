@@ -92,6 +92,7 @@ make screenshots   # regenerate docs/screenshots/ — see docs/screenshots/READM
 make test     # build frontend, run Vitest + go test
 make e2e-setup   # install Playwright browsers (once)
 make e2e         # @smoke Playwright suite (builds binary first)
+make e2e-full    # @full Playwright matrix (builds binary first)
 make test-coverage  # same, with frontend threshold gates + Go cover summary
 make build    # produce bin/hat
 make run      # build and start on :8080

@@ -1,7 +1,7 @@
 # 46 — E2E full gameplay path
 
-> **Superseded by [54 — Comprehensive E2E suite](54-comprehensive-e2e-suite.md).** Close when
-> Phase 1 smoke (E2E-I01) lands in issue 54.
+> **Superseded by [54 — Comprehensive E2E suite](../54-comprehensive-e2e-suite.md).** Closed when
+> Phase 1 smoke (E2E-I01) and Phase 4 Finished path (E2E-I03) landed in issue 54.
 
 ## Context
 
@@ -30,11 +30,11 @@ via test-only settings only if already supported — prefer real server flow oth
 
 ## Acceptance criteria
 
-- [ ] Playwright test creates a game, joins a second player, locks roster, submits entries, starts **Play**
-- [ ] Test completes at least one **Turn** (start → **Got it** or timeout) with expected score UI update
-- [ ] Test reaches **Finished** or documents a justified stopping point with follow-up issue
-- [ ] Test runs in CI on every PR without flakiness (retry policy documented if unavoidable)
-- [ ] Failure artifacts (trace/screenshot) enabled in CI on failure
+- [x] Playwright test creates a game, joins a second player, locks roster, submits entries, starts **Play** (E2E-I01)
+- [x] Test completes at least one **Turn** (start → **Got it** or timeout) with expected score UI update (E2E-I01)
+- [x] Test reaches **Finished** (E2E-I03 in issue 54 Phase 4)
+- [x] Test runs in CI on every PR without flakiness (retry policy documented if unavoidable)
+- [x] Failure artifacts (trace/screenshot) enabled in CI on failure
 
 ## Blocked by
 

@@ -3,7 +3,7 @@ import { closePlayers, openTwoPlayerGame } from '../helpers/contexts'
 import { reachRound2DrawingTurn } from '../helpers/play'
 
 test(
-  'E2E-D01: drawing canvas fills the workspace on a wide screen',
+  'E2E-E04-layout: drawing canvas fills the workspace on a wide screen',
   { tag: '@full' },
   async ({ browser, request }) => {
     // A generous turn so the Round 1 describer can empty the hat without timing out mid-credit.
