@@ -531,10 +531,8 @@ function resolveEntryOutcome(
   if (next.currentEntry != null) {
     return { state: next, boundary: 'continue' }
   }
-  if (next.hat.length > 0) {
-    return { state: next, boundary: 'continue' }
-  }
-  if (next.penaltyHold.length > 0) {
+  // Drawable-empty — no in-hand Entry and nothing this unit may draw.
+  if (next.penaltyHold.length > 0 || next.hat.length > 0) {
     next = endTurn(mergePenaltyHold(next))
     return {
       state: { ...next, turnPenaltyCount: 0, turnScore: 0 },

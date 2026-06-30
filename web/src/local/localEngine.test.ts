@@ -633,6 +633,33 @@ describe('localEngine play', () => {
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
   })
 
+  it('ends turn when hat has only restricted entries for active unit', () => {
+    let state = reachPlay(['restricted', 'drawable'])
+    const teamA = state.teams[0].id
+    const teamB = state.teams[1].id
+    const describer = state.players[0].id
+    const teamAIdx = state.teamOrder.indexOf(teamA)
+    state = {
+      ...state,
+      activeTeamIdx: teamAIdx,
+      turnActive: true,
+      describerId: describer,
+      activePlayerId: describer,
+      deadline: BASE_NOW + state.turnDurationSec * 1000,
+      turnScore: 1,
+      hat: [{ id: 'r1', text: 'restricted', restrictedFromUnitId: teamA }],
+      currentEntry: { id: 'd1', text: 'drawable' },
+      penaltyHold: [],
+    }
+
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.turnActive).toBe(false)
+    expect(state.currentEntry).toBeNull()
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+    expect(state.hat).toHaveLength(1)
+    expect(state.penaltyHold).toHaveLength(0)
+  })
+
   it('ends turn after got it on last entry when penalty hold remains', () => {
     let state = reachPlay(['first', 'second'])
     const teamA = state.teams[0].id
