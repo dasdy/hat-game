@@ -24,8 +24,8 @@ the UI boundary.
 
 | Tier | Tag | When | Budget |
 |------|-----|------|--------|
-| PR smoke | `@smoke` | Every PR | ~3 min |
-| Full matrix | `@full` | Nightly + push to `main` | longer; host-transfer and full-game paths |
+| PR full | `@full` | Every PR (stale runs cancelled) | longer; host-transfer and full-game paths |
+| Main smoke | `@smoke` | Push to `main` | ~3 min |
 
 Failure artifacts: `trace: retain-on-failure`, `screenshot: only-on-failure` in CI.
 
@@ -46,7 +46,7 @@ Playwright layout:
 web/e2e/
   helpers/
   smoke/          # @smoke — PR tier
-  full/           # @full — nightly / main
+  full/           # @full — PR tier
 ```
 
 Scripts: `npm run test:e2e:smoke`, `npm run test:e2e:full`.
@@ -200,7 +200,7 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 - [x] `@smoke`: E2E-A01–A03, A06–A07, B01, J01–J02
 - [x] `@smoke`: E2E-G01 reconnect in lobby
 - [x] `@smoke`: E2E-H01, H08
-- [x] CI runs `@smoke` on every PR; failure artifacts enabled
+- [x] CI runs `@smoke` on push to `main`; failure artifacts enabled
 
 ### Phase 2 — Lobby & format matrix (`@full`)
 
@@ -220,7 +220,7 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 - [x] Reconnect matrix (G02–G07)
 - [x] Round 2 drawing path (E03–E06)
 - [x] Gameplay depth (I02–I04 via D07 + I03)
-- [x] Nightly / main `@full` workflow job
+- [x] PR `@full` in CI workflow (stale runs cancelled via concurrency)
 
 ## Blocked by
 

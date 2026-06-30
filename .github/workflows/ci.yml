@@ -37,7 +37,12 @@ jobs:
       - run: make build
       - name: Install Playwright browser
         run: cd web && npx playwright install --with-deps chromium
-      - run: cd web && npm run test:e2e:smoke
+      - name: E2E smoke (main)
+        if: github.event_name == 'push'
+        run: cd web && npm run test:e2e:smoke
+      - name: E2E full (pull request)
+        if: github.event_name == 'pull_request'
+        run: cd web && npm run test:e2e:full
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
