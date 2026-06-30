@@ -1,4 +1,4 @@
-.PHONY: dev dev-web dev-server build build-web ensure-static test test-coverage e2e e2e-setup screenshots run clean fmt lint check deps
+.PHONY: dev dev-web dev-server build build-web ensure-static test test-coverage e2e e2e-full e2e-setup screenshots run clean fmt lint check deps
 
 WEB_DIR := web
 STATIC_DIR := server/static
@@ -49,6 +49,9 @@ test-coverage: build-web
 
 e2e: build
 	cd $(WEB_DIR) && npm run test:e2e:smoke
+
+e2e-full: build
+	cd $(WEB_DIR) && npm run test:e2e:full
 
 e2e-setup:
 	cd $(WEB_DIR) && npm run test:e2e:install

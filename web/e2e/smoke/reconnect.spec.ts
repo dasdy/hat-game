@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { createTestGame } from '../helpers/gameFactory'
 import { enterLobby, joinByCode } from '../helpers/lobby'
-import { reloadLobbySession } from '../helpers/reconnect'
+import { closePlayers, openFourPlayerGame } from '../helpers/contexts'
+import { reachTeamsTurnStarted } from '../helpers/play'
+import { reloadLobbySession, reloadPlaySession } from '../helpers/reconnect'
 
 test(
   'E2E-G01: guest reload mid-lobby restores seat',
@@ -13,8 +15,6 @@ test(
     const host = await hostContext.newPage()
     const guest = await guestContext.newPage()
 
-    // Opening a ?code= link auto-resolves and lands on the prefilled nickname screen
-    // (no "Join game" tap).
     await host.goto(`/?code=${game.joinCode}`)
     await enterLobby(host, 'Host')
 
@@ -32,5 +32,29 @@ test(
 
     await hostContext.close()
     await guestContext.close()
+  },
+)
+
+test(
+  'E2E-G02: guest reload mid-play restores turn HUD',
+  { tag: '@smoke' },
+  async ({ browser, request }) => {
+    const lobby = await openFourPlayerGame(browser, request, {
+      turnDurationSec: 60,
+      intermissionDurationSec: 2,
+    })
+    const guest = lobby.guests[0]
+
+    await reachTeamsTurnStarted(lobby, { entriesPerPlayer: 3 })
+    await reloadPlaySession(guest.page, {
+      joinCode: lobby.joinCode,
+      nickname: 'Guest1',
+    })
+
+    await expect(guest.page.getByText(/Round 1|Time!|'s turn ·/)).toBeVisible({
+      timeout: 15_000,
+    })
+
+    await closePlayers(lobby.all)
   },
 )

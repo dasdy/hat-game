@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CanvasView, GameView } from './connection'
 import type { GameTransportHandlers } from './GameTransport'
@@ -90,6 +90,7 @@ function viewWith(overrides: Partial<GameView> = {}): GameView {
 }
 
 afterEach(() => {
+  cleanup()
   vi.clearAllMocks()
 })
 
@@ -264,6 +265,36 @@ describe('useGame', () => {
 
     act(() => {
       result.current.retryConnection()
+    })
+    expect(result.current.status).toBe('connecting')
+    expect(retryConnection).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the session closed when the browser goes offline', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onState(viewWith({ youId: 'p1' }))
+    })
+    expect(result.current.status).toBe('joined')
+
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    expect(result.current.status).toBe('closed')
+  })
+
+  it('retries the transport when the browser comes back online', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onClosed?.()
+    })
+    expect(result.current.status).toBe('closed')
+
+    retryConnection.mockClear()
+    act(() => {
+      window.dispatchEvent(new Event('online'))
     })
     expect(result.current.status).toBe('connecting')
     expect(retryConnection).toHaveBeenCalledTimes(1)
