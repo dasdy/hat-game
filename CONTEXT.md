@@ -27,11 +27,12 @@ _Avoid_: multiplayer game, networked game
 A Game whose state lives entirely on one client. No join code, no server registry, no
 remote Players. All Players are local seats on that device; **Handoff** and **Active
 Player** govern author-private and Describer-private views. Persisted in client storage for
-resume until **Finished** or abandon.
+resume until **Finished** or abandon. Round 2 **Drawing** is host-configurable on the same
+device.
 _Avoid_: offline game, solo mode, single-player
 
 **Join code**:
-A short, human-shareable code (5 characters, ambiguity-free alphabet) that identifies an
+A short, human-shareable code (6 characters, ambiguity-free alphabet) that identifies an
 **Online game** so a second Player can join by typing it or following a link that embeds it.
 Distinct from the Game's opaque internal id used on the wire (`?game=<id>`). A **Local game**
 has none.
@@ -69,8 +70,9 @@ A timed window (default 60s, configurable) to guess as many Entries as possible.
 order. In **Free-for-all**, each Turn belongs to one Player as Describer; Players take
 Turns in round-robin order. The Describer taps **Got it** to score an Entry or **Penalty**
 to mark a rule-break (−1, Entry to **Penalty hold**). When the timer expires, the in-hand
-Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets the
-Describer confirm or correct outcomes before the next Turn starts (ADR 0010).
+Entry returns to the Hat (no steal). In **Online games**, after the Turn ends, a **Turn
+recap** lets the Describer confirm or correct outcomes before the next Turn starts (ADR
+0010). **Local games** skip Turn recap and advance rotation directly.
 _Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round**)
 
 **Rotation unit**:
@@ -179,7 +181,7 @@ Entries removed from the Hat after a Penalty during a Turn. Not drawable while h
 When the Turn closes, held Entries merge back into the Hat and are reshuffled.
 _Avoid_: penalty pile, sideline
 
-**Turn recap**:
+**Turn recap** (**Online games** only; Local games skip):
 The post-Turn review phase after the clock expires or the Hat empties mid-Turn. The
 Describer sees every Entry from that Turn and may correct outcomes (success, Penalty,
 missed) and, in Free-for-all, credited Guesser before confirming and passing play to the
