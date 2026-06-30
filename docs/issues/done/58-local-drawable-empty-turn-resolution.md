@@ -21,11 +21,11 @@ corruption, but the UX is wrong and parity is broken.
 
 ## Acceptance criteria
 
-- [ ] When `drawEntry` yields no drawable entry, the local engine resolves the turn (ends the
+- [x] When `drawEntry` yields no drawable entry, the local engine resolves the turn (ends the
       turn / advances the boundary) rather than returning `continue` with a null `currentEntry`
-- [ ] Behavior matches the Go engine's drawable-empty handling within the local engine's
+- [x] Behavior matches the Go engine's drawable-empty handling within the local engine's
       no-recap model (advance on `turnEnded`, per ADR 0006)
-- [ ] A local-engine unit test covers an all-restricted hat for the active unit and asserts the
+- [x] A local-engine unit test covers an all-restricted hat for the active unit and asserts the
       turn resolves instead of idling
 
 ## Blocked by
