@@ -15,6 +15,11 @@ const (
 	// sendBuffer is the per-connection outbound queue depth; a peer that falls this far
 	// behind is dropped rather than allowed to block the hub.
 	sendBuffer = 16
+	// maxMessageSize caps a single inbound WS frame (gorilla's default is unbounded). At
+	// 1 MiB it sits comfortably above the largest legitimate payload — reviseTurnOutcome
+	// carrying a full turn log — while bounding the per-read heap allocation so one client
+	// cannot exhaust memory on the in-memory, no-DB server (ADR 0001).
+	maxMessageSize = 1 << 20
 )
 
 // Server→client message types. The first three are per-recipient and carry the current

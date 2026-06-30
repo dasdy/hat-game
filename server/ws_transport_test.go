@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -289,6 +290,97 @@ func TestWSUnknownGameRejected(t *testing.T) {
 		t.Fatalf("status = %v, want %d", resp, http.StatusNotFound)
 	}
 	defer func() { _ = resp.Body.Close() }()
+}
+
+// TestWSOversizedFrameClosesConnectionWithoutPanic asserts the read-size limit (issue 56):
+// a single frame above maxMessageSize trips SetReadLimit instead of forcing an unbounded
+// allocation, the offending socket is closed, and its seat is released exactly like any other
+// disconnect — while the rest of the process keeps serving.
+func TestWSOversizedFrameClosesConnectionWithoutPanic(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := mustCreate(t, registry)
+
+	// A watcher stays connected to observe the held-seat drop and keep serving afterward.
+	watcher := dialGame(t, srv, game.ID)
+	expect(t, watcher, eventSnapshot)
+	sendCommand(t, watcher, "join", joinCmd{Nickname: "Mara"})
+	expect(t, watcher, eventWelcome)
+	expect(t, watcher, eventPlayerJoined)
+
+	victim := dialGame(t, srv, game.ID)
+	expect(t, victim, eventSnapshot)
+	sendCommand(t, victim, "join", joinCmd{Nickname: "Theo"})
+	victimID := asString(t, payloadMap(t, expect(t, victim, eventWelcome))["playerId"])
+	expect(t, watcher, eventPlayerJoined) // victim's join
+
+	// One frame just past the limit. WriteMessage on the client side still ships it; the server
+	// must reject it on read rather than buffering the whole thing.
+	oversized := []byte(`{"type":"join","payload":"` + strings.Repeat("A", maxMessageSize) + `"}`)
+	if err := victim.WriteMessage(websocket.TextMessage, oversized); err != nil {
+		t.Fatalf("write oversized frame: %v", err)
+	}
+
+	// The seat is released like any disconnect (no leak): the watcher sees the held seat drop.
+	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
+		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
+	}
+	if p := registry.Get(game.ID).playerByID(victimID); p == nil || p.Connected {
+		t.Fatalf("victim seat = %+v, want a held disconnected seat", p)
+	}
+
+	// The process is healthy: the watcher still works and a fresh client still gets a snapshot.
+	probe := dialGame(t, srv, game.ID)
+	expect(t, probe, eventSnapshot)
+}
+
+// TestWSHandlerPanicTearsDownOneSocket asserts panic recovery in readPump (issue 57): a panic
+// in a command handler is recovered, degrades exactly the one socket (seat released, process
+// survives), and never crashes the server taking every live game with it. It injects a
+// throwaway panicking handler; the test is non-parallel so the global map mutation is confined
+// to the sequential phase, never racing other tests' handler lookups.
+//
+//nolint:paralleltest // mutates the package-global commandHandlers map; cannot run in parallel.
+func TestWSHandlerPanicTearsDownOneSocket(t *testing.T) {
+	const panicCmd = "__panic_test__"
+	commandHandlers[panicCmd] = func(*Hub, *Registry, string, *wsConn, json.RawMessage) {
+		panic("boom from a command handler")
+	}
+	t.Cleanup(func() { delete(commandHandlers, panicCmd) })
+
+	registry := NewRegistry()
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	game := mustCreate(t, registry)
+
+	watcher := dialGame(t, srv, game.ID)
+	expect(t, watcher, eventSnapshot)
+	sendCommand(t, watcher, "join", joinCmd{Nickname: "Mara"})
+	expect(t, watcher, eventWelcome)
+	expect(t, watcher, eventPlayerJoined)
+
+	victim := dialGame(t, srv, game.ID)
+	expect(t, victim, eventSnapshot)
+	sendCommand(t, victim, "join", joinCmd{Nickname: "Theo"})
+	victimID := asString(t, payloadMap(t, expect(t, victim, eventWelcome))["playerId"])
+	expect(t, watcher, eventPlayerJoined) // victim's join
+
+	// The panicking command must be recovered, tearing down only the victim socket.
+	sendCommand(t, victim, panicCmd, struct{}{})
+	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
+		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
+	}
+	if p := registry.Get(game.ID).playerByID(victimID); p == nil || p.Connected {
+		t.Fatalf("victim seat = %+v, want a held disconnected seat", p)
+	}
+
+	// Other connections and the process keep running.
+	probe := dialGame(t, srv, game.ID)
+	expect(t, probe, eventSnapshot)
 }
 
 func TestWSGameEndedPushedOnReap(t *testing.T) {
