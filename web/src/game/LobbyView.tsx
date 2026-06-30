@@ -5,7 +5,7 @@ import { LobbySelectionProvider } from './LobbySelectionContext'
 import type { PlayFormat, RosterPlayer } from './protocol'
 import { useLobbySelection } from './useLobbySelection'
 import type { GameStatus } from './useGame'
-import LobbyAlerts from './LobbyAlerts'
+import LobbyBench from './LobbyBench'
 import LobbyFooter from './LobbyFooter'
 import LobbyHeader from './LobbyHeader'
 import LobbyHostSettings from './LobbyHostSettings'
@@ -23,8 +23,9 @@ interface LobbyViewProps {
 }
 
 /**
- * The live lobby: team columns that update as Players pick teams and the Host reassigns.
- * Connection and stage routing live in GameRouter; this view renders Configuration only.
+ * The live lobby: a bench of un-teamed Players above team columns that double as
+ * drag-and-drop targets, plus the host settings bar. Connection and stage routing
+ * live in GameRouter; this view renders Configuration only.
  */
 export default function LobbyView({
   mode = 'online',
@@ -39,8 +40,6 @@ export default function LobbyView({
   const isLocal = mode === 'local'
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
-  const [addingPlayer, setAddingPlayer] = useState(false)
-  const [extraNickname, setExtraNickname] = useState('')
   const [pendingFormat, setPendingFormat] = useState<PlayFormat | null>(null)
 
   const players = view.players
@@ -57,8 +56,14 @@ export default function LobbyView({
 
   const startBlock = lobbyStartBlockReason(view)
   const canStart = hostControls && !startBlock
-  const unassigned = players.filter((player) => player.teamId === '')
   const pickedPlayer = selection.pickedPlayer
+
+  const deviceCount = Math.max(view.seatedPlayerIds.length, view.youId ? 1 : 0)
+  const canAddGuest = isLocal
+    ? hostControls && view.stage === 'configuration'
+    : status === 'joined'
+  const canManageSeats =
+    !isLocal && status === 'joined' && view.seatedPlayerIds.length > 0
 
   function playersOnTeam(teamId: string): RosterPlayer[] {
     return players.filter((player) => player.teamId === teamId)
@@ -119,36 +124,24 @@ export default function LobbyView({
           }}
         />
 
-        <LobbyAlerts
-          isLocal={isLocal}
+        <LobbyBench
           isFFA={isFFA}
-          status={status}
-          view={view}
-          hostControls={hostControls}
-          unassigned={unassigned}
-          addingPlayer={addingPlayer}
-          extraNickname={extraNickname}
-          onExtraNicknameChange={setExtraNickname}
-          onStartAdding={() => {
-            setAddingPlayer(true)
-          }}
-          onCancelAdding={() => {
-            setAddingPlayer(false)
-          }}
+          players={players}
+          seatedIds={view.seatedPlayerIds}
+          hostId={view.hostId}
+          deviceCount={deviceCount}
+          canAddGuest={canAddGuest}
+          canManageSeats={canManageSeats}
           onAddPlayer={(name) => {
             actions.addPlayer(name)
-            setExtraNickname('')
-            setAddingPlayer(false)
           }}
           onRemovePlayer={(playerId) => {
             actions.removePlayer(playerId)
           }}
         />
 
-        <div className="flex items-start gap-5">
+        {!isFFA && (
           <LobbyRoster
-            isFFA={isFFA}
-            players={players}
             teams={teams}
             hostControls={hostControls}
             editing={editing}
@@ -167,22 +160,21 @@ export default function LobbyView({
               actions.addTeam()
             }}
           />
+        )}
 
-          <LobbyHostSettings
-            view={view}
-            isFFA={isFFA}
-            hostControls={hostControls}
-            canStart={canStart && !connectionOffline}
-            startBlock={startBlock}
-            pendingFormat={pendingFormat}
-            onRequestPlayFormat={requestPlayFormat}
-            onConfirmPlayFormatSwitch={confirmPlayFormatSwitch}
-            onCancelPlayFormatSwitch={() => {
-              setPendingFormat(null)
-            }}
-            actions={actions}
-          />
-        </div>
+        <LobbyHostSettings
+          view={view}
+          hostControls={hostControls}
+          canStart={canStart && !connectionOffline}
+          startBlock={startBlock}
+          pendingFormat={pendingFormat}
+          onRequestPlayFormat={requestPlayFormat}
+          onConfirmPlayFormatSwitch={confirmPlayFormatSwitch}
+          onCancelPlayFormatSwitch={() => {
+            setPendingFormat(null)
+          }}
+          actions={actions}
+        />
 
         <LobbyFooter onLeave={onLeave} />
       </section>

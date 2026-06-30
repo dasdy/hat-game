@@ -4,10 +4,8 @@ import type { GameActions, GameView } from './connection'
 import type { LobbyStartBlockReason } from './connection'
 import {
   MAX_ENTRIES_PER_PLAYER,
-  MAX_TEAMS,
   MAX_TURN_DURATION_SEC,
   MIN_ENTRIES_PER_PLAYER,
-  MIN_TEAMS,
   MIN_TURN_DURATION_SEC,
   TURN_DURATION_STEP_SEC,
 } from './lobbyBounds'
@@ -17,7 +15,6 @@ import Round2ModeControl from './Round2ModeControl'
 
 interface LobbyHostSettingsProps {
   view: GameView
-  isFFA: boolean
   hostControls: boolean
   canStart: boolean
   startBlock: LobbyStartBlockReason | null
@@ -30,7 +27,6 @@ interface LobbyHostSettingsProps {
 
 export default function LobbyHostSettings({
   view,
-  isFFA,
   hostControls,
   canStart,
   startBlock,
@@ -41,11 +37,9 @@ export default function LobbyHostSettings({
   actions,
 }: LobbyHostSettingsProps) {
   const { t } = useTranslation()
-  const teams = view.teams
 
   return (
-    <Sticker className="flex w-[290px] flex-none flex-col gap-4 p-[18px]">
-      <div className="text-xl font-bold">{t('flow.lobby.settings')}</div>
+    <Sticker className="flex flex-wrap items-end gap-5 p-4">
       <PlayFormatControl
         playFormat={view.playFormat}
         hostControls={hostControls}
@@ -124,42 +118,30 @@ export default function LobbyHostSettings({
           !hostControls || view.turnDurationSec >= MAX_TURN_DURATION_SEC
         }
       />
-      {!isFFA && (
-        <div>
-          <div className="mb-1.5 text-sm font-semibold opacity-60">
-            {t('flow.lobby.teamCount')}
-          </div>
-          <div className="text-3xl font-bold">{teams.length}</div>
-          <p className="mt-1 text-xs font-medium opacity-50">
-            {t('flow.lobby.teamCountHint', {
-              min: MIN_TEAMS,
-              max: MAX_TEAMS,
-            })}
+      <div className="flex flex-1 flex-col items-end gap-1.5">
+        {hostControls ? (
+          <>
+            {startBlock && (
+              <p className="text-right text-sm font-medium opacity-60">
+                {t(startBlock.key, startBlock.params)}
+              </p>
+            )}
+            <ChunkyButton
+              className="rounded-2xl border-4 py-3.5 text-xl"
+              disabled={!canStart}
+              onClick={() => {
+                actions.lockRoster()
+              }}
+            >
+              {t('flow.lobby.lockStart')}
+            </ChunkyButton>
+          </>
+        ) : (
+          <p className="text-sm font-medium opacity-60">
+            {t('flow.lobby.waiting')}
           </p>
-        </div>
-      )}
-      {hostControls ? (
-        <>
-          {startBlock && (
-            <p className="text-sm font-medium opacity-60">
-              {t(startBlock.key, startBlock.params)}
-            </p>
-          )}
-          <ChunkyButton
-            className="mt-0.5 rounded-2xl border-4 py-3.5 text-xl"
-            disabled={!canStart}
-            onClick={() => {
-              actions.lockRoster()
-            }}
-          >
-            {t('flow.lobby.lockStart')}
-          </ChunkyButton>
-        </>
-      ) : (
-        <p className="text-sm font-medium opacity-60">
-          {t('flow.lobby.waiting')}
-        </p>
-      )}
+        )}
+      </div>
     </Sticker>
   )
 }

@@ -30,9 +30,16 @@ export default function TeamColumn({
   onRemove,
 }: TeamColumnProps) {
   const { t } = useTranslation()
-  const { assignToTeam, pickedPlayerName, showDropTarget } =
-    useLobbySelectionContext()
+  const {
+    assignToTeam,
+    pickedPlayerName,
+    showDropTarget,
+    moveToTeam,
+    draggingId,
+    endDrag,
+  } = useLobbySelectionContext()
   const [draftName, setDraftName] = useState(team.name)
+  const [isDragOver, setIsDragOver] = useState(false)
 
   function startRename() {
     setDraftName(team.name)
@@ -51,7 +58,27 @@ export default function TeamColumn({
 
   return (
     <div
-      className="border-ink min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e]"
+      onDragOver={(event) => {
+        // Calling preventDefault is what marks this element as a valid drop zone.
+        if (draggingId) {
+          event.preventDefault()
+          setIsDragOver(true)
+        }
+      }}
+      onDragLeave={() => {
+        setIsDragOver(false)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        if (draggingId) {
+          moveToTeam(draggingId, team.id)
+        }
+        endDrag()
+        setIsDragOver(false)
+      }}
+      className={`min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e] transition-shadow ${
+        isDragOver ? 'border-white' : 'border-ink'
+      }`}
       style={{ background: color, maxWidth: 360 }}
     >
       <div className="mb-3.5 flex items-center justify-between gap-2 text-white">
@@ -115,9 +142,9 @@ export default function TeamColumn({
             {t('flow.lobby.moveHere', { name: pickedPlayerName || 'player' })}
           </button>
         )}
-        {players.length === 0 && (
-          <div className="px-0.5 py-1 text-sm font-medium text-white/70">
-            {t('flow.lobby.noPlayers')}
+        {players.length === 0 && !showDropTarget(team.id) && (
+          <div className="rounded-[13px] border-[3px] border-dashed border-white/60 px-3.5 py-4 text-center text-sm font-bold text-white/90">
+            {t('flow.lobby.dropHere')}
           </div>
         )}
       </div>

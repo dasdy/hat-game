@@ -6,41 +6,70 @@ interface PlayerChipProps {
   player: RosterPlayer
   teamId: string
   readOnly?: boolean
+  /** 'row' fills the team column; 'chip' is the compact pill used on the bench. */
+  variant?: 'row' | 'chip'
 }
 
 export default function PlayerChip({
   player,
   teamId,
   readOnly = false,
+  variant = 'row',
 }: PlayerChipProps) {
   const { t } = useTranslation()
-  const { youId, seatedIds, isPlayerPicked, canPickChip, pickPlayer } =
-    useLobbySelectionContext()
+  const {
+    youId,
+    seatedIds,
+    isPlayerPicked,
+    canPickChip,
+    pickPlayer,
+    beginDrag,
+    endDrag,
+  } = useLobbySelectionContext()
 
   const isYou = player.id === youId
   const isOnDevice = seatedIds.includes(player.id)
   const isPicked = isPlayerPicked(player.id)
   const canPick = !readOnly && canPickChip(player)
   const isMoving = isPicked && player.teamId !== ''
+  const isChip = variant === 'chip'
+
+  const layout = isChip
+    ? 'inline-flex items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-base'
+    : 'flex w-full items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-lg'
 
   return (
     <button
       type="button"
       disabled={!canPick}
+      draggable={canPick}
+      onDragStart={
+        canPick
+          ? (event) => {
+              // Some browsers won't start a drag without a payload; the drop
+              // handler reads draggingId from context, not this value.
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', player.id)
+              beginDrag(player.id)
+            }
+          : undefined
+      }
+      onDragEnd={canPick ? endDrag : undefined}
       onClick={
         canPick
-          ? () => {
+          ? (event) => {
+              event.stopPropagation()
               pickPlayer(teamId, player.id)
             }
           : undefined
       }
-      className={`flex w-full items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-lg ${isYou ? 'font-bold' : 'font-semibold'} ${
+      className={`${layout} ${isYou ? 'font-bold' : 'font-semibold'} ${
         isPicked
           ? 'border-[3px] border-[#3d8bff] bg-[#e8f2ff] shadow-[0_0_0_2px_rgba(61,139,255,0.25)]'
           : 'border-ink border-[3px] bg-white'
-      } ${canPick ? 'cursor-pointer' : 'cursor-default'} ${player.connected ? '' : 'opacity-45'}`}
+      } ${canPick ? 'cursor-grab' : 'cursor-default'} ${player.connected ? '' : 'opacity-45'}`}
     >
-      <span className="flex-1 text-left">
+      <span className={isChip ? 'text-left' : 'flex-1 text-left'}>
         {player.nickname}
         {!player.connected && (
           <span className="ml-2 text-xs font-semibold opacity-55">
