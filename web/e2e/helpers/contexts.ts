@@ -68,8 +68,9 @@ async function joinHost(host: PlayerHandle, joinCode: string): Promise<void> {
 export async function openFourPlayerGame(
   browser: Browser,
   request: APIRequestContext,
+  timers?: { turnDurationSec?: number; intermissionDurationSec?: number },
 ): Promise<FourPlayerLobby> {
-  const game = await createTestGame(request)
+  const game = await createTestGame(request, timers)
   const host = await openPlayerContext(browser, 'Host')
   const guest1 = await openPlayerContext(browser, 'Guest1')
   const guest2 = await openPlayerContext(browser, 'Guest2')

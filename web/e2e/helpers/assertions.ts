@@ -89,3 +89,37 @@ export async function expectRound2Mode(
   const settings = page.locator('text=Round 2').locator('xpath=..')
   await expect(settings.getByText(mode, { exact: true })).toBeVisible()
 }
+
+export async function expectFinished(page: Page): Promise<void> {
+  await expect(page.getByText('Game over')).toBeVisible({ timeout: 30_000 })
+  await expect(
+    page.getByRole('heading', { name: /wins!|tie for the win/ }),
+  ).toBeVisible()
+}
+
+export async function expectReconnecting(page: Page): Promise<void> {
+  await expect(page.getByText('Reconnecting…')).toBeVisible({ timeout: 10_000 })
+}
+
+export async function expectCommandBlocked(page: Page): Promise<void> {
+  await expect(page.getByText("Couldn't send — reconnecting…")).toBeVisible({
+    timeout: 10_000,
+  })
+}
+
+export async function expectSuperseded(page: Page): Promise<void> {
+  await expect(page.getByText('This game is open in another tab')).toBeVisible({
+    timeout: 15_000,
+  })
+}
+
+export async function expectNoCanvas(page: Page): Promise<void> {
+  await expect(page.locator('canvas')).toHaveCount(0)
+}
+
+export async function expectDrawingPalette(page: Page): Promise<void> {
+  await expect(page.locator('canvas')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /Use the .+ pen/ }).first(),
+  ).toBeVisible()
+}

@@ -68,6 +68,7 @@ export function useGame(
     emptyStrokeTrafficSnapshot(),
   )
   const transportRef = useRef<WsTransport | null>(null)
+  const statusRef = useRef<GameStatus>('connecting')
   const commandBlockedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   )
@@ -93,6 +94,35 @@ export function useGame(
       setCurrentGameId(null)
     }
   }, [gameId])
+
+  useEffect(() => {
+    statusRef.current = status
+  }, [status])
+
+  useEffect(() => {
+    const onBrowserOffline = () => {
+      if (
+        statusRef.current !== 'connecting' &&
+        statusRef.current !== 'joined'
+      ) {
+        return
+      }
+      setStatus('closed')
+    }
+    const onBrowserOnline = () => {
+      if (statusRef.current !== 'closed') {
+        return
+      }
+      setStatus('connecting')
+      transportRef.current?.retryConnection()
+    }
+    window.addEventListener('offline', onBrowserOffline)
+    window.addEventListener('online', onBrowserOnline)
+    return () => {
+      window.removeEventListener('offline', onBrowserOffline)
+      window.removeEventListener('online', onBrowserOnline)
+    }
+  }, [])
 
   useEffect(() => {
     const transport = transportFactory(gameId, nickname, {

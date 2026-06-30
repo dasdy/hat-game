@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { ACTION_MS, ASSERT_MS } from './e2e/helpers/timeouts'
 
 const port = 9876
 const baseURL = `http://127.0.0.1:${String(port)}`
@@ -17,13 +18,15 @@ export default defineConfig({
   workers: 1,
   timeout: 120_000,
   reporter: [['list'], ['html', { open: 'never' }]],
+  expect: {
+    timeout: ASSERT_MS,
+  },
   use: {
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    // Cap every action (click, fill, …) so a missing element fails in seconds instead of
-    // hanging until the 120s test timeout. Generous enough for slow CI, far below test timeout.
-    actionTimeout: 15_000,
+    actionTimeout: ACTION_MS,
+    navigationTimeout: 15_000,
   },
   webServer: {
     command: serverCommand,

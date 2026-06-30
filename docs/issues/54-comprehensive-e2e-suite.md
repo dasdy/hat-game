@@ -8,7 +8,7 @@ PWA offline splash, and prod route guards. Go WS integration tests and Vitest co
 reconnect tokens, shared-device scoping, and component rendering — but not the full player journey
 in a real browser across device topologies, Play format, Round 2 mode, permissions, and reconnect.
 
-Issue [46](46-e2e-full-gameplay-path.md) scoped a minimal Teams happy path; this slice supersedes it
+Issue [46](done/46-e2e-full-gameplay-path.md) scoped a minimal Teams happy path; this slice supersedes it
 with a tiered matrix and explicit test-case IDs.
 
 ## Problem
@@ -24,8 +24,8 @@ the UI boundary.
 
 | Tier | Tag | When | Budget |
 |------|-----|------|--------|
-| PR smoke | `@smoke` | Every PR | ~3 min |
-| Full matrix | `@full` | Nightly + push to `main` | longer; host-transfer and full-game paths |
+| PR full | `@full` | Every PR (stale runs cancelled) | longer; host-transfer and full-game paths |
+| Main smoke | `@smoke` | Push to `main` | ~3 min |
 
 Failure artifacts: `trace: retain-on-failure`, `screenshot: only-on-failure` in CI.
 
@@ -46,7 +46,7 @@ Playwright layout:
 web/e2e/
   helpers/
   smoke/          # @smoke — PR tier
-  full/           # @full — nightly / main
+  full/           # @full — PR tier
 ```
 
 Scripts: `npm run test:e2e:smoke`, `npm run test:e2e:full`.
@@ -61,7 +61,7 @@ timing stays in Go WS tests; E2E covers fast reconnect retains Host (G03).
 | Go WS tests | Command authz, reconnect wire, FFA scoring | Browser UI, Handoff, i18n errors |
 | Vitest | Component/unit | Multi-context sync, service worker |
 | [49](49-drawing-surface-tests.md) | Stroke compression, canvas unit tests | Round 2 drawing smoke in browser |
-| [52](52-connection-reconnect-ux.md) | — | Offline/disconnected action UX (H14) when shipped |
+| [52](done/52-connection-reconnect-ux.md) | — | Offline/disconnected action UX (H14) |
 
 **Out of scope:** exhaustive
 error-code enumeration, stroke compression math.
@@ -117,7 +117,7 @@ Stable IDs for traceability. Tag shown where not all tiers run the case.
 | E2E-D05 | full | Non-host cannot change play format (read-only UI) |
 | E2E-D06 | full | Play format frozen after lock |
 | E2E-D07 | full | FFA online: 3 players, one Turn, +2/+1 scores |
-| E2E-D08 | blocked | FFA local Handoff path — blocked until [18](18-free-for-all-local-play.md) |
+| E2E-D08 | full | FFA local Handoff path |
 
 ### E. Round 2 mode (Charades vs Drawing)
 
@@ -171,7 +171,7 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 | E2E-H11 | full | Play | Join after lock | `WRONG_STAGE` on splash |
 | E2E-H12 | full | Shared device | Non-active seat cannot start turn until Handoff | Handoff gate |
 | E2E-H13 | full | Shared device | Non-host active seat can lock roster (ADR 0007) | stage advances |
-| E2E-H14 | full | Play | Command while offline | disabled or error ([52](52-connection-reconnect-ux.md)) |
+| E2E-H14 | full | Play | Command while offline | disabled or error ([52](done/52-connection-reconnect-ux.md)) |
 
 ### I. Gameplay happy paths
 
@@ -200,7 +200,7 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 - [x] `@smoke`: E2E-A01–A03, A06–A07, B01, J01–J02
 - [x] `@smoke`: E2E-G01 reconnect in lobby
 - [x] `@smoke`: E2E-H01, H08
-- [x] CI runs `@smoke` on every PR; failure artifacts enabled
+- [x] CI runs `@smoke` on push to `main`; failure artifacts enabled
 
 ### Phase 2 — Lobby & format matrix (`@full`)
 
@@ -211,24 +211,23 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 
 ### Phase 3 — Shared device & local depth (`@full`)
 
-- [ ] Shared-device topology (B03–B06, H12–H13)
-- [ ] Local Handoff gameplay (I05–I06, A04–A05)
-- [ ] FFA local (D08) when issue 18 closes
+- [x] Shared-device topology (B03–B06, H12–H13)
+- [x] Local Handoff gameplay (I05–I06, A04–A05)
+- [x] FFA local (D08)
 
 ### Phase 4 — Reconnect & drawing (`@full`)
 
-- [ ] Reconnect matrix (G02–G07)
-- [ ] Round 2 drawing path (E03–E06)
-- [ ] Gameplay depth (I02–I04, I03)
-- [ ] Nightly / main `@full` workflow job
+- [x] Reconnect matrix (G02–G07)
+- [x] Round 2 drawing path (E03–E06)
+- [x] Gameplay depth (I02–I04 via D07 + I03)
+- [x] PR `@full` in CI workflow (stale runs cancelled via concurrency)
 
 ## Blocked by
 
-- E2E-D08 blocked on [18](18-free-for-all-local-play.md)
-- E2E-H14 best alongside [52](52-connection-reconnect-ux.md)
+- None
 
 ## Notes
 
-- Supersedes [46](46-e2e-full-gameplay-path.md).
+- Supersedes [46](done/46-e2e-full-gameplay-path.md).
 - Builds on [45](done/45-ci-and-test-infrastructure.md) CI hygiene.
 - Drawing unit depth stays in [49](49-drawing-surface-tests.md).
