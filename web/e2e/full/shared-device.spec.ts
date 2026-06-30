@@ -12,6 +12,7 @@ import {
   enterLobby,
   joinByCode,
   lockRoster,
+  setEntriesPerPlayer,
   setPlayFormat,
 } from '../helpers/lobby'
 import {
@@ -127,6 +128,7 @@ test(
     await enterLobby(hostPage, 'Host')
     await addPlayerOnDevice(hostPage, 'Local2')
     await setPlayFormat(hostPage, 'Free-for-all')
+    await setEntriesPerPlayer(hostPage, 3)
     await lockRoster(hostPage)
 
     await submitAllEntriesWithHandoff(hostPage, 3, [

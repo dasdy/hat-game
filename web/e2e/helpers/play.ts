@@ -304,39 +304,86 @@ export interface SeatSubmission {
   prefix: string
 }
 
+const LOCATOR_READ_MS = 500
+
+async function readHandoffNickname(page: Page): Promise<string | null> {
+  const heading = page.getByRole('heading', { name: /— you're up/ })
+  if ((await heading.count()) === 0) {
+    return null
+  }
+  const text = await heading
+    .first()
+    .textContent({ timeout: LOCATOR_READ_MS })
+    .catch(() => null)
+  if (!text) {
+    return null
+  }
+  const match = /^(.+?) — you're up/.exec(text)
+  return match?.[1]?.trim() ?? null
+}
+
+async function readSubmissionSeat(
+  page: Page,
+): Promise<{ nickname: string; entryCount: number } | null> {
+  const heading = page.getByRole('heading', {
+    name: /toss in your \d+ entries/i,
+  })
+  if ((await heading.count()) === 0) {
+    return null
+  }
+  const text = await heading
+    .first()
+    .textContent({ timeout: LOCATOR_READ_MS })
+    .catch(() => null)
+  if (!text) {
+    return null
+  }
+  const namedMatch = /^(.+?), toss in your (\d+) entries/i.exec(text)
+  if (namedMatch) {
+    return {
+      nickname: namedMatch[1].trim(),
+      entryCount: Number(namedMatch[2]),
+    }
+  }
+  const genericMatch = /^toss in your (\d+) entries/i.exec(text)
+  if (genericMatch) {
+    return {
+      nickname: '',
+      entryCount: Number(genericMatch[1]),
+    }
+  }
+  return null
+}
+
 export async function submitAllEntriesWithHandoff(
   page: Page,
-  count: number,
+  _count: number,
   seats: SeatSubmission[],
 ): Promise<void> {
   const pending = new Map(seats.map((seat) => [seat.nickname, seat.prefix]))
   const deadline = Date.now() + HANDOFF_POLL_MS
 
   while (Date.now() < deadline && pending.size > 0) {
-    const handoffHeading = page.getByRole('heading', { name: /— you're up/ })
-    if (await handoffHeading.isVisible().catch(() => false)) {
-      const text = (await handoffHeading.textContent()) ?? ''
-      const match = /^(.+?) — you're up/.exec(text)
-      const nickname = match?.[1]?.trim()
-      if (nickname && pending.has(nickname)) {
-        await performHandoff(page, nickname, /continue ▶/)
+    const handoffNickname = await readHandoffNickname(page)
+    if (handoffNickname) {
+      if (pending.has(handoffNickname)) {
+        await performHandoff(page, handoffNickname, /continue ▶/)
         continue
       }
       await page
         .getByRole('button', { name: /continue ▶/ })
         .click({ timeout: ACTION_MS })
+        .catch(() => undefined)
       continue
     }
 
-    const submissionHeading = page.getByRole('heading', {
-      name: /, toss in your \d+ entries/,
-    })
-    if (await submissionHeading.isVisible().catch(() => false)) {
-      const text = (await submissionHeading.textContent()) ?? ''
-      const nameMatch = /^(.+?), toss in/.exec(text)
-      const limitMatch = /, toss in your (\d+) entries/.exec(text)
-      const nickname = nameMatch?.[1]?.trim()
-      const entryCount = limitMatch ? Number(limitMatch[1]) : count
+    const submission = await readSubmissionSeat(page)
+    if (submission) {
+      let nickname = submission.nickname
+      if (!nickname) {
+        nickname = [...pending.keys()].find((name) => pending.has(name)) ?? ''
+      }
+      const entryCount = submission.entryCount
       if (nickname && pending.has(nickname) && !Number.isNaN(entryCount)) {
         const prefix = pending.get(nickname)
         if (prefix !== undefined) {
