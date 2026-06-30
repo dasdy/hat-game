@@ -15,11 +15,13 @@ drops online games (ADR 0001). i18n via `web/src/i18n/`; server sends error **co
 translates (ADR 0004).
 
 **Two rule engines:** Go for **Online games** (server-owned clock, ADR 0002); TypeScript
-**Local game** engine in progress (issues 13–15, ADR 0006). Domain changes must update
-*both* when the behavior applies to both. `web/src/game/protocol.ts` is the wire contract
-*and* the local engine UI API — not transport-only.
+**Local game** engine shipped (issues 13–18, ADR 0006). **Intentional local gaps:** no
+**Turn recap** (advances on `turnEnded`); online-only concerns (rejoin, host transfer,
+server reapers) N/A. Domain changes must update *both* when the behavior applies to both.
+`web/src/game/protocol.ts` is the wire contract *and* the local engine UI API — not
+transport-only.
 
-`make dev` (Vite HMR + Go), `make test` (Vitest + `go test`).
+`make dev` (Vite HMR + Go), `make test` (Vitest + `go test`), `make e2e` (`@smoke`).
 
 ## Invariants — do not break
 
@@ -40,9 +42,9 @@ translates (ADR 0004).
 - **Partial seal:** Hat seals on Start with whatever Entries exist; don't block stragglers.
 - **Host gates lobby only** — rounds auto-advance after scoreboard intermission.
 - **No skip; no steal** — timeout returns in-hand Entry to Hat.
-- **Penalty** (ADR 0009, online): Describer marks rule-break; −1 Score, Entry to **Penalty
-  hold** until Turn closes, then re-enters Hat with draw restrictions. Local parity deferred
-  (issues 15/18).
+- **Penalty** (ADR 0009): Describer marks rule-break; −1 Score, Entry to **Penalty hold**
+  until Turn closes, then re-enters Hat with draw restrictions. Implemented in both online
+  and local engines.
 - **Turn recap** (ADR 0010, online): **Turn** ends into recap; Describer confirms or edits
   outcomes before rotation advances (server timeout backstop). Live Got it / **Penalty**
   during play are provisional until recap confirm. Local engine still skips recap.
@@ -50,7 +52,7 @@ translates (ADR 0004).
   resumes next Team/Player in rotation (pointers carry forward).
 - **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.
 - **Honor-system rules** (ADR 0003) — app shows Round rule; server does not enforce speech,
-  gesture, or canvas content. Rounds: Alias → Charades *or drawing* (Host setting, online) →
+  gesture, or canvas content. Rounds: Alias → Charades *or drawing* (Host setting) →
   one-word Alias.
 - **Drawing Round 2** (ADR 0005): live strokes relayed *outside* the sequenced event log;
   server keeps a per-Entry stroke buffer for reconnect only.
