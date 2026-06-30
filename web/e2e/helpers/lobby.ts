@@ -215,9 +215,7 @@ export async function expectNoTeamColumns(page: Page): Promise<void> {
   await expect(
     page.getByRole('button', { name: 'Add a team' }),
   ).not.toBeVisible()
-  await expect(
-    page.locator('p.text-sm.font-semibold').filter({ hasText: /^Players$/ }),
-  ).toBeVisible()
+  await expect(page.getByText('🎒 Players', { exact: true })).toBeVisible()
 }
 
 export async function expectTeamColumns(page: Page): Promise<void> {

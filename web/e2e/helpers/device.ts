@@ -70,18 +70,27 @@ export async function addPlayerOnDevice(
   page: Page,
   nickname: string,
 ): Promise<void> {
-  await page.getByText('+ Add player on this device').click()
+  await page.getByRole('button', { name: '+ guest' }).click()
   await page.getByPlaceholder('your nickname').fill(nickname)
   await page.getByRole('button', { name: 'Add seat' }).click()
-  await expect(
-    page.getByRole('listitem').filter({ hasText: nickname }),
-  ).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(nickname, { exact: true })).toBeVisible({
+    timeout: 10_000,
+  })
+}
+
+/** Expand the bench's collapsible "on this device" seat list if it isn't already open. */
+export async function openDeviceSeats(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: /on this device/ })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click()
+  }
 }
 
 export async function removePlayerFromDevice(
   page: Page,
   nickname: string,
 ): Promise<void> {
+  await openDeviceSeats(page)
   await page
     .getByRole('button', { name: `Remove ${nickname} from this device` })
     .click()

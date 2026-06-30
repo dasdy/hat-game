@@ -78,7 +78,6 @@ test(
 
     await page.getByRole('button', { name: 'Free-for-all' }).click()
     await expectNoTeamColumns(page)
-    await expect(page.getByText('Players', { exact: true })).toBeVisible()
     await expect(page.getByText('3 in the lobby')).toBeVisible()
   },
 )

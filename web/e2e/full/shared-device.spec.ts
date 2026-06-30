@@ -3,6 +3,7 @@ import {
   activatePlayerOnDevice,
   addPlayerOnDevice,
   installWsCapture,
+  openDeviceSeats,
   readSeatPlayerIds,
 } from '../helpers/device'
 import { closePlayers, openSharedDeviceLobby } from '../helpers/contexts'
@@ -44,9 +45,7 @@ test(
 
     await addPlayerOnDevice(host.page, 'Local2')
 
-    await expect(
-      host.page.getByText('On this device', { exact: true }),
-    ).toBeVisible()
+    await openDeviceSeats(host.page)
     await expect(
       host.page.getByRole('listitem').filter({ hasText: 'Host' }),
     ).toBeVisible()
@@ -55,9 +54,7 @@ test(
     ).toBeVisible()
     await expect(host.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('3 in the lobby')).toBeVisible()
-    await expect(
-      remote.page.getByText('On this device', { exact: true }),
-    ).not.toBeVisible()
+    await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
 
     await closePlayers([host, remote])
   },
@@ -75,9 +72,7 @@ test(
     await expect(host.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('Remote', { exact: true })).toBeVisible()
-    await expect(
-      remote.page.getByText('On this device', { exact: true }),
-    ).not.toBeVisible()
+    await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
 
     await closePlayers([host, remote])
   },

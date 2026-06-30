@@ -63,7 +63,7 @@ export default function LobbyView({
     ? hostControls && view.stage === 'configuration'
     : status === 'joined'
   const canManageSeats =
-    !isLocal && status === 'joined' && view.seatedPlayerIds.length > 0
+    !isLocal && status === 'joined' && view.seatedPlayerIds.length > 1
 
   function playersOnTeam(teamId: string): RosterPlayer[] {
     return players.filter((player) => player.teamId === teamId)
