@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"net/http"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -393,11 +394,18 @@ func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload 
 // unregisters the connection (ADR 0002: a dropped seat survives and is reclaimed by its token).
 func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 	defer func() {
+		// Recover here, before teardown, so a panic in any command handler degrades exactly
+		// this one socket instead of crashing the whole process and every live game (ADR 0001).
+		// The recover falls through to the same seat-release/unregister path as a clean drop.
+		if r := recover(); r != nil {
+			withGame(gameID).Error("readPump panic recovered", "panic", r, "stack", string(debug.Stack()))
+		}
 		if len(conn.seatedPlayers()) > 0 {
 			h.releaseSeat(registry, gameID, conn)
 		}
 		h.unregister(gameID, conn)
 	}()
+	conn.ws.SetReadLimit(maxMessageSize)
 	if err := conn.ws.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
 		return
 	}

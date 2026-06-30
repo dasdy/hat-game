@@ -16,11 +16,11 @@ This is a serious availability risk for a public deployment.
 
 ## Acceptance criteria
 
-- [ ] The `readPump` message loop (or `handleCommand`) is wrapped so a panic is recovered, logged
+- [x] The `readPump` message loop (or `handleCommand`) is wrapped so a panic is recovered, logged
       with `game_id` and the recovered value, and the connection is cleanly torn down (seat
       released, connection unregistered) instead of crashing the process
-- [ ] Recovery degrades exactly one socket; other connections and games keep running
-- [ ] A test induces a handler panic and asserts the process survives and the seat is released
+- [x] Recovery degrades exactly one socket; other connections and games keep running
+- [x] A test induces a handler panic and asserts the process survives and the seat is released
 
 ## Blocked by
 
