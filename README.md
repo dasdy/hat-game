@@ -10,40 +10,52 @@ Screenshots: [`docs/screenshots/`](docs/screenshots/).
 
 ## How it plays
 
-1. **Create & join.** The host creates a game; others join via short code or link
-  (e.g. `HATX7K`). Nicknames are remembered in the browser.
-2. **Configuration (lobby).** Players self-pick teams; the host sets options and can
-  reassign anyone. Start is blocked until every team has at least 2 players.
-3. **Submission.** The host locks the roster; each player writes N entries (names,
-  characters, phrases). A live progress indicator shows who's done.
-4. **Play — three rounds over the same entries:**
-  - **Round 1 — Alias:** describe with words, not the entry itself.
-  - **Round 2 — Charades or drawing:** act silently, or draw on a shared canvas.
-  - **Round 3 — One-word Alias:** alias mode with a single word per clue.
-5. **Turns.** Teams take turns in round-robin order. One **describer** per turn (role
-  rotates within the team) taps **Start**, then **Got it** for each correct guess (+1
-   point). **No skip, no steal** — on timeout the in-hand entry returns to the hat.
-6. **Round end.** When the hat empties, the turn ends immediately; the next round
-  auto-starts after a short scoreboard, refilling the hat and resuming with the next
-   team in rotation.
-7. **Finish.** Highest cumulative score wins; the final scoreboard shows per-round
-  subtotals.
+Three ways to start from the splash screen:
 
-**Online games** (current focus): server sync and timer. **Local / shared-device** play
-uses client-side timing and handoff between seated players — see
-`[docs/issues/](./docs/issues/)` and ADR 0006.
+- **Online game** — host creates a game; others join via 6-character code or link
+  (e.g. `HATX7K`). WebSocket sync, server-owned timer, rejoin via token in the browser.
+- **Local game** — **Play on this device**: one phone or tablet, client-side engine,
+  pass-around **Handoff** between seated players, resume from `localStorage`. Offline shell
+  via service worker after first load. See [CONTEXT.md](./CONTEXT.md) and ADR 0006.
+- **Shared device** (online) — multiple seated players on one client; **Handoff** at
+  submission and before each turn (ADR 0007).
+
+1. **Configuration (lobby).** Host sets play format, round-2 mode, and timers. In **Teams**
+   format, players self-pick teams and the host can reassign anyone; start is blocked until
+   every team has at least 2 players. In **Free-for-all**, no teams — start needs at least
+   2 players seated.
+2. **Submission.** The host locks the roster; each player writes N entries (names,
+   characters, phrases). A live progress indicator shows who's done. On a shared device or
+   local game, pass the phone and tap to activate as each player.
+3. **Play — three rounds over the same entries:**
+   - **Round 1 — Alias:** describe with words, not the entry itself.
+   - **Round 2 — Charades or drawing:** act silently, or draw on a shared canvas (host
+     picks the mode in the lobby).
+   - **Round 3 — One-word Alias:** alias mode with a single word per clue.
+4. **Turns.** Round-robin by team (**Teams**) or by player (**Free-for-all**). One
+   **Describer** per turn (role rotates within the team in Teams format) taps **Start**, then
+   **Got it** for each correct guess. In Free-for-all the Describer credits one Guesser (+1)
+   and receives +2. **Penalty** marks a rule-break (−1; entry held until the turn closes).
+   **No skip, no steal** — on timeout the in-hand entry returns to the hat. **Online games**
+   enter a **Turn recap** after each turn so the Describer can confirm or edit outcomes
+   before rotation; live Got it / Penalty during play are provisional until recap confirm.
+5. **Round end.** When the hat empties, the turn ends immediately; the next round
+   auto-starts after a short scoreboard, refilling the hat and resuming with the next
+   team or player in rotation.
+6. **Finish.** Highest cumulative score wins; the final scoreboard shows per-round
+   subtotals.
 
 ## Settings (lobby)
 
+Play format and Round 2 mode freeze when the roster locks. The 3-round structure is fixed.
 
-| Setting                | Range               | Default |
+| Setting                | Range / values      | Default |
 | ---------------------- | ------------------- | ------- |
+| Play format            | Teams / Free-for-all | Teams  |
+| Round 2 mode           | Charades / Drawing  | Charades |
 | Entries per player (N) | 3–10                | 5       |
 | Turn length            | 30–120s (15s steps) | 60s     |
-| Team count             | 2–6                 | 2       |
-
-
-The 3-round structure is fixed.
+| Team count             | 2–6 (Teams only)    | 2       |
 
 ## Tech
 
@@ -78,6 +90,8 @@ make screenshots   # regenerate docs/screenshots/ — see docs/screenshots/READM
 
 ```bash
 make test     # build frontend, run Vitest + go test
+make e2e-setup   # install Playwright browsers (once)
+make e2e         # @smoke Playwright suite (builds binary first)
 make test-coverage  # same, with frontend threshold gates + Go cover summary
 make build    # produce bin/hat
 make run      # build and start on :8080
@@ -123,9 +137,3 @@ client-supplied XFF alone, or per-IP limits can be bypassed.
 **Join codes** are 6 characters from a 32-symbol alphabet (~1 billion combinations). Longer codes trade usability for brute-force resistance; rate limits and backoff are the primary guard.
 
 **Without a reverse proxy**, consider adding edge rate rules (Cloudflare, nginx `limit_req`) in addition to the in-app limits. Pin the `cloudflared` image digest in production (see comment in `docker-compose.yml`).
-
-## Status
-
-Scaffold in place (`server/`, `web/`, CI). Online core (issues 01–09) is done — see
-`[docs/issues/done/](./docs/issues/done/)`. Open slices live in
-`[docs/issues/](./docs/issues/)`.

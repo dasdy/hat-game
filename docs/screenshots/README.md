@@ -13,7 +13,7 @@ UI samples from the production views (mock game state via the dev-only
 
 ![Lobby — teams and settings](03-lobby.png)
 
-*Online configuration: pick teams, tune entries per player and turn length.*
+*Online configuration: pick teams, play format, Round 2 mode, entries per player, and turn length.*
 
 ![Local lobby — roster on one device](12-local-lobby.png)
 
