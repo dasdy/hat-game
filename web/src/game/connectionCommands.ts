@@ -16,6 +16,7 @@ import type {
   ReviseTurnOutcomePayload,
   RemoveTeamPayload,
   RemovePlayerPayload,
+  RenamePlayerPayload,
   RenameTeamPayload,
   SetPlayFormatPayload,
   SubmitEntryPayload,
@@ -63,6 +64,17 @@ export function renameTeam(
   return ctx.send({
     type: 'renameTeam',
     payload: { teamId, name } satisfies RenameTeamPayload,
+  })
+}
+
+export function renamePlayer(
+  ctx: ConnectionCommandContext,
+  playerId: string,
+  name: string,
+): boolean {
+  return ctx.send({
+    type: 'renamePlayer',
+    payload: { playerId, name } satisfies RenamePlayerPayload,
   })
 }
 
@@ -255,6 +267,10 @@ export function sendCommand(
     case 'renameTeam': {
       const p = command.payload as RenameTeamPayload
       return renameTeam(ctx, p.teamId, p.name)
+    }
+    case 'renamePlayer': {
+      const p = command.payload as RenamePlayerPayload
+      return renamePlayer(ctx, p.playerId, p.name)
     }
     case 'addTeam':
       return addTeam(ctx, (command.payload as AddTeamPayload | undefined)?.name)

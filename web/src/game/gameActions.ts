@@ -25,6 +25,7 @@ type GameCommandMethod =
   | 'reviseTurnOutcome'
   | 'addPlayer'
   | 'removePlayer'
+  | 'renamePlayer'
   | 'activatePlayer'
   | 'strokeStart'
   | 'strokePoints'
@@ -101,6 +102,7 @@ export function bindGameActions(
     ),
     addPlayer: send((c, nickname) => c.addPlayer(nickname)),
     removePlayer: send((c, playerId) => c.removePlayer(playerId)),
+    renamePlayer: send((c, playerId, name) => c.renamePlayer(playerId, name)),
     activatePlayer: send((c, playerId) => c.activatePlayer(playerId)),
     strokeStart: send((c, stroke: Stroke) => c.strokeStart(stroke)),
     strokePoints: send((c, strokeId, points: StrokePoint[]) =>
@@ -150,6 +152,7 @@ export function guardGameActions(
     reviseTurnOutcome: guard(actions.reviseTurnOutcome),
     addPlayer: guard(actions.addPlayer),
     removePlayer: guard(actions.removePlayer),
+    renamePlayer: guard(actions.renamePlayer),
     activatePlayer: guard(actions.activatePlayer),
     strokeStart: guard(actions.strokeStart),
     strokePoints: guard(actions.strokePoints),

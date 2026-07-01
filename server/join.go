@@ -7,6 +7,16 @@ import (
 
 const maxNicknameLen = 24
 
+// validateNickname trims a submitted name and rejects empty or over-length values with the
+// stable NICKNAME_INVALID code. Shared by join, add-player, and rename-player paths.
+func validateNickname(nickname string) (string, error) {
+	name := strings.TrimSpace(nickname)
+	if name == "" || len([]rune(name)) > maxNicknameLen {
+		return "", commandError{Code: "NICKNAME_INVALID"}
+	}
+	return name, nil
+}
+
 // joinResult is everything a successful Join produces: the Player's roster view (to broadcast),
 // the rejoin token (to relay privately), and the Game's current Host ID. Reconnected is true
 // when the join reclaimed a held seat rather than creating a new one.
@@ -48,9 +58,9 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (joinRe
 		return r.reclaimLocked(game, player), nil
 	}
 
-	name := strings.TrimSpace(nickname)
-	if name == "" || len([]rune(name)) > maxNicknameLen {
-		return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
+	name, err := validateNickname(nickname)
+	if err != nil {
+		return joinResult{}, err
 	}
 	if game.Stage != StageConfiguration {
 		return joinResult{}, commandError{Code: "WRONG_STAGE"}

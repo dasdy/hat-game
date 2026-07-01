@@ -57,6 +57,43 @@ func TestRemovePlayerFromRegistry(t *testing.T) {
 	}
 }
 
+func TestRenamePlayerFromRegistry(t *testing.T) {
+	t.Parallel()
+	const trimmedName = "Theodore"
+	reg := withClock(time.Unix(1_700_000_000, 0))
+	game := mustCreate(t, reg)
+	theo := joinPlayers(t, reg, game.ID, "Theo")[0]
+
+	name, err := reg.RenamePlayer(game.ID, theo.Player.ID, "  Theodore  ")
+	if err != nil {
+		t.Fatalf("RenamePlayer: %v", err)
+	}
+	if name != trimmedName {
+		t.Fatalf("RenamePlayer returned %q, want trimmed %q", name, trimmedName)
+	}
+	if stored := reg.Get(game.ID).playerByID(theo.Player.ID); stored.Nickname != trimmedName {
+		t.Fatalf("stored nickname = %q, want %q", stored.Nickname, trimmedName)
+	}
+
+	if _, err := reg.RenamePlayer(game.ID, "ghost", "X"); err == nil {
+		t.Fatal("RenamePlayer unknown player should fail")
+	} else {
+		var cmdErr commandError
+		if !errors.As(err, &cmdErr) || cmdErr.Code != "PLAYER_NOT_FOUND" {
+			t.Fatalf("RenamePlayer unknown err = %v, want PLAYER_NOT_FOUND", err)
+		}
+	}
+
+	if _, err := reg.RenamePlayer(game.ID, theo.Player.ID, "   "); err == nil {
+		t.Fatal("RenamePlayer blank name should fail")
+	} else {
+		var cmdErr commandError
+		if !errors.As(err, &cmdErr) || cmdErr.Code != "NICKNAME_INVALID" {
+			t.Fatalf("RenamePlayer blank err = %v, want NICKNAME_INVALID", err)
+		}
+	}
+}
+
 func mustTime(s string) time.Time {
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {

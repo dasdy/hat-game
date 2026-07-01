@@ -22,6 +22,7 @@ export function LobbySelectionProvider({
     pickPlayer: selection.pickPlayer,
     assignToTeam: selection.assignToTeam,
     moveToTeam: selection.moveToTeam,
+    renamePlayer: selection.renamePlayer,
     pickedPlayerName: selection.pickedPlayerName,
     showDropTarget: selection.showDropTarget,
     draggingId: selection.draggingId,

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"time"
 )
 
@@ -29,9 +28,9 @@ func handoffSafe(game *Game) bool {
 // AddPlayer seats a fresh Player during Configuration. Roster lock rejects new seats.
 func (r *Registry) AddPlayer(gameID, nickname string) (joinResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (joinResult, error) {
-		name := strings.TrimSpace(nickname)
-		if name == "" || len([]rune(name)) > maxNicknameLen {
-			return joinResult{}, commandError{Code: "NICKNAME_INVALID"}
+		name, err := validateNickname(nickname)
+		if err != nil {
+			return joinResult{}, err
 		}
 		player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
 		game.Players = append(game.Players, player)
@@ -64,6 +63,23 @@ func (r *Registry) RemovePlayer(gameID, playerID string) error {
 		game.Players = filtered
 		return nil
 	}, guardConfigurationRoster)
+}
+
+// RenamePlayer changes a seated Player's display name during Configuration. Authority is
+// seat-scoped at the WS layer (self or an own-device seat, ADR 0007), not Host-only.
+func (r *Registry) RenamePlayer(gameID, playerID, nickname string) (string, error) {
+	return mutateLocked(r, gameID, func(game *Game) (string, error) {
+		player := game.playerByID(playerID)
+		if player == nil {
+			return "", commandError{Code: "PLAYER_NOT_FOUND"}
+		}
+		name, err := validateNickname(nickname)
+		if err != nil {
+			return "", err
+		}
+		player.Nickname = name
+		return name, nil
+	}, guardConfiguration)
 }
 
 // ReclaimByToken restores a held seat identified by its rejoin token, in any stage.

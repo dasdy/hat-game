@@ -165,6 +165,11 @@ function bindLocalActions(transportRef: {
         actions.removePlayer(playerId)
       })
     },
+    renamePlayer: (playerId, name) => {
+      send((actions) => {
+        actions.renamePlayer(playerId, name)
+      })
+    },
     activatePlayer: (playerId) => {
       send((actions) => {
         actions.activatePlayer(playerId)

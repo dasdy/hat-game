@@ -610,16 +610,59 @@ export function GuesserScreen() {
           })}
         </div>
       </div>
-      <div className="flex items-center gap-3.5">
-        <div className="border-ink bg-toy-blue rounded-2xl border-4 px-6 py-2.5 text-[22px] font-bold text-white">
-          {t('toybox.team.blue')} 7
+      <div className="border-ink bg-toy-red w-full max-w-[320px] rounded-[22px] border-[5px] p-[18px] text-white shadow-[6px_6px_0_#1a1a2e]">
+        <div className="text-center text-sm font-bold opacity-85">
+          {t('toybox.recap.runningScore')}
         </div>
-        <div className="text-lg font-bold opacity-40">
-          {t('toybox.guess.vs')}
-        </div>
-        <div className="border-ink rounded-2xl border-4 bg-white px-6 py-2.5 text-[22px] font-bold opacity-60">
-          {t('toybox.team.red')} 5
-        </div>
+        <ul className="mt-3 flex flex-col gap-1">
+          {[
+            {
+              name: t('toybox.team.blue'),
+              color: '#3d8bff',
+              score: 7,
+              active: true,
+            },
+            {
+              name: t('toybox.team.red'),
+              color: '#ff5a5f',
+              score: 5,
+              active: false,
+            },
+            {
+              name: t('toybox.team.green'),
+              color: '#2ec27e',
+              score: 4,
+              active: false,
+            },
+          ]
+            .sort((a, b) => b.score - a.score)
+            .map((unit, i) => {
+              const isLeader = i === 0
+              return (
+                <li
+                  key={unit.name}
+                  className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${isLeader ? 'bg-white/15' : ''}`}
+                >
+                  <span className="border-ink flex h-4 w-4 flex-none items-center justify-center rounded-full border-2 bg-white">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: unit.color }}
+                    />
+                  </span>
+                  <span
+                    className={`flex-1 truncate text-left text-sm font-semibold ${isLeader ? '' : 'opacity-85'}`}
+                  >
+                    {unit.name}
+                  </span>
+                  <span
+                    className={`font-bold tabular-nums ${isLeader ? 'text-[26px]' : 'text-xl opacity-85'} ${unit.active ? 'underline decoration-4 underline-offset-2' : ''}`}
+                  >
+                    {unit.score}
+                  </span>
+                </li>
+              )
+            })}
+        </ul>
       </div>
     </section>
   )
@@ -734,25 +777,59 @@ export function RecapScreen() {
           </Sticker>
         </div>
         <div className="flex w-[258px] flex-none flex-col gap-3.5">
-          <div className="border-ink bg-toy-red rounded-[22px] border-[5px] p-[18px] text-center text-white shadow-[6px_6px_0_#1a1a2e]">
-            <div className="text-sm font-bold opacity-85">
+          <div className="border-ink bg-toy-red rounded-[22px] border-[5px] p-[18px] text-white shadow-[6px_6px_0_#1a1a2e]">
+            <div className="text-center text-sm font-bold opacity-85">
               {t('toybox.recap.runningScore')}
             </div>
-            <div className="mt-2 flex items-baseline justify-center gap-[18px]">
-              <div>
-                <div className="text-[40px] font-bold">{totalRed}</div>
-                <div className="text-sm font-semibold opacity-85">
-                  {t('toybox.team.red')}
-                </div>
-              </div>
-              <div className="text-[22px] font-bold opacity-60">–</div>
-              <div>
-                <div className="text-[40px] font-bold">7</div>
-                <div className="text-sm font-semibold opacity-85">
-                  {t('toybox.team.blue')}
-                </div>
-              </div>
-            </div>
+            <ul className="mt-3 flex flex-col gap-1">
+              {[
+                {
+                  name: t('toybox.team.red'),
+                  color: '#ff5a5f',
+                  score: totalRed,
+                  active: true,
+                },
+                {
+                  name: t('toybox.team.blue'),
+                  color: '#3d8bff',
+                  score: 7,
+                  active: false,
+                },
+                {
+                  name: t('toybox.team.green'),
+                  color: '#2ec27e',
+                  score: 4,
+                  active: false,
+                },
+              ]
+                .sort((a, b) => b.score - a.score)
+                .map((unit, i) => {
+                  const isLeader = i === 0
+                  return (
+                    <li
+                      key={unit.name}
+                      className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${isLeader ? 'bg-white/15' : ''}`}
+                    >
+                      <span className="border-ink flex h-4 w-4 flex-none items-center justify-center rounded-full border-2 bg-white">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: unit.color }}
+                        />
+                      </span>
+                      <span
+                        className={`flex-1 truncate text-left text-sm font-semibold ${isLeader ? '' : 'opacity-85'}`}
+                      >
+                        {unit.name}
+                      </span>
+                      <span
+                        className={`font-bold tabular-nums ${isLeader ? 'text-[26px]' : 'text-xl opacity-85'} ${unit.active ? 'underline decoration-4 underline-offset-2' : ''}`}
+                      >
+                        {unit.score}
+                      </span>
+                    </li>
+                  )
+                })}
+            </ul>
           </div>
           <div className="border-ink rounded-[18px] border-4 bg-white p-4 text-center text-base font-semibold opacity-60">
             {t('toybox.recap.wordsBack', { count: returnCount })}

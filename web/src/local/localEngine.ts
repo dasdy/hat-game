@@ -674,6 +674,12 @@ export function dispatch(
         command.payload as { playerId: string },
         now,
       )
+    case 'renamePlayer':
+      return handleRenamePlayer(
+        state,
+        command.payload as { playerId: string; name: string },
+        now,
+      )
     case 'pickTeam':
       return handlePickTeam(state, command.payload as { teamId: string }, now)
     case 'assignTeam':
@@ -805,6 +811,45 @@ function handleRemovePlayer(
   return ok(
     next,
     [{ seq, type: 'playerRemoved', payload: { playerId: payload.playerId } }],
+    now,
+  )
+}
+
+function handleRenamePlayer(
+  state: LocalEngineState,
+  payload: { playerId: string; name: string },
+  now: number,
+): EngineResult {
+  const stageErr = guardConfiguration(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const trimmed = payload.name.trim()
+  if (!trimmed) {
+    return err('NAME_INVALID')
+  }
+  if (!state.players.some((player) => player.id === payload.playerId)) {
+    return err('PLAYER_NOT_FOUND')
+  }
+  const seq = bumpSeq(state)
+  const next: LocalEngineState = {
+    ...state,
+    seq,
+    players: state.players.map((player) =>
+      player.id === payload.playerId
+        ? { ...player, nickname: trimmed }
+        : player,
+    ),
+  }
+  return ok(
+    next,
+    [
+      {
+        seq,
+        type: 'playerRenamed',
+        payload: { playerId: payload.playerId, nickname: trimmed },
+      },
+    ],
     now,
   )
 }

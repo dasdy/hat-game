@@ -15,6 +15,7 @@ import {
   recordStrokeBaselineSample,
   removePlayer,
   removeTeam,
+  renamePlayer,
   renameTeam,
   reviseTurnOutcome,
   sendCommand as dispatchCommand,
@@ -50,6 +51,7 @@ import {
   removePlayerSeat,
 } from './gamePersistence'
 import { GameWebSocket } from './gameWebSocket'
+import { writeNickname } from '../storage'
 import { emptyGameView, reconcileHost, type GameView } from './gameView'
 import type {
   Command,
@@ -176,6 +178,15 @@ export class GameConnection {
 
   renameTeam(teamId: string, name: string): boolean {
     return renameTeam(this.commandCtx, teamId, name)
+  }
+
+  renamePlayer(playerId: string, name: string): boolean {
+    // Renaming your own seat updates the saved nickname so a later rejoin
+    // pre-fills the corrected name (the roster update itself arrives via the event).
+    if (playerId === this.view.youId) {
+      writeNickname(name)
+    }
+    return renamePlayer(this.commandCtx, playerId, name)
   }
 
   addTeam(name?: string): boolean {
@@ -353,6 +364,7 @@ export class GameConnection {
       case 'teamRemoved':
       case 'teamRenamed':
       case 'playerTeamChanged':
+      case 'playerRenamed':
       case 'settingsChanged':
       case 'stageChanged':
       case 'entrySubmitted':

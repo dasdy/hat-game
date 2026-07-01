@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Sticker } from '../ui/primitives'
+import RunningScoreCard from './RunningScoreCard'
 import type { GameView } from './connection'
 import type { GameActions } from './useGame'
 import type { TurnLogEntryWire, TurnOutcome } from './protocol'
@@ -33,21 +33,6 @@ export default function TurnRecapView({
     view.players.find((p) => p.id === turn?.describerId)?.nickname ?? ''
   const activeTeam = view.teams.find((t) => t.id === turn?.teamId)
   const isFFA = view.playFormat === 'freeForAll'
-
-  const scoreUnits = useMemo(() => {
-    if (isFFA) {
-      return view.players.map((p) => ({
-        id: p.id,
-        name: p.nickname,
-        score: view.scores[p.id] ?? 0,
-      }))
-    }
-    return view.teams.map((team) => ({
-      id: team.id,
-      name: team.name,
-      score: view.scores[team.id] ?? 0,
-    }))
-  }, [isFFA, view.players, view.teams, view.scores])
 
   function toggleOutcome(entry: TurnLogEntryWire) {
     if (entry.outcome === 'missed') {
@@ -126,10 +111,7 @@ export default function TurnRecapView({
         </div>
 
         <div className="flex w-full flex-none flex-col gap-3.5 md:w-[258px]">
-          <RunningScoreCard
-            units={scoreUnits}
-            activeUnitId={turn?.teamId ?? turn?.describerId}
-          />
+          <RunningScoreCard view={view} />
           <div className="border-ink rounded-[18px] border-4 bg-white p-4 text-center text-base font-semibold opacity-60">
             {t('flow.recap.wordsBack', { count: recap?.wordsReturning ?? 0 })}
           </div>
@@ -279,40 +261,5 @@ function EveryoneRecapPanel({
             })}
       </div>
     </Sticker>
-  )
-}
-
-function RunningScoreCard({
-  units,
-  activeUnitId,
-}: {
-  units: { id: string; name: string; score: number }[]
-  activeUnitId?: string
-}) {
-  const { t } = useTranslation()
-  const sorted = [...units].sort((a, b) => b.score - a.score)
-  const top = sorted.slice(0, 2)
-
-  return (
-    <div className="border-ink bg-toy-red rounded-[22px] border-[5px] p-[18px] text-center text-white shadow-[6px_6px_0_#1a1a2e]">
-      <div className="text-sm font-bold opacity-85">
-        {t('flow.recap.runningScore')}
-      </div>
-      <div className="mt-2 flex items-baseline justify-center gap-[18px]">
-        {top.map((unit, i) => (
-          <div key={unit.id} className={i === 1 ? 'opacity-90' : ''}>
-            <div
-              className={`text-[40px] font-bold ${unit.id === activeUnitId ? 'underline decoration-4' : ''}`}
-            >
-              {unit.score}
-            </div>
-            <div className="text-sm font-semibold opacity-85">{unit.name}</div>
-          </div>
-        ))}
-        {top.length === 2 && (
-          <div className="text-[22px] font-bold opacity-60">–</div>
-        )}
-      </div>
-    </div>
   )
 }

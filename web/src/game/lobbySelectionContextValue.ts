@@ -9,6 +9,7 @@ export interface LobbySelectionContextValue {
   pickPlayer: (teamId: string, playerId: string) => void
   assignToTeam: (teamId: string) => void
   moveToTeam: (playerId: string, teamId: string) => void
+  renamePlayer: (playerId: string, name: string) => void
   pickedPlayerName: string
   showDropTarget: (teamId: string) => boolean
   draggingId: string | null

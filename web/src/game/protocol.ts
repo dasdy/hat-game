@@ -152,6 +152,7 @@ export type ServerEventType =
   | 'teamRemoved'
   | 'teamRenamed'
   | 'playerTeamChanged'
+  | 'playerRenamed'
   | 'settingsChanged'
   | 'stageChanged'
   | 'entrySubmitted'
@@ -217,6 +218,12 @@ export interface TeamRenamedPayload {
 export interface PlayerTeamChangedPayload {
   playerId: string
   teamId: string
+}
+
+/** A seat's display name changed during Configuration (self or own-device seat). */
+export interface PlayerRenamedPayload {
+  playerId: string
+  nickname: string
 }
 
 export interface SettingsChangedPayload {
@@ -380,6 +387,7 @@ export type ClientCommandType =
   | 'pickTeam'
   | 'assignTeam'
   | 'renameTeam'
+  | 'renamePlayer'
   | 'addTeam'
   | 'removeTeam'
   | 'updateSettings'
@@ -422,6 +430,11 @@ export interface AssignTeamPayload {
 
 export interface RenameTeamPayload {
   teamId: string
+  name: string
+}
+
+export interface RenamePlayerPayload {
+  playerId: string
   name: string
 }
 

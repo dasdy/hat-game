@@ -6,6 +6,7 @@ import { useLobbySelection } from './useLobbySelection'
 const actions = {
   pickTeam: vi.fn(),
   assignTeam: vi.fn(),
+  renamePlayer: vi.fn(),
 }
 
 function readyView(overrides: Partial<GameView> = {}): GameView {

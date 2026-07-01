@@ -1,7 +1,6 @@
 import TimerDial from '../../components/TimerDial'
 import { Pill } from '../../ui/primitives'
 import type { GameView } from '../connection'
-import type { TurnWire } from '../protocol'
 import GuesserHeadlines from './GuesserHeadlines'
 import LiveScoreStrip from './LiveScoreStrip'
 import PlayLeaveButton from './PlayLeaveButton'
@@ -10,7 +9,6 @@ import { PLAY_GRADIENT } from './playUtils'
 
 export default function GuesserPlayLayout({
   view,
-  turn,
   youName,
   describerName,
   teamName,
@@ -21,7 +19,6 @@ export default function GuesserPlayLayout({
   onLeave,
 }: {
   view: GameView
-  turn: TurnWire
   youName: string
   describerName: string
   teamName: string
@@ -50,13 +47,7 @@ export default function GuesserPlayLayout({
         isGuesser={isGuesser}
       />
       <TurnHud hatSize={view.hatSize} turnScore={view.turnScore ?? 0} />
-      <LiveScoreStrip
-        view={view}
-        turn={turn}
-        variant="inTurn"
-        isFFA={isFFA}
-        isGuesser={isGuesser}
-      />
+      <LiveScoreStrip view={view} variant="inTurn" isGuesser={isGuesser} />
       <PlayLeaveButton onLeave={onLeave} />
     </section>
   )

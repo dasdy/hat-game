@@ -88,7 +88,7 @@ export default function AwaitingStartPanel({
         <Pill className="bg-toy-yellow text-ink">{roundLabel(view, t)}</Pill>
         <p className="text-sm font-medium opacity-60">{t(`${ruleKey}Hint`)}</p>
       </div>
-      <LiveScoreStrip view={view} variant="awaiting" isFFA={isFFA} />
+      <LiveScoreStrip view={view} variant="awaiting" />
       <div className="flex w-full max-w-md flex-col items-center gap-4">
         <AwaitingStart
           isDescriber={isDescriber}

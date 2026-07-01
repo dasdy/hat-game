@@ -8,6 +8,8 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const errCodeNotYourSeat = "NOT_YOUR_SEAT"
+
 func TestAddPlayerSeatsMultipleOnOneConnection(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
@@ -380,6 +382,52 @@ func TestRemovePlayerDropsSeatFromRoster(t *testing.T) {
 	}
 }
 
+func TestRenamePlayerBroadcastsNewNickname(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(testHandler(registry, hub))
+	defer srv.Close()
+
+	game := mustCreate(t, registry)
+	host, _ := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	remote, _ := joinPlayer(t, srv, game.ID, "Iris", host)
+
+	sendCommand(t, host, "renamePlayer", renamePlayerCmd{PlayerID: theoID, Name: "  Theodore  "})
+	renamed := drainAll(t, eventPlayerRenamed, host, remote)
+	if got := asString(t, renamed["nickname"]); got != "Theodore" {
+		t.Fatalf("playerRenamed nickname = %q, want trimmed %q", got, "Theodore")
+	}
+	if stored := registry.Get(game.ID).playerByID(theoID); stored.Nickname != "Theodore" {
+		t.Fatalf("stored nickname = %q, want %q", stored.Nickname, "Theodore")
+	}
+}
+
+func TestRenamePlayerRejectsRemoteSeat(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(testHandler(registry, hub))
+	defer srv.Close()
+
+	game := mustCreate(t, registry)
+	host, _ := joinPlayer(t, srv, game.ID, "Mara")
+	_, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+
+	sendCommand(t, host, "renamePlayer", renamePlayerCmd{PlayerID: remoteID, Name: "Nope"})
+	env := readEnvelope(t, host)
+	if env.Type != eventError {
+		t.Fatalf("message type = %q, want error", env.Type)
+	}
+	if code := asString(t, payloadMap(t, env)["code"]); code != errCodeNotYourSeat {
+		t.Fatalf("error code = %q, want %q", code, errCodeNotYourSeat)
+	}
+}
+
 func TestRemovePlayerRejectsHost(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
@@ -423,8 +471,8 @@ func TestRemovePlayerRejectsRemoteSeat(t *testing.T) {
 	if env.Type != eventError {
 		t.Fatalf("message type = %q, want error", env.Type)
 	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != "NOT_YOUR_SEAT" {
-		t.Fatalf("error code = %q, want NOT_YOUR_SEAT", code)
+	if code := asString(t, payloadMap(t, env)["code"]); code != errCodeNotYourSeat {
+		t.Fatalf("error code = %q, want %q", code, errCodeNotYourSeat)
 	}
 }
 
@@ -497,8 +545,8 @@ func TestRemovePlayerReassignsActiveSeat(t *testing.T) {
 	if env.Type != eventError {
 		t.Fatalf("activate removed seat: message type = %q, want error", env.Type)
 	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != "NOT_YOUR_SEAT" {
-		t.Fatalf("error code = %q, want NOT_YOUR_SEAT", code)
+	if code := asString(t, payloadMap(t, env)["code"]); code != errCodeNotYourSeat {
+		t.Fatalf("error code = %q, want %q", code, errCodeNotYourSeat)
 	}
 
 	sendCommand(t, host, "activatePlayer", activatePlayerCmd{PlayerID: hostID})

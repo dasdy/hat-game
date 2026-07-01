@@ -136,7 +136,7 @@ describe('LobbyView', () => {
       }),
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /Mara/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mara' }))
     fireEvent.click(
       screen.getAllByRole('button', { name: /move Mara here/i })[0],
     )

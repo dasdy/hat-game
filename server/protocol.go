@@ -38,6 +38,7 @@ const (
 	eventTeamRemoved        = "teamRemoved"
 	eventTeamRenamed        = "teamRenamed"
 	eventPlayerTeamChanged  = "playerTeamChanged"
+	eventPlayerRenamed      = "playerRenamed"
 	eventSettingsChanged    = "settingsChanged"
 	eventStageChanged       = "stageChanged"
 	eventEntrySubmitted     = "entrySubmitted"
@@ -176,6 +177,11 @@ type addPlayerCmd struct {
 
 type removePlayerCmd struct {
 	PlayerID string `json:"playerId"`
+}
+
+type renamePlayerCmd struct {
+	PlayerID string `json:"playerId"`
+	Name     string `json:"name"`
 }
 
 type activatePlayerCmd struct {

@@ -35,6 +35,7 @@ var commandHandlers = map[string]commandHandler{
 	"strokeClear":       (*Hub).handleStrokeClear,
 	"addPlayer":         (*Hub).handleAddPlayer,
 	"removePlayer":      (*Hub).handleRemovePlayer,
+	"renamePlayer":      (*Hub).handleRenamePlayer,
 	"activatePlayer":    (*Hub).handleActivatePlayer,
 	"reclaimSeats":      (*Hub).handleReclaimSeats,
 }

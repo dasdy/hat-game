@@ -99,7 +99,8 @@
       "rosterLocked": "Склад зафіксовано",
       "submissionPlaceholder": "Написання слів з'явиться в наступному оновленні. Можеш вийти й повернутися за посиланням.",
       "addPlayerConfirm": "Додати місце",
-      "removePlayerAria": "Прибрати {{name}} з цього пристрою"
+      "removePlayerAria": "Прибрати {{name}} з цього пристрою",
+      "renameAria": "Перейменувати {{name}}"
     },
     "connection": {
       "joining": "Підключення…",
@@ -188,8 +189,7 @@
       "guesserTitleNamed": "{{name}}, гукай варіанти!",
       "guessingForNamed": "Відгадуєш за {{team}} · лише {{describer}} бачить слово",
       "guessingFFANamed": "{{describer}} описує · гукай вголос!",
-      "watcherNamed": "{{name}}, спостерігай — хід команди {{team}}",
-      "vs": "проти"
+      "watcherNamed": "{{name}}, спостерігай — хід команди {{team}}"
     },
     "recap": {
       "turnOf": "Хід {{name}} · {{team}}",
@@ -318,8 +318,7 @@
     "guess": {
       "banner": "РАУНД 1 · ЕЛІАС",
       "describing": "{{name}} описує — викрикуйте свої здогадки!",
-      "guessingFor": "Ти відгадуєш за {{team}} · слово бачить лише {{name}}",
-      "vs": "проти"
+      "guessingFor": "Ти відгадуєш за {{team}} · слово бачить лише {{name}}"
     },
     "recap": {
       "turnOf": "Хід {{name}} · {{team}}",

@@ -4,7 +4,7 @@ import type { RosterPlayer } from './protocol'
 
 export interface UseLobbySelectionOptions {
   view: GameView
-  actions: Pick<GameActions, 'pickTeam' | 'assignTeam'>
+  actions: Pick<GameActions, 'pickTeam' | 'assignTeam' | 'renamePlayer'>
   hostControls: boolean
   isFFA: boolean
 }
@@ -17,6 +17,7 @@ export interface UseLobbySelectionResult {
   pickPlayer: (teamId: string, playerId: string) => void
   assignToTeam: (teamId: string) => void
   moveToTeam: (playerId: string, teamId: string) => void
+  renamePlayer: (playerId: string, name: string) => void
   isPlayerPicked: (playerId: string) => boolean
   canPickChip: (player: RosterPlayer) => boolean
   pickedPlayerName: string
@@ -149,6 +150,7 @@ export function useLobbySelection({
     pickPlayer,
     assignToTeam,
     moveToTeam,
+    renamePlayer: actions.renamePlayer,
     isPlayerPicked,
     canPickChip,
     pickedPlayerName,

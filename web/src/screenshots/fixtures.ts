@@ -32,6 +32,7 @@ export const noopActions: GameActions = {
   reviseTurnOutcome: noop,
   addPlayer: noop,
   removePlayer: noop,
+  renamePlayer: noop,
   activatePlayer: noop,
   strokeStart: noop,
   strokePoints: noop,

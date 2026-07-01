@@ -16,6 +16,7 @@ import type {
   PlayerDisconnectedPayload,
   PlayerJoinedPayload,
   PlayerRemovedPayload,
+  PlayerRenamedPayload,
   PlayerTeamChangedPayload,
   RoundEndedPayload,
   RoundStartedPayload,
@@ -134,6 +135,7 @@ const DELTA_EVENT_TYPES = new Set([
   'teamRemoved',
   'teamRenamed',
   'playerTeamChanged',
+  'playerRenamed',
   'settingsChanged',
   'stageChanged',
   'entrySubmitted',
@@ -213,6 +215,13 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
         kind: 'applied',
         view: reconcileHost(
           foldPlayerTeamChanged(view, env.payload as PlayerTeamChangedPayload),
+        ),
+      }
+    case 'playerRenamed':
+      return {
+        kind: 'applied',
+        view: reconcileHost(
+          foldPlayerRenamed(view, env.payload as PlayerRenamedPayload),
         ),
       }
     case 'settingsChanged': {
@@ -431,6 +440,20 @@ function foldTeamRenamed(
   }
 }
 
+function foldPlayerRenamed(
+  view: GameView,
+  payload: PlayerRenamedPayload,
+): GameView {
+  return {
+    ...view,
+    players: view.players.map((player) =>
+      player.id === payload.playerId
+        ? { ...player, nickname: payload.nickname }
+        : player,
+    ),
+  }
+}
+
 function foldPlayerTeamChanged(
   view: GameView,
   payload: PlayerTeamChangedPayload,
@@ -531,6 +554,7 @@ export const FOLDED_DELTA_EVENT_TYPES = [
   'teamRemoved',
   'teamRenamed',
   'playerTeamChanged',
+  'playerRenamed',
   'settingsChanged',
   'stageChanged',
   'entrySubmitted',

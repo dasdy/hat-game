@@ -110,16 +110,16 @@ describe('LiveScoreStrip', () => {
     })
 
     const { container } = render(
-      <LiveScoreStrip view={view} variant="inTurn" isFFA />,
+      <LiveScoreStrip view={view} variant="inTurn" isGuesser />,
     )
 
-    const names = [...container.querySelectorAll('.font-bold')]
+    const names = [...container.querySelectorAll('.font-semibold')]
       .map((el) => el.textContent.trim())
       .filter((text) => text === 'Theo' || text === 'Mara' || text === 'Iris')
     expect(names).toEqual(['Theo', 'Mara', 'Iris'])
   })
 
-  it('highlights the active FFA describer with a ring', () => {
+  it('underlines the active FFA describer', () => {
     const view = baseView({
       playFormat: 'freeForAll',
       players: [
@@ -147,35 +147,27 @@ describe('LiveScoreStrip', () => {
       },
     })
 
-    render(<LiveScoreStrip view={view} variant="inTurn" isFFA />)
+    render(<LiveScoreStrip view={view} variant="inTurn" isGuesser />)
 
-    const maraSticker = screen.getByText('Mara').closest('[class*="ring"]')
-    expect(maraSticker).not.toBeNull()
+    const maraScore = screen
+      .getByText('Mara')
+      .closest('li')
+      ?.querySelector('.underline')
+    expect(maraScore).not.toBeNull()
   })
 
-  it('shows team vs row for an in-turn guesser', () => {
+  it('shows all teams for an in-turn guesser', () => {
     const view = baseView({
       scores: { t1: 3, t2: 1 },
       youId: 'p2',
     })
-    const turn = view.turn
-    if (!turn) {
-      throw new Error('expected turn')
-    }
 
-    render(
-      <LiveScoreStrip
-        view={view}
-        turn={turn}
-        variant="inTurn"
-        isFFA={false}
-        isGuesser
-      />,
-    )
+    render(<LiveScoreStrip view={view} variant="inTurn" isGuesser />)
 
-    expect(screen.getByText(/Reds 3/)).toBeInTheDocument()
-    expect(screen.getByText(/Blues 1/)).toBeInTheDocument()
-    expect(screen.getByText('vs')).toBeInTheDocument()
+    expect(screen.getByText('Reds')).toBeInTheDocument()
+    expect(screen.getByText('Blues')).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('1')).toBeInTheDocument()
   })
 
   it('shows nothing for an in-turn teams watcher', () => {
@@ -183,19 +175,9 @@ describe('LiveScoreStrip', () => {
       youId: 'p3',
       scores: { t1: 3, t2: 1 },
     })
-    const turn = view.turn
-    if (!turn) {
-      throw new Error('expected turn')
-    }
 
     const { container } = render(
-      <LiveScoreStrip
-        view={view}
-        turn={turn}
-        variant="inTurn"
-        isFFA={false}
-        isGuesser={false}
-      />,
+      <LiveScoreStrip view={view} variant="inTurn" isGuesser={false} />,
     )
 
     expect(container.firstChild).toBeNull()
@@ -203,7 +185,7 @@ describe('LiveScoreStrip', () => {
     expect(screen.queryByText('Blues')).not.toBeInTheDocument()
   })
 
-  it('shows team stickers in awaiting mode', () => {
+  it('shows all teams in awaiting mode', () => {
     const view = baseView({
       turn: {
         phase: 'awaitingStart',
@@ -213,7 +195,7 @@ describe('LiveScoreStrip', () => {
       },
     })
 
-    render(<LiveScoreStrip view={view} variant="awaiting" isFFA={false} />)
+    render(<LiveScoreStrip view={view} variant="awaiting" />)
 
     expect(screen.getByText('Reds')).toBeInTheDocument()
     expect(screen.getByText('Blues')).toBeInTheDocument()

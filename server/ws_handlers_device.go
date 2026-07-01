@@ -64,6 +64,31 @@ func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn
 	h.broadcast(gameID, eventPlayerRemoved, map[string]string{"playerId": body.PlayerID})
 }
 
+func (h *Hub) handleRenamePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	var body renamePlayerCmd
+	if err := json.Unmarshal(payload, &body); err != nil || body.PlayerID == "" {
+		h.sendError(gameID, conn, "BAD_COMMAND")
+		return
+	}
+	// Seat-scoped authority (ADR 0007): a client may rename only a Player it seats — its own
+	// name or an own-device guest. There is no Host override for renames.
+	h.mu.Lock()
+	seatOK := conn.hasSeatedPlayer(body.PlayerID)
+	h.mu.Unlock()
+	if !seatOK {
+		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
+		return
+	}
+	name, err := registry.RenamePlayer(gameID, body.PlayerID, body.Name)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcast(gameID, eventPlayerRenamed, map[string]string{"playerId": body.PlayerID, "nickname": name})
+}
+
 func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return

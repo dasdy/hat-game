@@ -15,6 +15,7 @@ const SERVER_EVENT_TYPES = new Set<ServerEventType>([
   'teamRemoved',
   'teamRenamed',
   'playerTeamChanged',
+  'playerRenamed',
   'settingsChanged',
   'stageChanged',
   'entrySubmitted',

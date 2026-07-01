@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
 import type { GameView } from '../connection'
-import type { TurnWire } from '../protocol'
 
 export const PLAY_GRADIENT =
   '[background:radial-gradient(circle_at_50%_32%,#fff,#fff6e0)]'
@@ -51,8 +50,4 @@ export function ruleKeyForView(view: GameView): string {
 export function roundLabel(view: GameView, t: TFunction): string {
   const ruleKey = ruleKeyForView(view)
   return `${t('flow.play.roundBanner', { round: view.round })} · ${t(ruleKey)}`
-}
-
-export function activeTeamForTurn(view: GameView, turn: TurnWire) {
-  return view.teams.find((team) => team.id === turn.teamId)
 }

@@ -23,6 +23,7 @@ export function mockGameActions(): GameActions {
     reviseTurnOutcome: vi.fn(),
     addPlayer: vi.fn(),
     removePlayer: vi.fn(),
+    renamePlayer: vi.fn(),
     activatePlayer: vi.fn(),
     strokeStart: vi.fn(),
     strokePoints: vi.fn(),

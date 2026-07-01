@@ -99,7 +99,8 @@
       "rosterLocked": "Roster locked",
       "submissionPlaceholder": "Entry writing arrives in the next update. You can leave and rejoin with your link.",
       "addPlayerConfirm": "Add seat",
-      "removePlayerAria": "Remove {{name}} from this device"
+      "removePlayerAria": "Remove {{name}} from this device",
+      "renameAria": "Rename {{name}}"
     },
     "connection": {
       "joining": "Connecting…",
@@ -188,8 +189,7 @@
       "guesserTitleNamed": "{{name}}, shout your guesses!",
       "guessingForNamed": "Guessing for {{team}} · only {{describer}} sees the word",
       "guessingFFANamed": "{{describer}} is describing · shout it out!",
-      "watcherNamed": "{{name}}, watch and wait — {{team}} is up",
-      "vs": "vs"
+      "watcherNamed": "{{name}}, watch and wait — {{team}} is up"
     },
     "recap": {
       "turnOf": "{{name}}'s turn · {{team}}",
@@ -318,8 +318,7 @@
     "guess": {
       "banner": "ROUND 1 · ALIAS",
       "describing": "{{name}} is describing — shout your guesses!",
-      "guessingFor": "You're guessing for {{team}} · only {{name}} sees the word",
-      "vs": "vs"
+      "guessingFor": "You're guessing for {{team}} · only {{name}} sees the word"
     },
     "recap": {
       "turnOf": "{{name}}'s turn · {{team}}",

@@ -242,6 +242,63 @@ describe('localEngine configuration', () => {
       expect(result.code).toBe('WRONG_STAGE')
     }
   })
+
+  it('renames a player and emits playerRenamed', () => {
+    const state = setupFourPlayers()
+    const guest = state.players.find((player) => player.id !== state.hostId)
+    if (!guest) {
+      throw new Error('expected guest player')
+    }
+    const result = dispatch(state, {
+      type: 'renamePlayer',
+      payload: { playerId: guest.id, name: '  Renamed  ' },
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) {
+      return
+    }
+    expect(
+      result.state.players.find((player) => player.id === guest.id)?.nickname,
+    ).toBe('Renamed')
+    expect(result.events).toEqual([
+      {
+        seq: result.state.seq,
+        type: 'playerRenamed',
+        payload: { playerId: guest.id, nickname: 'Renamed' },
+      },
+    ])
+  })
+
+  it('rejects renaming an unknown player or with a blank name', () => {
+    const state = setupFourPlayers()
+    expectReject(
+      state,
+      {
+        type: 'renamePlayer',
+        payload: { playerId: 'no-such-player', name: 'X' },
+      },
+      'PLAYER_NOT_FOUND',
+    )
+    expectReject(
+      state,
+      {
+        type: 'renamePlayer',
+        payload: { playerId: state.hostId, name: '   ' },
+      },
+      'NAME_INVALID',
+    )
+  })
+
+  it('rejects renaming a player outside configuration', () => {
+    let state = setupFourPlayers()
+    const hostId = state.hostId
+    state = apply(state, { type: 'lockRoster' })
+    expectReject(
+      state,
+      { type: 'renamePlayer', payload: { playerId: hostId, name: 'Late' } },
+      'WRONG_STAGE',
+    )
+  })
 })
 
 describe('localEngine submission', () => {

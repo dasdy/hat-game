@@ -185,6 +185,9 @@ export class LocalEngineTransport implements GameTransport {
       removePlayer: (playerId) => {
         this.send({ type: 'removePlayer', payload: { playerId } })
       },
+      renamePlayer: (playerId, name) => {
+        this.send({ type: 'renamePlayer', payload: { playerId, name } })
+      },
       activatePlayer: (playerId) => {
         this.send({ type: 'activatePlayer', payload: { playerId } })
       },

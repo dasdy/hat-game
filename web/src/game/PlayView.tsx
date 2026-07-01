@@ -216,7 +216,6 @@ export default function PlayView({
   return (
     <GuesserPlayLayout
       view={view}
-      turn={turn}
       youName={youName}
       describerName={describerName}
       teamName={activeTeam?.name ?? ''}

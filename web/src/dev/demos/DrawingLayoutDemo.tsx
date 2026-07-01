@@ -178,6 +178,7 @@ export default function DrawingLayoutDemo() {
       reviseTurnOutcome: noop,
       addPlayer: noop,
       removePlayer: noop,
+      renamePlayer: noop,
       activatePlayer: noop,
       strokeStart: handleStrokeStart,
       strokePoints: handleStrokePoints,
