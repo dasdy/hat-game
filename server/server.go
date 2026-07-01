@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +15,9 @@ import (
 
 //go:embed static/*
 var staticFS embed.FS
+
+// indexHTML is the SPA entry point; unmatched routes fall back to it.
+const indexHTML = "index.html"
 
 func newServer(registry *Registry, hub *Hub, sec *Security) http.Handler {
 	mux := http.NewServeMux()
@@ -26,24 +31,75 @@ func newServer(registry *Registry, hub *Hub, sec *Security) http.Handler {
 	if err != nil {
 		panic(err)
 	}
+	etags := buildETags(static)
 	fileServer := http.FileServer(http.FS(static))
 
 	mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/" && !strings.HasPrefix(request.URL.Path, "/index.html") {
-			if f, err := static.Open(strings.TrimPrefix(request.URL.Path, "/")); err == nil {
+		reqPath := strings.TrimPrefix(request.URL.Path, "/")
+		// Serve the requested file only when it exists and isn't the SPA entry
+		// point; everything else falls back to index.html for client routing.
+		servePath := indexHTML
+		if reqPath != "" && reqPath != indexHTML {
+			if f, openErr := static.Open(reqPath); openErr == nil {
 				if closeErr := f.Close(); closeErr != nil {
 					http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 					return
 				}
-				fileServer.ServeHTTP(writer, request)
-				return
+				servePath = reqPath
 			}
 		}
-		request.URL.Path = "/"
+		if servePath == indexHTML {
+			request.URL.Path = "/"
+		}
+		setCacheHeaders(writer, servePath, etags)
 		fileServer.ServeHTTP(writer, request)
 	})
 
 	return withRateLimit(sec, mux)
+}
+
+// buildETags precomputes a strong ETag (content SHA-256) for every embedded
+// static file, keyed by its slash path relative to the static root. The files
+// are fixed at build time, so hashing once at startup is enough.
+func buildETags(static fs.FS) map[string]string {
+	etags := make(map[string]string)
+	err := fs.WalkDir(static, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		data, readErr := fs.ReadFile(static, path)
+		if readErr != nil {
+			return fmt.Errorf("read embedded static file %s: %w", path, readErr)
+		}
+		sum := sha256.Sum256(data)
+		etags[path] = `"` + hex.EncodeToString(sum[:]) + `"`
+		return nil
+	})
+	if err != nil {
+		panic(err)
+	}
+	return etags
+}
+
+// setCacheHeaders applies caching policy by asset type. Content-hashed bundles
+// (Vite's assets/ and the Workbox runtime) never change under a given name, so
+// they are immutable and cached for a year. The SPA entry point and the service
+// worker keep stable names, so they must be revalidated on every load, otherwise
+// browsers can silently pin an old build. The ETag makes those revalidations a
+// cheap 304. http.ServeContent reads the pre-set ETag header to answer
+// If-None-Match, so setting it here is enough.
+func setCacheHeaders(writer http.ResponseWriter, servePath string, etags map[string]string) {
+	if strings.HasPrefix(servePath, "assets/") || strings.HasPrefix(servePath, "workbox-") {
+		writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		writer.Header().Set("Cache-Control", "no-cache")
+	}
+	if etag, ok := etags[servePath]; ok {
+		writer.Header().Set("ETag", etag)
+	}
 }
 
 func withRateLimit(sec *Security, next http.Handler) http.Handler {
