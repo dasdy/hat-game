@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -196,6 +197,68 @@ func TestSPAFallback(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "Hat") {
 		t.Fatalf("SPA fallback did not serve index.html")
+	}
+}
+
+func TestEntryPointsRevalidate(t *testing.T) {
+	t.Parallel()
+	// index.html and the service worker keep stable names, so they must never be
+	// cached without revalidation, or browsers can pin an old build.
+	for _, path := range []string{"/", "/index.html", "/sw.js", "/registerSW.js"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		newTestServer().ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, want %d", path, rec.Code, http.StatusOK)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+			t.Fatalf("%s: Cache-Control = %q, want %q", path, got, "no-cache")
+		}
+		if rec.Header().Get("ETag") == "" {
+			t.Fatalf("%s: missing ETag", path)
+		}
+	}
+}
+
+func TestHashedAssetsAreImmutable(t *testing.T) {
+	t.Parallel()
+	entries, err := os.ReadDir("static/assets")
+	if err != nil {
+		t.Fatalf("read static/assets: %v", err)
+	}
+	if len(entries) == 0 {
+		t.Fatal("no built assets to test; run the web build first")
+	}
+	path := "/assets/" + entries[0].Name()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	rec := httptest.NewRecorder()
+	newTestServer().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%s: status = %d, want %d", path, rec.Code, http.StatusOK)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+		t.Fatalf("%s: Cache-Control = %q, want immutable", path, got)
+	}
+}
+
+func TestETagServes304(t *testing.T) {
+	t.Parallel()
+	req := httptest.NewRequest(http.MethodGet, "/index.html", nil)
+	rec := httptest.NewRecorder()
+	newTestServer().ServeHTTP(rec, req)
+	etag := rec.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("index.html served without ETag")
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/index.html", nil)
+	req.Header.Set("If-None-Match", etag)
+	rec = httptest.NewRecorder()
+	newTestServer().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotModified)
 	}
 }
 
