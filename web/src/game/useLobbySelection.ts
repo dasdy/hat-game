@@ -16,11 +16,15 @@ export interface UseLobbySelectionResult {
   canPickPlayer: (player: RosterPlayer) => boolean
   pickPlayer: (teamId: string, playerId: string) => void
   assignToTeam: (teamId: string) => void
+  moveToTeam: (playerId: string, teamId: string) => void
   isPlayerPicked: (playerId: string) => boolean
   canPickChip: (player: RosterPlayer) => boolean
   pickedPlayerName: string
   showDropTarget: (teamId: string) => boolean
   clearPicked: () => void
+  draggingId: string | null
+  beginDrag: (playerId: string) => void
+  endDrag: () => void
 }
 
 export function useLobbySelection({
@@ -33,6 +37,7 @@ export function useLobbySelection({
     teamId: string
     playerId: string
   } | null>(null)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
 
   const players = view.players
   const seatedCount = Math.max(view.seatedPlayerIds.length, view.youId ? 1 : 0)
@@ -79,28 +84,43 @@ export function useLobbySelection({
     )
   }
 
+  // The single gated path that both tap-to-assign and drag-and-drop route through:
+  // your own seat uses pickTeam (self-service), any other permitted seat uses assignTeam
+  // (host, or a co-seated Player on this shared device).
+  function moveToTeam(playerId: string, teamId: string) {
+    const player = players.find((p) => p.id === playerId)
+    if (!player || !canPickPlayer(player) || player.teamId === teamId) {
+      return
+    }
+    if (!hostControls && playerId === view.youId) {
+      actions.pickTeam(teamId)
+    } else if (hostControls || seatedOnDevice(playerId)) {
+      actions.assignTeam(playerId, teamId)
+    }
+  }
+
   function assignToTeam(teamId: string) {
     if (autoSelectPlayer && view.youId) {
-      const me = players.find((p) => p.id === view.youId)
-      if (me && me.teamId !== teamId) {
-        actions.pickTeam(teamId)
-      }
+      moveToTeam(view.youId, teamId)
       return
     }
     if (!picked) {
       return
     }
-    const { playerId } = picked
-    if (hostControls || seatedOnDevice(playerId)) {
-      if (!hostControls && playerId === view.youId) {
-        actions.pickTeam(teamId)
-      } else {
-        actions.assignTeam(playerId, teamId)
-      }
+    moveToTeam(picked.playerId, teamId)
+    setPicked(null)
+  }
+
+  function beginDrag(playerId: string) {
+    const player = players.find((p) => p.id === playerId)
+    if (!player || !canPickPlayer(player)) {
+      return
     }
-    if (!autoSelectPlayer) {
-      setPicked(null)
-    }
+    setDraggingId(playerId)
+  }
+
+  function endDrag() {
+    setDraggingId(null)
   }
 
   function isPlayerPicked(playerId: string): boolean {
@@ -128,6 +148,7 @@ export function useLobbySelection({
     canPickPlayer,
     pickPlayer,
     assignToTeam,
+    moveToTeam,
     isPlayerPicked,
     canPickChip,
     pickedPlayerName,
@@ -135,5 +156,8 @@ export function useLobbySelection({
     clearPicked: () => {
       setPicked(null)
     },
+    draggingId,
+    beginDrag,
+    endDrag,
   }
 }

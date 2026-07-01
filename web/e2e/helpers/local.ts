@@ -14,9 +14,9 @@ export async function addLocalPlayer(
   page: Page,
   nickname: string,
 ): Promise<void> {
-  await page.getByRole('button', { name: 'Add player' }).click()
-  await page.getByPlaceholder('Nickname').fill(nickname)
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: '+ guest' }).click()
+  await page.getByPlaceholder('your nickname').fill(nickname)
+  await page.getByRole('button', { name: 'Add seat' }).click()
   await expect(page.getByText(nickname, { exact: true })).toBeVisible({
     timeout: 10_000,
   })
