@@ -8,8 +8,12 @@ export interface LobbySelectionContextValue {
   canPickChip: (player: RosterPlayer) => boolean
   pickPlayer: (teamId: string, playerId: string) => void
   assignToTeam: (teamId: string) => void
+  moveToTeam: (playerId: string, teamId: string) => void
   pickedPlayerName: string
   showDropTarget: (teamId: string) => boolean
+  draggingId: string | null
+  beginDrag: (playerId: string) => void
+  endDrag: () => void
 }
 
 export const LobbySelectionContext =

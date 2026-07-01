@@ -3,6 +3,7 @@ import { expectRosterLockedError } from '../helpers/assertions'
 import {
   activatePlayerOnDevice,
   addPlayerOnDevice,
+  openDeviceSeats,
   readSeatPlayerIds,
   removePlayerFromDevice,
 } from '../helpers/device'
@@ -41,6 +42,7 @@ test(
     const { host, remote } = lobby
 
     await addPlayerOnDevice(host.page, 'Local2')
+    await openDeviceSeats(host.page)
 
     await expect(
       host.page.getByRole('button', { name: 'Remove Host from this device' }),
@@ -62,9 +64,7 @@ test(
 
     await addPlayerOnDevice(host.page, 'Local2')
 
-    await expect(
-      remote.page.getByText('On this device', { exact: true }),
-    ).not.toBeVisible()
+    await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
     await expect(
       remote.page.getByRole('button', { name: /Remove .* from this device/ }),
     ).not.toBeVisible()

@@ -157,8 +157,7 @@ describe('LobbyView', () => {
     })
 
     expect(screen.queryByText('Team 1')).not.toBeInTheDocument()
-    expect(screen.getByText('Players')).toBeInTheDocument()
-    expect(screen.queryByText(/Use \+ team to add/i)).not.toBeInTheDocument()
+    expect(screen.getByText('🎒 Players')).toBeInTheDocument()
     expect(screen.queryByText('Add a team')).not.toBeInTheDocument()
   })
 
@@ -242,7 +241,12 @@ describe('LobbyView', () => {
       }),
     })
 
-    expect(screen.getByText('On this device')).toBeInTheDocument()
+    // The on-device roster is collapsed by default; "manage" expands it.
+    expect(
+      screen.queryByRole('button', { name: 'Remove Theo from this device' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /manage/i }))
+
     expect(
       screen.getByRole('button', { name: 'Remove Theo from this device' }),
     ).toBeInTheDocument()
@@ -254,5 +258,56 @@ describe('LobbyView', () => {
       screen.getByRole('button', { name: 'Remove Theo from this device' }),
     )
     expect(mockActions.removePlayer).toHaveBeenCalledWith('p2')
+  })
+
+  it('adds a guest on this device from the bench', () => {
+    renderLobby()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ guest' }))
+    fireEvent.change(screen.getByPlaceholderText(/name/i), {
+      target: { value: 'Priya' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add seat' }))
+
+    expect(mockActions.addPlayer).toHaveBeenCalledWith('Priya')
+  })
+
+  it('shows unassigned players on the bench, not on a team', () => {
+    renderLobby({
+      view: lobbyReadyView({
+        players: lobbyReadyView().players.map((player) =>
+          player.id === 'p4' ? { ...player, teamId: '' } : player,
+        ),
+      }),
+    })
+
+    // The bench caption is present and Jonas (now un-teamed) sits there.
+    expect(screen.getByText(/🎒 Bench/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Jonas/ })).toBeInTheDocument()
+  })
+
+  it('assigns a player to the team it is dropped on', () => {
+    renderLobby({
+      view: lobbyReadyView({
+        players: lobbyReadyView().players.map((player) =>
+          player.id === 'p4' ? { ...player, teamId: '' } : player,
+        ),
+      }),
+    })
+
+    const chip = screen.getByRole('button', { name: /Jonas/ })
+    fireEvent.dragStart(chip, {
+      dataTransfer: { setData: vi.fn(), effectAllowed: '' },
+    })
+    // Team 1's column is the drop target; dropping there assigns Jonas to it.
+    const teamHeading = screen.getByRole('button', { name: /Team 1/ })
+    const teamCard = teamHeading.closest<HTMLElement>('div[class*="min-h"]')
+    if (!teamCard) {
+      throw new Error('team card drop target not found')
+    }
+    fireEvent.dragOver(teamCard)
+    fireEvent.drop(teamCard)
+
+    expect(mockActions.assignTeam).toHaveBeenCalledWith('p4', 't1')
   })
 })
