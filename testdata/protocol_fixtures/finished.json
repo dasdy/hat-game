@@ -1,0 +1,74 @@
+{
+  "description": "Representative Finished-stage wire samples (final scoreboard snapshot) for protocol contract tests.",
+  "stage": "finished",
+  "events": [
+    {
+      "seq": 24,
+      "type": "snapshot",
+      "payload": {
+        "id": "fixture-finished-game",
+        "joinCode": "FIN01",
+        "stage": "finished",
+        "hostId": "player-host",
+        "playFormat": "teams",
+        "round2Mode": "charades",
+        "teams": [
+          {
+            "id": "team-red",
+            "name": "Reds"
+          },
+          {
+            "id": "team-blue",
+            "name": "Blues"
+          }
+        ],
+        "players": [
+          {
+            "id": "player-host",
+            "nickname": "Mara",
+            "teamId": "team-red",
+            "isHost": true,
+            "connected": true
+          },
+          {
+            "id": "player-guest",
+            "nickname": "Theo",
+            "teamId": "team-blue",
+            "isHost": false,
+            "connected": true
+          }
+        ],
+        "round": 3,
+        "scoreboard": {
+          "cumulative": {
+            "team-blue": 9,
+            "team-red": 12
+          },
+          "perRound": [
+            {
+              "team-blue": 2,
+              "team-red": 4
+            },
+            {
+              "team-blue": 3,
+              "team-red": 5
+            },
+            {
+              "team-blue": 4,
+              "team-red": 3
+            }
+          ],
+          "winners": [
+            "team-red"
+          ]
+        }
+      }
+    }
+  ],
+  "commands": [
+    {
+      "type": "requestSnapshot",
+      "payload": {}
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "description": "Representative between-Rounds intermission wire samples (roundEnded event plus a reconnect snapshot) for protocol contract tests.",
+  "stage": "intermission",
+  "events": [
+    {
+      "seq": 18,
+      "type": "roundEnded",
+      "payload": {
+        "intermissionDeadline": 1700000120000,
+        "round": 1,
+        "roundScores": [
+          {
+            "team-blue": 2,
+            "team-red": 4
+          }
+        ],
+        "scores": {
+          "team-blue": 2,
+          "team-red": 4
+        }
+      }
+    },
+    {
+      "seq": 19,
+      "type": "snapshot",
+      "payload": {
+        "id": "fixture-intermission-game",
+        "joinCode": "INT01",
+        "stage": "play",
+        "hostId": "player-host",
+        "playFormat": "teams",
+        "round2Mode": "charades",
+        "teams": [
+          {
+            "id": "team-red",
+            "name": "Reds"
+          },
+          {
+            "id": "team-blue",
+            "name": "Blues"
+          }
+        ],
+        "players": [
+          {
+            "id": "player-host",
+            "nickname": "Mara",
+            "teamId": "team-red",
+            "isHost": true,
+            "connected": true
+          },
+          {
+            "id": "player-guest",
+            "nickname": "Theo",
+            "teamId": "team-blue",
+            "isHost": false,
+            "connected": true
+          }
+        ],
+        "hatSize": 6,
+        "round": 1,
+        "scores": {
+          "team-blue": 2,
+          "team-red": 4
+        },
+        "roundScores": [
+          {
+            "team-blue": 2,
+            "team-red": 4
+          }
+        ],
+        "intermissionDeadline": 1700000120000
+      }
+    }
+  ],
+  "commands": [
+    {
+      "type": "startNextRound",
+      "payload": {}
+    }
+  ]
+}

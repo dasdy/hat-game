@@ -145,6 +145,57 @@ test(
 )
 
 test(
+  'E2E-H14: shared-device reload mid-handoff recovers the active-seat state',
+  { tag: '@full' },
+  async ({ browser, request }) => {
+    const game = await createTestGame(request)
+    const hostContext = await browser.newContext()
+    await installWsCapture(hostContext)
+    const hostPage = await hostContext.newPage()
+
+    await hostPage.goto(`/?code=${game.joinCode}`)
+    await enterLobby(hostPage, 'Host')
+    await addPlayerOnDevice(hostPage, 'Local2')
+    await setPlayFormat(hostPage, 'Free-for-all')
+    await setEntriesPerPlayer(hostPage, 3)
+    await lockRoster(hostPage)
+
+    await submitAllEntriesWithHandoff(hostPage, 3, [
+      { nickname: 'Host', prefix: 'Host' },
+      { nickname: 'Local2', prefix: 'Local2' },
+    ])
+    await startPlay(hostPage)
+
+    // Play opens on a handoff splash: the up-next seat must confirm before the Secret Entry shows.
+    const heading = hostPage.getByRole('heading', { name: /— you're up/ })
+    await expect(hostPage.getByText('Pass the device to')).toBeVisible({
+      timeout: 10_000,
+    })
+    await expect(heading).toBeVisible()
+    const upNext = /^(.+?) — you're up/.exec(
+      (await heading.textContent()) ?? '',
+    )?.[1]?.trim()
+    expect(upNext, 'could not read the up-next nickname').toBeTruthy()
+
+    // Reload mid-handoff: the seat tokens + persisted activePlayerId drive a reclaimSeats, so the
+    // same handoff splash (same up-next seat) returns and the Secret Entry stays hidden.
+    await hostPage.reload()
+
+    await expect(hostPage.getByText('Pass the device to')).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(
+      hostPage.getByRole('heading', {
+        name: new RegExp(`${upNext ?? ''} — you're up`),
+      }),
+    ).toBeVisible({ timeout: 10_000 })
+    await expect(hostPage.getByText('Describe this')).not.toBeVisible()
+
+    await hostContext.close()
+  },
+)
+
+test(
   'E2E-H13: non-host active seat on shared device can lock roster',
   { tag: '@full' },
   async ({ browser, request }) => {

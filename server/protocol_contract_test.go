@@ -17,7 +17,10 @@ const (
 	protocolFixtureLobbyPath  = "../testdata/protocol_fixtures/lobby.json"
 	protocolFixtureSubmitPath = "../testdata/protocol_fixtures/submission.json"
 	protocolFixturePlayPath   = "../testdata/protocol_fixtures/play_turn.json"
-	translateAPIErrorPath     = "../web/src/i18n/translateApiError.ts"
+
+	protocolFixtureIntermissionPath = "../testdata/protocol_fixtures/intermission.json"
+	protocolFixtureFinishedPath     = "../testdata/protocol_fixtures/finished.json"
+	translateAPIErrorPath           = "../web/src/i18n/translateApiError.ts"
 )
 
 type protocolVocab struct {
@@ -362,6 +365,110 @@ func playTurnProtocolFixture() protocolFixtureFile {
 	}
 }
 
+func intermissionProtocolFixture() protocolFixtureFile {
+	intermissionDeadline := int64(1_700_000_120_000)
+	return protocolFixtureFile{
+		Description: "Representative between-Rounds intermission wire samples (roundEnded event plus a " +
+			"reconnect snapshot) for protocol contract tests.",
+		Stage: "intermission",
+		Events: mustRawMessages(
+			envelope{
+				Seq:  18,
+				Type: eventRoundEnded,
+				Payload: map[string]any{
+					"round":                1,
+					"scores":               map[string]int{"team-red": 4, "team-blue": 2},
+					"roundScores":          []map[string]int{{"team-red": 4, "team-blue": 2}},
+					"intermissionDeadline": intermissionDeadline,
+				},
+			},
+			envelope{
+				Seq:  19,
+				Type: eventSnapshot,
+				Payload: snapshotPayload{
+					ID:         "fixture-intermission-game",
+					JoinCode:   "INT01",
+					Stage:      stagePlay,
+					HostID:     "player-host",
+					PlayFormat: playFormatTeams,
+					Round2Mode: round2ModeCharades,
+					Teams: []teamWire{
+						{ID: "team-red", Name: "Reds"},
+						{ID: "team-blue", Name: "Blues"},
+					},
+					Players: []rosterPlayer{
+						{
+							ID: "player-host", Nickname: "Mara", TeamID: "team-red",
+							IsHost: true, Connected: true,
+						},
+						{
+							ID: "player-guest", Nickname: "Theo", TeamID: "team-blue",
+							IsHost: false, Connected: true,
+						},
+					},
+					HatSize:              6,
+					Round:                1,
+					Scores:               map[string]int{"team-red": 4, "team-blue": 2},
+					RoundScores:          []map[string]int{{"team-red": 4, "team-blue": 2}},
+					IntermissionDeadline: intermissionDeadline,
+				},
+			},
+		),
+		Commands: mustRawCommands(
+			commandSample{"startNextRound", struct{}{}},
+		),
+	}
+}
+
+func finishedProtocolFixture() protocolFixtureFile {
+	return protocolFixtureFile{
+		Description: "Representative Finished-stage wire samples (final scoreboard snapshot) for " +
+			"protocol contract tests.",
+		Stage: "finished",
+		Events: mustRawMessages(
+			envelope{
+				Seq:  24,
+				Type: eventSnapshot,
+				Payload: snapshotPayload{
+					ID:         "fixture-finished-game",
+					JoinCode:   "FIN01",
+					Stage:      stageFinished,
+					HostID:     "player-host",
+					PlayFormat: playFormatTeams,
+					Round2Mode: round2ModeCharades,
+					Teams: []teamWire{
+						{ID: "team-red", Name: "Reds"},
+						{ID: "team-blue", Name: "Blues"},
+					},
+					Players: []rosterPlayer{
+						{
+							ID: "player-host", Nickname: "Mara", TeamID: "team-red",
+							IsHost: true, Connected: true,
+						},
+						{
+							ID: "player-guest", Nickname: "Theo", TeamID: "team-blue",
+							IsHost: false, Connected: true,
+						},
+					},
+					Round: 3,
+					Scoreboard: &scoreboardWire{
+						Cumulative: map[string]int{"team-red": 12, "team-blue": 9},
+						PerRound: []map[string]int{
+							{"team-red": 4, "team-blue": 2},
+							{"team-red": 5, "team-blue": 3},
+							{"team-red": 3, "team-blue": 4},
+						},
+						Winners: []string{"team-red"},
+					},
+				},
+			},
+		),
+		Commands: mustRawCommands(
+			commandSample{"requestSnapshot", struct{}{}},
+		),
+	}
+}
+
 func ptr[T any](value T) *T {
 	return &value
 }
@@ -412,6 +519,8 @@ func TestProtocolFixturesInSync(t *testing.T) {
 	writeGoldenOrAssert(t, protocolFixtureLobbyPath, renderProtocolFixtureJSON(lobbyProtocolFixture()))
 	writeGoldenOrAssert(t, protocolFixtureSubmitPath, renderProtocolFixtureJSON(submissionProtocolFixture()))
 	writeGoldenOrAssert(t, protocolFixturePlayPath, renderProtocolFixtureJSON(playTurnProtocolFixture()))
+	writeGoldenOrAssert(t, protocolFixtureIntermissionPath, renderProtocolFixtureJSON(intermissionProtocolFixture()))
+	writeGoldenOrAssert(t, protocolFixtureFinishedPath, renderProtocolFixtureJSON(finishedProtocolFixture()))
 }
 
 func loadProtocolFixture(t *testing.T, path string) protocolFixtureFile {
@@ -473,6 +582,8 @@ func TestProtocolFixturesRoundTrip(t *testing.T) {
 		{name: "lobby", path: protocolFixtureLobbyPath},
 		{name: "submission", path: protocolFixtureSubmitPath},
 		{name: "play_turn", path: protocolFixturePlayPath},
+		{name: "intermission", path: protocolFixtureIntermissionPath},
+		{name: "finished", path: protocolFixtureFinishedPath},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -513,6 +624,8 @@ func TestProtocolFixtureStages(t *testing.T) {
 		{path: protocolFixtureLobbyPath, stage: "lobby"},
 		{path: protocolFixtureSubmitPath, stage: "submission"},
 		{path: protocolFixturePlayPath, stage: "play_turn"},
+		{path: protocolFixtureIntermissionPath, stage: "intermission"},
+		{path: protocolFixtureFinishedPath, stage: "finished"},
 	}
 	for _, testCase := range cases {
 		fixture := loadProtocolFixture(t, testCase.path)

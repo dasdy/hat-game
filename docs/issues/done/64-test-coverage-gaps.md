@@ -20,10 +20,13 @@ remain.
 
 ## Acceptance criteria
 
-- [ ] `@full` e2e: a Guesser's page never shows entry text during a Play turn
-- [ ] `@full` e2e: shared-device seat reloads mid-handoff and recovers correct active-seat state
-- [ ] Protocol golden fixtures extended to cover the Finished snapshot and a roundEnded/intermission
-      event (wire shape locked)
+- [x] `@full` e2e: a Guesser's page never shows entry text during a Play turn
+      (`web/e2e/full/secret-entry.spec.ts`, E2E-S01)
+- [x] `@full` e2e: shared-device seat reloads mid-handoff and recovers correct active-seat state
+      (`web/e2e/full/shared-device.spec.ts`, E2E-H14)
+- [x] Protocol golden fixtures extended to cover the Finished snapshot and a roundEnded/intermission
+      event (wire shape locked) — `testdata/protocol_fixtures/{intermission,finished}.json`, locked
+      in `server/protocol_contract_test.go` and `web/src/game/protocolContract.test.ts`
 
 ## Blocked by
 

@@ -7,6 +7,8 @@ import protocolVocabRaw from '../../../testdata/protocol_vocab.json?raw'
 import lobbyFixtureRaw from '../../../testdata/protocol_fixtures/lobby.json?raw'
 import playTurnFixtureRaw from '../../../testdata/protocol_fixtures/play_turn.json?raw'
 import submissionFixtureRaw from '../../../testdata/protocol_fixtures/submission.json?raw'
+import intermissionFixtureRaw from '../../../testdata/protocol_fixtures/intermission.json?raw'
+import finishedFixtureRaw from '../../../testdata/protocol_fixtures/finished.json?raw'
 import protocolSource from './protocol.ts?raw'
 
 interface ProtocolVocab {
@@ -99,6 +101,8 @@ describe('protocol fixtures round-trip through the fold', () => {
     ['lobby', lobbyFixtureRaw],
     ['submission', submissionFixtureRaw],
     ['play_turn', playTurnFixtureRaw],
+    ['intermission', intermissionFixtureRaw],
+    ['finished', finishedFixtureRaw],
   ]
 
   it.each(fixtures)(
@@ -128,6 +132,15 @@ describe('protocol fixtures round-trip through the fold', () => {
         case 'play_turn':
           expect(view.turn?.phase).toBe('inProgress')
           expect(view.hatSize).toBeGreaterThan(0)
+          break
+        case 'intermission':
+          expect(view.stage).toBe('play')
+          expect(view.intermissionDeadline).toBeGreaterThan(0)
+          expect(view.roundScores.length).toBeGreaterThan(0)
+          break
+        case 'finished':
+          expect(view.stage).toBe('finished')
+          expect(view.scoreboard).not.toBeNull()
           break
         default:
           throw new Error(`unknown fixture stage ${fixture.stage}`)
