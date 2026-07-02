@@ -15,9 +15,10 @@ export default function GuesserHeadlines({
 }) {
   const { t } = useTranslation()
 
-  const headline = youName
-    ? t('flow.play.guesserTitleNamed', { name: youName })
-    : t('flow.play.describing', { name: describerName })
+  const headline =
+    isGuesser && youName
+      ? t('flow.play.guesserTitleNamed', { name: youName })
+      : t('flow.play.describing', { name: describerName })
 
   let subline: string
   if (isFFA && isGuesser) {

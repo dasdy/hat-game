@@ -466,6 +466,9 @@ func (h *Hub) writePump(conn *wsConn) {
 				_ = conn.ws.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
 				return
 			}
+			// Stamp the send time here (not at enqueue) so the client's derived clock offset excludes
+			// any queue delay and reflects the moment this frame actually leaves the server.
+			msg.ServerTime = time.Now().UnixMilli()
 			if err := conn.ws.WriteJSON(msg); err != nil {
 				return
 			}

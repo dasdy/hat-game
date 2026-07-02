@@ -17,7 +17,7 @@ export default function IntermissionBoard({
   onStartNextRound: () => void
 }) {
   const { t } = useTranslation()
-  const remaining = useCountdown(deadline)
+  const remaining = useCountdown(deadline, view.clockOffsetMs)
   const finishedRound = view.round
   const subtotals = view.roundScores[finishedRound - 1] ?? {}
   const isFFA = view.playFormat === 'freeForAll'

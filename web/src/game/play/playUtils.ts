@@ -11,11 +11,17 @@ const roundRuleKeys: Record<number, string> = {
   3: 'flow.play.ruleOneWord',
 }
 
-export function computeRemaining(deadline: number | undefined): number {
+export function computeRemaining(
+  deadline: number | undefined,
+  clockOffsetMs = 0,
+): number {
   if (deadline == null) {
     return 0
   }
-  return Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+  // clockOffsetMs (serverTime − Date.now()) shifts our local clock onto the server's, so a
+  // server-owned deadline counts down from the right value even when the local clock drifts.
+  const serverNow = Date.now() + clockOffsetMs
+  return Math.max(0, Math.ceil((deadline - serverNow) / 1000))
 }
 
 /**
@@ -25,7 +31,10 @@ export function computeRemaining(deadline: number | undefined): number {
  * A 250 ms interval balances smooth dial updates with test stability (fake timers advance in
  * coarse steps; sub-second polling would require more timer churn in Vitest).
  */
-export function useCountdown(deadline: number | undefined): number {
+export function useCountdown(
+  deadline: number | undefined,
+  clockOffsetMs = 0,
+): number {
   const [, setTick] = useState(0)
   useEffect(() => {
     if (deadline == null) {
@@ -38,7 +47,7 @@ export function useCountdown(deadline: number | undefined): number {
       window.clearInterval(id)
     }
   }, [deadline])
-  return computeRemaining(deadline)
+  return computeRemaining(deadline, clockOffsetMs)
 }
 
 export function ruleKeyForView(view: GameView): string {

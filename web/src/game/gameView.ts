@@ -44,6 +44,13 @@ export interface GameView {
   /** Aggregate Turn recap view (log is Describer-only). */
   turnRecap: TurnRecapSummary | null
   recapDeadline: number | null
+  /**
+   * Server-minus-client clock skew in ms (serverTime − Date.now()), stamped onto the emitted view
+   * by the online connection. Countdowns add it to Date.now() so server-owned deadlines render
+   * correctly despite local clock drift (ADR 0002). Absent/0 for the local engine (client owns
+   * its own clock).
+   */
+  clockOffsetMs?: number
 }
 
 export interface LobbyStartBlockReason {
@@ -77,6 +84,7 @@ export const emptyGameView: GameView = {
   round2Mode: 'charades',
   turnRecap: null,
   recapDeadline: null,
+  clockOffsetMs: 0,
 }
 
 /** Returns an i18n key when the roster cannot be locked yet, or null when start is allowed. */

@@ -44,6 +44,7 @@ export default function PlayView({
   const route = playRoute(view)
   const remaining = useCountdown(
     route === 'inProgress' ? turn?.deadline : undefined,
+    view.clockOffsetMs,
   )
 
   if (route === 'intermission') {

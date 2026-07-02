@@ -108,6 +108,7 @@ const ACTIVATE_REJECTION_CODES = new Set(['NOT_HANDOFF_SAFE', 'NOT_YOUR_SEAT'])
 export class GameConnection {
   private lastSeq = 0
   private snapshotRequested = false
+  private clockOffsetMs = 0
   private view: GameView = emptyGameView
   private pendingActivation: { previousYouId: string | null } | null = null
   private readonly gameId: string
@@ -329,6 +330,10 @@ export class GameConnection {
     if (!env) {
       return
     }
+    if (typeof env.serverTime === 'number') {
+      // Re-derive the clock offset from every frame so it tracks slow drift over a long game.
+      this.clockOffsetMs = env.serverTime - Date.now()
+    }
     switch (env.type) {
       case 'snapshot':
         this.pendingActivation = null
@@ -520,6 +525,8 @@ export class GameConnection {
   }
 
   private emit(): void {
-    this.handlers.onState(this.view)
+    // Stamp the latest clock offset onto the emitted view so countdowns render against the
+    // server clock regardless of which fold path produced this.view.
+    this.handlers.onState({ ...this.view, clockOffsetMs: this.clockOffsetMs })
   }
 }

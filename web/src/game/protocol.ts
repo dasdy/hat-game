@@ -137,6 +137,8 @@ export interface Envelope {
   seq: number
   type: ServerEventType
   payload?: unknown
+  /** Server wall clock (unix millis) stamped at send time; used to sync the countdown clock. */
+  serverTime?: number
 }
 
 export type ServerEventType =

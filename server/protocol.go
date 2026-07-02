@@ -70,6 +70,10 @@ type envelope struct {
 	Seq     uint64 `json:"seq"`
 	Type    string `json:"type"`
 	Payload any    `json:"payload,omitempty"`
+	// ServerTime is the server wall clock (unix millis) stamped at write time. Clients derive a
+	// clock offset from it so server-owned deadlines (ADR 0002) render correctly even when the
+	// client's local clock drifts from the server's. Stamped in writePump, not at enqueue.
+	ServerTime int64 `json:"serverTime,omitempty"`
 }
 
 // command is the wire format for every client→server message. Type selects the handler;
