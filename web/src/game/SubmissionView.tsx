@@ -43,12 +43,19 @@ export default function SubmissionView({
       ? Math.round((progress.doneCount / progress.totalPlayers) * 100)
       : 0
 
-  const waitingOn = progress?.players.find(
-    (player) => !player.done && player.playerId !== view.youId,
-  )
-  const waitingName =
-    waitingOn &&
-    view.players.find((player) => player.id === waitingOn.playerId)?.nickname
+  // Everyone still owing Entries, in roster order (progress.players follows the
+  // roster), so the prompt lists all pending Players and doesn't jump on re-render.
+  const waiting = (progress?.players ?? [])
+    .filter((player) => !player.done && player.playerId !== view.youId)
+    .map((player) => ({
+      id: player.playerId,
+      name: view.players.find(
+        (rosterPlayer) => rosterPlayer.id === player.playerId,
+      )?.nickname,
+    }))
+    .filter((player): player is { id: string; name: string } =>
+      Boolean(player.name),
+    )
 
   const submissionHandoffId = submissionHandoffTarget(view)
   if (submissionHandoffId) {
@@ -171,10 +178,32 @@ export default function SubmissionView({
                   {progress.doneCount}/{progress.totalPlayers}
                 </span>
               </div>
-              {waitingName && (
-                <p className="mt-2 text-sm font-medium opacity-55">
-                  {t('flow.submission.waitingOn', { name: waitingName })}
+              {waiting.length === 1 && (
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-medium opacity-55">
+                  {t('flow.submission.waitingOn', { name: waiting[0].name })}
+                  <WritingDots />
                 </p>
+              )}
+
+              {waiting.length > 1 && (
+                <div className="mt-2">
+                  <p className="flex items-center gap-1.5 text-sm font-bold opacity-55">
+                    {t('flow.submission.waitingOnMany', {
+                      count: waiting.length,
+                    })}
+                    <WritingDots />
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {waiting.map((player) => (
+                      <span
+                        key={player.id}
+                        className="border-ink rounded-full border-2 bg-white px-2.5 py-0.5 text-xs font-semibold"
+                      >
+                        {player.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               )}
             </Sticker>
           )}
@@ -221,6 +250,20 @@ export default function SubmissionView({
         </button>
       </div>
     </section>
+  )
+}
+
+/** Live "still writing" typing indicator — three bobbing dots (decorative; respects reduced motion). */
+function WritingDots() {
+  return (
+    <span
+      className="writing-dots inline-flex items-center gap-[3px]"
+      aria-hidden="true"
+    >
+      <span className="bg-toy-green h-[5px] w-[5px] [animation:tbtype_1.2s_ease-in-out_infinite] rounded-full" />
+      <span className="bg-toy-green h-[5px] w-[5px] [animation:tbtype_1.2s_ease-in-out_infinite] rounded-full [animation-delay:0.2s]" />
+      <span className="bg-toy-green h-[5px] w-[5px] [animation:tbtype_1.2s_ease-in-out_infinite] rounded-full [animation-delay:0.4s]" />
+    </span>
   )
 }
 

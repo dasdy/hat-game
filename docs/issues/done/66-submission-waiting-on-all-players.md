@@ -15,14 +15,14 @@ Players still writing. The single-name prompt is misleading when 2+ Players are 
 
 ## Acceptance criteria
 
-- [ ] When more than one Player has not finished Submission, the waiting prompt lists **all**
+- [x] When more than one Player has not finished Submission, the waiting prompt lists **all**
       of their nicknames (a list, not a single name)
-- [ ] Singular case still reads naturally ("Waiting on Alex") — the list collapses to one name
-- [ ] The rendering uses the existing per-Player Submission progress signal; no new server data
+- [x] Singular case still reads naturally ("Waiting on Alex") — the list collapses to one name
+- [x] The rendering uses the existing per-Player Submission progress signal; no new server data
       needed if `progress.players` already carries per-Player completion
-- [ ] i18n: message supports both singular and list forms (server sends codes/data, client
+- [x] i18n: message supports both singular and list forms (server sends codes/data, client
       translates — ADR 0004); Ukrainian copy follows the CONTEXT.md register rules
-- [ ] Works for both Online and Local games (shared Submission UI)
+- [x] Works for both Online and Local games (shared Submission UI)
 
 ## Notes
 
