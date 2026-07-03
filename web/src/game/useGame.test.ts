@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CanvasView, GameView } from './connection'
+import type { CanvasView } from './connection'
+import type { GameView } from './gameView'
 import type { GameTransportHandlers } from './GameTransport'
 import { useGame } from './useGame'
 

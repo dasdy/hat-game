@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { GameActions, GameView } from './connection'
+import type { GameActions } from './connection'
+import type { GameView } from './gameView'
 import type { RosterPlayer } from './protocol'
 
 export interface UseLobbySelectionOptions {

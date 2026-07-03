@@ -1,6 +1,6 @@
 import TimerDial from '../../components/TimerDial'
 import { Pill } from '../../ui/primitives'
-import type { GameView } from '../connection'
+import type { GameView } from '../gameView'
 import GuesserHeadlines from './GuesserHeadlines'
 import LiveScoreStrip from './LiveScoreStrip'
 import PlayLeaveButton from './PlayLeaveButton'

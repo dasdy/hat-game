@@ -1,10 +1,9 @@
 package main
 
-import (
-	"strings"
+const (
+	maxEntryLen      = 100
+	entryInvalidCode = "ENTRY_INVALID"
 )
-
-const maxEntryLen = 100
 
 // submitEntryResult is returned after a successful SubmitEntry.
 type submitEntryResult struct {
@@ -19,9 +18,9 @@ func (r *Registry) SubmitEntry(gameID, playerID, text string) (submitEntryResult
 		if game.playerByID(playerID) == nil {
 			return submitEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
 		}
-		trimmed := strings.TrimSpace(text)
-		if trimmed == "" || len([]rune(trimmed)) > maxEntryLen {
-			return submitEntryResult{}, commandError{Code: "ENTRY_INVALID"}
+		trimmed, err := validateMaxLenText(text, maxEntryLen, entryInvalidCode)
+		if err != nil {
+			return submitEntryResult{}, err
 		}
 		drafts := game.Submissions[playerID]
 		if len(drafts) >= game.EntriesPerPlayer {

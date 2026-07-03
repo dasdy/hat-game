@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
-import type { CanvasView, GameView } from './connection'
+import type { CanvasView } from './connection'
+import type { GameView } from './gameView'
 import HandoffSplash from './HandoffSplash'
 import TurnRecapView from './TurnRecapView'
 import { playRoute } from './playPhase'
@@ -11,7 +12,12 @@ import DescriberPlayLayout from './play/DescriberPlayLayout'
 import DrawingPlayLayout from './play/DrawingPlayLayout'
 import GuesserPlayLayout from './play/GuesserPlayLayout'
 import IntermissionBoard from './play/IntermissionBoard'
-import { roundLabel, ruleKeyForView, useCountdown } from './play/playUtils'
+import {
+  roundLabel,
+  ruleHintKey,
+  ruleKeyForView,
+  useCountdown,
+} from './play/playUtils'
 
 interface PlayViewProps {
   view: GameView
@@ -194,7 +200,7 @@ export default function PlayView({
         totalSeconds={view.turnDurationSec}
         entryText={turn.entry?.text ?? ''}
         hasInHandEntry={hasInHandEntry}
-        ruleHint={t(`${ruleKey}Hint`)}
+        ruleHint={t(ruleHintKey(ruleKey))}
         guessers={view.players.filter((player) => player.id !== youId)}
         penaltyCount={view.turnPenaltyCount ?? 0}
         hatSize={view.hatSize}

@@ -3,7 +3,7 @@ import Centered from '../components/Centered'
 import { ChunkyButton, Pill } from '../ui/primitives'
 import { ScoreColumn } from './ScoreColumn'
 import { teamColor } from './teamColors'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 
 interface FinishedViewProps {
   view: GameView

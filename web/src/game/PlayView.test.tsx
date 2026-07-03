@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DRAWING_PALETTE } from '../drawing/constants'
 import i18n from '../i18n'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import PlayView from './PlayView'
 import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import {

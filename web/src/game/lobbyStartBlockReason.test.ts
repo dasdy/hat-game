@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import { lobbyStartBlockReason } from './connection'
 import type { PlayFormat } from './protocol'
 import fixtureRaw from '../../../testdata/lobby_roster_cases.json?raw'

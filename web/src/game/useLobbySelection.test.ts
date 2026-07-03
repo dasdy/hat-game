@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import { useLobbySelection } from './useLobbySelection'
 
 const actions = {

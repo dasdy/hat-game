@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import TimerDial from '../../components/TimerDial'
 import { Pill } from '../../ui/primitives'
-import type { CanvasView, GameView } from '../connection'
+import type { CanvasView } from '../connection'
+import type { GameView } from '../gameView'
 import DrawingBoard from '../DrawingBoard'
 import type { StrokeTrafficSnapshot } from '../../drawing/strokeTraffic'
 import type { GameActions } from '../useGame'
@@ -10,7 +11,7 @@ import GuesserHeadlines from './GuesserHeadlines'
 import PlayEntryCard from './PlayEntryCard'
 import PlayLeaveButton from './PlayLeaveButton'
 import { PenaltyBadge, TurnHud } from './PlayTurnHud'
-import { PLAY_GRADIENT, roundLabel } from './playUtils'
+import { PLAY_GRADIENT, roundLabel, ruleHintKey } from './playUtils'
 
 export default function DrawingPlayLayout({
   view,
@@ -132,7 +133,7 @@ export default function DrawingPlayLayout({
       <div className="flex shrink-0 flex-col items-center gap-4 lg:col-start-1 lg:row-start-2 lg:justify-center">
         {isDescriber && (
           <DrawingDescriberControls
-            ruleHint={t(`${ruleKey}Hint`)}
+            ruleHint={t(ruleHintKey(ruleKey))}
             hasInHandEntry={hasInHandEntry}
             isFFA={isFFA}
             guessers={view.players.filter((player) => player.id !== view.youId)}

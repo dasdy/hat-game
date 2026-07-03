@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setCurrentGameId } from '../observability'
-import type { CanvasView, EndedReason, GameView } from './connection'
+import type { CanvasView, EndedReason } from './connection'
+import type { GameView } from './gameView'
 import {
   bindGameActions,
   guardGameActions,
