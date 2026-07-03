@@ -39,15 +39,29 @@ export default class ErrorBoundary extends Component<
               <p className="text-ink/80 mb-6">
                 {i18n.t('error.unexpectedBody')}
               </p>
-              <ChunkyButton
-                variant="green"
-                type="button"
-                onClick={() => {
-                  window.location.reload()
-                }}
-              >
-                {i18n.t('error.reload')}
-              </ChunkyButton>
+              <div className="flex flex-wrap gap-3">
+                {/* Soft recovery first: clearing the error re-renders the subtree, keeping the live
+                    WebSocket and game state if the failure was transient. Reload stays as the
+                    fallback for a render error that recurs (issue 63). */}
+                <ChunkyButton
+                  variant="green"
+                  type="button"
+                  onClick={() => {
+                    this.setState({ hasError: false })
+                  }}
+                >
+                  {i18n.t('error.tryAgain')}
+                </ChunkyButton>
+                <ChunkyButton
+                  variant="white"
+                  type="button"
+                  onClick={() => {
+                    window.location.reload()
+                  }}
+                >
+                  {i18n.t('error.reload')}
+                </ChunkyButton>
+              </div>
             </Sticker>
           </Centered>
         </div>

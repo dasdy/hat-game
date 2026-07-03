@@ -8,6 +8,7 @@ import {
   type GameView,
 } from './connection'
 import HandoffSplash from './HandoffSplash'
+import { MAX_ENTRY_LEN } from './lobbyBounds'
 import type { GameActions } from './useGame'
 
 interface SubmissionViewProps {
@@ -112,6 +113,7 @@ export default function SubmissionView({
               </span>
               <input
                 value={draft}
+                maxLength={MAX_ENTRY_LEN}
                 onChange={(event) => {
                   setDraft(event.target.value)
                 }}

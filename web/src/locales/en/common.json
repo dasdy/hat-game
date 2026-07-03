@@ -3,7 +3,8 @@
   "tagline": "A transient multiplayer party game.",
   "error": {
     "unexpectedTitle": "Something went wrong",
-    "unexpectedBody": "Please refresh the page and try again.",
+    "unexpectedBody": "Try again to recover, or reload if it keeps happening.",
+    "tryAgain": "Try again",
     "reload": "Reload"
   },
   "healthServer": "Server: {{status}}",

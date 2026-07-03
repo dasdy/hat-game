@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 )
@@ -431,9 +432,6 @@ func TestStrokePointsCompressionDedup(t *testing.T) {
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected")
 	}
-	if !strokeCompressionEnabled {
-		t.Skip("compression disabled")
-	}
 	micro := make([]strokePoint, 100)
 	for i := range micro {
 		micro[i] = strokePoint{X: 0.0001 * float64(i), Y: 0}
@@ -467,6 +465,79 @@ func TestStrokePointsLegitimatePathPreserved(t *testing.T) {
 	game := reg.Get(gameID)
 	if len(game.LiveStroke.Points) != 61 {
 		t.Fatalf("buffer points = %d, want 61 (start + 60)", len(game.LiveStroke.Points))
+	}
+}
+
+func TestStrokeBufferStrokeCountCap(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	game := reg.Get(gameID)
+	dot := []strokePoint{{X: 0, Y: 0}}
+	// Seed the buffer to the stroke-count cap directly (one point each keeps the point cap slack).
+	game.Strokes = make([]strokeWire, maxEntryStrokes)
+	for i := range game.Strokes {
+		game.Strokes[i] = strokeWire{ID: "seed", Tool: "pen", Points: dot}
+	}
+	over := strokeWire{ID: "over", Color: "#000", Width: 5, Points: dot}
+	if reg.StrokeStart(gameID, describerID, over) {
+		t.Fatalf("StrokeStart accepted over stroke-count cap")
+	}
+	overFill := strokeWire{ID: "overfill", Color: "#000", Points: dot}
+	if reg.StrokeFill(gameID, describerID, overFill) {
+		t.Fatalf("StrokeFill accepted over stroke-count cap")
+	}
+	if got := len(reg.Get(gameID).Strokes); got != maxEntryStrokes {
+		t.Fatalf("buffer strokes = %d, want %d", got, maxEntryStrokes)
+	}
+}
+
+func TestStrokeBufferPointCap(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
+	game := reg.Get(gameID)
+	// Seed the buffer to just under the point cap, then open a live stroke and flood it: the append
+	// path must coalesce in place rather than grow the buffer past the cap.
+	seed := strokeWire{ID: "seed", Tool: "pen", Points: make([]strokePoint, maxEntryStrokePoints-5)}
+	game.Strokes = []strokeWire{seed}
+	live := strokeWire{ID: "live", Color: "#000", Width: 5, Points: []strokePoint{{X: 0, Y: 0}}}
+	if !reg.StrokeStart(gameID, describerID, live) {
+		t.Fatalf("StrokeStart rejected just under cap")
+	}
+	game.strokePointLastRefill = time.Time{} // fresh bucket so the rate limiter isn't the binding constraint
+	flood := make([]strokePoint, 500)
+	for i := range flood {
+		flood[i] = strokePoint{X: float64(i) / 500, Y: 0.5}
+	}
+	reg.StrokePoints(gameID, describerID, "live", flood)
+	// Allow the +1 slack from the transition call that straddles the cap.
+	if got := reg.Get(gameID).bufferPointCount(); got > maxEntryStrokePoints+1 {
+		t.Fatalf("buffer points = %d, want <= %d", got, maxEntryStrokePoints+1)
+	}
+}
+
+func TestStrokeParamsSanitized(t *testing.T) {
+	t.Parallel()
+	// The registry stores whatever the handler hands it; the handler is where sanitization happens,
+	// so exercise the helpers directly (they are the wire-boundary contract).
+	if got := normalizeStrokeColor("javascript:alert(1)"); got != "#000000" {
+		t.Fatalf("normalizeStrokeColor(malformed) = %q, want #000000", got)
+	}
+	if got := normalizeStrokeColor("#2EC27E"); got != "#2EC27E" {
+		t.Fatalf("normalizeStrokeColor(valid) = %q, want passthrough", got)
+	}
+	if got := normalizeStrokeColor("#abc"); got != "#abc" {
+		t.Fatalf("normalizeStrokeColor(#rgb) = %q, want passthrough", got)
+	}
+	if got := clampStrokeWidth(1e9); got != maxStrokeWidth {
+		t.Fatalf("clampStrokeWidth(huge) = %v, want %v", got, maxStrokeWidth)
+	}
+	if got := clampStrokeWidth(0); got != minStrokeWidth {
+		t.Fatalf("clampStrokeWidth(0) = %v, want %v", got, minStrokeWidth)
+	}
+	if got := clampStrokeWidth(math.NaN()); got != minStrokeWidth {
+		t.Fatalf("clampStrokeWidth(NaN) = %v, want %v", got, minStrokeWidth)
 	}
 }
 

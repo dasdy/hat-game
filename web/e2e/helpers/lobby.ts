@@ -206,7 +206,8 @@ export async function expectPlayerOnTeam(
 ): Promise<void> {
   await expect(
     teamColumnFor(page, teamName).getByRole('button', {
-      name: new RegExp(nickname),
+      name: nickname,
+      exact: true,
     }),
   ).toBeVisible({ timeout: 15_000 })
 }

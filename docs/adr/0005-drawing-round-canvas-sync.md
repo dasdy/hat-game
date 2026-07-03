@@ -31,4 +31,12 @@ that is not domain state.
 - Canvas sync is a parallel channel on the existing WebSocket, not a new transport.
 - Gap detection (ADR 0002) applies to domain events only; stroke continuity on reconnect
   depends on the per-Entry buffer in the snapshot.
-- Stroke flood protection is explicitly deferred (see issue 12).
+- Stroke flood protection is implemented (issue 12): a per-Game point-rate token bucket
+  throttles sustained sampling, and min-distance compression drops sub-ε samples on ingest
+  (issue 36, always on). The per-Entry buffer is additionally bounded by a stroke-count and a
+  total-point cap (issue 61); over-cap input is dropped silently, keeping the canvas a
+  best-effort channel with no error code.
+- Stroke `color` and `width` are wire params, not drawing content, so bounding them does not
+  breach the honor-system rule (ADR 0003): the server normalizes a malformed `color` to black
+  and clamps `width` to a sane range before relaying, so one client cannot corrupt or flood
+  another client's canvas renderer (issue 61). It still never inspects *what* is drawn.

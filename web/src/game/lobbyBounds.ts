@@ -11,3 +11,4 @@ export const TURN_DURATION_STEP_SEC = 15
 export const MIN_TEAMS = 2
 export const MAX_TEAMS = 6
 export const MIN_PLAYERS_PER_TEAM = 2
+export const MAX_ENTRY_LEN = 100
