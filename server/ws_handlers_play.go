@@ -27,17 +27,16 @@ func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn,
 	if !ok {
 		return // Game reaped between the submit and the broadcast; nothing to fan out.
 	}
-	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(view RecipientView) any {
-		payload := map[string]any{
-			"playerId": playerID,
-			"count":    result.Count,
-			"done":     result.Done,
-		}
-		if view.RecipientPlayerID == playerID {
-			payload["entry"] = entryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)}
-		}
-		return payload
-	})
+	// scopeEventPayload is the single authoritative gate for the author-private `entry` (ADR
+	// 0002/0012): it strips it for every recipient whose id is not the author, so this payload
+	// carries the Entry unconditionally and never re-scopes it here.
+	full := map[string]any{
+		"playerId": playerID,
+		"count":    result.Count,
+		"done":     result.Done,
+		"entry":    entryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)},
+	}
+	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(RecipientView) any { return full })
 }
 
 func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
@@ -192,21 +191,22 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 	if !ok {
 		return
 	}
-	h.scopedBroadcast(gameID, eventTurnRecapRevised, &scope, func(view RecipientView) any {
-		payload := map[string]any{
-			"reason":         result.Reason,
-			"turn":           result.Turn,
-			"scores":         result.Scores,
-			"hatSize":        result.HatSize,
-			"turnScore":      result.TurnScore,
-			"wordsReturning": result.WordsReturning,
-			"recapDeadline":  result.RecapDeadline,
-		}
-		if view.RecipientPlayerID == playerID && len(result.Log) > 0 {
-			payload["log"] = result.Log
-		}
-		return payload
-	})
+	// scopeEventPayload is the single authoritative gate for the Describer-only recap `log` (ADR
+	// 0002/0010): it strips it for every non-Describer recipient, so this payload carries the log
+	// unconditionally and never re-scopes it here.
+	full := map[string]any{
+		"reason":         result.Reason,
+		"turn":           result.Turn,
+		"scores":         result.Scores,
+		"hatSize":        result.HatSize,
+		"turnScore":      result.TurnScore,
+		"wordsReturning": result.WordsReturning,
+		"recapDeadline":  result.RecapDeadline,
+	}
+	if len(result.Log) > 0 {
+		full["log"] = result.Log
+	}
+	h.scopedBroadcast(gameID, eventTurnRecapRevised, &scope, func(RecipientView) any { return full })
 }
 
 // turnEventPayload builds a per-recipient Turn event body.

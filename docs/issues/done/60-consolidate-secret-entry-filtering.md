@@ -17,12 +17,12 @@ authoritative filter should be unambiguous and tested as the single gate.
 
 ## Acceptance criteria
 
-- [ ] `scopeEventPayload` is the single authoritative per-recipient filter for scoped fields
-- [ ] Handler-level ad-hoc field deletes are removed or reduced to a clearly-labeled redundant
+- [x] `scopeEventPayload` is the single authoritative per-recipient filter for scoped fields
+- [x] Handler-level ad-hoc field deletes are removed or reduced to a clearly-labeled redundant
       safety net (with a comment stating `scopeEventPayload` is authoritative)
-- [ ] A test asserts that for every scoped event, a non-author/non-Describer recipient never
+- [x] A test asserts that for every scoped event, a non-author/non-Describer recipient never
       receives `text`/`log`, exercising the single gate
-- [ ] No change to what each perspective receives on the wire (protocol contract test stays green)
+- [x] No change to what each perspective receives on the wire (protocol contract test stays green)
 
 ## Blocked by
 
