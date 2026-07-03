@@ -1,7 +1,6 @@
 package main
 
 import (
-	"maps"
 	"net/http"
 	"runtime/debug"
 	"sync"
@@ -84,12 +83,10 @@ func (h *Hub) TurnRecap(transition recapTransition) {
 	if scope.describerID == "" {
 		scope = gameScope{stage: StagePlay, describerID: transition.DescriberID}
 	}
-	h.scopedBroadcast(transition.GameID, eventTurnRecap, &scope, func(view RecipientView) any {
-		payload := maps.Clone(transition.Payload)
-		if view.RecipientPlayerID != transition.DescriberID {
-			delete(payload, "log")
-		}
-		return payload
+	// scopeEventPayload is the single authoritative gate: it strips the recap `log` for every
+	// non-Describer recipient (ADR 0002/0010), so this fan-out carries the payload unchanged.
+	h.scopedBroadcast(transition.GameID, eventTurnRecap, &scope, func(RecipientView) any {
+		return transition.Payload
 	})
 }
 

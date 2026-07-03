@@ -213,6 +213,76 @@ func TestScopeEventPayloadDoubleScopeDoesNotMutateOriginal(t *testing.T) {
 	}
 }
 
+// unauthorizedRecipients are recipients who must never receive a scoped secret: an active-team
+// guesser, a seated watcher, and an unseated watcher (empty id, the else branch of the gate).
+var unauthorizedRecipients = []RecipientView{
+	{RecipientPlayerID: "g1", Perspective: PerspectiveGuesser},
+	{RecipientPlayerID: "w1", Perspective: PerspectiveWatcher},
+	{RecipientPlayerID: "", Perspective: PerspectiveWatcher},
+}
+
+// assertNoSecretLeak runs a scoped event payload through scopeEventPayload for every
+// unauthorized recipient and fails if any receives entry or log.
+func assertNoSecretLeak(t *testing.T, event string, scope *gameScope, build func() map[string]any) {
+	t.Helper()
+	for _, view := range unauthorizedRecipients {
+		scoped, ok := scopeEventPayload(build(), scope, view).(map[string]any)
+		if !ok {
+			t.Fatalf("%s: scopeEventPayload returned non-map for %+v", event, view)
+		}
+		if scoped["entry"] != nil || scoped["log"] != nil {
+			t.Fatalf("%s: recipient %+v leaked a secret: %+v", event, view, scoped)
+		}
+	}
+}
+
+// TestScopeEventPayloadIsSingleGateForScopedEvents exercises scopeEventPayload as the single
+// authoritative per-recipient filter (issue 60): every scoped event that carries a top-level
+// secret is fed through the gate with the secret included, and no non-author / non-Describer
+// recipient may ever receive `entry` (Entry text) or `log` (ADR 0002/0012, 0010). The authorized
+// recipient keeps the secret, so the wire contract per perspective is unchanged. (The nested
+// turn.Entry overlay on turnStarted/entryGuessed is scoped at construction in turnEventPayload,
+// covered by the ws_play tests, not by this top-level gate.)
+func TestScopeEventPayloadIsSingleGateForScopedEvents(t *testing.T) {
+	t.Parallel()
+	const describer = "d1"
+	submissionScope := &gameScope{stage: StageSubmission}
+	playScope := &gameScope{stage: StagePlay, describerID: describer, playFormat: PlayFormatFreeForAll}
+
+	entryEvent := func() map[string]any {
+		return map[string]any{"playerId": "author", "entry": entryWire{ID: "e1", Text: "secret"}}
+	}
+	logEvent := func() map[string]any {
+		return map[string]any{"log": []turnLogEntry{{EntryID: "e1", Outcome: "guessed"}}}
+	}
+
+	cases := []struct {
+		event      string
+		scope      *gameScope
+		build      func() map[string]any
+		secret     string        // the key the authorized recipient keeps
+		authorized RecipientView // the sole recipient allowed to receive the secret
+	}{
+		{eventEntrySubmitted, submissionScope, entryEvent, "entry",
+			RecipientView{RecipientPlayerID: "author", Perspective: PerspectiveAuthor}},
+		{eventTurnRecap, playScope, logEvent, "log",
+			RecipientView{RecipientPlayerID: describer, Perspective: PerspectiveDescriber}},
+		{eventTurnRecapRevised, playScope, logEvent, "log",
+			RecipientView{RecipientPlayerID: describer, Perspective: PerspectiveDescriber}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.event, func(t *testing.T) {
+			t.Parallel()
+			// The intended recipient keeps the secret: no over-stripping, wire contract intact.
+			kept, ok := scopeEventPayload(testCase.build(), testCase.scope, testCase.authorized).(map[string]any)
+			if !ok || kept[testCase.secret] == nil {
+				t.Fatalf("%s: authorized recipient lost %q: %+v", testCase.event, testCase.secret, kept)
+			}
+			assertNoSecretLeak(t, testCase.event, testCase.scope, testCase.build)
+		})
+	}
+}
+
 func TestScopeEventPayloadStripsLogForNonDescriber(t *testing.T) {
 	t.Parallel()
 	scope := &gameScope{stage: StagePlay, describerID: "d1", playFormat: PlayFormatFreeForAll}

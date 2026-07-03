@@ -146,7 +146,12 @@ func scopeSnapshot(base snapshotPayload, game *Game, recipientPlayerID string) s
 	return base
 }
 
-// scopeEventPayload applies per-recipient filtering to a sequenced domain event payload.
+// scopeEventPayload is the single authoritative per-recipient gate for the top-level secret
+// fields on a sequenced domain event: the author-private `entry` and the Describer-only recap
+// `log` (ADR 0002/0012, 0010). It always runs inside scopedBroadcast, so event builders include
+// those fields unconditionally and rely on this function to strip them — no handler re-implements
+// the rule. (The nested turn.Entry overlay is a separate, single-layer concern scoped at
+// construction in turnEventPayload / scopeSnapshot; this function only filters top-level keys.)
 // It returns a shallow copy of map payloads so the same event can be scoped for multiple
 // recipients without mutating a shared map.
 func scopeEventPayload(payload any, scope *gameScope, view RecipientView) any {
