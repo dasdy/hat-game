@@ -1,4 +1,4 @@
-import type { GameView } from '../connection'
+import type { GameView } from '../gameView'
 import RunningScoreCard from '../RunningScoreCard'
 
 interface LiveScoreStripProps {

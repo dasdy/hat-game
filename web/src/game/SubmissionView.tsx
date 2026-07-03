@@ -5,8 +5,8 @@ import {
   allPlayersSubmitted,
   canHostCommands,
   rosterSubmissionProgress,
-  type GameView,
 } from './connection'
+import type { GameView } from './gameView'
 import HandoffSplash from './HandoffSplash'
 import { MAX_ENTRY_LEN } from './lobbyBounds'
 import type { GameActions } from './useGame'

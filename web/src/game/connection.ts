@@ -71,7 +71,7 @@ import type {
   PlayFormat,
 } from './protocol'
 
-export type { GameView, LobbyStartBlockReason } from './gameView'
+export type { LobbyStartBlockReason } from './gameView'
 export {
   allPlayersSubmitted,
   canHostCommands,

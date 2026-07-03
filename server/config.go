@@ -7,10 +7,11 @@ import (
 )
 
 const (
-	maxTeamNameLen    = 24
-	minTeams          = 2
-	maxTeams          = 6
-	minPlayersPerTeam = 2
+	maxTeamNameLen      = 24
+	teamNameInvalidCode = "NAME_INVALID"
+	minTeams            = 2
+	maxTeams            = 6
+	minPlayersPerTeam   = 2
 
 	minEntriesPerPlayer     = 3
 	maxEntriesPerPlayer     = 10
@@ -118,11 +119,7 @@ func (g *Game) requireTeam(teamID string) error {
 }
 
 func validateTeamName(name string) (string, error) {
-	trimmed := strings.TrimSpace(name)
-	if trimmed == "" || len([]rune(trimmed)) > maxTeamNameLen {
-		return "", commandError{Code: "NAME_INVALID"}
-	}
-	return trimmed, nil
+	return validateMaxLenText(name, maxTeamNameLen, teamNameInvalidCode)
 }
 
 // canLockRoster reports whether the roster meets the start guard for the current Play format.

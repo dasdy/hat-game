@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import { teamColor } from './teamColors'
 
 /**

@@ -3,8 +3,8 @@ import {
   canHostCommands,
   GameConnection,
   lobbyStartBlockReason,
-  type GameView,
 } from './connection'
+import type { GameView } from './gameView'
 import type { JoinPayload } from './protocol'
 import { FakeWebSocket, fakeLocalStorage } from './test/fakeWebSocket'
 

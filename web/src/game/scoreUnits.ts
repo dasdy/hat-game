@@ -1,4 +1,4 @@
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 
 /** One scoreboard column's identity: a Team (with its member chips) or, in Free-for-all, a Player. */
 export interface ScoreUnit {

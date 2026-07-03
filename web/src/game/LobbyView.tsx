@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { GameActions, GameView } from './connection'
+import type { GameActions } from './connection'
+import type { GameView } from './gameView'
 import { canHostCommands, lobbyStartBlockReason } from './connection'
 import { LobbySelectionProvider } from './LobbySelectionContext'
 import type { PlayFormat, RosterPlayer } from './protocol'

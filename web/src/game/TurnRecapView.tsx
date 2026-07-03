@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Sticker } from '../ui/primitives'
 import RunningScoreCard from './RunningScoreCard'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import type { GameActions } from './useGame'
 import type { TurnLogEntryWire, TurnOutcome } from './protocol'
 

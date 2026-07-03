@@ -1,6 +1,20 @@
 package main
 
-import "time"
+import (
+	"strings"
+	"time"
+)
+
+// validateMaxLenText trims free-text player input and rejects empty or over-length values,
+// returning the given stable error code (ADR 0004) on failure. Shared by the nickname, Entry,
+// and Team-name validators so the trim + rune-length rule lives in one place.
+func validateMaxLenText(text string, maxLen int, code string) (string, error) {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" || len([]rune(trimmed)) > maxLen {
+		return "", commandError{Code: code}
+	}
+	return trimmed, nil
+}
 
 // Stage is the lifecycle stage of a Game. Stages are strict and advance in order
 // (see CLAUDE.md): Configuration -> Submission -> Play -> Finished. Only the type is

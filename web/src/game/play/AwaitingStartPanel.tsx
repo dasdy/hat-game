@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Pill } from '../../ui/primitives'
-import type { GameView } from '../connection'
+import type { GameView } from '../gameView'
 import LiveScoreStrip from './LiveScoreStrip'
 import PlayLeaveButton from './PlayLeaveButton'
-import { roundLabel, ruleKeyForView } from './playUtils'
+import { roundLabel, ruleHintKey, ruleKeyForView } from './playUtils'
 
 function AwaitingStart({
   isDescriber,
@@ -86,7 +86,9 @@ export default function AwaitingStartPanel({
     <section className="flex min-h-full flex-col items-center gap-6 px-8 py-9">
       <div className="flex flex-col items-center gap-2 text-center">
         <Pill className="bg-toy-yellow text-ink">{roundLabel(view, t)}</Pill>
-        <p className="text-sm font-medium opacity-60">{t(`${ruleKey}Hint`)}</p>
+        <p className="text-sm font-medium opacity-60">
+          {t(ruleHintKey(ruleKey))}
+        </p>
       </div>
       <LiveScoreStrip view={view} variant="awaiting" />
       <div className="flex w-full max-w-md flex-col items-center gap-4">

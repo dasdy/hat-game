@@ -1,6 +1,7 @@
 import type { Stroke } from '../drawing/types'
 import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
-import type { CanvasView, GameActions, GameView } from '../game/connection'
+import type { CanvasView, GameActions } from '../game/connection'
+import type { GameView } from '../game/gameView'
 import type { GameStatus } from '../game/useGame'
 import screenshotManifest from '../../screenshots/manifest.json'
 

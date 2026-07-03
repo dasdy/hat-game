@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import type { GameActions } from './gameActions'
 
 /** Fresh vi.fn() stubs for every GameActions command — one object per test case. */

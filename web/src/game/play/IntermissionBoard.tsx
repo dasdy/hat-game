@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton } from '../../ui/primitives'
-import type { GameView } from '../connection'
+import type { GameView } from '../gameView'
 import { ScoreColumn } from '../ScoreColumn'
 import { scoreUnits } from '../scoreUnits'
 import { teamColor } from '../teamColors'

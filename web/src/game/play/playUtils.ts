@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
-import type { GameView } from '../connection'
+import type { GameView } from '../gameView'
 
 export const PLAY_GRADIENT =
   '[background:radial-gradient(circle_at_50%_32%,#fff,#fff6e0)]'
@@ -54,6 +54,15 @@ export function ruleKeyForView(view: GameView): string {
   return view.round === 2 && view.round2Mode === 'drawing'
     ? 'flow.play.ruleDrawing'
     : (roundRuleKeys[view.round] ?? roundRuleKeys[1])
+}
+
+/**
+ * i18n key for a rule's hint text. Every rule key has a matching `<key>Hint` companion, so the
+ * suffix is composed with one template-literal pattern here rather than repeating
+ * `` `${ruleKey}Hint` `` at each call site.
+ */
+export function ruleHintKey(ruleKey: string): string {
+  return `${ruleKey}Hint`
 }
 
 export function roundLabel(view: GameView, t: TFunction): string {

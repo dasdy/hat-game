@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import LanguageSwitcher from '../../components/LanguageSwitcher'
 import { emptyStrokeTrafficSnapshot } from '../../drawing/strokeTraffic'
 import type { Stroke, StrokePoint } from '../../drawing/types'
-import type { GameView } from '../../game/connection'
+import type { GameView } from '../../game/gameView'
 import DrawingPlayLayout from '../../game/play/DrawingPlayLayout'
 import { DEMO_TURN_SECONDS, MOCK_ENTRIES } from './drawing/constants'
 

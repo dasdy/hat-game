@@ -217,6 +217,9 @@ type gotItResult struct {
 // Round's subtotal. Teams: +1 to the active Team (guesserID ignored). Free-for-all (ADR 0008,
 // issue 17): +2 to the Describer and +1 to the credited Guesser, who must be another Player — the
 // Describer bonus avoids perpetual ties in two-Player games. The caller must hold the registry lock.
+//
+// These point values are mirrored by the local engine's SCORING constants in
+// web/src/local/engine/scoring.ts; the two engines must stay in sync (see issue 65).
 func (g *Game) creditEntry(describerID, guesserID string) error {
 	round := g.RoundScores[g.Round-1]
 	if g.PlayFormat != PlayFormatFreeForAll {

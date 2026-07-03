@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ChunkyButton, Sticker, Stepper } from '../ui/primitives'
-import type { GameActions, GameView } from './connection'
+import type { GameActions } from './connection'
+import type { GameView } from './gameView'
 import type { LobbyStartBlockReason } from './connection'
 import {
   MAX_ENTRIES_PER_PLAYER,

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import type { GameView } from './connection'
+import type { GameView } from './gameView'
 import LobbyView from './LobbyView'
 import type { GameStatus } from './useGame'
 import { lobbyReadyView, mockGameActions } from './testFixtures'

@@ -1,20 +1,18 @@
 package main
 
 import (
-	"strings"
 	"time"
 )
 
-const maxNicknameLen = 24
+const (
+	maxNicknameLen      = 24
+	nicknameInvalidCode = "NICKNAME_INVALID"
+)
 
 // validateNickname trims a submitted name and rejects empty or over-length values with the
 // stable NICKNAME_INVALID code. Shared by join, add-player, and rename-player paths.
 func validateNickname(nickname string) (string, error) {
-	name := strings.TrimSpace(nickname)
-	if name == "" || len([]rune(name)) > maxNicknameLen {
-		return "", commandError{Code: "NICKNAME_INVALID"}
-	}
-	return name, nil
+	return validateMaxLenText(nickname, maxNicknameLen, nicknameInvalidCode)
 }
 
 // joinResult is everything a successful Join produces: the Player's roster view (to broadcast),
