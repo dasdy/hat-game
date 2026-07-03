@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { GameActions, GameView } from './connection'
 import { canHostCommands, lobbyStartBlockReason } from './connection'
 import { LobbySelectionProvider } from './LobbySelectionContext'
@@ -10,6 +10,8 @@ import LobbyFooter from './LobbyFooter'
 import LobbyHeader from './LobbyHeader'
 import LobbyHostSettings from './LobbyHostSettings'
 import LobbyRoster from './LobbyRoster'
+
+const NO_PLAYERS: RosterPlayer[] = []
 
 interface LobbyViewProps {
   mode?: 'online' | 'local'
@@ -65,8 +67,26 @@ export default function LobbyView({
   const canManageSeats =
     !isLocal && status === 'joined' && view.seatedPlayerIds.length > 1
 
+  // Group the roster once per render instead of re-filtering for every team (LobbyRoster reads this
+  // several times per team — the column, its remove-eligibility check, etc.) (issue 63).
+  const playersByTeam = useMemo(() => {
+    const map = new Map<string, RosterPlayer[]>()
+    for (const player of players) {
+      if (player.teamId === '') {
+        continue
+      }
+      const list = map.get(player.teamId)
+      if (list) {
+        list.push(player)
+      } else {
+        map.set(player.teamId, [player])
+      }
+    }
+    return map
+  }, [players])
+
   function playersOnTeam(teamId: string): RosterPlayer[] {
-    return players.filter((player) => player.teamId === teamId)
+    return playersByTeam.get(teamId) ?? NO_PLAYERS
   }
 
   async function copyLink() {

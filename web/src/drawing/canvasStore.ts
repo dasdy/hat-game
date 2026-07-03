@@ -8,18 +8,18 @@ import type {
   StrokeUndonePayload,
 } from '../game/protocol'
 
-const EMPTY_CANVAS: CanvasView = {
-  strokes: [],
-  liveStroke: null,
-  clearNonce: 0,
-}
-
 /** In-memory optimistic canvas state (issue 11, ADR 0005). Shared by local play and online CanvasSync. */
 export class CanvasStore {
   private strokes: Stroke[] = []
   private liveStroke: Stroke | null = null
   private clearNonce = 0
 
+  /**
+   * Returns the current view. The `strokes` array is the store's own reference, not a copy: every
+   * mutator below replaces it wholesale (`this.strokes = [...]`) rather than mutating in place, so
+   * consumers can treat it as immutable and we avoid copying the array on every stroke frame (this
+   * is the drawing hot path). Do not mutate the returned arrays.
+   */
   getView(): CanvasView {
     return {
       strokes: this.strokes,
@@ -135,6 +135,7 @@ export class CanvasStore {
   }
 }
 
+/** A fresh empty view. Returns a new object each call so independent consumers never alias state. */
 export function emptyCanvasView(): CanvasView {
-  return EMPTY_CANVAS
+  return { strokes: [], liveStroke: null, clearNonce: 0 }
 }

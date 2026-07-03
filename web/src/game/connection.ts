@@ -99,6 +99,11 @@ export interface ConnectionHandlers {
 
 const ACTIVATE_REJECTION_CODES = new Set(['NOT_HANDOFF_SAFE', 'NOT_YOUR_SEAT'])
 
+// How long an optimistic activation may stay unconfirmed before we revert it. Success arrives as a
+// scoped snapshot and failure as an error code; this backstops the third case — a network stall
+// where neither ever comes — so the optimistic youId can't orphan indefinitely (issue 63).
+const ACTIVATION_TIMEOUT_MS = 5000
+
 /**
  * GameConnection owns a single WebSocket to one Game. It folds the scoped snapshot and the
  * sequence-numbered event stream into a local GameView, detects gaps via the per-Game sequence
@@ -111,6 +116,7 @@ export class GameConnection {
   private clockOffsetMs = 0
   private view: GameView = emptyGameView
   private pendingActivation: { previousYouId: string | null } | null = null
+  private activationTimeout: ReturnType<typeof setTimeout> | null = null
   private readonly gameId: string
   private readonly nickname: string
   private readonly handlers: ConnectionHandlers
@@ -137,7 +143,7 @@ export class GameConnection {
         this.emit()
       },
       setPendingActivation: (value) => {
-        this.pendingActivation = value
+        this.setPendingActivation(value)
       },
       canvas: this.canvas,
     }
@@ -166,6 +172,7 @@ export class GameConnection {
   }
 
   close(): void {
+    this.setPendingActivation(null)
     this.ws.close()
   }
 
@@ -336,7 +343,7 @@ export class GameConnection {
     }
     switch (env.type) {
       case 'snapshot':
-        this.pendingActivation = null
+        this.setPendingActivation(null)
         this.applySnapshot(env)
         if (this.view.youId) {
           this.ws.resetReconnect()
@@ -450,12 +457,33 @@ export class GameConnection {
     this.emit()
   }
 
+  // Sets the pending-activation state and (re)arms or clears its timeout backstop in lockstep, so a
+  // stalled activation can't leave the optimistic youId stuck (issue 63). All writes to
+  // pendingActivation go through here.
+  private setPendingActivation(
+    value: { previousYouId: string | null } | null,
+  ): void {
+    if (this.activationTimeout !== null) {
+      clearTimeout(this.activationTimeout)
+      this.activationTimeout = null
+    }
+    this.pendingActivation = value
+    if (value) {
+      this.activationTimeout = setTimeout(() => {
+        this.activationTimeout = null
+        logConnection('activate_timeout', { gameId: this.gameId })
+        this.revertPendingActivation()
+      }, ACTIVATION_TIMEOUT_MS)
+    }
+  }
+
   private revertPendingActivation(): void {
-    if (!this.pendingActivation) {
+    const pending = this.pendingActivation
+    if (!pending) {
       return
     }
-    const { previousYouId } = this.pendingActivation
-    this.pendingActivation = null
+    this.setPendingActivation(null)
+    const { previousYouId } = pending
     if (previousYouId) {
       persistActivePlayer(this.gameId, previousYouId)
     }

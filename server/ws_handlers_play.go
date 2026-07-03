@@ -240,8 +240,10 @@ func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn,
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
+	color := normalizeStrokeColor(body.Color)
+	width := clampStrokeWidth(body.Width)
 	stroke := strokeWire{
-		ID: body.ID, Tool: body.Tool, Color: body.Color, Width: body.Width,
+		ID: body.ID, Tool: body.Tool, Color: color, Width: width,
 		Points: []strokePoint{body.Point},
 	}
 	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
@@ -249,8 +251,8 @@ func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn,
 	}
 	relay := map[string]any{
 		"id":    body.ID,
-		"color": body.Color,
-		"width": body.Width,
+		"color": color,
+		"width": width,
 		"point": body.Point,
 	}
 	if body.Tool != "" {
@@ -288,9 +290,10 @@ func (h *Hub) handleStrokeFill(registry *Registry, gameID string, conn *wsConn, 
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
+	color := normalizeStrokeColor(body.Color)
 	stroke := strokeWire{
 		ID:     body.ID,
-		Color:  body.Color,
+		Color:  color,
 		Points: []strokePoint{body.Point},
 	}
 	if !registry.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
@@ -298,7 +301,7 @@ func (h *Hub) handleStrokeFill(registry *Registry, gameID string, conn *wsConn, 
 	}
 	h.relayStroke(gameID, conn, eventStrokeFilled, map[string]any{
 		"id":    body.ID,
-		"color": body.Color,
+		"color": color,
 		"point": body.Point,
 		"tool":  "fill",
 	})

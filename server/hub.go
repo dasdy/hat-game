@@ -122,11 +122,6 @@ func (h *Hub) RecapConfirmed(transition recapConfirmTransition) {
 	}
 }
 
-// TurnEnded is deprecated: Turn expiry now enters recap (turnRecap). Kept for test compatibility.
-func (h *Hub) TurnEnded(transition recapTransition) {
-	h.TurnRecap(transition)
-}
-
 // RoundStarted broadcasts the next Round the server clock auto-advanced (the intermission lapsed)
 // to everyone watching the Game. The payload is Entry-free (the opening Turn awaits Start), so it
 // fans out unscoped. It is wired to the turn clock (main.go).

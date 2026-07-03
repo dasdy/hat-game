@@ -5,7 +5,7 @@ function rgba(
   width: number,
   height: number,
   fill: [number, number, number, number],
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   const data = new Uint8ClampedArray(width * height * 4)
   for (let i = 0; i < data.length; i += 4) {
     data[i] = fill[0]

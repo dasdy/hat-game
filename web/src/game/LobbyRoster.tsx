@@ -2,15 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { MIN_TEAMS } from './lobbyBounds'
 import type { RosterPlayer, TeamWire } from './protocol'
 import TeamColumn from './TeamColumn'
-
-const TEAM_COLORS = [
-  '#3d8bff',
-  '#ff5a5f',
-  '#2ec27e',
-  '#9b6dff',
-  '#ff9f43',
-  '#00b8d4',
-]
+import { teamColor } from './teamColors'
 
 interface LobbyRosterProps {
   teams: TeamWire[]
@@ -43,7 +35,7 @@ export default function LobbyRoster({
         <TeamColumn
           key={team.id}
           team={team}
-          color={TEAM_COLORS[index % TEAM_COLORS.length]}
+          color={teamColor(index)}
           players={playersOnTeam(team.id)}
           hostControls={hostControls}
           editing={editing}

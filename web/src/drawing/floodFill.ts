@@ -33,16 +33,17 @@ function colorsMatch(
   )
 }
 
-/** Scanline flood fill on raw RGBA bytes; returns a new buffer. */
+// The buffer is ArrayBuffer-backed (not Shared), which is what ImageData requires — so callers can
+// pass the result straight to `new ImageData(...)` without re-copying it.
 export function floodFillImageData(
-  data: Uint8ClampedArray,
+  data: Uint8ClampedArray<ArrayBuffer>,
   width: number,
   height: number,
   seedX: number,
   seedY: number,
   fillColor: string,
   tolerance = 32,
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   const x = Math.floor(seedX)
   const y = Math.floor(seedY)
   if (x < 0 || y < 0 || x >= width || y >= height) {
@@ -116,9 +117,5 @@ export function floodFillAt(
     seedY,
     fillColor,
   )
-  ctx.putImageData(
-    new ImageData(new Uint8ClampedArray(filled), deviceWidth, deviceHeight),
-    0,
-    0,
-  )
+  ctx.putImageData(new ImageData(filled, deviceWidth, deviceHeight), 0, 0)
 }
