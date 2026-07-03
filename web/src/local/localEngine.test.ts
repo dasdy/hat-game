@@ -75,6 +75,21 @@ function expectReject(
   }
 }
 
+/**
+ * Confirm the Turn recap the Describer is currently in (ADR 0010). A closed Turn
+ * now pauses in recap before rotation advances; the Describer holds the device,
+ * so activate their seat and confirm.
+ */
+function confirmRecap(state: LocalEngineState, now?: number): LocalEngineState {
+  expect(state.inRecap).toBe(true)
+  const activated = apply(
+    state,
+    { type: 'activatePlayer', payload: { playerId: state.describerId } },
+    now,
+  )
+  return apply(activated, { type: 'confirmTurnRecap' }, now)
+}
+
 function setupFourPlayers(): LocalEngineState {
   let state = createLocalGame('Host')
   state = apply(state, {
@@ -408,6 +423,7 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
     let deadline = BASE_NOW + state.turnDurationSec * 1000 + 1000
     state = expireTurns(state, deadline).state
+    state = confirmRecap(state, deadline)
 
     expect(state.describerId).toBe(p2.id)
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
@@ -420,6 +436,7 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'startTurn' }, deadline)
     deadline += state.turnDurationSec * 1000 + 1000
     state = expireTurns(state, deadline).state
+    state = confirmRecap(state, deadline)
 
     expect(state.describerId).toBe(p1.id)
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamA)
@@ -479,6 +496,8 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    // Emptying the Hat now closes the Turn into recap; confirm opens the intermission.
+    state = confirmRecap(state, BASE_NOW + 2000)
     expect(state.intermissionUntil).not.toBeNull()
     expect(state.round).toBe(1)
     expect(state.scores[teamA]).toBe(2)
@@ -507,6 +526,7 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    state = confirmRecap(state, BASE_NOW + 2000)
     expect(state.intermissionUntil).not.toBeNull()
 
     const skipped = apply(state, { type: 'startNextRound' }, BASE_NOW + 2500)
@@ -562,6 +582,7 @@ describe('localEngine play', () => {
       state = apply(state, { type: 'startTurn' }, now)
       state = apply(state, { type: 'gotIt' }, now + 1000)
       state = apply(state, { type: 'gotIt' }, now + 2000)
+      state = confirmRecap(state, now + 2000)
       if (round < 3) {
         state = advanceIntermissions(
           state,
@@ -660,16 +681,17 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
     expect(state.penaltyHold).toHaveLength(1)
 
-    state = expireTurns(
-      state,
-      BASE_NOW + state.turnDurationSec * 1000 + 2000,
-    ).state
+    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 2000
+    state = expireTurns(state, timeout).state
+    // Penalty hold merges into the Hat on recap confirm, not at timeout (ADR 0010).
+    expect(state.penaltyHold).toHaveLength(1)
+    state = confirmRecap(state, timeout)
     expect(state.penaltyHold).toHaveLength(0)
     expect(state.hat).toHaveLength(2)
     expect(state.turnPenaltyCount).toBe(0)
   })
 
-  it('ends turn immediately when hat is empty and only penalties remain', () => {
+  it('enters recap when hat is empty and only penalties remain, then rotates on confirm', () => {
     let state = reachPlay(['only'])
     const teamA = state.teams[0].id
     const teamB = state.teams[1].id
@@ -682,7 +704,13 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
     state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
 
+    // Drawable-empty with a held Penalty closes the Turn into recap, not straight to rotation.
+    expect(state.inRecap).toBe(true)
     expect(state.turnActive).toBe(false)
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamA)
+
+    state = confirmRecap(state, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(false)
     expect(state.penaltyHold).toHaveLength(0)
     expect(state.hat).toHaveLength(1)
     expect(state.scores[teamA]).toBe(-1)
@@ -690,7 +718,7 @@ describe('localEngine play', () => {
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
   })
 
-  it('ends turn when hat has only restricted entries for active unit', () => {
+  it('enters recap when hat has only restricted entries for active unit, then rotates on confirm', () => {
     let state = reachPlay(['restricted', 'drawable'])
     const teamA = state.teams[0].id
     const teamB = state.teams[1].id
@@ -704,14 +732,21 @@ describe('localEngine play', () => {
       activePlayerId: describer,
       deadline: BASE_NOW + state.turnDurationSec * 1000,
       turnScore: 1,
+      scoresAtTurnStart: { ...state.scores },
+      roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
+      turnLog: [],
       hat: [{ id: 'r1', text: 'restricted', restrictedFromUnitId: teamA }],
       currentEntry: { id: 'd1', text: 'drawable' },
       penaltyHold: [],
     }
 
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    // The remaining Entry is restricted from the active unit — drawable-empty → recap.
+    expect(state.inRecap).toBe(true)
     expect(state.turnActive).toBe(false)
     expect(state.currentEntry).toBeNull()
+
+    state = confirmRecap(state, BASE_NOW + 1000)
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
     expect(state.hat).toHaveLength(1)
     expect(state.penaltyHold).toHaveLength(0)
@@ -733,7 +768,10 @@ describe('localEngine play', () => {
     expect(state.currentEntry).not.toBeNull()
 
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    expect(state.inRecap).toBe(true)
     expect(state.turnActive).toBe(false)
+
+    state = confirmRecap(state, BASE_NOW + 2000)
     expect(state.scores[teamA]).toBe(0)
     expect(state.penaltyHold).toHaveLength(0)
     expect(state.hat).toHaveLength(1)
@@ -793,10 +831,9 @@ describe('localEngine play', () => {
       BASE_NOW,
     )
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
-    state = expireTurns(
-      state,
-      BASE_NOW + state.turnDurationSec * 1000 + 1000,
-    ).state
+    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    state = expireTurns(state, timeout).state
+    state = confirmRecap(state, timeout)
     expect(state.describerId).toBe(p1.id)
     expect(state.hat).toHaveLength(2)
   })
@@ -816,6 +853,7 @@ describe('localEngine play', () => {
       { type: 'gotIt', payload: { guesserId: p1.id } },
       BASE_NOW + 1000,
     )
+    state = confirmRecap(state, BASE_NOW + 1000)
     expect(state.intermissionUntil).not.toBeNull()
     state = advanceIntermissions(
       state,
@@ -852,6 +890,7 @@ describe('localEngine play', () => {
         { type: 'gotIt', payload: { guesserId: guesser.id } },
         now + 2000,
       )
+      state = confirmRecap(state, now + 2000)
       if (round < 3) {
         state = advanceIntermissions(
           state,
@@ -882,6 +921,244 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
     expect(state.scores[teamA]).toBe(1)
     expect(state.turnScore).toBe(1)
+  })
+})
+
+describe('localEngine turn recap', () => {
+  /** Reach a live one-Entry Teams Turn with the Describer activated (recap is one tap away). */
+  function reachSingleEntryTurn(): LocalEngineState {
+    let state = reachPlay(['Marie Curie'])
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    return apply(state, { type: 'startTurn' }, BASE_NOW)
+  }
+
+  it('enters recap on timer expiry without advancing rotation', () => {
+    let state = reachPlay()
+    const teamA = state.teams[0].id
+    const teamB = state.teams[1].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    state = expireTurns(state, timeout).state
+
+    // Rotation paused: still the same Describer / active unit until confirm.
+    expect(state.inRecap).toBe(true)
+    expect(state.describerId).toBe(describer)
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamA)
+    expect(toSnapshot(state, describer).turn?.phase).toBe('recap')
+
+    state = confirmRecap(state, timeout)
+    expect(state.inRecap).toBe(false)
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+  })
+
+  it('enters recap when the Hat empties mid-Turn without advancing rotation', () => {
+    let state = reachSingleEntryTurn()
+    const describer = state.describerId
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(true)
+    expect(state.recapReason).toBe('hatEmpty')
+    expect(state.intermissionUntil).toBeNull()
+    expect(state.describerId).toBe(describer)
+  })
+
+  it('recomputes score when a Got it is revised to a Penalty on confirm', () => {
+    let state = reachSingleEntryTurn()
+    const teamA = state.teams[0].id
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.scores[teamA]).toBe(1)
+    expect(state.inRecap).toBe(true)
+
+    const entryId = state.turnLog[0].entryId
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: { revisions: [{ entryId, outcome: 'penalty' }] },
+    })
+    // Live Scores track the revised preview before confirm.
+    expect(state.scores[teamA]).toBe(-1)
+
+    state = apply(state, { type: 'confirmTurnRecap' })
+    expect(state.scores[teamA]).toBe(-1)
+    // The penalized Entry returns to the Hat, so the Round continues (rotation advances).
+    expect(state.hat).toHaveLength(1)
+    expect(state.intermissionUntil).toBeNull()
+    expect(state.round).toBe(1)
+  })
+
+  it('recomputes score when a Penalty is revised to a Got it on confirm', () => {
+    let state = reachPlay(['first', 'second'])
+    const teamA = state.teams[0].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    expect(state.inRecap).toBe(true)
+    expect(state.scores[teamA]).toBe(0) // −1 penalty + 1 got
+
+    const penaltyRowId = state.turnLog.find(
+      (row) => row.outcome === 'penalty',
+    )?.entryId
+    expect(penaltyRowId).toBeTruthy()
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: { revisions: [{ entryId: penaltyRowId ?? '', outcome: 'got' }] },
+    })
+    expect(state.scores[teamA]).toBe(2) // both Entries now Got it
+
+    state = apply(state, { type: 'confirmTurnRecap' })
+    expect(state.scores[teamA]).toBe(2)
+    // No Penalty rows left: nothing returns to the Hat.
+    expect(state.penaltyHold).toHaveLength(0)
+  })
+
+  it('revises the credited Guesser in FFA and rejects an invalid credit', () => {
+    let state = reachThreePlayerFFAPlay(['word'])
+    const [host, theo, iris] = state.players
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: host.id } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(
+      state,
+      { type: 'gotIt', payload: { guesserId: theo.id } },
+      BASE_NOW + 1000,
+    )
+    expect(state.inRecap).toBe(true)
+    expect(state.scores[host.id]).toBe(2)
+    expect(state.scores[theo.id]).toBe(1)
+
+    const entryId = state.turnLog[0].entryId
+    // Crediting the Describer themselves is invalid.
+    expectReject(
+      state,
+      {
+        type: 'reviseTurnOutcome',
+        payload: {
+          revisions: [{ entryId, outcome: 'got', guesserId: host.id }],
+        },
+      },
+      'INVALID_CREDIT',
+    )
+
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: {
+        revisions: [{ entryId, outcome: 'got', guesserId: iris.id }],
+      },
+    })
+    state = apply(state, { type: 'confirmTurnRecap' })
+    expect(state.scores[host.id]).toBe(2)
+    expect(state.scores[iris.id]).toBe(1)
+    expect(state.scores[theo.id]).toBe(0)
+  })
+
+  it('scopes the recap log to the Describer only (ADR 0002)', () => {
+    let state = reachSingleEntryTurn()
+    const describer = state.describerId
+    const guesser = state.players.find((player) => player.id !== describer)
+    if (!guesser) {
+      throw new Error('expected guesser')
+    }
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+
+    const describerView = toSnapshot(state, describer)
+    const guesserView = toSnapshot(state, guesser.id)
+    expect(describerView.turn?.phase).toBe('recap')
+    expect(describerView.turnRecap?.log).toHaveLength(1)
+    expect(describerView.turnRecap?.log?.[0].text).toBe('Marie Curie')
+    // Everyone tab stays passive: aggregate totals, never the Entry text.
+    expect(guesserView.turnRecap).toBeTruthy()
+    expect(guesserView.turnRecap?.log).toBeUndefined()
+    // Client owns the clock (ADR 0006): no recap deadline locally.
+    expect(describerView.recapDeadline).toBeUndefined()
+    expect(describerView.turn?.recapDeadline).toBeUndefined()
+  })
+
+  it('rejects recap commands outside recap and from non-Describers', () => {
+    let state = reachSingleEntryTurn()
+    const describer = state.describerId
+    const guesser = state.players.find((player) => player.id !== describer)
+    if (!guesser) {
+      throw new Error('expected guesser')
+    }
+    // In progress, not yet in recap.
+    expectReject(state, { type: 'confirmTurnRecap' }, 'NOT_IN_RECAP')
+    expectReject(
+      state,
+      { type: 'reviseTurnOutcome', payload: { revisions: [] } },
+      'NOT_IN_RECAP',
+    )
+
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    const entryId = state.turnLog[0].entryId
+    // Only the Describer may confirm/revise (recap is Describer-scoped, ADR 0007).
+    const asGuesser = { ...state, activePlayerId: guesser.id }
+    expectReject(asGuesser, { type: 'confirmTurnRecap' }, 'NOT_DESCRIBER')
+
+    // A "missed" row cannot be edited; an unknown Entry and a bad outcome are rejected.
+    expectReject(
+      state,
+      {
+        type: 'reviseTurnOutcome',
+        payload: { revisions: [{ entryId, outcome: 'missed' }] },
+      },
+      'INVALID_OUTCOME',
+    )
+    expectReject(
+      state,
+      {
+        type: 'reviseTurnOutcome',
+        payload: { revisions: [{ entryId: 'nope', outcome: 'got' }] },
+      },
+      'ENTRY_NOT_FOUND',
+    )
+  })
+
+  it('cannot edit a missed row from a timed-out Turn', () => {
+    let state = reachSingleEntryTurn()
+    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    state = expireTurns(state, timeout).state
+    const missed = state.turnLog.find((row) => row.outcome === 'missed')
+    expect(missed).toBeTruthy()
+    expectReject(
+      state,
+      {
+        type: 'reviseTurnOutcome',
+        payload: {
+          revisions: [{ entryId: missed?.entryId ?? '', outcome: 'got' }],
+        },
+      },
+      'MISSED_NOT_EDITABLE',
+      timeout,
+    )
+  })
+
+  it('round-trips a mid-recap game through storage', () => {
+    let state = reachSingleEntryTurn()
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(true)
+    const restored = fromPersisted(toPersisted(state))
+    expect(restored.inRecap).toBe(true)
+    expect(restored.turnLog).toHaveLength(1)
+    expect(restored.recapReason).toBe('hatEmpty')
+    expect(restored.scoresAtTurnStart).not.toBeNull()
   })
 })
 

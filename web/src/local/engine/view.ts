@@ -3,21 +3,25 @@
 // Scoreboard / submission-progress builders reused inside command events, and
 // engineToGameView (a GameView-shaped adapter for lobbyStartBlockReason).
 //
-// ADR 0006 gaps surfaced here: TurnWire has no recap phase and the GameView
-// adapter reports turnRecap/recapDeadline as null — local skips Turn recap
-// (ADR 0010) and ships no drawing state.
+// Turn recap (ADR 0010, issue 76): TurnWire reports the `recap` phase and
+// toSnapshot carries the Describer-scoped recap summary. Client owns the clock
+// (ADR 0006), so recapDeadline stays null — there is no server auto-confirm.
+// No drawing state (Round 2 charades/drawing is honor-system).
 //
 // Secret Entry text (ADR 0002, 0012): scopedTurnWire only attaches the in-hand
-// Entry when the requesting active player is the Describer; never for others.
+// Entry when the requesting active player is the Describer; the recap log's text
+// is likewise attached only for the Describer — never for another seat.
 
 import type {
   EntryWire,
   Scoreboard,
   Snapshot,
+  TurnRecapSummary,
   TurnWire,
 } from '../../game/protocol'
 import type { HatEntry, LocalEngineState } from './types'
 import { activeTeamId } from './rotation'
+import { turnLogWire, turnScoreFromLog, wordsReturningFromLog } from './recap'
 
 export function entryWire(entry: HatEntry): EntryWire {
   return { id: entry.id, text: entry.text }
@@ -41,16 +45,40 @@ export function submissionProgress(state: LocalEngineState) {
 }
 
 export function turnWire(state: LocalEngineState): TurnWire {
-  // Phase model parity with online engine tracked in issue 39 / local issues 15–18.
   const view: TurnWire = {
-    phase: state.turnActive ? 'inProgress' : 'awaitingStart',
+    phase: state.inRecap
+      ? 'recap'
+      : state.turnActive
+        ? 'inProgress'
+        : 'awaitingStart',
     teamId: activeTeamId(state),
     describerId: state.describerId,
   }
   if (state.turnActive && state.deadline != null) {
     view.deadline = state.deadline
   }
+  // No recapDeadline: the client owns the clock (ADR 0006); recap waits for confirm.
   return view
+}
+
+/**
+ * The recap summary for the active player. The per-Entry log (with Entry text) is
+ * attached only for the Describer (ADR 0002); other seats see aggregate totals so
+ * the Everyone tab stays passive during recap (ADR 0007).
+ */
+export function turnRecapSummary(
+  state: LocalEngineState,
+  activePlayerId: string,
+): TurnRecapSummary {
+  const summary: TurnRecapSummary = {
+    reason: state.recapReason ?? undefined,
+    turnScore: turnScoreFromLog(state),
+    wordsReturning: wordsReturningFromLog(state),
+  }
+  if (activePlayerId === state.describerId) {
+    summary.log = turnLogWire(state)
+  }
+  return summary
 }
 
 /** turnWire plus the in-hand Entry, but only for the Describer (ADR 0002). */
@@ -133,6 +161,10 @@ export function toSnapshot(
       snapshot.turn = scopedTurnWire(state, activePlayerId)
       if (state.turnActive) {
         snapshot.turnScore = state.turnScore
+      }
+      if (state.inRecap) {
+        snapshot.turnRecap = turnRecapSummary(state, activePlayerId)
+        // recapDeadline left unset: client owns the clock, no server auto-confirm (ADR 0006).
       }
     }
     if (state.stage === 'finished') {

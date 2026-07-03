@@ -3,9 +3,11 @@
 // engine-wide tuning constants. Pure declarations — no runtime behavior — so
 // every other engine module can depend on this without cycles.
 //
-// ADR 0006 intentional gaps reflected here: there is no turnRecap/recapDeadline
-// field (local advances straight through `turnEnded`) and no drawing state
-// (Round 2 charades/drawing is honor-system; no stroke buffer in the local v1).
+// ADR 0006/0010: a closed Turn now enters a client-owned `recap` phase before
+// rotation advances (issue 76), mirroring the online engine. There is no
+// server recap timeout — the client owns the clock (ADR 0006), so recap carries
+// no deadline and waits for the Describer's confirm (the no-progress reaper is
+// the backstop). No drawing state (Round 2 charades/drawing is honor-system).
 
 import type {
   Envelope,
@@ -14,6 +16,7 @@ import type {
   Round2Mode,
   Stage,
   TeamWire,
+  TurnOutcome,
 } from '../../game/protocol'
 
 export interface LocalPlayer {
@@ -29,6 +32,27 @@ export interface HatEntry {
   text: string
   restrictedFromUnitId?: string
 }
+
+/**
+ * One provisional row of the current Turn's recap log (ADR 0010). Live Got it /
+ * Penalty / timeout append rows here; the Describer can revise them in recap
+ * before confirm. `text` is Describer-only — never surfaced to other seats (ADR
+ * 0002); see toSnapshot scoping.
+ */
+export interface TurnLogEntry {
+  entryId: string
+  text: string
+  outcome: TurnOutcome
+  guesserId?: string
+}
+
+/**
+ * What a closed Turn does once the Describer confirms recap (ADR 0010). Mirrors
+ * the online pending boundary: `turnEnded` rotates to the next unit within the
+ * Round (the online `continue` case), `roundEnded` opens the intermission, and
+ * `finished` ends the Game.
+ */
+export type RecapPendingBoundary = 'turnEnded' | 'roundEnded' | 'finished'
 
 export interface LocalEngineState {
   id: string
@@ -63,6 +87,18 @@ export interface LocalEngineState {
   deadline: number | null
   intermissionUntil: number | null
   roundScores: Record<string, number>[]
+  /** Provisional per-Entry outcomes for the current Turn, authority for recap scoring (ADR 0010). */
+  turnLog: TurnLogEntry[]
+  /** Cumulative Scores snapshot at Turn start; recap recomputes from this baseline + the log. */
+  scoresAtTurnStart: Record<string, number> | null
+  /** Current Round's subtotal snapshot at Turn start; recap recomputes from this baseline + the log. */
+  roundScoresAtTurnStart: Record<string, number> | null
+  /** Why the Turn ended, surfaced in the recap summary; null outside recap. */
+  recapReason: 'timeout' | 'hatEmpty' | null
+  /** What confirm does with the closed Turn; null outside recap. */
+  recapPendingBoundary: RecapPendingBoundary | null
+  /** True while the Turn is in recap: rotation is paused until the Describer confirms (ADR 0010). */
+  inRecap: boolean
 }
 
 export type EngineResult =

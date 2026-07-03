@@ -95,6 +95,13 @@ function reachRound2Drawing(): LocalEngineState {
   state = apply(state, { type: 'startTurn' }, BASE_NOW)
   state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
   state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+  // Emptying the Hat closes Round 1 into recap; confirm to reach the intermission (ADR 0010).
+  state = apply(
+    state,
+    { type: 'activatePlayer', payload: { playerId: state.describerId } },
+    BASE_NOW + 2000,
+  )
+  state = apply(state, { type: 'confirmTurnRecap' }, BASE_NOW + 2000)
   state = advanceIntermissions(
     state,
     (state.intermissionUntil ?? 0) + 1000,

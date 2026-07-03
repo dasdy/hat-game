@@ -18,11 +18,18 @@ cumulative and per-**Round** scores from the confirmed log (avoiding double-coun
 outcomes were revised). **Penalty hold** merges and the **Hat** reshuffles on confirm, then
 rotation advances (`endTurn`).
 
-Advancement is **Describer**-initiated (`confirmTurnRecap`). A server-owned recap timeout
-(default ~60s, configurable with other Game timing) auto-confirms with the current log so a
-stuck recap cannot block the Game indefinitely. Recap editing does not span **Turn**
-boundaries; **Round** intermission and **Finished** scoreboards display scores finalized at
-the last recap confirm (or at **Round** end when the **Hat** emptied mid-**Turn**).
+Advancement is **Describer**-initiated (`confirmTurnRecap`). Recap editing does not span
+**Turn** boundaries; **Round** intermission and **Finished** scoreboards display scores
+finalized at the last recap confirm (or at **Round** end when the **Hat** emptied
+mid-**Turn**).
+
+**Online** backstops a stuck recap with a server-owned recap timeout (default ~60s,
+configurable with other Game timing) that auto-confirms with the current log. **Local play**
+has no such per-recap timeout: the client owns the clock (ADR 0006), so recap carries no
+deadline (`recapDeadline` is `null` locally) and waits for the **Describer**'s confirm; the
+existing client no-progress reaper (`lastProgressAt`, ~5 min) is the only backstop. Otherwise
+the Local recap mirrors online — same outcome model, score recompute, **Penalty hold** merge,
+**Hat** reshuffle, and rotation on confirm.
 
 We rejected making recap optional or client-only because post-hoc correction is part of
 the honor-system social contract (players agree on what counted) and the toybox reference
@@ -39,5 +46,9 @@ treats recap as a first-class pause between **Turns**.
 - **Shared device** / **Handoff**: recap confirm is **Describer**-scoped; the Everyone tab
   is passive on the same client (ADR 0007).
 - Recap timeout is driven by the server clock (ADR 0002), like **Turn** deadlines and
-  **Round** intermission.
-- **Local game** engine parity deferred to issues 15/18; Online path ships first.
+  **Round** intermission — **online only**.
+- **Local game** engine reaches parity in issue 76: it drives the same `recap` phase,
+  `reviseTurnOutcome` / `confirmTurnRecap` commands, and scoring/**Hat**/**Penalty hold**
+  effects. The only difference is timing: no server recap timeout (client owns the clock, ADR
+  0006), so `recapDeadline` stays `null` locally and a stuck recap is backstopped by the
+  client no-progress reaper rather than an auto-confirm.

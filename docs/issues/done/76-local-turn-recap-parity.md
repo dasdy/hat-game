@@ -13,7 +13,7 @@ around lines 430, 524–596, 1451–1588), reports the Turn phase as only `'awai
 'inProgress'` (`localEngine.ts:382`), and always emits `turnRecap: null` /
 `recapDeadline: null` (`localEngine.ts:1647`). This is a documented intentional gap
 (CLAUDE.md "Turn recap"; ADR 0010 "Local game engine parity deferred to issues 15/18";
-[issue 38](done/38-turn-recap-scoreboard-ux.md) Notes).
+[issue 38](38-turn-recap-scoreboard-ux.md) Notes).
 
 The wire contract is **already recap-ready** and shared by both engines
 (`web/src/game/protocol.ts`, ADR 0006): `TurnPhase` includes `'recap'`, `TurnRecapSummary`
@@ -58,40 +58,60 @@ Local-specific differences from online (call out in the design/ADR update):
 
 ## Acceptance criteria
 
-- [ ] Local Turn ends into a `recap` phase; the local engine does **not** advance rotation
+- [x] Local Turn ends into a `recap` phase; the local engine does **not** advance rotation
       until the Describer confirms — on both timer expiry and Hat-empty mid-Turn
-- [ ] Describer can revise per-Entry outcomes (`got | penalty | missed`) and, in **FFA**,
+- [x] Describer can revise per-Entry outcomes (`got | penalty | missed`) and, in **FFA**,
       the credited **Guesser**, before confirm (`reviseTurnOutcome`)
-- [ ] Confirm recomputes scores from the confirmed log (misclicks corrected, no
+- [x] Confirm recomputes scores from the confirmed log (misclicks corrected, no
       double-count), merges **Penalty hold**, reshuffles the **Hat**, then advances rotation
-- [ ] Live **Got it** / **Penalty** during the local Turn are provisional until confirm,
+- [x] Live **Got it** / **Penalty** during the local Turn are provisional until confirm,
       matching online semantics
-- [ ] `TurnRecapView.tsx` renders for local play (reuse the online component/contract; no
+- [x] `TurnRecapView.tsx` renders for local play (reuse the online component/contract; no
       duplicate UI) — wired via `PlayView.tsx` when `turn.phase === 'recap'`
-- [ ] Entry text never leaves the Describer surface (ADR 0002); Everyone tab passive during
+- [x] Entry text never leaves the Describer surface (ADR 0002); Everyone tab passive during
       recap on the shared device (ADR 0007)
-- [ ] No server recap timeout is assumed locally (client owns the clock, ADR 0006); document
+- [x] No server recap timeout is assumed locally (client owns the clock, ADR 0006); document
       what, if anything, backstops a stuck local recap
-- [ ] **Parity:** local recap scoring/hat/penalty-hold effects match the online engine; both
+- [x] **Parity:** local recap scoring/hat/penalty-hold effects match the online engine; both
       engines covered by tests
-- [ ] Tests: local Turn → recap on both boundaries; penalty→got and got→missed revisions
+- [x] Tests: local Turn → recap on both boundaries; penalty→got and got→missed revisions
       recompute correctly; FFA guesser revision; Penalty hold merges and Hat reshuffles on
       confirm; rotation blocked until confirm
-- [ ] Docs: amend **ADR 0010** — remove the "local parity deferred to issues 15/18" consequence
+- [x] Docs: amend **ADR 0010** — remove the "local parity deferred to issues 15/18" consequence
       and record the local difference (**no server recap timeout**; client owns the clock,
       ADR 0006). Update CONTEXT.md ("Turn recap", "Turn") and CLAUDE.md ("Intentional local gaps:
       no Turn recap" / "Local engine still skips recap"), which all state local skips recap
 
 ## Relationships
 
-- Closes the deferred-parity item from [issue 38](done/38-turn-recap-scoreboard-ux.md) and
+- Closes the deferred-parity item from [issue 38](38-turn-recap-scoreboard-ux.md) and
   ADR 0010 ("Local game engine parity deferred to issues 15/18").
-- Unblocks the Local half of [67](67-neutral-outcome-correction.md): if the **neutral**
+- Unblocks the Local half of [67](../67-neutral-outcome-correction.md): if the **neutral**
   outcome lands, local players need recap as the surface to apply it (67's AC calls out that
   Local games have "no correction path at all" today). Keep the outcome set aligned.
-- Interacts with [68](68-final-entry-grace-on-turn-end.md) (final-Entry grace on Turn end)
-  and [69](69-penalty-modes-easy-hard.md) (Easy mode disables Penalty, changing which
+- Interacts with [68](../68-final-entry-grace-on-turn-end.md) (final-Entry grace on Turn end)
+  and [69](../69-penalty-modes-easy-hard.md) (Easy mode disables Penalty, changing which
   misclicks recap must fix).
 - **Docs:** update CLAUDE.md ("Local engine still skips recap" / "Intentional local gaps")
   and amend ADR 0010's local-parity consequence to reflect that local recap ships here,
   including the no-server-timeout difference.
+
+## Implementation notes
+
+- The recap UI (`PlayView.tsx` → `TurnRecapView.tsx`) was already engine-agnostic (driven by
+  `playRoute(view)` and `view.turnRecap`), so no UI was added — the work was making the local
+  engine _produce_ the recap state. The local transport rebuilds `GameView` from `toSnapshot`
+  each command, so recap surfaces through the snapshot (`turn.phase === 'recap'` +
+  Describer-scoped `turnRecap.log`), not event folding.
+- New engine module `web/src/local/engine/recap.ts` mirrors `server/play_recap.go`: enter/clear
+  recap, the log builders, `recomputeScoresFromLog`, `rebuildPenaltyHoldFromLog`, and
+  `applyRevisions`. `flow.resolveEntryOutcome` / `expireTurns` now close a drawable-empty or
+  timed-out Turn into recap instead of advancing; `playCommands.handleConfirmTurnRecap` /
+  `handleReviseTurnOutcome` drive it. The boundary re-evaluation (a Round/Game boundary reverts
+  to a plain rotation when revised Penalties refill the Hat) matches the online engine.
+- **Backstop decision (recapDeadline):** stays `null` locally — the client owns the clock (ADR
+  0006), so there is no per-recap auto-confirm. A recap left open is discarded by the existing
+  client no-progress reaper (`localReaper` `NO_PROGRESS_TTL`, ~5 min), same as any stalled Turn.
+- **Neutral outcome (issue 67):** kept the outcome set at `got | penalty | missed` in parity
+  with online today; the recap outcome/scoring code is structured so 67 can add `neutral` to
+  both engines without rework.

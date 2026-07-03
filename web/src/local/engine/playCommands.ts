@@ -1,25 +1,41 @@
-// Play-stage command handlers (ADR 0006, 0008, 0009).
+// Play-stage command handlers (ADR 0006, 0008, 0009, 0010).
 // Owns: sealing the Hat and starting Play, starting the next round out of
-// intermission, starting a Turn (draw first Entry), and the two in-turn
-// outcomes — Got it (credit via scoring.ts) and Penalty (−1, hold entry).
-// After each outcome, flow.resolveEntryOutcome decides the boundary and the
-// matching event is emitted.
-//
-// ADR 0006/0010 gap: Got it / Penalty apply immediately (no Turn recap). There
-// is no provisional-until-confirm step; the local engine advances on turnEnded.
+// intermission, starting a Turn (draw first Entry), the two in-turn outcomes —
+// Got it (credit via scoring.ts) and Penalty (−1, hold entry) — and the Turn
+// recap commands (revise outcomes, confirm). Live Got it / Penalty apply
+// optimistically and append a provisional row to the turn log; when the Hat is
+// drawable-empty the Turn closes into recap (flow.resolveEntryOutcome) and waits
+// for the Describer's confirm, mirroring the online engine (issue 76).
 
-import type { EntryWire } from '../../game/protocol'
+import type { EntryWire, ReviseTurnOutcomePayload } from '../../game/protocol'
 import { err, guardDescriber, guardPlay, guardSubmission, ok } from './guards'
-import { resolveEntryOutcome, startNextRound } from './flow'
-import { drawEntry, syncSealedRestriction } from './hat'
+import { finishState, resolveEntryOutcome, startNextRound } from './flow'
+import { drawEntry, mergePenaltyHold, syncSealedRestriction } from './hat'
 import {
   activeTeamId,
+  endTurn,
   readyNextDescriber,
   rotationUnitIDs,
   zeroScores,
 } from './rotation'
+import {
+  applyRevisions,
+  clearRecapFields,
+  gotRow,
+  penaltyRow,
+  rebuildPenaltyHoldFromLog,
+  recomputeScoresFromLog,
+  turnLogWire,
+  turnScoreFromLog,
+  wordsReturningFromLog,
+} from './recap'
 import { SCORING, creditEntry } from './scoring'
-import type { EngineResult, HatEntry, LocalEngineState } from './types'
+import type {
+  EngineResult,
+  HatEntry,
+  LocalEngineState,
+  RecapPendingBoundary,
+} from './types'
 import { bumpSeq, randomId, shuffle } from './util'
 import { entryWire, scopedTurnWire, scoreboardWire, turnWire } from './view'
 
@@ -120,12 +136,20 @@ export function handleStartTurn(
     return err('HAT_EMPTY')
   }
   const deadline = now + state.turnDurationSec * 1000
+  // Snapshot Score baselines so recap can recompute from baseline + log, and clear
+  // the provisional log/recap fields for the new Turn (ADR 0010).
   let next = drawEntry({
     ...state,
     turnActive: true,
     deadline,
     turnPenaltyCount: 0,
     turnScore: 0,
+    turnLog: [],
+    scoresAtTurnStart: { ...state.scores },
+    roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
+    inRecap: false,
+    recapReason: null,
+    recapPendingBoundary: null,
   })
   const seq = bumpSeq(next)
   next = { ...next, seq }
@@ -164,6 +188,7 @@ export function handleGotIt(
   if (!state.turnActive || state.currentEntry == null) {
     return err('TURN_NOT_ACTIVE')
   }
+  const entry = state.currentEntry
   const credit = creditEntry(state, state.describerId, guesserId)
   if ('error' in credit) {
     return err(credit.error)
@@ -173,9 +198,13 @@ export function handleGotIt(
     scores: credit.scores,
     roundScores: credit.roundScores,
     turnScore: state.turnScore + credit.turnScoreDelta,
+    turnLog: [
+      ...state.turnLog,
+      gotRow(entry, state.playFormat === 'freeForAll' ? guesserId : ''),
+    ],
     currentEntry: null,
   }
-  const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
+  const { state: afterOutcome, boundary } = resolveEntryOutcome(next)
   next = afterOutcome
   const seq = bumpSeq(next)
   next = { ...next, seq }
@@ -202,57 +231,7 @@ export function handleGotIt(
     )
   }
 
-  if (boundary === 'turnEnded') {
-    return ok(
-      next,
-      [
-        {
-          seq,
-          type: 'turnEnded',
-          payload: {
-            reason: 'hatExhausted',
-            scores: next.scores,
-            hatSize: next.hat.length,
-            turn: scopedTurnWire(next, next.describerId),
-          },
-        },
-      ],
-      now,
-    )
-  }
-
-  if (boundary === 'roundEnded') {
-    return ok(
-      next,
-      [
-        {
-          seq,
-          type: 'roundEnded',
-          payload: {
-            round: state.round,
-            roundScores: next.roundScores.map((round) => ({ ...round })),
-            intermissionDeadline: next.intermissionUntil ?? 0,
-          },
-        },
-      ],
-      now,
-    )
-  }
-
-  return ok(
-    next,
-    [
-      {
-        seq,
-        type: 'stageChanged',
-        payload: {
-          stage: 'finished',
-          scoreboard: scoreboardWire(next),
-        },
-      },
-    ],
-    now,
-  )
+  return ok(next, [recapEnteredEvent(next, seq)], now)
 }
 
 export function handlePenalty(
@@ -291,9 +270,10 @@ export function handlePenalty(
         ? { ...round, [unitId]: (round[unitId] ?? 0) + SCORING.penalty }
         : { ...round },
     ),
+    turnLog: [...next.turnLog, penaltyRow(held)],
     currentEntry: null,
   }
-  const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
+  const { state: afterOutcome, boundary } = resolveEntryOutcome(next)
   next = afterOutcome
   const seq = bumpSeq(next)
   next = { ...next, seq }
@@ -320,18 +300,124 @@ export function handlePenalty(
     )
   }
 
-  if (boundary === 'turnEnded') {
+  return ok(next, [recapEnteredEvent(next, seq)], now)
+}
+
+/** Build the Describer-scoped `turnRecap` event for a Turn that just entered recap (ADR 0010, 0002). */
+function recapEnteredEvent(state: LocalEngineState, seq: number) {
+  return {
+    seq,
+    type: 'turnRecap' as const,
+    payload: {
+      reason: state.recapReason ?? undefined,
+      turn: scopedTurnWire(state, state.describerId),
+      hatSize: state.hat.length,
+      scores: { ...state.scores },
+      turnScore: turnScoreFromLog(state),
+      wordsReturning: wordsReturningFromLog(state),
+      // Client owns the clock (ADR 0006): no server auto-confirm deadline locally.
+      recapDeadline: 0,
+      log: turnLogWire(state),
+    },
+  }
+}
+
+/**
+ * Revise per-Entry outcomes during recap (`reviseTurnOutcome`, ADR 0010). Validates
+ * each revision, then recomputes the live Scores from the baseline + revised log so
+ * the running scoreboard tracks the preview before confirm. Penalty hold is rebuilt
+ * on confirm, not here (matches the online engine).
+ */
+export function handleReviseTurnOutcome(
+  state: LocalEngineState,
+  revisions: ReviseTurnOutcomePayload['revisions'],
+  now: number,
+): EngineResult {
+  const stageErr = guardPlay(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const describerErr = guardDescriber(state)
+  if (describerErr) {
+    return err(describerErr)
+  }
+  if (!state.inRecap) {
+    return err('NOT_IN_RECAP')
+  }
+  const revised = applyRevisions(state, revisions)
+  if (!revised.ok) {
+    return err(revised.code)
+  }
+  const withLog = { ...state, turnLog: revised.turnLog }
+  const { scores, roundScores } = recomputeScoresFromLog(withLog)
+  let next: LocalEngineState = { ...withLog, scores, roundScores }
+  const seq = bumpSeq(next)
+  next = { ...next, seq }
+  return ok(
+    next,
+    [{ ...recapEnteredEvent(next, seq), type: 'turnRecapRevised' as const }],
+    now,
+  )
+}
+
+/**
+ * Confirm recap (`confirmTurnRecap`, ADR 0010): recompute Scores from the confirmed
+ * log, rebuild the Penalty hold, merge it into the Hat, then advance rotation. A
+ * Round/Game boundary reverts to a plain rotation when revised Penalties put Entries
+ * back in the Hat (the Round isn't over) — mirrors the online engine.
+ */
+export function handleConfirmTurnRecap(
+  state: LocalEngineState,
+  now: number,
+): EngineResult {
+  const stageErr = guardPlay(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const describerErr = guardDescriber(state)
+  if (describerErr) {
+    return err(describerErr)
+  }
+  if (!state.inRecap) {
+    return err('NOT_IN_RECAP')
+  }
+  const { scores, roundScores } = recomputeScoresFromLog(state)
+  const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
+  const confirmedRound = state.round
+  let pending: RecapPendingBoundary = state.recapPendingBoundary ?? 'turnEnded'
+  let next = clearRecapFields({
+    ...state,
+    scores,
+    roundScores,
+    penaltyHold,
+    sealedEntries,
+    turnPenaltyCount: 0,
+    turnScore: 0,
+  })
+  next = mergePenaltyHold(next)
+  if (
+    (pending === 'roundEnded' || pending === 'finished') &&
+    next.hat.length > 0
+  ) {
+    pending = 'turnEnded'
+  }
+
+  if (pending === 'finished') {
+    next = finishState(next)
+    const seq = bumpSeq(next)
+    next = { ...next, seq }
     return ok(
       next,
       [
         {
           seq,
-          type: 'turnEnded',
+          type: 'turnRecapConfirmed',
           payload: {
-            reason: 'hatExhausted',
-            scores: next.scores,
+            turn: turnWire(next),
             hatSize: next.hat.length,
-            turn: scopedTurnWire(next, next.describerId),
+            scores: { ...next.scores },
+            stage: 'finished',
+            scoreboard: scoreboardWire(next),
           },
         },
       ],
@@ -339,15 +425,27 @@ export function handlePenalty(
     )
   }
 
-  if (boundary === 'roundEnded') {
+  if (pending === 'roundEnded') {
+    next = {
+      ...next,
+      turnActive: false,
+      currentEntry: null,
+      deadline: null,
+      intermissionUntil: now + next.intermissionDurationSec * 1000,
+    }
+    const seq = bumpSeq(next)
+    next = { ...next, seq }
     return ok(
       next,
       [
         {
           seq,
-          type: 'roundEnded',
+          type: 'turnRecapConfirmed',
           payload: {
-            round: state.round,
+            turn: turnWire(next),
+            hatSize: next.hat.length,
+            scores: { ...next.scores },
+            round: confirmedRound,
             roundScores: next.roundScores.map((round) => ({ ...round })),
             intermissionDeadline: next.intermissionUntil ?? 0,
           },
@@ -357,15 +455,19 @@ export function handlePenalty(
     )
   }
 
+  next = endTurn(next)
+  const seq = bumpSeq(next)
+  next = { ...next, seq }
   return ok(
     next,
     [
       {
         seq,
-        type: 'stageChanged',
+        type: 'turnRecapConfirmed',
         payload: {
-          stage: 'finished',
-          scoreboard: scoreboardWire(next),
+          turn: turnWire(next),
+          hatSize: next.hat.length,
+          scores: { ...next.scores },
         },
       },
     ],
