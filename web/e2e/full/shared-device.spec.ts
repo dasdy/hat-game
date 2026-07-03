@@ -172,9 +172,9 @@ test(
       timeout: 10_000,
     })
     await expect(heading).toBeVisible()
-    const upNext = /^(.+?) — you're up/.exec(
-      (await heading.textContent()) ?? '',
-    )?.[1]?.trim()
+    const upNext = /^(.+?) — you're up/
+      .exec((await heading.textContent()) ?? '')?.[1]
+      ?.trim()
     expect(upNext, 'could not read the up-next nickname').toBeTruthy()
 
     // Reload mid-handoff: the seat tokens + persisted activePlayerId drive a reclaimSeats, so the

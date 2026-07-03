@@ -1,0 +1,114 @@
+// Command router: maps a wire Command to the owning handler (ADR 0006).
+// Owns: nothing rule-wise — it only decodes the command type and forwards to the
+// lobby (Configuration/Submission) or play (Play) handler, returning WRONG_STAGE
+// for anything unrecognized. protocol.ts is the shared UI/wire contract.
+
+import type { Command, PlayFormat } from '../../game/protocol'
+import { err } from './guards'
+import {
+  handleActivatePlayer,
+  handleAddPlayer,
+  handleAddTeam,
+  handleAssignTeam,
+  handleLockRoster,
+  handlePickTeam,
+  handleRemovePlayer,
+  handleRemoveTeam,
+  handleRenamePlayer,
+  handleRenameTeam,
+  handleSetPlayFormat,
+  handleSubmitEntry,
+  handleUpdateSettings,
+} from './lobbyCommands'
+import {
+  handleGotIt,
+  handlePenalty,
+  handleStartNextRound,
+  handleStartPlay,
+  handleStartTurn,
+} from './playCommands'
+import type { EngineResult, LocalEngineState } from './types'
+
+export function dispatch(
+  state: LocalEngineState,
+  command: Command,
+  now = Date.now(),
+): EngineResult {
+  switch (command.type) {
+    case 'addPlayer':
+      return handleAddPlayer(
+        state,
+        command.payload as { nickname: string },
+        now,
+      )
+    case 'removePlayer':
+      return handleRemovePlayer(
+        state,
+        command.payload as { playerId: string },
+        now,
+      )
+    case 'renamePlayer':
+      return handleRenamePlayer(
+        state,
+        command.payload as { playerId: string; name: string },
+        now,
+      )
+    case 'pickTeam':
+      return handlePickTeam(state, command.payload as { teamId: string }, now)
+    case 'assignTeam':
+      return handleAssignTeam(
+        state,
+        command.payload as { playerId: string; teamId: string },
+        now,
+      )
+    case 'renameTeam':
+      return handleRenameTeam(
+        state,
+        command.payload as { teamId: string; name: string },
+        now,
+      )
+    case 'addTeam':
+      return handleAddTeam(state, command.payload as { name?: string }, now)
+    case 'removeTeam':
+      return handleRemoveTeam(state, command.payload as { teamId: string }, now)
+    case 'updateSettings':
+      return handleUpdateSettings(
+        state,
+        command.payload as Record<string, unknown>,
+        now,
+      )
+    case 'setPlayFormat':
+      return handleSetPlayFormat(
+        state,
+        command.payload as { playFormat: PlayFormat },
+        now,
+      )
+    case 'lockRoster':
+      return handleLockRoster(state, now)
+    case 'submitEntry':
+      return handleSubmitEntry(state, command.payload as { text: string }, now)
+    case 'activatePlayer':
+      return handleActivatePlayer(
+        state,
+        command.payload as { playerId: string },
+        now,
+      )
+    case 'startPlay':
+      return handleStartPlay(state, now)
+    case 'startNextRound':
+      return handleStartNextRound(state, now)
+    case 'startTurn':
+      return handleStartTurn(state, now)
+    case 'gotIt':
+      return handleGotIt(
+        state,
+        (command.payload as { guesserId?: string } | undefined)?.guesserId ??
+          '',
+        now,
+      )
+    case 'penalty':
+      return handlePenalty(state, now)
+    default:
+      return err('WRONG_STAGE')
+  }
+}

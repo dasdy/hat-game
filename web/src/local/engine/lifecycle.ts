@@ -1,0 +1,104 @@
+// Game creation and Configuration-stage roster scaffolding (ADR 0006, 0007).
+// Owns: the initial LocalEngineState (createLocalGame), the empty Play-field
+// reset used before Play begins, and default team naming. Persistence lives in
+// persistence.ts; runtime command mutations live in the command modules.
+
+import type { TeamWire } from '../../game/protocol'
+import type { LocalEngineState } from './types'
+import {
+  DEFAULT_ENTRIES,
+  DEFAULT_INTERMISSION_SEC,
+  DEFAULT_TURN_SEC,
+} from './types'
+import { randomId } from './util'
+
+/**
+ * The Play-only fields, reset to their pre-Play defaults. Used by
+ * createLocalGame so a fresh game starts with an empty Play substate.
+ */
+export function emptyPlayFields(): Pick<
+  LocalEngineState,
+  | 'sealedEntries'
+  | 'penaltyHold'
+  | 'turnPenaltyCount'
+  | 'turnScore'
+  | 'teamOrder'
+  | 'activeTeamIdx'
+  | 'teamTurns'
+  | 'describerId'
+  | 'turnActive'
+  | 'currentEntry'
+  | 'deadline'
+  | 'intermissionUntil'
+  | 'roundScores'
+> {
+  return {
+    sealedEntries: [],
+    penaltyHold: [],
+    turnPenaltyCount: 0,
+    turnScore: 0,
+    teamOrder: [],
+    activeTeamIdx: 0,
+    teamTurns: {},
+    describerId: '',
+    turnActive: false,
+    currentEntry: null,
+    deadline: null,
+    intermissionUntil: null,
+    roundScores: [],
+  }
+}
+
+export function defaultTeams(): TeamWire[] {
+  return [
+    { id: randomId(), name: 'Team 1' },
+    { id: randomId(), name: 'Team 2' },
+  ]
+}
+
+export function nextDefaultTeamName(teams: TeamWire[]): string {
+  const taken = new Set(teams.map((team) => team.name))
+  for (let n = 1; ; n++) {
+    const name = `Team ${String(n)}`
+    if (!taken.has(name)) {
+      return name
+    }
+  }
+}
+
+export function createLocalGame(
+  hostNickname: string,
+  now = Date.now(),
+): LocalEngineState {
+  const hostId = randomId()
+  const trimmed = hostNickname.trim() || 'Host'
+  return {
+    id: randomId(),
+    seq: 0,
+    stage: 'configuration',
+    createdAt: now,
+    lastProgressAt: now,
+    hostId,
+    activePlayerId: hostId,
+    rosterLocked: false,
+    teams: defaultTeams(),
+    players: [
+      {
+        id: hostId,
+        nickname: trimmed,
+        teamId: '',
+        isHost: true,
+      },
+    ],
+    entriesPerPlayer: DEFAULT_ENTRIES,
+    turnDurationSec: DEFAULT_TURN_SEC,
+    intermissionDurationSec: DEFAULT_INTERMISSION_SEC,
+    playFormat: 'teams',
+    round2Mode: 'charades',
+    submissions: {},
+    hat: [],
+    round: 0,
+    scores: {},
+    ...emptyPlayFields(),
+  }
+}

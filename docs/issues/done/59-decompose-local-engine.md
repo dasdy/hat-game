@@ -17,13 +17,17 @@ remaining outlier.
 
 ## Acceptance criteria
 
-- [ ] `localEngine.ts` is split into focused modules with clear responsibilities, e.g.:
+- [x] `localEngine.ts` is split into focused modules with clear responsibilities, e.g.:
       flow/stage transitions, turn mechanics, rotation, scoring, hat management, event generation
-- [ ] Public API consumed by `useLocalGame.ts` / `LocalEngineTransport.ts` is unchanged (pure
-      refactor; `web/src/game/protocol.ts` remains the shared UI/wire contract)
-- [ ] No behavior change; existing `localEngine.test.ts` passes unmodified (or is split alongside)
-- [ ] Each new module has a header comment noting which rules it owns and any ADR 0006 intentional
+      — now `web/src/local/engine/{types,util,lifecycle,persistence,rotation,hat,scoring,view,flow,guards,lobbyCommands,playCommands,dispatch}.ts`
+- [x] Public API consumed by `useLocalGame.ts` / `LocalEngineTransport.ts` is unchanged (pure
+      refactor; `web/src/game/protocol.ts` remains the shared UI/wire contract) — `localEngine.ts`
+      is now a barrel re-exporting the same surface, so no consumer or test imports changed
+- [x] No behavior change; existing `localEngine.test.ts` passes unmodified (or is split alongside)
+- [x] Each new module has a header comment noting which rules it owns and any ADR 0006 intentional
       gaps (no Turn recap, no drawing in v1)
+- [x] Cross-engine scoring numbers documented as a single source of truth: `engine/scoring.ts`
+      exports a `SCORING` constants block mirroring `server/play.go` (see notes / issue 65)
 
 ## Blocked by
 
