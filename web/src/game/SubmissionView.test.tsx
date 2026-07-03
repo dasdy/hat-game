@@ -132,7 +132,57 @@ describe('SubmissionView', () => {
     )
 
     expect(screen.getByText('1/2')).toBeInTheDocument()
-    expect(screen.getByText('Waiting on Theo…')).toBeInTheDocument()
+    expect(screen.getByText('Waiting on Theo')).toBeInTheDocument()
+  })
+
+  it('lists every pending player when more than one is still writing', () => {
+    render(
+      <SubmissionView
+        view={submissionStageView({
+          youId: 'p1',
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: 't1',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: 't2',
+              isHost: false,
+              connected: true,
+            },
+            {
+              id: 'p3',
+              nickname: 'Iris',
+              teamId: 't1',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          submissionProgress: {
+            doneCount: 1,
+            totalPlayers: 3,
+            players: [
+              { playerId: 'p1', count: 5, done: true },
+              { playerId: 'p2', count: 0, done: false },
+              { playerId: 'p3', count: 2, done: false },
+            ],
+          },
+        })}
+        actions={mockGameActions()}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('2 still writing')).toBeInTheDocument()
+    expect(screen.getByText('Theo')).toBeInTheDocument()
+    expect(screen.getByText('Iris')).toBeInTheDocument()
+    // The single-name prompt is not used once several players are pending.
+    expect(screen.queryByText(/Waiting on/)).not.toBeInTheDocument()
   })
 
   it('renders the host start-play control when every player has submitted', () => {
@@ -213,7 +263,7 @@ describe('SubmissionView', () => {
     expect(
       screen.queryByRole('button', { name: 'Seal hat & start ▶' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByText('Waiting on Iris…')).toBeInTheDocument()
+    expect(screen.getByText('Waiting on Iris')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start anyway ▶' }))
     expect(acts.startPlay).toHaveBeenCalledTimes(1)
   })
@@ -277,7 +327,7 @@ describe('SubmissionView', () => {
     )
 
     expect(screen.getByText('2/3')).toBeInTheDocument()
-    expect(screen.getByText('Waiting on Iris…')).toBeInTheDocument()
+    expect(screen.getByText('Waiting on Iris')).toBeInTheDocument()
   })
 
   it('gates a shared device behind a handoff once the active seat is done', () => {
