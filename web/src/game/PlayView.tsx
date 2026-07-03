@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import type { CanvasView } from './connection'
@@ -52,6 +53,12 @@ export default function PlayView({
     route === 'inProgress' ? turn?.deadline : undefined,
     view.clockOffsetMs,
   )
+  // One pass over the roster per render instead of a fresh players.find per lookup below (issue 63).
+  const playersById = useMemo(
+    () => new Map(view.players.map((player) => [player.id, player])),
+    [view.players],
+  )
+  const nicknameOf = (id: string) => playersById.get(id)?.nickname ?? ''
 
   if (route === 'intermission') {
     const intermissionDeadline = view.intermissionDeadline
@@ -74,9 +81,7 @@ export default function PlayView({
 
   if (route === 'recap' && turn) {
     const isDescriber = turn.describerId === youId
-    const describerName =
-      view.players.find((player) => player.id === turn.describerId)?.nickname ??
-      ''
+    const describerName = nicknameOf(turn.describerId)
     const seatedIds = view.seatedPlayerIds
     const describerOnDevice =
       turn.describerId !== '' && seatedIds.includes(turn.describerId)
@@ -116,9 +121,7 @@ export default function PlayView({
   }
 
   const isDescriber = turn.describerId === youId
-  const describerName =
-    view.players.find((player) => player.id === turn.describerId)?.nickname ??
-    ''
+  const describerName = nicknameOf(turn.describerId)
   const ruleKey = ruleKeyForView(view)
   const seatedIds = view.seatedPlayerIds
   const describerOnDevice =
@@ -143,7 +146,7 @@ export default function PlayView({
   }
 
   const isFFA = view.playFormat === 'freeForAll'
-  const me = view.players.find((player) => player.id === youId)
+  const me = youId ? playersById.get(youId) : undefined
   const youName = me?.nickname ?? ''
   const myTeamId = me?.teamId ?? ''
   const onActiveTeam = myTeamId !== '' && myTeamId === turn.teamId

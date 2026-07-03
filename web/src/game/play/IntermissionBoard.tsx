@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ChunkyButton } from '../../ui/primitives'
 import type { GameView } from '../gameView'
 import { ScoreColumn } from '../ScoreColumn'
+import { scoreUnits } from '../scoreUnits'
 import { teamColor } from '../teamColors'
 import { useCountdown } from './playUtils'
 
@@ -20,32 +21,12 @@ export default function IntermissionBoard({
   const remaining = useCountdown(deadline, view.clockOffsetMs)
   const finishedRound = view.round
   const subtotals = view.roundScores[finishedRound - 1] ?? {}
-  const isFFA = view.playFormat === 'freeForAll'
 
-  const units = isFFA
-    ? view.players.map((player, index) => ({
-        id: player.id,
-        name: player.nickname,
-        color: teamColor(index),
-        score: view.scores[player.id] ?? 0,
-        roundScore: subtotals[player.id] ?? 0,
-        chips: undefined,
-      }))
-    : view.teams.map((team, index) => ({
-        id: team.id,
-        name: team.name,
-        color: teamColor(index),
-        score: view.scores[team.id] ?? 0,
-        roundScore: subtotals[team.id] ?? 0,
-        chips: view.players
-          .filter((player) => player.teamId === team.id)
-          .map((player) => ({
-            id: player.id,
-            text: player.nickname,
-          })),
-      }))
-
-  const maxRoundScore = Math.max(1, ...units.map((u) => u.roundScore))
+  const units = scoreUnits(view)
+  const maxRoundScore = Math.max(
+    1,
+    ...units.map((unit) => subtotals[unit.id] ?? 0),
+  )
   const maxHeight = 200
 
   return (
@@ -59,16 +40,19 @@ export default function IntermissionBoard({
         </h2>
       </div>
       <div className="flex flex-wrap items-end justify-center gap-[22px]">
-        {units.map((unit) => (
-          <ScoreColumn
-            key={unit.id}
-            label={unit.name}
-            color={unit.color}
-            score={unit.roundScore}
-            height={Math.max(72, (unit.roundScore / maxRoundScore) * maxHeight)}
-            chips={unit.chips}
-          />
-        ))}
+        {units.map((unit, index) => {
+          const roundScore = subtotals[unit.id] ?? 0
+          return (
+            <ScoreColumn
+              key={unit.id}
+              label={unit.name}
+              color={teamColor(index)}
+              score={roundScore}
+              height={Math.max(72, (roundScore / maxRoundScore) * maxHeight)}
+              chips={unit.chips}
+            />
+          )
+        })}
       </div>
       <div className="flex flex-col items-center gap-1">
         <div className="text-4xl font-bold tabular-nums">{remaining}</div>

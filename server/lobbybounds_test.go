@@ -35,6 +35,7 @@ func lobbyBoundsList() []lobbyBound {
 		{"MIN_TEAMS", minTeams},
 		{"MAX_TEAMS", maxTeams},
 		{"MIN_PLAYERS_PER_TEAM", minPlayersPerTeam},
+		{"MAX_ENTRY_LEN", maxEntryLen},
 	}
 }
 

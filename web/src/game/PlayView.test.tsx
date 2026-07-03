@@ -313,7 +313,10 @@ describe('PlayView', () => {
       />,
     )
 
-    expect(screen.getByText(/Iris, shout your guesses!/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Iris, shout your guesses!/),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
     expect(
       screen.getByText(/Iris, watch and wait — Reds is up/),
     ).toBeInTheDocument()
@@ -545,7 +548,10 @@ describe('PlayView Round 2 Drawing', () => {
       screen.queryByText(/Draw — no letters or numbers/),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
-    expect(screen.getByText(/Iris, shout your guesses!/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Iris, shout your guesses!/),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
     expect(
       screen.getByText(/Iris, watch and wait — Reds is up/),
     ).toBeInTheDocument()

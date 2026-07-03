@@ -24,14 +24,27 @@ small simplifications and robustness improvements worth a cleanup slice.
 
 ## Acceptance criteria
 
-- [ ] PlayView prop churn reduced (context or memoized derived values)
-- [ ] Hot derived state in LobbyView/PlayView memoized
-- [ ] Shared unit/score-construction helper used by IntermissionBoard and FinishedView
-- [ ] LobbyRoster uses `teamColors.ts` instead of its local array
-- [ ] Optimistic `activatePlayer` has a timeout/fallback revert
-- [ ] SubmissionView enforces the entry-length cap client-side
-- [ ] ErrorBoundary offers a softer recovery path before a full reload (or documents why reload is
+- [x] PlayView prop churn reduced (context or memoized derived values)
+- [x] Hot derived state in LobbyView/PlayView memoized
+- [x] Shared unit/score-construction helper used by IntermissionBoard and FinishedView
+- [x] LobbyRoster uses `teamColors.ts` instead of its local array
+- [x] Optimistic `activatePlayer` has a timeout/fallback revert
+- [x] SubmissionView enforces the entry-length cap client-side
+- [x] ErrorBoundary offers a softer recovery path before a full reload (or documents why reload is
       the only safe option)
+
+## Decisions
+
+- **Memoization over context:** PlayView now memoizes a `playersById` lookup (replacing repeated
+  `players.find` scans across role branches); LobbyView memoizes a `playersByTeam` grouping. Kept
+  the explicit prop flow — a context was heavier and riskier for the same win.
+- **Shared units:** extracted `scoreUnits(view)` (identity only — id, name, member chips); both
+  boards apply their own colors/scores since the intermission colors by roster order and the
+  finished board by rank.
+- **Entry cap:** exposed the server `maxEntryLen` (100) to the client via the generated
+  `lobbyBounds.ts` (new `MAX_ENTRY_LEN`) so the `maxLength` can't drift from the server cap.
+- **ErrorBoundary:** added a "Try again" that clears the boundary state (re-renders the subtree,
+  preserving the live WebSocket/game state on a transient render error) with reload as the fallback.
 
 ## Blocked by
 
@@ -40,4 +53,4 @@ small simplifications and robustness improvements worth a cleanup slice.
 ## Notes
 
 - Builds on the LobbyView/PlayView decomposition work
-  ([48](done/48-lobbyview-playview-decomposition.md)). Items are independent; land incrementally.
+  ([48](48-lobbyview-playview-decomposition.md)). Items are independent; land incrementally.

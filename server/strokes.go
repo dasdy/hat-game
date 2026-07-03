@@ -19,11 +19,22 @@ const (
 	strokePointRate = 120.0
 	// strokePointBurst is the bucket capacity (allows short bursts above the steady rate).
 	strokePointBurst = 180.0
-	// strokeCompressionEnabled mirrors the frontend toggle (issue 36): when true, min-distance
-	// dedup runs on ingest before the flood bucket; when false, points append verbatim.
-	strokeCompressionEnabled = true
-	// strokeMinDistance is the normalized Euclidean ε for server-side dedup (mirrors frontend).
+	// strokeMinDistance is the normalized Euclidean ε for server-side dedup (mirrors the frontend
+	// min-distance compression, issue 36). Sub-ε samples are dropped on ingest before the bucket.
 	strokeMinDistance = 0.002
+	// maxEntryStrokes bounds how many strokes the per-Entry buffer holds (committed + fills). A
+	// Describer drawing normally stays far under this; the cap keeps a stuck or abusive client from
+	// growing the buffer without bound (issue 61). Over-cap strokes are dropped silently — the
+	// canvas is a best-effort channel, so there is no error code (ADR 0005).
+	maxEntryStrokes = 2000
+	// maxEntryStrokePoints bounds the total sampled points across the whole per-Entry buffer
+	// (committed strokes plus the in-progress one), capping worst-case memory from one huge stroke.
+	maxEntryStrokePoints = 20000
+	// minStrokeWidth and maxStrokeWidth bound the relayed pen width. The server does not police
+	// drawing content (honor-system, ADR 0003), but it clamps this wire param so a client cannot
+	// request a canvas-filling brush on every other client's renderer (issue 61).
+	minStrokeWidth = 1.0
+	maxStrokeWidth = 64.0
 )
 
 // strokePoint is one sample of a stroke in canvas-normalized [0,1] coordinates, so a stroke
@@ -48,6 +59,68 @@ func strokeToolOrPen(tool string) string {
 		return "pen"
 	}
 	return tool
+}
+
+func isHexDigit(c byte) bool {
+	switch {
+	case c >= '0' && c <= '9', c >= 'a' && c <= 'f', c >= 'A' && c <= 'F':
+		return true
+	default:
+		return false
+	}
+}
+
+// isHexColor reports whether s is a #rgb or #rrggbb hex color. It is the wire-param check behind
+// normalizeStrokeColor; content (what is drawn) stays honor-system (ADR 0003).
+func isHexColor(s string) bool {
+	if (len(s) != 4 && len(s) != 7) || s[0] != '#' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		if !isHexDigit(s[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// normalizeStrokeColor returns color unchanged when it is a valid hex string, else black, so a
+// malformed value never reaches other clients' canvas renderers (issue 61).
+func normalizeStrokeColor(color string) string {
+	if isHexColor(color) {
+		return color
+	}
+	return "#000000"
+}
+
+// clampStrokeWidth bounds pen width to a sane range (see minStrokeWidth/maxStrokeWidth).
+func clampStrokeWidth(width float64) float64 {
+	if math.IsNaN(width) || width < minStrokeWidth {
+		return minStrokeWidth
+	}
+	if width > maxStrokeWidth {
+		return maxStrokeWidth
+	}
+	return width
+}
+
+// bufferPointCount totals the sampled points across the per-Entry buffer (committed strokes plus
+// the in-progress one). It is the memory measure the point cap bounds. Caller holds the lock.
+func (g *Game) bufferPointCount() int {
+	total := 0
+	for i := range g.Strokes {
+		total += len(g.Strokes[i].Points)
+	}
+	if g.LiveStroke != nil {
+		total += len(g.LiveStroke.Points)
+	}
+	return total
+}
+
+// bufferAtCap reports whether the per-Entry buffer has hit either the stroke-count or point cap, so
+// no new stroke should open. Caller holds the lock.
+func (g *Game) bufferAtCap() bool {
+	return len(g.Strokes) >= maxEntryStrokes || g.bufferPointCount() >= maxEntryStrokePoints
 }
 
 // clearStrokes wipes the canvas buffer for the current Entry. It is called wherever the in-hand
@@ -143,9 +216,6 @@ func filterStrokePointsForBuffer(points []strokePoint, lastStored *strokePoint, 
 // filterIncomingStrokePoints drops sub-ε samples against the last stored point. The caller
 // (appendStrokePoints) has already guaranteed g.LiveStroke != nil.
 func (g *Game) filterIncomingStrokePoints(points []strokePoint) []strokePoint {
-	if !strokeCompressionEnabled {
-		return points
-	}
 	var last *strokePoint
 	if n := len(g.LiveStroke.Points); n > 0 {
 		last = &g.LiveStroke.Points[n-1]
@@ -164,6 +234,10 @@ func (g *Game) appendStrokePoints(points []strokePoint, now time.Time) []strokeP
 		return nil
 	}
 	granted := g.consumeStrokePoints(len(points), now)
+	// Stop growing the buffer once it nears the point cap. The coalesce paths below then update the
+	// last sample in place so the stroke still tracks the pointer without leaking memory.
+	budget := max(maxEntryStrokePoints-g.bufferPointCount(), 0)
+	granted = min(granted, budget)
 	if granted >= len(points) {
 		g.LiveStroke.Points = append(g.LiveStroke.Points, points...)
 		return points
@@ -197,6 +271,9 @@ func (g *Game) appendStrokePoints(points []strokePoint, now time.Time) []strokeP
 // is not the active Drawing Describer.
 func (r *Registry) StrokeStart(gameID, playerID string, stroke strokeWire) bool {
 	accepted, _ := drawingMutate(r, gameID, playerID, func(game *Game) (bool, bool) {
+		if game.bufferAtCap() {
+			return false, false
+		}
 		stroke.Tool = strokeToolOrPen(stroke.Tool)
 		next := stroke
 		game.LiveStroke = &next
@@ -238,7 +315,7 @@ func (r *Registry) StrokeEnd(gameID, playerID, strokeID string) bool {
 // sender is not the active Drawing Describer or a stroke is still in progress.
 func (r *Registry) StrokeFill(gameID, playerID string, stroke strokeWire) bool {
 	accepted, _ := drawingMutate(r, gameID, playerID, func(game *Game) (bool, bool) {
-		if game.LiveStroke != nil {
+		if game.LiveStroke != nil || game.bufferAtCap() {
 			return false, false
 		}
 		stroke.Tool = "fill"

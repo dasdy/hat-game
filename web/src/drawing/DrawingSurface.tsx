@@ -129,6 +129,20 @@ export default function DrawingSurface({
     redraw()
   }, [clearNonce, redraw, replayNonce])
 
+  // Release the off-screen committed-strokes canvas on unmount. Its lifetime is otherwise bounded
+  // by the Turn, but zeroing the backing store and dropping the ref frees the pixels immediately
+  // (issue 61) instead of waiting on GC of the detached element.
+  useEffect(() => {
+    return () => {
+      const committed = committedCanvasRef.current
+      if (committed) {
+        committed.width = 0
+        committed.height = 0
+        committedCanvasRef.current = null
+      }
+    }
+  }, [])
+
   useEffect(() => {
     const container = containerRef.current
     if (!container) {

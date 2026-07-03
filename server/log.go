@@ -75,6 +75,10 @@ func logGameReaped(gameID, reason string, stage Stage, age time.Duration) {
 	)
 }
 
+func logReapSweep(reaped int) {
+	currentLogger().Info("reaper sweep", "reaped", reaped)
+}
+
 func logHostTransfer(gameID, oldHostID, newHostID string) {
 	withGame(gameID).Info("host transfer finalized",
 		"old_host_id", oldHostID,
@@ -148,7 +152,6 @@ func logStrokeTraffic(gameID, direction string, pointCount, payloadBytes int) {
 		"direction", direction,
 		"points", pointCount,
 		"bytes", payloadBytes,
-		"compression_enabled", strokeCompressionEnabled,
 	)
 }
 

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import { ChunkyButton, Pill } from '../ui/primitives'
 import { ScoreColumn } from './ScoreColumn'
+import { scoreUnits } from './scoreUnits'
 import { teamColor } from './teamColors'
 import type { GameView } from './gameView'
 
@@ -26,15 +27,10 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
     )
   }
 
-  const isFFA = view.playFormat === 'freeForAll'
+  const units = scoreUnits(view)
   const unitName = (id: string) =>
-    isFFA
-      ? (view.players.find((player) => player.id === id)?.nickname ?? id)
-      : (view.teams.find((team) => team.id === id)?.name ?? id)
+    units.find((unit) => unit.id === id)?.name ?? id
   const winnerNames = board.winners.map(unitName)
-  const units = isFFA
-    ? view.players.map((player) => ({ id: player.id, name: player.nickname }))
-    : view.teams.map((team) => ({ id: team.id, name: team.name }))
   const ranked = [...units].sort(
     (a, b) => (board.cumulative[b.id] ?? 0) - (board.cumulative[a.id] ?? 0),
   )

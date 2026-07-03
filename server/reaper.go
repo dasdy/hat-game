@@ -71,7 +71,9 @@ func (rp *Reaper) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			rp.sweep()
+			if reaped := rp.sweep(); reaped > 0 {
+				logReapSweep(reaped)
+			}
 		}
 	}
 }

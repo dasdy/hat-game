@@ -25,10 +25,12 @@ export async function expectPlayerScore(
   nickname: string,
   score: number,
 ): Promise<void> {
-  const sticker = page
-    .locator('.border-ink.rounded-\\[22px\\]')
+  // The running-score card lists every unit as an <li>; scope to this player's row
+  // so the score assertion doesn't match the other players' tabular-nums spans.
+  const row = page
+    .locator('.border-ink.rounded-\\[22px\\] li')
     .filter({ has: page.getByText(nickname, { exact: true }) })
-  await expect(sticker.locator('span.tabular-nums')).toHaveText(String(score), {
+  await expect(row.locator('span.tabular-nums')).toHaveText(String(score), {
     timeout: 10_000,
   })
 }
