@@ -263,10 +263,16 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 	}
 	// Drawable-empty — no in-hand Entry and nothing this unit may draw (ADR 0010). Enter Turn
 	// recap immediately instead of leaving the Turn clock running until timeout.
+	//
+	// The pending boundary predicts what confirm (confirmTurnClose) will do, so it uses the same
+	// raw Hat count: an Entry restricted from the current unit is still drawable by the opposing
+	// unit the rotation hands off to (ADR 0009), so the Round is not over while any Entry remains —
+	// held or restricted. The Round ends only when the Hat is genuinely empty. Matches the Local
+	// engine's pendingBoundary (issue 76).
 	var pending gotItBoundary
 	reason := recapReasonHatEmpty
 	switch {
-	case len(game.PenaltyHold) > 0 || !game.hatDrawableEmpty():
+	case len(game.PenaltyHold) > 0 || len(game.Hat) > 0:
 		pending = gotItContinue
 	case game.Round >= totalRounds:
 		pending = gotItFinished

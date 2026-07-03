@@ -246,6 +246,66 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	}
 }
 
+// TestRestrictedOnlyHatRotatesNotRoundEnd covers the drawable-empty boundary where the Hat still
+// holds an Entry restricted from the active unit (ADR 0009): the opposing unit can still draw it,
+// so the Turn rotates instead of ending the Round. The provisional pending boundary must already
+// say continue (not roundEnded) so recap does not mislabel it. Mirrors the Local engine
+// (localEngine.test.ts "enters recap when hat has only restricted entries…, then rotates").
+//
+//nolint:cyclop // walks the drawable-empty boundary through recap and confirm
+func TestRestrictedOnlyHatRotatesNotRoundEnd(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, _, teamA, teamB := reachPlay(t, reg, "drawable", "restricted")
+	stored := reg.Get(gameID)
+	describer := stored.DescriberID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	// Craft the boundary: a drawable Entry in hand, and the only Hat Entry restricted from the
+	// active unit so drawEntry finds nothing to draw next.
+	stored = reg.Get(gameID)
+	activeUnit := stored.activeTeamID()
+	opposingUnit := teamB
+	if activeUnit == teamB {
+		opposingUnit = teamA
+	}
+	stored.CurrentEntry = &hatEntry{ID: "d1", Text: "drawable"}
+	stored.Hat = []hatEntry{{ID: "r1", Text: "restricted", RestrictedFromUnitID: activeUnit}}
+
+	res, err := reg.GotIt(gameID, describer, "")
+	if err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	if res.Boundary != gotItEnterRecap {
+		t.Fatalf("boundary = %v, want recap (Hat drawable-empty)", res.Boundary)
+	}
+	if res.PendingBoundary != gotItContinue {
+		t.Fatalf("pending boundary = %v, want continue (Entry still drawable by opposing unit)", res.PendingBoundary)
+	}
+	if stored.RecapPendingBoundary != gotItContinue {
+		t.Fatalf("stored pending = %v, want continue", stored.RecapPendingBoundary)
+	}
+
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Boundary != gotItContinue {
+		t.Fatalf("confirm boundary = %v, want continue (rotate, Round not over)", confirmed.Boundary)
+	}
+	stored = reg.Get(gameID)
+	if stored.Round != 1 || !stored.IntermissionUntil.IsZero() {
+		t.Fatalf("Round ended early: round=%d intermission=%v", stored.Round, stored.IntermissionUntil)
+	}
+	if stored.activeTeamID() != opposingUnit {
+		t.Fatalf("active unit = %q, want rotation to opposing unit %q", stored.activeTeamID(), opposingUnit)
+	}
+	if len(stored.Hat) != 1 {
+		t.Fatalf("Hat = %d after confirm, want 1 (restricted Entry still in play)", len(stored.Hat))
+	}
+}
+
 //nolint:cyclop // walks Penalty-hold recap entry through confirm
 func TestGotItLastEntryWithPenaltyHoldEntersRecap(t *testing.T) {
 	t.Parallel()
