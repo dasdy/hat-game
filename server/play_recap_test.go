@@ -25,6 +25,7 @@ func TestRecapReviseGotToPenaltyRecomputesScore(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -110,6 +111,7 @@ func TestTurnTimeoutWithPenaltiesEntersRecapBeforeHatEmpty(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck", "Tesla coil")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -135,6 +137,7 @@ func TestPenaltyHoldEntersRecapInsteadOfImmediateTurnEnd(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, teamB := reachPlay(t, reg, "only")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -178,6 +181,7 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -238,6 +242,7 @@ func TestRestrictedOnlyHatEntersRecapImmediately(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
 	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	useHardPenalty(t, reg, gameID)
 	describerA := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describerA); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -404,6 +409,7 @@ func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	reachRecap(t, reg, gameID, describer)
 
@@ -477,6 +483,7 @@ func TestRecapRevisePenaltyToNeutralReversesDeductionUnrestricted(t *testing.T) 
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)

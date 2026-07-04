@@ -257,6 +257,11 @@ func (g *Game) applyRevision(rev turnLogRevisionCmd) error {
 	if rev.Outcome != turnOutcomeGot && rev.Outcome != turnOutcomePenalty && rev.Outcome != turnOutcomeNeutral {
 		return commandError{Code: "INVALID_OUTCOME"}
 	}
+	// Easy mode has no Penalty as a recap outcome (issue 69, ADR 0014): discards return to the Hat
+	// live and leave no row, so a Penalty row can neither exist nor be assigned here.
+	if rev.Outcome == turnOutcomePenalty && g.PenaltyMode == PenaltyModeEasy {
+		return commandError{Code: "INVALID_OUTCOME"}
+	}
 	idx := -1
 	for i, row := range g.TurnLog {
 		if row.EntryID == rev.EntryID {

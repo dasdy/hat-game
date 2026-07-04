@@ -250,6 +250,11 @@ export function applyRevisions(
     ) {
       return { ok: false, code: 'INVALID_OUTCOME' }
     }
+    // Easy mode has no Penalty as a recap outcome (issue 69, ADR 0014): discards return to the Hat
+    // live and leave no row, so a Penalty row can neither exist nor be assigned here.
+    if (rev.outcome === 'penalty' && state.penaltyMode === 'easy') {
+      return { ok: false, code: 'INVALID_OUTCOME' }
+    }
     const row = turnLog.find((entry) => entry.entryId === rev.entryId)
     if (!row) {
       return { ok: false, code: 'ENTRY_NOT_FOUND' }

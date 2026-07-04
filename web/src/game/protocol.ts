@@ -15,6 +15,14 @@ export type PlayFormat = 'teams' | 'freeForAll'
 /** The Round 2 conveyance (issue 11, ADR 0005): gestures-only Charades (default) or the shared Drawing canvas. */
 export type Round2Mode = 'charades' | 'drawing'
 
+/**
+ * The penalty ruleset (issue 69, ADR 0014, amends 0009). Easy (default): the Describer's discard
+ * deducts nothing and returns the Entry to the Hat immediately, redrawable this Turn — no Penalty
+ * hold, no draw restriction, no recap row. Hard: ADR 0009 — −1, Penalty hold until the Turn
+ * closes, then re-entry with draw restrictions. Frozen when the roster locks.
+ */
+export type PenaltyMode = 'easy' | 'hard'
+
 /** A Team as seen in the lobby snapshot and team deltas. */
 export interface TeamWire {
   id: string
@@ -105,6 +113,7 @@ export interface Snapshot {
   hostId: string
   playFormat?: PlayFormat
   round2Mode?: Round2Mode
+  penaltyMode?: PenaltyMode
   teams: TeamWire[]
   players: RosterPlayer[]
   /** Seconds allowed for one Turn once the Describer taps Start. */
@@ -235,6 +244,7 @@ export interface SettingsChangedPayload {
   turnDurationSec: number
   playFormat: PlayFormat
   round2Mode: Round2Mode
+  penaltyMode: PenaltyMode
 }
 
 /** A relayed stroke open: the first sample renders immediately so a tap shows as a dot (issue 11). */
@@ -454,6 +464,7 @@ export interface UpdateSettingsPayload {
   entriesPerPlayer?: number
   turnDurationSec?: number
   round2Mode?: Round2Mode
+  penaltyMode?: PenaltyMode
 }
 
 /** Client→server drawing-canvas frames (issue 11). Only the active Drawing Describer's are honored. */

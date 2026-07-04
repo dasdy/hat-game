@@ -3,6 +3,7 @@
 
 import type {
   EntryWire,
+  PenaltyMode,
   PlayFormat,
   Round2Mode,
   Stage,
@@ -47,6 +48,8 @@ export interface PersistedLocalGameV2 {
   intermissionDurationSec: number
   playFormat: PlayFormat
   round2Mode: Round2Mode
+  /** Penalty ruleset (issue 69) — absent in games persisted before penalty modes; defaults to Easy. */
+  penaltyMode?: PenaltyMode
   submissions: Record<string, EntryWire[]>
   hat: EntryWire[]
   seq: number

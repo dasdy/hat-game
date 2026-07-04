@@ -309,6 +309,7 @@ export function handleUpdateSettings(
   let entriesPerPlayer = state.entriesPerPlayer
   let turnDurationSec = state.turnDurationSec
   let round2Mode = state.round2Mode
+  let penaltyMode = state.penaltyMode
   if (typeof payload.entriesPerPlayer === 'number') {
     if (
       payload.entriesPerPlayer < MIN_ENTRIES_PER_PLAYER ||
@@ -334,6 +335,12 @@ export function handleUpdateSettings(
     }
     round2Mode = payload.round2Mode
   }
+  if (typeof payload.penaltyMode === 'string') {
+    if (payload.penaltyMode !== 'easy' && payload.penaltyMode !== 'hard') {
+      return err('SETTINGS_BOUNDS')
+    }
+    penaltyMode = payload.penaltyMode
+  }
   const seq = bumpSeq(state)
   const next: LocalEngineState = {
     ...state,
@@ -341,6 +348,7 @@ export function handleUpdateSettings(
     entriesPerPlayer,
     turnDurationSec,
     round2Mode,
+    penaltyMode,
   }
   return ok(
     next,
@@ -353,6 +361,7 @@ export function handleUpdateSettings(
           turnDurationSec,
           playFormat: state.playFormat,
           round2Mode,
+          penaltyMode,
         },
       },
     ],
@@ -401,6 +410,7 @@ export function handleSetPlayFormat(
       turnDurationSec: state.turnDurationSec,
       playFormat: payload.playFormat,
       round2Mode: state.round2Mode,
+      penaltyMode: state.penaltyMode,
     },
   })
   return ok(next, events, now)

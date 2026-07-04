@@ -1,6 +1,7 @@
 import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
 import type {
   EntryWire,
+  PenaltyMode,
   PlayFormat,
   RosterPlayer,
   Round2Mode,
@@ -41,6 +42,7 @@ export interface GameView {
   scoreboard: Scoreboard | null
   playFormat: PlayFormat
   round2Mode: Round2Mode
+  penaltyMode: PenaltyMode
   /** Aggregate Turn recap view (log is Describer-only). */
   turnRecap: TurnRecapSummary | null
   recapDeadline: number | null
@@ -82,6 +84,7 @@ export const emptyGameView: GameView = {
   scoreboard: null,
   playFormat: 'teams',
   round2Mode: 'charades',
+  penaltyMode: 'easy',
   turnRecap: null,
   recapDeadline: null,
   clockOffsetMs: 0,

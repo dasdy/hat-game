@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import TimerDial from '../../components/TimerDial'
+import type { PenaltyMode } from '../protocol'
 import { Pill } from '../../ui/primitives'
 import { DescriberActionRow, FFADescriberActions } from './DescriberActions'
 import PlayEntryCard from './PlayEntryCard'
@@ -18,6 +19,7 @@ export default function DescriberPlayLayout({
   ruleHint,
   guessers,
   penaltyCount,
+  penaltyMode,
   hatSize,
   turnScore,
   actionsDisabled = false,
@@ -36,6 +38,7 @@ export default function DescriberPlayLayout({
   ruleHint: string
   guessers: { id: string; nickname: string }[]
   penaltyCount: number
+  penaltyMode: PenaltyMode
   hatSize: number
   turnScore: number
   actionsDisabled?: boolean
@@ -57,7 +60,7 @@ export default function DescriberPlayLayout({
     >
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Pill className="bg-toy-red text-[15px] text-white">{roleLabel}</Pill>
-        <PenaltyBadge count={penaltyCount} />
+        <PenaltyBadge count={penaltyCount} penaltyMode={penaltyMode} />
         <TurnHud hatSize={hatSize} turnScore={turnScore} />
       </div>
       <TimerDial
@@ -74,6 +77,7 @@ export default function DescriberPlayLayout({
         (isFFA ? (
           <FFADescriberActions
             guessers={guessers}
+            penaltyMode={penaltyMode}
             actionsDisabled={actionsDisabled}
             onCredit={onCredit}
             onPenalty={onPenalty}
@@ -81,6 +85,7 @@ export default function DescriberPlayLayout({
         ) : (
           <DescriberActionRow
             gotItLabel={t('flow.play.gotIt')}
+            penaltyMode={penaltyMode}
             actionsDisabled={actionsDisabled}
             onGotIt={onGotIt}
             onPenalty={onPenalty}

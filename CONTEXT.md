@@ -52,9 +52,10 @@ _Avoid_: word, card, name, character
 The shared, anonymized pool of all Entries, drawn from during Play. Sealed when the Host
 starts Play, containing whatever Entries exist at that moment (a Player may contribute
 fewer than N, or zero, if the Host starts early). Refilled with the same Entries at the
-start of each new Round. Entries penalized during a Turn sit in **Penalty hold** outside
-the Hat until that Turn closes, then re-enter and are reshuffled; some re-entered Entries
-may only be drawable by opposing Teams or non-penalizing Players (ADR 0009).
+start of each new Round. In **Hard** penalty mode, Entries penalized during a Turn sit in
+**Penalty hold** outside the Hat until that Turn closes, then re-enter and are reshuffled; some
+re-entered Entries may only be drawable by opposing Teams or non-penalizing Players (ADR 0009). In
+**Easy** mode (default, ADR 0014) a discarded Entry returns to the Hat immediately and unrestricted.
 _Avoid_: bag, pool, deck
 
 **Round**:
@@ -68,9 +69,10 @@ _Avoid_: cycle, phase
 A timed window (default 60s, configurable) to guess as many Entries as possible. In the
 **Teams** Play format, each Turn belongs to one Team; Teams take Turns in round-robin
 order. In **Free-for-all**, each Turn belongs to one Player as Describer; Players take
-Turns in round-robin order. The Describer taps **Got it** to score an Entry or **Penalty**
-to mark a rule-break (−1, Entry to **Penalty hold**). When the timer expires, the in-hand
-Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets the
+Turns in round-robin order. The Describer taps **Got it** to score an Entry or the
+**Penalty**/**Discard** action to set an Entry aside — its effect depends on the **Penalty mode**
+(ADR 0014): **Easy** (default) returns it to the Hat with no deduction; **Hard** applies −1 and a
+**Penalty hold**. When the timer expires, the in-hand Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets the
 Describer confirm or correct outcomes before the next Turn starts, in both **Online** and
 **Local games** (ADR 0010). Online auto-confirms a stuck recap on a server timeout; Local has
 no per-recap timeout (the client owns the clock).
@@ -171,15 +173,26 @@ canvas). A Game may start with as few as two Players.
 _Avoid_: solo mode, every-player-for-themselves, battle royale
 
 **Penalty**:
-A Describer marks the in-hand Entry as a rule-break during an active Turn: the active
-scoring unit loses 1 Score, and the Entry moves to **Penalty hold** outside the Hat until
-the Turn closes, then re-enters with draw restrictions (ADR 0009). Honor-system only (ADR
+A Describer marks the in-hand Entry as a rule-break during an active Turn. Behavior depends on
+the Game's **Penalty mode** (ADR 0014, amends 0009), a Host setting frozen at roster lock. In
+**Easy** (default) it is a frictionless **Discard**: 0 Score, the Entry returns to the Hat
+immediately and is redrawable this Turn — no **Penalty hold**, no draw restriction. In **Hard**:
+the active scoring unit loses 1 Score, and the Entry moves to **Penalty hold** outside the Hat
+until the Turn closes, then re-enters with draw restrictions (ADR 0009). Honor-system only (ADR
 0003) — the Describer decides; the app does not detect violations.
 _Avoid_: fail, foul, skip
 
-**Penalty hold**:
-Entries removed from the Hat after a Penalty during a Turn. Not drawable while held.
-When the Turn closes, held Entries merge back into the Hat and are reshuffled.
+**Penalty mode**:
+A Host setting (ADR 0014) fixing what a Penalty does, frozen at roster lock. **Easy** (default):
+no deduction, no hold, no restriction — the Entry goes straight back into the Hat, redrawable this
+Turn (the button reads **Discard**). **Hard**: the ADR 0009 rules (−1, **Penalty hold**, draw
+restrictions).
+_Avoid_: penalty setting, difficulty
+
+**Penalty hold** (Hard penalty mode only):
+Entries removed from the Hat after a Penalty during a Turn in **Hard** mode. Not drawable while
+held. When the Turn closes, held Entries merge back into the Hat and are reshuffled. **Easy** mode
+has no Penalty hold — a discarded Entry is already back in the Hat.
 _Avoid_: penalty pile, sideline
 
 **Turn recap** (both **Online** and **Local games**):
@@ -251,8 +264,19 @@ _Уникати_: Вгадали, Вгадав.
 не втрачено»).
 _Уникати_: очки, лік.
 
-**Penalty → «Штраф»**: the Describer-marked rule-break.
+**Penalty → «Штраф»**: the Describer-marked rule-break, and its **Hard**-mode button («⚑ Штраф
+−1»). The **Штраф** noun stays reserved for Hard mode; the **Easy** action is **Пропустити** below.
 _Уникати_: Фол, Порушення (as a noun), Пропуск.
+
+**Discard → «Пропустити»** (the **Easy** penalty-mode action, ADR 0014): set an Entry aside
+frictionlessly — 0 Score, straight back into the Hat, redrawable this хід. The button reads
+«Пропустити»; the running tally and recap read «пропущено». Distinct from **Штраф** (Hard mode)
+and from the avoided noun **Пропуск**.
+_Уникати_: Скинути, Викинути, Пропуск (as a noun).
+
+**Penalty mode → «Штрафи»** (lobby setting, ADR 0014): **Easy → «Легкий»**, **Hard →
+«Жорсткий»**.
+_Уникати_: складність, режим штрафів.
 
 **No Points → «Нічого»** (the `neutral` recap outcome): the Entry had no result — 0 Score,
 0 Penalty, back in the Hat unrestricted.

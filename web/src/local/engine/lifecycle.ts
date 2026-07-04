@@ -107,6 +107,7 @@ export function createLocalGame(
     intermissionDurationSec: DEFAULT_INTERMISSION_SEC,
     playFormat: 'teams',
     round2Mode: 'charades',
+    penaltyMode: 'easy',
     submissions: {},
     hat: [],
     round: 0,

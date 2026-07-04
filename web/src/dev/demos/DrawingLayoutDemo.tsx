@@ -62,6 +62,7 @@ function drawingPlayView(
     hatSize: 11,
     round: 2,
     round2Mode: 'drawing',
+    penaltyMode: 'easy',
     playFormat: 'teams',
     scores: { t1: 0, t2: 0 },
     roundScores: [
