@@ -8,6 +8,7 @@ import type {
   Stage,
   TeamWire,
 } from '../game/protocol'
+import type { RecapPendingBoundary, TurnLogEntry } from './engine/types'
 import { hasLocalStorage } from '../safeStorage'
 
 export const LOCAL_GAME_KEY = 'hat.localGame'
@@ -65,6 +66,13 @@ export interface PersistedLocalGameV2 {
   deadline?: number | null
   intermissionUntil?: number | null
   roundScores?: Record<string, number>[]
+  /** Recap fields (issue 76) — absent in games persisted before Turn recap landed locally. */
+  turnLog?: TurnLogEntry[]
+  scoresAtTurnStart?: Record<string, number> | null
+  roundScoresAtTurnStart?: Record<string, number> | null
+  recapReason?: 'timeout' | 'hatEmpty' | null
+  recapPendingBoundary?: RecapPendingBoundary | null
+  inRecap?: boolean
 }
 
 export type PersistedLocalGame = PersistedLocalGameV2

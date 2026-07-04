@@ -31,6 +31,12 @@ export function emptyPlayFields(): Pick<
   | 'deadline'
   | 'intermissionUntil'
   | 'roundScores'
+  | 'turnLog'
+  | 'scoresAtTurnStart'
+  | 'roundScoresAtTurnStart'
+  | 'recapReason'
+  | 'recapPendingBoundary'
+  | 'inRecap'
 > {
   return {
     sealedEntries: [],
@@ -46,6 +52,12 @@ export function emptyPlayFields(): Pick<
     deadline: null,
     intermissionUntil: null,
     roundScores: [],
+    turnLog: [],
+    scoresAtTurnStart: null,
+    roundScoresAtTurnStart: null,
+    recapReason: null,
+    recapPendingBoundary: null,
+    inRecap: false,
   }
 }
 

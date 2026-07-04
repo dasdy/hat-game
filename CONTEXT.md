@@ -70,9 +70,10 @@ A timed window (default 60s, configurable) to guess as many Entries as possible.
 order. In **Free-for-all**, each Turn belongs to one Player as Describer; Players take
 Turns in round-robin order. The Describer taps **Got it** to score an Entry or **Penalty**
 to mark a rule-break (−1, Entry to **Penalty hold**). When the timer expires, the in-hand
-Entry returns to the Hat (no steal). In **Online games**, after the Turn ends, a **Turn
-recap** lets the Describer confirm or correct outcomes before the next Turn starts (ADR
-0010). **Local games** skip Turn recap and advance rotation directly.
+Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets the
+Describer confirm or correct outcomes before the next Turn starts, in both **Online** and
+**Local games** (ADR 0010). Online auto-confirms a stuck recap on a server timeout; Local has
+no per-recap timeout (the client owns the clock).
 _Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round**)
 
 **Rotation unit**:
@@ -181,12 +182,13 @@ Entries removed from the Hat after a Penalty during a Turn. Not drawable while h
 When the Turn closes, held Entries merge back into the Hat and are reshuffled.
 _Avoid_: penalty pile, sideline
 
-**Turn recap** (**Online games** only; Local games skip):
+**Turn recap** (both **Online** and **Local games**):
 The post-Turn review phase after the clock expires or the Hat empties mid-Turn. The
 Describer sees every Entry from that Turn and may correct outcomes (success, Penalty,
 missed) and, in Free-for-all, credited Guesser before confirming and passing play to the
 next Turn. Other Players see aggregate turn score only — Entry text stays Describer-private
-(ADR 0010, ADR 0002).
+(ADR 0010, ADR 0002). Online auto-confirms a stuck recap on a server timeout; Local has no
+per-recap deadline (the client owns the clock, ADR 0006).
 _Avoid_: turn summary, debrief
 
 ## Ukrainian glossary (українська)

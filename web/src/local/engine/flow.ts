@@ -1,18 +1,20 @@
 // Stage/turn/round transitions and the clock-driven advances (ADR 0006, 0009, 0010).
-// Owns: resolving what happens after an entry leaves the hand (draw next, end
-// turn, end round into intermission, or finish), refilling the Hat for the next
-// round, finishing the game, and the two clock hooks the local turn clock calls
-// (expireTurns on timeout, advanceIntermissions when an intermission elapses).
-// Also owns handoffSafe (ADR 0007): whether the shared device may hand off now.
+// Owns: resolving what happens after an entry leaves the hand (draw next or close
+// the Turn into recap), refilling the Hat for the next round, finishing the game,
+// and the two clock hooks the local turn clock calls (expireTurns on timeout,
+// advanceIntermissions when an intermission elapses). Also owns handoffSafe (ADR
+// 0007): whether the shared device may hand off now.
 //
-// ADR 0006/0010 gap: no Turn recap. A closed Turn advances rotation immediately
-// via `turnEnded`; there is no recap confirm/edit step (that is online-only).
+// ADR 0006/0010: a closed Turn enters a client-owned `recap` phase (issue 76);
+// rotation advances only on the Describer's confirm (playCommands.handleConfirm
+// TurnRecap). The pending boundary computed here says what confirm then does.
 
-import type { LocalEngineState } from './types'
+import type { LocalEngineState, RecapPendingBoundary } from './types'
 import { TOTAL_ROUNDS } from './types'
-import { drawEntry, mergePenaltyHold } from './hat'
-import { endTurn, zeroScores } from './rotation'
+import { drawEntry } from './hat'
+import { enterRecap, missedRow } from './recap'
 import { randomId, shuffle } from './util'
+import { endTurn, zeroScores } from './rotation'
 
 /** Whether the shared device may hand off to another seat right now (ADR 0007). */
 export function handoffSafe(state: LocalEngineState): boolean {
@@ -37,43 +39,45 @@ export function finishState(state: LocalEngineState): LocalEngineState {
   }
 }
 
-export type GotItBoundary = 'continue' | 'turnEnded' | 'roundEnded' | 'finished'
+export type EntryBoundary = 'continue' | 'enterRecap'
 
 /**
- * After an entry leaves the describer's hand, decide the next boundary: draw the
- * next entry and continue, end the turn (drawable-empty but entries remain), end
- * the round into an intermission, or finish the game after the final round.
+ * Classify the pending boundary when the active unit can no longer draw: rotate
+ * to the next unit within the Round (`turnEnded` — entries remain, held or
+ * restricted), open a scoreboard intermission (`roundEnded`), or finish the Game
+ * (`finished`). The Penalty hold has not merged yet, so held Entries count as
+ * remaining. Confirm re-evaluates once the hold merges (revisions may reopen it).
  */
-export function resolveEntryOutcome(
-  state: LocalEngineState,
-  now: number,
-): { state: LocalEngineState; boundary: GotItBoundary } {
-  let next = drawEntry(state)
-  if (next.currentEntry != null) {
-    return { state: next, boundary: 'continue' }
+export function pendingBoundary(state: LocalEngineState): RecapPendingBoundary {
+  if (state.penaltyHold.length > 0 || state.hat.length > 0) {
+    return 'turnEnded'
   }
-  // Drawable-empty — no in-hand Entry and nothing this unit may draw.
-  if (next.penaltyHold.length > 0 || next.hat.length > 0) {
-    next = endTurn(mergePenaltyHold(next))
-    return {
-      state: { ...next, turnPenaltyCount: 0, turnScore: 0 },
-      boundary: 'turnEnded',
-    }
+  if (state.round >= TOTAL_ROUNDS) {
+    return 'finished'
   }
-  if (next.round >= TOTAL_ROUNDS) {
-    next = mergePenaltyHold(next)
-    return { state: finishState(next), boundary: 'finished' }
+  return 'roundEnded'
+}
+
+/**
+ * After an entry leaves the describer's hand, either draw the next drawable
+ * Entry and continue the Turn, or — when nothing remains for this unit to draw —
+ * close the Turn into recap (rotation waits for the Describer's confirm, ADR
+ * 0010). The in-hand outcome has already been appended to the turn log by the
+ * caller.
+ */
+export function resolveEntryOutcome(state: LocalEngineState): {
+  state: LocalEngineState
+  boundary: EntryBoundary
+} {
+  const drawn = drawEntry(state)
+  if (drawn.currentEntry != null) {
+    return { state: drawn, boundary: 'continue' }
   }
-  next = mergePenaltyHold(next)
-  next = {
-    ...next,
-    turnActive: false,
-    deadline: null,
-    intermissionUntil: now + next.intermissionDurationSec * 1000,
-    turnPenaltyCount: 0,
-    turnScore: 0,
+  // Drawable-empty — enter recap immediately (reason: the Hat is empty for this unit).
+  return {
+    state: enterRecap(drawn, 'hatEmpty', pendingBoundary(drawn)),
+    boundary: 'enterRecap',
   }
-  return { state: next, boundary: 'roundEnded' }
 }
 
 /** Advance rotation, bump the round, and refill the Hat from sealed entries. */
@@ -97,8 +101,10 @@ export function startNextRound(state: LocalEngineState): LocalEngineState {
 
 /**
  * Clock hook: when an active turn's deadline has passed, return the in-hand
- * Entry to the Hat and end the turn (no skip, no steal — the timeout returns
- * the Entry to the Hat, ADR / CLAUDE non-obvious rules).
+ * Entry to the Hat (no skip, no steal — ADR / CLAUDE non-obvious rules), log it
+ * as missed, and close the Turn into recap (ADR 0010). Rotation waits for the
+ * Describer's confirm; there is no server auto-confirm locally (ADR 0006), so
+ * the no-progress reaper backstops a recap left open.
  */
 export function expireTurns(
   state: LocalEngineState,
@@ -107,6 +113,7 @@ export function expireTurns(
   if (
     state.stage !== 'play' ||
     state.intermissionUntil != null ||
+    state.inRecap ||
     !state.turnActive ||
     state.deadline == null ||
     now <= state.deadline
@@ -118,11 +125,12 @@ export function expireTurns(
     next = {
       ...next,
       hat: [...next.hat, next.currentEntry],
+      turnLog: [...next.turnLog, missedRow(next.currentEntry)],
     }
   }
-  next = endTurn(mergePenaltyHold(next))
+  next = enterRecap(next, 'timeout', pendingBoundary(next))
   return {
-    state: { ...next, lastProgressAt: now, turnPenaltyCount: 0, turnScore: 0 },
+    state: { ...next, lastProgressAt: now },
     changed: true,
   }
 }

@@ -174,10 +174,10 @@ export class LocalEngineTransport implements GameTransport {
         this.send({ type: 'penalty' })
       },
       confirmTurnRecap: () => {
-        // Local engine recap parity deferred (issues 15/18).
+        this.send({ type: 'confirmTurnRecap' })
       },
-      reviseTurnOutcome: () => {
-        // Local engine recap parity deferred (issues 15/18).
+      reviseTurnOutcome: (revisions) => {
+        this.send({ type: 'reviseTurnOutcome', payload: { revisions } })
       },
       addPlayer: (nickname) => {
         this.send({ type: 'addPlayer', payload: { nickname } })

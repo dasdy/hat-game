@@ -3,7 +3,11 @@
 // lobby (Configuration/Submission) or play (Play) handler, returning WRONG_STAGE
 // for anything unrecognized. protocol.ts is the shared UI/wire contract.
 
-import type { Command, PlayFormat } from '../../game/protocol'
+import type {
+  Command,
+  PlayFormat,
+  ReviseTurnOutcomePayload,
+} from '../../game/protocol'
 import { err } from './guards'
 import {
   handleActivatePlayer,
@@ -21,8 +25,10 @@ import {
   handleUpdateSettings,
 } from './lobbyCommands'
 import {
+  handleConfirmTurnRecap,
   handleGotIt,
   handlePenalty,
+  handleReviseTurnOutcome,
   handleStartNextRound,
   handleStartPlay,
   handleStartTurn,
@@ -108,6 +114,15 @@ export function dispatch(
       )
     case 'penalty':
       return handlePenalty(state, now)
+    case 'reviseTurnOutcome':
+      return handleReviseTurnOutcome(
+        state,
+        (command.payload as ReviseTurnOutcomePayload | undefined)?.revisions ??
+          [],
+        now,
+      )
+    case 'confirmTurnRecap':
+      return handleConfirmTurnRecap(state, now)
     default:
       return err('WRONG_STAGE')
   }

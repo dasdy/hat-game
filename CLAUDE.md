@@ -15,9 +15,9 @@ drops online games (ADR 0001). i18n via `web/src/i18n/`; server sends error **co
 translates (ADR 0004).
 
 **Two rule engines:** Go for **Online games** (server-owned clock, ADR 0002); TypeScript
-**Local game** engine shipped (issues 13–18, ADR 0006). **Intentional local gaps:** no
-**Turn recap** (advances on `turnEnded`); online-only concerns (rejoin, host transfer,
-server reapers) N/A. Domain changes must update _both_ when the behavior applies to both.
+**Local game** engine shipped (issues 13–18, ADR 0006). **Turn recap** now runs in both
+engines (issue 76); online-only concerns (rejoin, host transfer, server reapers) remain N/A
+locally. Domain changes must update _both_ when the behavior applies to both.
 `web/src/game/protocol.ts` is the wire contract _and_ the local engine UI API — not
 transport-only.
 
@@ -45,9 +45,11 @@ transport-only.
 - **Penalty** (ADR 0009): Describer marks rule-break; −1 Score, Entry to **Penalty hold**
   until Turn closes, then re-enters Hat with draw restrictions. Implemented in both online
   and local engines.
-- **Turn recap** (ADR 0010, online): **Turn** ends into recap; Describer confirms or edits
-  outcomes before rotation advances (server timeout backstop). Live Got it / **Penalty**
-  during play are provisional until recap confirm. Local engine still skips recap.
+- **Turn recap** (ADR 0010, both engines): **Turn** ends into recap; Describer confirms or
+  edits outcomes before rotation advances. Live Got it / **Penalty** during play are
+  provisional until recap confirm. Backstop differs: online auto-confirms on a server recap
+  timeout; local has no per-recap deadline (`recapDeadline` `null`, client owns the clock, ADR
+  0006) — the no-progress reaper is the only backstop (issue 76).
 - **Round boundary:** empty Hat mid-Turn ends Turn immediately; next Round refills Hat,
   resumes next Team/Player in rotation (pointers carry forward).
 - **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.

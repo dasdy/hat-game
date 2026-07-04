@@ -31,11 +31,6 @@ func (g *Game) nextDrawableHatIndex() int {
 	return -1
 }
 
-// hatDrawableEmpty reports whether the active unit has no drawable Entry left in the Hat.
-func (g *Game) hatDrawableEmpty() bool {
-	return g.nextDrawableHatIndex() < 0
-}
-
 // drawEntry pops the next drawable Entry from the Hat into the Describer's hand, or clears the
 // hand when the Hat is empty or every remaining Entry is restricted for the active unit. The
 // caller must hold the registry lock.

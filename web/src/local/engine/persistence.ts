@@ -42,6 +42,12 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     deadline: state.deadline,
     intermissionUntil: state.intermissionUntil,
     roundScores: state.roundScores,
+    turnLog: state.turnLog,
+    scoresAtTurnStart: state.scoresAtTurnStart,
+    roundScoresAtTurnStart: state.roundScoresAtTurnStart,
+    recapReason: state.recapReason,
+    recapPendingBoundary: state.recapPendingBoundary,
+    inRecap: state.inRecap,
   }
 }
 
@@ -80,6 +86,12 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     deadline: raw.deadline ?? null,
     intermissionUntil: raw.intermissionUntil ?? null,
     roundScores: raw.roundScores ?? [],
+    turnLog: raw.turnLog ?? [],
+    scoresAtTurnStart: raw.scoresAtTurnStart ?? null,
+    roundScoresAtTurnStart: raw.roundScoresAtTurnStart ?? null,
+    recapReason: raw.recapReason ?? null,
+    recapPendingBoundary: raw.recapPendingBoundary ?? null,
+    inRecap: raw.inRecap ?? false,
   }
 }
 
