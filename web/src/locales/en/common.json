@@ -208,6 +208,7 @@
       "outcomeGot": "Got",
       "outcomePenalty": "Penalty",
       "outcomeNeutral": "No Points",
+      "creditPrompt": "Got it —",
       "backInHat": "back in hat",
       "discarded": "{{count}} discarded · back in the hat",
       "discarded_other": "{{count}} discarded · back in the hat",

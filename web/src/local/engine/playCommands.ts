@@ -422,10 +422,13 @@ export function handleConfirmTurnRecap(
     turnScore: 0,
   })
   next = mergePenaltyHold(next)
-  // The pending boundary was predicted when recap opened, but recap edits change the Hat:
-  // neutral/missed Entries return and Penalties move to the hold (merged above), while a final
-  // in-hand Entry marked Got it in recap leaves the Hat for good (issue 68). Recompute from the
-  // settled Hat so the Round ends exactly when nothing remains to draw. Mirrors online.
+  // Recompute the boundary from the settled Hat in both directions: the predicted
+  // recapPendingBoundary was made before revisions, so a revised Penalty→Got it can
+  // empty the Hat (upgrade turnEnded → roundEnded/finished) and a revised Got it→Penalty
+  // (or a neutral outcome, issue 67) can refill it (downgrade back to turnEnded). Easy-mode
+  // discards already returned to the Hat live, so this settled Hat reflects them too. A final
+  // in-hand Entry left missed also returns here, while one marked Got it in recap leaves the
+  // Hat for good (issue 68). Mirrors the online engine (server/turn_close.go).
   let pending: RecapPendingBoundary
   if (next.hat.length > 0) {
     pending = 'turnEnded'

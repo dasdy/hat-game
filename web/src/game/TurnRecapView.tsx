@@ -224,10 +224,13 @@ function RecapWordRow({
 }) {
   const { t } = useTranslation()
   // Easy mode has no Penalty outcome (issue 69): the only corrections are Got it and No Points.
-  const outcomeChoices =
-    penaltyMode === 'easy'
-      ? OUTCOME_CHOICES.filter((choice) => choice.value !== 'penalty')
-      : OUTCOME_CHOICES
+  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
+  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
+  const outcomeChoices = OUTCOME_CHOICES.filter(
+    (choice) =>
+      !(penaltyMode === 'easy' && choice.value === 'penalty') &&
+      !(isFFA && choice.value === 'got'),
+  )
 
   const style = OUTCOME_STYLES[entry.outcome]
   const returnsToHat = entry.outcome !== 'got'
@@ -275,8 +278,11 @@ function RecapWordRow({
           )
         })}
       </div>
-      {isFFA && entry.outcome === 'got' && guessers.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pl-8">
+      {isFFA && guessers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pl-8">
+          <span className="text-ink/50 text-xs font-bold">
+            {t('flow.recap.creditPrompt')}
+          </span>
           {guessers.map((g) => (
             <button
               key={g.id}

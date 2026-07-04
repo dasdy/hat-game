@@ -299,6 +299,43 @@ describe('foldDelta', () => {
     expect(next.turnPenaltyCount).toBe(0)
   })
 
+  it('preserves the Easy-mode discard tally into recap (issue 69)', () => {
+    const view = baseView({
+      stage: 'play',
+      penaltyMode: 'easy',
+      turn: {
+        phase: 'inProgress',
+        teamId: 't1',
+        describerId: 'p1',
+        deadline: Date.now() + 60_000,
+      },
+      turnPenaltyCount: 2,
+    })
+    const next = appliedView(view, {
+      seq: 1,
+      type: 'turnRecap',
+      payload: {
+        reason: 'hatEmpty',
+        turn: {
+          phase: 'recap',
+          teamId: 't1',
+          describerId: 'p1',
+          recapDeadline: 1_700_000_000_000,
+        },
+        scores: { t1: 1 },
+        hatSize: 0,
+        turnScore: 1,
+        wordsReturning: 0,
+        recapDeadline: 1_700_000_000_000,
+        log: [{ entryId: 'e1', text: 'Marie Curie', outcome: 'got' }],
+      },
+    })
+    expect(next.turn?.phase).toBe('recap')
+    // The turnRecap payload carries no discard count, so the count must survive the
+    // fold for the "N discarded" recap row to render.
+    expect(next.turnPenaltyCount).toBe(2)
+  })
+
   it('tracks the running turnScore across the live Turn', () => {
     let view = baseView({
       stage: 'play',

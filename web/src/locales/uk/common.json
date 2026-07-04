@@ -208,6 +208,7 @@
       "outcomeGot": "Вгадано",
       "outcomePenalty": "Штраф",
       "outcomeNeutral": "Нічого",
+      "creditPrompt": "Вгадав —",
       "backInHat": "назад у шляпу",
       "discarded": "{{count}} пропущено · назад у шляпу",
       "discarded_other": "{{count}} пропущено · назад у шляпу",
