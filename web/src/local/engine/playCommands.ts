@@ -25,6 +25,7 @@ import {
   penaltyRow,
   rebuildPenaltyHoldFromLog,
   recomputeScoresFromLog,
+  returnNeutralEntriesToHat,
   turnLogWire,
   turnScoreFromLog,
   wordsReturningFromLog,
@@ -383,6 +384,7 @@ export function handleConfirmTurnRecap(
   }
   const { scores, roundScores } = recomputeScoresFromLog(state)
   const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
+  const neutral = returnNeutralEntriesToHat({ ...state, sealedEntries })
   const confirmedRound = state.round
   let pending: RecapPendingBoundary = state.recapPendingBoundary ?? 'turnEnded'
   let next = clearRecapFields({
@@ -390,7 +392,8 @@ export function handleConfirmTurnRecap(
     scores,
     roundScores,
     penaltyHold,
-    sealedEntries,
+    sealedEntries: neutral.sealedEntries,
+    hat: neutral.hat,
     turnPenaltyCount: 0,
     turnScore: 0,
   })

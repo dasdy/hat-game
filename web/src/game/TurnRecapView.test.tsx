@@ -42,7 +42,7 @@ describe('TurnRecapView', () => {
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
   })
 
-  it('calls reviseTurnOutcome when toggling penalty', () => {
+  it('calls reviseTurnOutcome with penalty from the outcome control', () => {
     const act = mockGameActions()
     render(
       <TurnRecapView
@@ -52,9 +52,48 @@ describe('TurnRecapView', () => {
         onLeave={vi.fn()}
       />,
     )
-    fireEvent.click(screen.getAllByText(/Penalty/i)[0])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Penalty' })[0])
     expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
-      { entryId: 'e1', outcome: 'penalty', guesserId: undefined },
+      { entryId: 'e1', outcome: 'penalty' },
     ])
+  })
+
+  it('calls reviseTurnOutcome with neutral from the No Points control', () => {
+    const act = mockGameActions()
+    render(
+      <TurnRecapView
+        view={turnRecapView({})}
+        actions={act}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'No Points' })[0])
+    expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
+      { entryId: 'e1', outcome: 'neutral' },
+    ])
+  })
+
+  it('renders a neutral row as No Points with a 0 indicator', () => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({
+          turnRecap: {
+            turnScore: 0,
+            wordsReturning: 1,
+            log: [{ entryId: 'e1', text: 'Marie Curie', outcome: 'neutral' }],
+          },
+        })}
+        actions={mockGameActions()}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    // The neutral outcome pill is the active one for this row.
+    expect(screen.getByRole('button', { name: 'No Points' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByText('back in hat')).toBeInTheDocument()
   })
 })

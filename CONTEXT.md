@@ -185,11 +185,19 @@ _Avoid_: penalty pile, sideline
 **Turn recap** (both **Online** and **Local games**):
 The post-Turn review phase after the clock expires or the Hat empties mid-Turn. The
 Describer sees every Entry from that Turn and may correct outcomes (success, Penalty,
-missed) and, in Free-for-all, credited Guesser before confirming and passing play to the
-next Turn. Other Players see aggregate turn score only — Entry text stays Describer-private
-(ADR 0010, ADR 0002). Online auto-confirms a stuck recap on a server timeout; Local has no
-per-recap deadline (the client owns the clock, ADR 0006).
+**No Points**, missed) and, in Free-for-all, credited Guesser before confirming and passing
+play to the next Turn. Other Players see aggregate turn score only — Entry text stays
+Describer-private (ADR 0010, ADR 0002). Online auto-confirms a stuck recap on a server
+timeout; Local has no per-recap deadline (the client owns the clock, ADR 0006).
 _Avoid_: turn summary, debrief
+
+**No Points** (the `neutral` outcome, issue 67):
+A recap correction meaning an Entry had **no result** — 0 Score, 0 Penalty; the Entry
+re-enters the Hat with no draw restriction. The Describer's clean undo for a misclicked
+Got it or Penalty (reverses the award or the −1). Effectively the deliberate twin of
+_missed_, but chosen in recap rather than auto-assigned at timeout (ADR 0010, cross-ref ADR
+0009). `missed` rows stay non-editable; success / Penalty / No Points are interchangeable.
+_Avoid_: neutral (player-facing), skip, void, no result
 
 ## Ukrainian glossary (українська)
 
@@ -245,6 +253,10 @@ _Уникати_: очки, лік.
 
 **Penalty → «Штраф»**: the Describer-marked rule-break.
 _Уникати_: Фол, Порушення (as a noun), Пропуск.
+
+**No Points → «Нічого»** (the `neutral` recap outcome): the Entry had no result — 0 Score,
+0 Penalty, back in the Hat unrestricted.
+_Уникати_: Нейтрально, Пусто, Скасувати.
 
 **Team → «Команда»**.
 _Уникати_: група, сторона.

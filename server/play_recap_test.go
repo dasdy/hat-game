@@ -436,3 +436,132 @@ func TestReviseTurnOutcomeRejectsMissedNotEditable(t *testing.T) {
 	})
 	assertCommandError(t, err, "MISSED_NOT_EDITABLE")
 }
+
+func TestRecapReviseGotToNeutralReversesAwardAndReturnsToHat(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	reachRecap(t, reg, gameID, describer) // Got it on the only Entry: +1, Hat empty, recap
+	if reg.Get(gameID).Scores[teamA] != 1 {
+		t.Fatalf("score after Got it = %d, want 1", reg.Get(gameID).Scores[teamA])
+	}
+	entryID := reg.Get(gameID).TurnLog[0].EntryID
+
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+		{EntryID: entryID, Outcome: turnOutcomeNeutral},
+	}); err != nil {
+		t.Fatalf("ReviseTurnOutcome: %v", err)
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Scores[teamA] != 0 {
+		t.Fatalf("score after Got it→neutral = %d, want 0 (award reversed)", confirmed.Scores[teamA])
+	}
+	stored := reg.Get(gameID)
+	if len(stored.Hat) != 1 {
+		t.Fatalf("hat size after neutral = %d, want 1 (Entry back in Hat)", len(stored.Hat))
+	}
+	if stored.Hat[0].RestrictedFromUnitID != "" {
+		t.Fatalf("neutral Entry restricted from %q, want unrestricted", stored.Hat[0].RestrictedFromUnitID)
+	}
+	// The Entry returning to the Hat keeps the Round alive: rotation advances to the next Team.
+	if stored.Round != 1 || stored.activeTeamID() != teamB {
+		t.Fatalf("after neutral confirm: round=%d team=%q, want round 1 team %q", stored.Round, stored.activeTeamID(), teamB)
+	}
+}
+
+func TestRecapRevisePenaltyToNeutralReversesDeductionUnrestricted(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.Penalty(gameID, describer); err != nil { // last Hat Entry → recap, −1
+		t.Fatalf("Penalty: %v", err)
+	}
+	entryID := reg.Get(gameID).TurnLog[0].EntryID
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+		{EntryID: entryID, Outcome: turnOutcomeNeutral},
+	}); err != nil {
+		t.Fatalf("ReviseTurnOutcome: %v", err)
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Scores[teamA] != 0 {
+		t.Fatalf("score after Penalty→neutral = %d, want 0 (−1 reversed)", confirmed.Scores[teamA])
+	}
+	stored := reg.Get(gameID)
+	if len(stored.PenaltyHold) != 0 {
+		t.Fatalf("penalty hold after neutral = %d, want 0", len(stored.PenaltyHold))
+	}
+	// The Entry returns to the Hat unrestricted, and the sealed copy loses the lifted Penalty
+	// too, so a Round refill would not carry it back.
+	if got := hatRestriction(stored, entryID); got != "" {
+		t.Fatalf("hat restriction after neutral = %q, want unrestricted", got)
+	}
+	if got := sealedRestriction(stored, entryID); got != "" {
+		t.Fatalf("sealed restriction after neutral = %q, want unrestricted", got)
+	}
+}
+
+func TestFFARecapReviseGotToNeutralReversesGuesserCredit(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo"}, "word")
+	mara, theo := players[0].Player.ID, players[1].Player.ID
+	if _, err := reg.StartTurn(gameID, mara); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.GotIt(gameID, mara, theo); err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	stored := reg.Get(gameID)
+	if stored.Scores[mara] != 2 || stored.Scores[theo] != 1 {
+		t.Fatalf("after FFA Got it: mara=%d theo=%d, want 2/1", stored.Scores[mara], stored.Scores[theo])
+	}
+	entryID := stored.TurnLog[0].EntryID
+
+	if _, err := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
+		{EntryID: entryID, Outcome: turnOutcomeNeutral},
+	}); err != nil {
+		t.Fatalf("ReviseTurnOutcome: %v", err)
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, mara)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Scores[mara] != 0 || confirmed.Scores[theo] != 0 {
+		// Both the Describer +2 and the Guesser +1 are reversed.
+		t.Fatalf("after FFA Got it→neutral: mara=%d theo=%d, want 0/0", confirmed.Scores[mara], confirmed.Scores[theo])
+	}
+	if len(reg.Get(gameID).Hat) != 1 {
+		t.Fatalf("hat after FFA neutral = %d, want 1", len(reg.Get(gameID).Hat))
+	}
+}
+
+// hatRestriction reports the draw restriction on entryID in the Hat, or "missing" if absent.
+func hatRestriction(g *Game, entryID string) string {
+	for _, e := range g.Hat {
+		if e.ID == entryID {
+			return e.RestrictedFromUnitID
+		}
+	}
+	return "missing"
+}
+
+// sealedRestriction reports the draw restriction on the sealed copy of entryID.
+func sealedRestriction(g *Game, entryID string) string {
+	for _, e := range g.SealedEntries {
+		if e.ID == entryID {
+			return e.RestrictedFromUnitID
+		}
+	}
+	return "missing"
+}

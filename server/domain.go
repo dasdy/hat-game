@@ -296,6 +296,9 @@ const (
 	turnOutcomeGot     = "got"
 	turnOutcomePenalty = "penalty"
 	turnOutcomeMissed  = "missed"
+	// turnOutcomeNeutral (issue 67): a recap correction meaning no result — 0 Score, 0 Penalty;
+	// the Entry re-enters the Hat with no draw restriction (ADR 0010, cross-ref ADR 0009).
+	turnOutcomeNeutral = "neutral"
 
 	recapReasonTimeout  = "timeout"
 	recapReasonHatEmpty = "hatEmpty"

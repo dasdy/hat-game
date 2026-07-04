@@ -92,10 +92,13 @@ export function turnScoreFromLog(state: LocalEngineState): number {
   return score
 }
 
-/** How many Entries head back to the Hat (penalized or missed) when the Turn closes. */
+/** How many Entries head back to the Hat (penalized, missed, or neutral) when the Turn closes. */
 export function wordsReturningFromLog(state: LocalEngineState): number {
   return state.turnLog.filter(
-    (row) => row.outcome === 'penalty' || row.outcome === 'missed',
+    (row) =>
+      row.outcome === 'penalty' ||
+      row.outcome === 'missed' ||
+      row.outcome === 'neutral',
   ).length
 }
 
@@ -201,6 +204,33 @@ export function rebuildPenaltyHoldFromLog(state: LocalEngineState): {
   return { penaltyHold, sealedEntries }
 }
 
+/**
+ * Re-enter every neutral-outcome Entry into the Hat unrestricted (issue 67): a neutralized
+ * Got it / Penalty sits in no live pool that returns to the Hat, so confirm recovers it from
+ * the sealed copy and clears any restriction a live Penalty stamped. Mirrors the online
+ * `returnNeutralEntriesToHat` (server/play_recap.go).
+ */
+export function returnNeutralEntriesToHat(state: LocalEngineState): {
+  hat: HatEntry[]
+  sealedEntries: HatEntry[]
+} {
+  let sealedEntries = state.sealedEntries
+  const hat = [...state.hat]
+  for (const row of state.turnLog) {
+    if (row.outcome !== 'neutral') {
+      continue
+    }
+    const found = findSealedEntry({ ...state, sealedEntries }, row.entryId)
+    hat.push({ id: found.id, text: row.text })
+    sealedEntries = syncSealedRestriction(
+      { ...state, sealedEntries },
+      found.id,
+      '',
+    ).sealedEntries
+  }
+  return { hat, sealedEntries }
+}
+
 export type ReviseResult =
   | { ok: true; turnLog: TurnLogEntry[] }
   | { ok: false; code: string }
@@ -213,7 +243,11 @@ export function applyRevisions(
   const isFFA = state.playFormat === 'freeForAll'
   const turnLog = state.turnLog.map((row) => ({ ...row }))
   for (const rev of revisions) {
-    if (rev.outcome !== 'got' && rev.outcome !== 'penalty') {
+    if (
+      rev.outcome !== 'got' &&
+      rev.outcome !== 'penalty' &&
+      rev.outcome !== 'neutral'
+    ) {
       return { ok: false, code: 'INVALID_OUTCOME' }
     }
     const row = turnLog.find((entry) => entry.entryId === rev.entryId)
@@ -232,6 +266,9 @@ export function applyRevisions(
         return { ok: false, code: 'INVALID_CREDIT' }
       }
       row.guesserId = rev.guesserId
+    }
+    if (rev.outcome !== 'got') {
+      delete row.guesserId // no credit on Penalty / neutral
     }
     row.outcome = rev.outcome
   }
