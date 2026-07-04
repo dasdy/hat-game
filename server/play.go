@@ -348,9 +348,12 @@ func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 	}, guardDescriberTurn(playerID))
 }
 
-// ExpireTurns ends every in-progress Turn whose deadline has lapsed: the in-hand Entry returns
-// to the Hat (no steal) and the Turn enters recap. It mirrors SweepGrace — the server owns the
-// clock, so a driver ticks this and the hub fans out turnRecap events.
+// ExpireTurns ends every in-progress Turn whose deadline has lapsed: the in-hand Entry is logged
+// as a missed recap row and the Turn enters recap. It mirrors SweepGrace — the server owns the
+// clock, so a driver ticks this and the hub fans out turnRecap events. The missed Entry is not
+// returned to the Hat here (issue 68): the Describer may reclassify it in recap (the Guessers may
+// have called it out right as the clock hit zero), so confirm is the single authority that either
+// credits it or returns it to the Hat (returnMissedEntriesToHat) — mirroring how neutral works.
 func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -361,9 +364,7 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 			continue
 		}
 		if game.CurrentEntry != nil {
-			entry := *game.CurrentEntry
-			game.Hat = append(game.Hat, entry)
-			game.appendTurnLogMissed(entry)
+			game.appendTurnLogMissed(*game.CurrentEntry)
 		}
 		describerID := game.DescriberID
 		r.closeTurnIntoRecap(game, now, recapReasonTimeout, gotItContinue)

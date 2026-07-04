@@ -74,6 +74,30 @@ describe('TurnRecapView', () => {
     ])
   })
 
+  it('lets the Describer reclassify a timed-out missed row as Got it (issue 68)', () => {
+    const act = mockGameActions()
+    render(
+      <TurnRecapView
+        view={turnRecapView({
+          turnRecap: {
+            turnScore: 0,
+            wordsReturning: 1,
+            log: [{ entryId: 'e1', text: 'Marie Curie', outcome: 'missed' }],
+          },
+        })}
+        actions={act}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    // The missed row is editable: it exposes the outcome controls like any other row.
+    expect(screen.getByText('back in hat')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Got' }))
+    expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
+      { entryId: 'e1', outcome: 'got', guesserId: undefined },
+    ])
+  })
+
   it('lets FFA re-credit a Got it after moving a row off got', () => {
     const act = mockGameActions()
     render(

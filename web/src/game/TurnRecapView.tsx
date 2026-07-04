@@ -35,7 +35,8 @@ export default function TurnRecapView({
   const isFFA = view.playFormat === 'freeForAll'
 
   function setOutcome(entry: TurnLogEntryWire, next: TurnOutcome) {
-    if (entry.outcome === 'missed' || entry.outcome === next) {
+    // A missed row (the in-hand Entry at timeout, issue 68) is editable — only skip a no-op.
+    if (entry.outcome === next) {
       return
     }
     actions.reviseTurnOutcome([
@@ -149,9 +150,12 @@ export default function TurnRecapView({
   )
 }
 
-/** Per-outcome row styling and score indicator (issue 67 adds the neutral "No Points" state). */
+/**
+ * Per-outcome row styling and score indicator (issue 67 adds the neutral "No Points" state;
+ * issue 68 makes the timed-out `missed` row editable, so it needs a style too).
+ */
 const OUTCOME_STYLES: Record<
-  'got' | 'penalty' | 'neutral',
+  TurnOutcome,
   {
     row: string
     badge: string
@@ -181,6 +185,16 @@ const OUTCOME_STYLES: Record<
     row: 'border-ink/30 bg-ink/5 border-[3px] border-dashed',
     badge: 'bg-[#9aa0b0]',
     icon: '○',
+    word: 'opacity-70',
+    score: 'text-ink/40',
+    scoreLabel: '0',
+  },
+  // The in-hand Entry at Turn timeout (issue 68): starts as a returning "missed" row the
+  // Describer can reclassify (e.g. the Guessers called it out right as the clock hit zero).
+  missed: {
+    row: 'border-ink/30 bg-ink/5 border-[3px] border-dashed',
+    badge: 'bg-[#9aa0b0]',
+    icon: '↩',
     word: 'opacity-70',
     score: 'text-ink/40',
     scoreLabel: '0',
@@ -217,25 +231,6 @@ function RecapWordRow({
       !(penaltyMode === 'easy' && choice.value === 'penalty') &&
       !(isFFA && choice.value === 'got'),
   )
-
-  if (entry.outcome === 'missed') {
-    return (
-      <div className="border-ink/30 bg-ink/5 flex items-center gap-2.5 rounded-[14px] border-[3px] border-dashed px-3.5 py-2.5">
-        <span className="border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 bg-[#9aa0b0] text-[13px] text-white">
-          ↩
-        </span>
-        <span className="flex-1 text-left text-lg font-semibold opacity-60">
-          {entry.text}
-        </span>
-        <span className="text-[13px] font-bold opacity-50">
-          {t('flow.recap.missed')}
-        </span>
-        <span className="w-[26px] text-right text-[15px] font-bold opacity-40">
-          0
-        </span>
-      </div>
-    )
-  }
 
   const style = OUTCOME_STYLES[entry.outcome]
   const returnsToHat = entry.outcome !== 'got'

@@ -249,8 +249,9 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	if got := reg.ExpireTurns(now.Add(defaultTurnDuration)); len(got) != 0 {
 		t.Fatalf("turn expired at the deadline boundary: %v", got)
 	}
-	// Past the deadline the Turn ends: the in-hand Entry returns to the Hat (no steal) and the
-	// Turn passes to the next Team.
+	// Past the deadline the Turn ends into recap: the in-hand Entry is logged as a missed row and
+	// held out of the Hat until confirm (issue 68 — the Describer may still reclassify it), so the
+	// Hat has only the one undrawn Entry during recap.
 	transitions := reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
 	if len(transitions) != 1 || transitions[0].GameID != gameID {
 		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
@@ -259,8 +260,11 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 		t.Fatalf("turnRecap reason = %v, want timeout", transitions[0].Payload["reason"])
 	}
 	stored := reg.Get(gameID)
-	if len(stored.Hat) != 2 {
-		t.Fatalf("hat size after timeout = %d, want 2 (in-hand Entry returned)", len(stored.Hat))
+	if len(stored.Hat) != 1 {
+		t.Fatalf("hat size during recap = %d, want 1 (missed Entry returns on confirm)", len(stored.Hat))
+	}
+	if len(stored.TurnLog) != 1 || stored.TurnLog[0].Outcome != turnOutcomeMissed {
+		t.Fatalf("turn log = %v, want one missed row", stored.TurnLog)
 	}
 	if stored.Phase == PhaseInProgress || stored.Phase != PhaseRecap {
 		t.Fatalf("Turn not in recap after timeout")
@@ -268,8 +272,13 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	if stored.activeTeamID() != teamA {
 		t.Fatalf("active team before recap confirm = %q, want %q", stored.activeTeamID(), teamA)
 	}
+	// Left as missed, the in-hand Entry returns to the Hat on confirm (no steal) and the Turn
+	// passes to the next Team.
 	confirmRecapOK(t, reg, gameID, players[0].Player.ID)
 	stored = reg.Get(gameID)
+	if len(stored.Hat) != 2 {
+		t.Fatalf("hat size after confirm = %d, want 2 (missed Entry returned)", len(stored.Hat))
+	}
 	if stored.activeTeamID() != teamB {
 		t.Fatalf("active team after timeout = %q, want next team %q", stored.activeTeamID(), teamB)
 	}

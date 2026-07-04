@@ -25,6 +25,7 @@ import {
   penaltyRow,
   rebuildPenaltyHoldFromLog,
   recomputeScoresFromLog,
+  returnMissedEntriesToHat,
   returnNeutralEntriesToHat,
   turnLogWire,
   turnScoreFromLog,
@@ -404,6 +405,11 @@ export function handleConfirmTurnRecap(
   const { scores, roundScores } = recomputeScoresFromLog(state)
   const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
   const neutral = returnNeutralEntriesToHat({ ...state, sealedEntries })
+  const missed = returnMissedEntriesToHat({
+    ...state,
+    sealedEntries: neutral.sealedEntries,
+    hat: neutral.hat,
+  })
   const confirmedRound = state.round
   let next = clearRecapFields({
     ...state,
@@ -411,7 +417,7 @@ export function handleConfirmTurnRecap(
     roundScores,
     penaltyHold,
     sealedEntries: neutral.sealedEntries,
-    hat: neutral.hat,
+    hat: missed.hat,
     turnPenaltyCount: 0,
     turnScore: 0,
   })
@@ -420,8 +426,9 @@ export function handleConfirmTurnRecap(
   // recapPendingBoundary was made before revisions, so a revised Penalty→Got it can
   // empty the Hat (upgrade turnEnded → roundEnded/finished) and a revised Got it→Penalty
   // (or a neutral outcome, issue 67) can refill it (downgrade back to turnEnded). Easy-mode
-  // discards already returned to the Hat live, so this settled Hat reflects them too.
-  // Mirrors the online engine (server/turn_close.go).
+  // discards already returned to the Hat live, so this settled Hat reflects them too. A final
+  // in-hand Entry left missed also returns here, while one marked Got it in recap leaves the
+  // Hat for good (issue 68). Mirrors the online engine (server/turn_close.go).
   let pending: RecapPendingBoundary
   if (next.hat.length > 0) {
     pending = 'turnEnded'

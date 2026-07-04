@@ -419,28 +419,87 @@ func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
 	assertCommandError(t, err, "ENTRY_NOT_FOUND")
 }
 
-func TestReviseTurnOutcomeRejectsMissedNotEditable(t *testing.T) {
+// The in-hand Entry at Turn timeout is a "missed" row the Describer may reclassify in recap
+// (issue 68): the Guessers may have called it out right as the clock hit zero. Marking it Got it
+// credits the score and keeps the Entry out of the Hat (it was guessed, not returned).
+//
+//nolint:cyclop // one scenario walks timeout, missed→got revision, scoring, Hat, and rotation
+func TestRecapReviseMissedToGotCreditsFinalEntry(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	// Letting the Turn time out with an Entry in hand logs that Entry as a "missed" row, which the
-	// Describer cannot reclassify during recap.
 	reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap || len(stored.TurnLog) == 0 {
-		t.Fatalf("expected a recap with a missed log row, got phase=%v log=%d", stored.Phase, len(stored.TurnLog))
+	if stored.Phase != PhaseRecap || len(stored.TurnLog) != 1 || stored.TurnLog[0].Outcome != turnOutcomeMissed {
+		t.Fatalf("expected a recap with one missed row, got phase=%v log=%v", stored.Phase, stored.TurnLog)
 	}
 	missedID := stored.TurnLog[0].EntryID
 
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
 		{EntryID: missedID, Outcome: turnOutcomeGot},
-	})
-	assertCommandError(t, err, "MISSED_NOT_EDITABLE")
+	}); err != nil {
+		t.Fatalf("ReviseTurnOutcome missed→got: %v", err)
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Scores[teamA] != 1 {
+		t.Fatalf("score after missed→Got it = %d, want 1", confirmed.Scores[teamA])
+	}
+	stored = reg.Get(gameID)
+	// The credited Entry does not return to the Hat; only the one undrawn Entry remains.
+	if len(stored.Hat) != 1 {
+		t.Fatalf("hat size after credited timeout = %d, want 1", len(stored.Hat))
+	}
+	if hatHasEntryID(stored, missedID) {
+		t.Fatalf("credited missed Entry %q returned to the Hat", missedID)
+	}
+	if stored.activeTeamID() != teamB {
+		t.Fatalf("active team after confirm = %q, want %q", stored.activeTeamID(), teamB)
+	}
+	_ = teamA
+}
+
+// When the final undrawn Entry times out in hand and the Describer credits it in recap, the Hat
+// is left empty, so confirm ends the Round instead of continuing the Turn (issue 68): the recap
+// boundary is recomputed from the settled Hat, not the timeout's optimistic "continue".
+func TestRecapMissedToGotOnLastEntryEndsRound(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, _ := reachPlay(t, reg, "only")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
+	stored := reg.Get(gameID)
+	missedID := stored.TurnLog[0].EntryID
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+		{EntryID: missedID, Outcome: turnOutcomeGot},
+	}); err != nil {
+		t.Fatalf("ReviseTurnOutcome missed→got: %v", err)
+	}
+	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
+	if err != nil {
+		t.Fatalf("ConfirmTurnRecap: %v", err)
+	}
+	if confirmed.Boundary != gotItRoundEnded {
+		t.Fatalf("boundary = %v, want gotItRoundEnded (Hat emptied by the credited Entry)", confirmed.Boundary)
+	}
+	if confirmed.Scores[teamA] != 1 {
+		t.Fatalf("score = %d, want 1", confirmed.Scores[teamA])
+	}
+	stored = reg.Get(gameID)
+	if stored.IntermissionUntil.IsZero() {
+		t.Fatalf("expected a scoreboard intermission after the Round ended")
+	}
 }
 
 func TestRecapReviseGotToNeutralReversesAwardAndReturnsToHat(t *testing.T) {

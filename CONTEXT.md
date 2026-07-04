@@ -72,7 +72,11 @@ order. In **Free-for-all**, each Turn belongs to one Player as Describer; Player
 Turns in round-robin order. The Describer taps **Got it** to score an Entry or the
 **Penalty**/**Discard** action to set an Entry aside — its effect depends on the **Penalty mode**
 (ADR 0014): **Easy** (default) returns it to the Hat with no deduction; **Hard** applies −1 and a
-**Penalty hold**. When the timer expires, the in-hand Entry returns to the Hat (no steal). After the Turn ends, a **Turn recap** lets the
+**Penalty hold**. When the timer expires the Turn ends with no steal, but the final in-hand
+Entry's outcome stays recordable (issue 68): it appears in the **Turn recap** as an editable
+`missed` row — left as-is it returns to the Hat on recap confirm, or the Describer can mark it
+**Got it** if the Guessers called it out right as the clock hit zero (no extra guessing time; the
+server clock still owns Turn end). After the Turn ends, a **Turn recap** lets the
 Describer confirm or correct outcomes before the next Turn starts, in both **Online** and
 **Local games** (ADR 0010). Online auto-confirms a stuck recap on a server timeout; Local has
 no per-recap timeout (the client owns the clock).
@@ -197,9 +201,11 @@ _Avoid_: penalty pile, sideline
 
 **Turn recap** (both **Online** and **Local games**):
 The post-Turn review phase after the clock expires or the Hat empties mid-Turn. The
-Describer sees every Entry from that Turn and may correct outcomes (success, Penalty,
+Describer sees every Entry from that Turn — including the final in-hand Entry at timeout, which
+appears as an editable **missed** row (issue 68) — and may correct outcomes (success, Penalty,
 **No Points**, missed) and, in Free-for-all, credited Guesser before confirming and passing
-play to the next Turn. Other Players see aggregate turn score only — Entry text stays
+play to the next Turn. **missed** is only ever auto-assigned to the timed-out Entry, never a
+correction the Describer picks. Other Players see aggregate turn score only — Entry text stays
 Describer-private (ADR 0010, ADR 0002). Online auto-confirms a stuck recap on a server
 timeout; Local has no per-recap deadline (the client owns the clock, ADR 0006).
 _Avoid_: turn summary, debrief

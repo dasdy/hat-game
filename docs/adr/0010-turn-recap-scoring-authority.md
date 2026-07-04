@@ -16,8 +16,19 @@ the **Hat** with **no** draw restriction — effectively the deliberate, Describ
 correction). It exists to undo a misclicked **Got it** or **Penalty** cleanly: reclassifying a
 provisional **Penalty** to `neutral` reverses the −1 (and lifts the **Penalty hold** draw
 restriction, cross-ref ADR 0009); reclassifying a **Got it** to `neutral` reverses the award
-(and, in Free-for-all, the **Guesser** credit). The **Describer** may set any editable row to
-`got` / `penalty` / `neutral` in recap; `missed` rows stay non-editable.
+(and, in Free-for-all, the **Guesser** credit). The **Describer** may set any row to
+`got` / `penalty` / `neutral` in recap; only `missed` is never a revision _target_ (it is
+auto-assigned, not chosen).
+
+The in-hand **Entry** at timer expiry always appears in recap as a `missed` row, and that row is
+**editable** like any other (issue 68): the Guessers often call an **Entry** out right as the
+clock hits zero, and the **Describer** can't tap **Got it** fast enough, so the final **Entry**'s
+true outcome must still be recordable. Marking it `got` credits it and keeps it out of the
+**Hat**; left as `missed`, the **Entry** returns to the **Hat** on confirm (no steal) — the
+timeout no longer returns it eagerly, so **confirm** is the single authority over the **Entry**'s
+fate. Unlike a `neutral` revision, a `missed` return preserves any existing draw restriction
+(a timeout does not undo a **Penalty**). This does not grant extra guessing time: the server clock
+still owns **Turn** end (ADR 0002); only outcome _recording_ changes.
 
 During the live **Turn**, scores update optimistically on each **Got it** and **Penalty**
 so guessers see the board move in real time. The recap is the authority for final
@@ -56,6 +67,12 @@ treats recap as a first-class pause between **Turns**.
   a confirm-time pass parallel to the **Penalty hold** rebuild — and, like revised **Penalties**,
   a `neutral` **Entry** re-entering the **Hat** can revert a **Round**/**Game** boundary back to a
   plain rotation (the **Round** isn't over). Both engines share this effect.
+- `missed` rows (issue 68) get a matching confirm-time pass: a row left `missed` returns its
+  **Entry** to the **Hat** (restriction preserved), while a `missed`→`got` revision keeps it out.
+  Because a recap edit can now both refill _and_ empty the **Hat**, confirm recomputes the
+  **Round**/**Game** boundary from the settled **Hat** rather than trusting the boundary predicted
+  when recap opened — so crediting the final timed-out **Entry** ends the **Round** (or finishes
+  the **Game**) instead of continuing an empty **Turn**. Both engines share this effect.
 - **Shared device** / **Handoff**: recap confirm is **Describer**-scoped; the Everyone tab
   is passive on the same client (ADR 0007).
 - Recap timeout is driven by the server clock (ADR 0002), like **Turn** deadlines and

@@ -67,7 +67,11 @@ export function penaltyRow(entry: HatEntry): TurnLogEntry {
   return { entryId: entry.id, text: entry.text, outcome: 'penalty' }
 }
 
-/** A "Missed" row: the in-hand Entry returned to the Hat at timeout (no steal). */
+/**
+ * A "Missed" row: the in-hand Entry at Turn timeout (issue 68). Editable in recap
+ * (the Describer may mark it Got it / neutral / Hard Penalty); left as missed, the
+ * Entry returns to the Hat on confirm (no steal).
+ */
 export function missedRow(entry: HatEntry): TurnLogEntry {
   return { entryId: entry.id, text: entry.text, outcome: 'missed' }
 }
@@ -231,6 +235,34 @@ export function returnNeutralEntriesToHat(state: LocalEngineState): {
   return { hat, sealedEntries }
 }
 
+/**
+ * Re-enter every missed-outcome Entry into the Hat (issue 68): the in-hand Entry at Turn timeout
+ * is no longer returned to the Hat eagerly, so a row still marked missed at confirm returns here
+ * (no steal). A missed row the Describer revised to Got it is scored instead and never reaches
+ * this pass. Unlike returnNeutralEntriesToHat, a timeout does not undo a Penalty, so the Entry's
+ * existing draw restriction is preserved from the sealed copy. Mirrors the online
+ * `returnMissedEntriesToHat` (server/play_recap.go).
+ */
+export function returnMissedEntriesToHat(state: LocalEngineState): {
+  hat: HatEntry[]
+} {
+  const hat = [...state.hat]
+  for (const row of state.turnLog) {
+    if (row.outcome !== 'missed') {
+      continue
+    }
+    const found = findSealedEntry(state, row.entryId)
+    hat.push({
+      id: found.id,
+      text: row.text,
+      ...(found.restrictedFromUnitId
+        ? { restrictedFromUnitId: found.restrictedFromUnitId }
+        : {}),
+    })
+  }
+  return { hat }
+}
+
 export type ReviseResult =
   | { ok: true; turnLog: TurnLogEntry[] }
   | { ok: false; code: string }
@@ -259,9 +291,9 @@ export function applyRevisions(
     if (!row) {
       return { ok: false, code: 'ENTRY_NOT_FOUND' }
     }
-    if (row.outcome === 'missed') {
-      return { ok: false, code: 'MISSED_NOT_EDITABLE' }
-    }
+    // A missed row (the in-hand Entry at timeout, issue 68) is editable to got/penalty/neutral;
+    // only missed itself is never a revision target (rejected above), so a row that stays missed
+    // returns to the Hat on confirm.
     if (rev.outcome === 'got' && isFFA) {
       if (
         !rev.guesserId ||

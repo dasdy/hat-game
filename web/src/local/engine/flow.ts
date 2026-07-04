@@ -100,11 +100,14 @@ export function startNextRound(state: LocalEngineState): LocalEngineState {
 }
 
 /**
- * Clock hook: when an active turn's deadline has passed, return the in-hand
- * Entry to the Hat (no skip, no steal — ADR / CLAUDE non-obvious rules), log it
- * as missed, and close the Turn into recap (ADR 0010). Rotation waits for the
- * Describer's confirm; there is no server auto-confirm locally (ADR 0006), so
- * the no-progress reaper backstops a recap left open.
+ * Clock hook: when an active turn's deadline has passed, log the in-hand Entry
+ * as missed and close the Turn into recap (ADR 0010). The Entry is not returned
+ * to the Hat here (issue 68): the Describer may reclassify it in recap (the
+ * Guessers may have called it out right as the clock hit zero), so confirm is the
+ * single authority that credits it or returns it to the Hat (no skip, no steal —
+ * returnMissedEntriesToHat), mirroring neutral. Rotation waits for the Describer's
+ * confirm; there is no server auto-confirm locally (ADR 0006), so the no-progress
+ * reaper backstops a recap left open.
  */
 export function expireTurns(
   state: LocalEngineState,
@@ -124,7 +127,6 @@ export function expireTurns(
   if (next.currentEntry != null) {
     next = {
       ...next,
-      hat: [...next.hat, next.currentEntry],
       turnLog: [...next.turnLog, missedRow(next.currentEntry)],
     }
   }

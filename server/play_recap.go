@@ -98,6 +98,9 @@ func (g *Game) appendTurnLogPenalty() {
 	})
 }
 
+// appendTurnLogMissed records the in-hand Entry that was still in the Describer's hand at Turn
+// timeout (issue 68). The row is editable in recap (unlike before): the Describer may mark it
+// Got it / neutral / (Hard) Penalty. Left as missed, the Entry returns to the Hat on confirm.
 func (g *Game) appendTurnLogMissed(entry hatEntry) {
 	g.TurnLog = append(g.TurnLog, turnLogEntry{
 		EntryID: entry.ID,
@@ -224,6 +227,23 @@ func (g *Game) returnNeutralEntriesToHat() {
 	}
 }
 
+// returnMissedEntriesToHat re-enters every missed-outcome Entry into the Hat (issue 68): the
+// in-hand Entry at Turn timeout is no longer returned to the Hat eagerly, so a row still marked
+// missed at confirm returns here (no steal). A missed row the Describer revised to Got it is
+// scored instead and never reaches this pass. Unlike returnNeutralEntriesToHat, a timeout does
+// not undo a Penalty, so the Entry's existing draw restriction is preserved from the sealed copy
+// (a restricted Entry the opposing unit drew and then timed out stays restricted).
+func (g *Game) returnMissedEntriesToHat() {
+	for _, row := range g.TurnLog {
+		if row.Outcome != turnOutcomeMissed {
+			continue
+		}
+		entry := g.findSealedEntry(row.EntryID)
+		entry.Text = row.Text
+		g.Hat = append(g.Hat, entry)
+	}
+}
+
 func (g *Game) rebuildPenaltyHoldFromLog() {
 	g.PenaltyHold = nil
 	unit := g.activeTeamID()
@@ -249,8 +269,10 @@ func (r *Registry) clearRecap(game *Game) {
 }
 
 // applyRevision validates one recap revision and applies it to the matching Turn log row.
-// Outcomes are got | penalty | neutral; missed rows are not editable. Guesser credit rides a
-// Got it only (FFA requires a valid Guesser); Penalty and neutral clear it (issue 67).
+// Target outcomes are got | penalty | neutral. A missed row (the in-hand Entry at timeout, issue
+// 68) is editable to any of these; only missed itself is never a revision target, so a row that
+// stays missed returns to the Hat on confirm. Guesser credit rides a Got it only (FFA requires a
+// valid Guesser); Penalty and neutral clear it (issue 67).
 //
 //nolint:cyclop // validates each revision's outcome and FFA guesser rules in one place
 func (g *Game) applyRevision(rev turnLogRevisionCmd) error {
@@ -271,9 +293,6 @@ func (g *Game) applyRevision(rev turnLogRevisionCmd) error {
 	}
 	if idx < 0 {
 		return commandError{Code: "ENTRY_NOT_FOUND"}
-	}
-	if g.TurnLog[idx].Outcome == turnOutcomeMissed {
-		return commandError{Code: "MISSED_NOT_EDITABLE"}
 	}
 	if rev.Outcome == turnOutcomeGot && g.PlayFormat == PlayFormatFreeForAll {
 		if rev.GuesserID == "" || rev.GuesserID == g.DescriberID || g.playerByID(rev.GuesserID) == nil {

@@ -40,7 +40,6 @@ const errorKeys: Record<string, string> = {
   NOT_IN_INTERMISSION: 'errors:notInIntermission',
   NOT_IN_RECAP: 'errors:notInRecap',
   INVALID_OUTCOME: 'errors:invalidOutcome',
-  MISSED_NOT_EDITABLE: 'errors:missedNotEditable',
   INVALID_CREDIT: 'errors:invalidCredit',
   RATE_LIMITED: 'errors:rateLimited',
 }
