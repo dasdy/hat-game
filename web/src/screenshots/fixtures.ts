@@ -154,6 +154,7 @@ function baseView(overrides: Partial<GameView>): GameView {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    penaltyMode: 'easy',
     turnPenaltyCount: 0,
     turnRecap: null,
     recapDeadline: null,

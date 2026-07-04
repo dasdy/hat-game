@@ -26,21 +26,24 @@ A Game setting chosen in Configuration (Host, frozen at roster lock like other s
 
 ## Acceptance criteria
 
-- [ ] New Game setting (e.g. `penaltyMode: 'easy' | 'hard'`) with **Easy** as the default;
+- [x] New Game setting (e.g. `penaltyMode: 'easy' | 'hard'`) with **Easy** as the default;
       Host-settable in the lobby, frozen at roster lock, validated server-side
-- [ ] **Easy**: the Penalty/discard action deducts 0 and returns the Entry to the Hat
+- [x] **Easy**: the Penalty/discard action deducts 0 and returns the Entry to the Hat
       immediately with no draw restriction (redrawable this Turn, including the same Entry twice)
-- [ ] **Hard**: unchanged −1 + Penalty hold + ADR 0009 draw restrictions
-- [ ] Implemented in **both** engines (Go online + TS local) with parity
-- [ ] Setting is visible/adjustable in the lobby UI (`LobbyHostSettings.tsx`) and surfaced
-      in-game per [72](72-surface-settings-and-roster-in-play.md)
-- [ ] UI copy makes the mode obvious (button may read "Discard" vs "Penalty" depending on mode);
-      Ukrainian per CONTEXT.md
-- [ ] Tests: Easy immediate re-entry + no deduction + same-Entry-redraw possible; Hard unchanged
-- [ ] Docs: add a **new ADR** for penalty modes (Easy default / Hard) that amends **ADR 0009** —
-      Easy removes the −1, the Penalty hold, and the draw restrictions; record that "penalty
-      always deducts + holds" is no longer the default. Update CONTEXT.md ("Penalty", "Penalty
-      hold", "Turn") and CLAUDE.md ("Penalty (ADR 0009)…") so the behavior reads as
+- [x] **Hard**: unchanged −1 + Penalty hold + ADR 0009 draw restrictions
+- [x] Implemented in **both** engines (Go online + TS local) with parity
+- [x] Setting is visible/adjustable in the lobby UI (`LobbyHostSettings.tsx`) via a new
+      `PenaltyModeControl`; in-game the mode surfaces through the Describer's Discard/Penalty
+      button, the discard/penalty badge, and the recap outcome controls. (The read-only
+      settings-in-Play panel remains issue [72](72-surface-settings-and-roster-in-play.md).)
+- [x] UI copy makes the mode obvious (button reads "Discard" in Easy vs "Penalty −1" in Hard);
+      Ukrainian per CONTEXT.md (Discard → «Пропустити»)
+- [x] Tests: Easy immediate re-entry + no deduction + same-Entry-redraw possible; Hard unchanged
+      (Go `play_penalty_easy_test.go`; TS `localEngine.test.ts` "easy penalty mode" block)
+- [x] Docs: added **ADR 0014** (Easy default / Hard) amending **ADR 0009** — Easy removes the −1,
+      the Penalty hold, and the draw restrictions; recorded that "penalty always deducts + holds"
+      is no longer the default. Updated CONTEXT.md ("Penalty", "Penalty hold", "Turn", "Hat", plus
+      new "Penalty mode" / Ukrainian "Пропустити") and CLAUDE.md so the behavior reads as
       penalty-mode-dependent with **Easy** as default
 
 ## Relationships

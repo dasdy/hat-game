@@ -132,11 +132,17 @@ func (h *Hub) handleUpdateSettings(registry *Registry, gameID string, conn *wsCo
 	if !h.requireHostPayload(registry, gameID, conn, payload, &body) {
 		return
 	}
-	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil && body.Round2Mode == nil {
+	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil && body.Round2Mode == nil && body.PenaltyMode == nil {
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	settings, err := registry.UpdateSettings(gameID, body.EntriesPerPlayer, body.TurnDurationSec, body.Round2Mode)
+	settings, err := registry.UpdateSettings(
+		gameID,
+		body.EntriesPerPlayer,
+		body.TurnDurationSec,
+		body.Round2Mode,
+		body.PenaltyMode,
+	)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}

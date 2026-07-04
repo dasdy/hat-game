@@ -76,6 +76,7 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
     scoreboard: snapshot.scoreboard ?? null,
     playFormat: snapshot.playFormat ?? 'teams',
     round2Mode: snapshot.round2Mode ?? 'charades',
+    penaltyMode: snapshot.penaltyMode ?? 'easy',
   })
 }
 
@@ -234,6 +235,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turnDurationSec: payload.turnDurationSec,
           playFormat: payload.playFormat,
           round2Mode: payload.round2Mode,
+          penaltyMode: payload.penaltyMode,
         }),
       }
     }

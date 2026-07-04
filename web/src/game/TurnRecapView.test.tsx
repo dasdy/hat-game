@@ -46,7 +46,7 @@ describe('TurnRecapView', () => {
     const act = mockGameActions()
     render(
       <TurnRecapView
-        view={turnRecapView({})}
+        view={turnRecapView({ penaltyMode: 'hard' })}
         actions={act}
         isDescriber
         onLeave={vi.fn()}

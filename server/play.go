@@ -315,12 +315,27 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 	}, guardDescriberTurn(playerID))
 }
 
-// Penalty marks the in-hand Entry as a rule-break: −1 to the active scoring unit, the Entry moves
-// to Penalty hold for the rest of the Turn, and the next Entry is drawn (ADR 0009, issue 37).
+// Penalty marks the in-hand Entry as a rule-break. Behavior depends on the Game's PenaltyMode
+// (issue 69, ADR 0014). Hard (ADR 0009): −1 to the active scoring unit, the Entry moves to
+// Penalty hold for the rest of the Turn, then the next Entry is drawn. Easy (default): a
+// frictionless discard — no deduction, no Penalty hold, no draw restriction, no turn-log row;
+// the Entry returns to the Hat immediately (reshuffled) and is redrawable this Turn, possibly the
+// same Entry twice. Live discards surface only as the running discard tally (the client folds it
+// from the entryPenalized event), never as a per-Entry recap row.
 func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (gotItResult, error) {
 		if !game.inTurnProgress() || game.CurrentEntry == nil {
 			return gotItResult{}, commandError{Code: "TURN_NOT_ACTIVE"}
+		}
+		now := r.now()
+		if game.PenaltyMode == PenaltyModeEasy {
+			returned := *game.CurrentEntry
+			returned.RestrictedFromUnitID = ""
+			game.Hat = append(game.Hat, returned)
+			r.shuffleHat(game.Hat)
+			game.CurrentEntry = nil
+			r.recordProgressLocked(game)
+			return r.resolveEntryOutcome(game, now)
 		}
 		held := *game.CurrentEntry
 		held.RestrictedFromUnitID = game.activeTeamID()
@@ -328,7 +343,6 @@ func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 		game.syncSealedRestriction(held.ID, held.RestrictedFromUnitID)
 		game.debitPenalty()
 		game.appendTurnLogPenalty()
-		now := r.now()
 		r.recordProgressLocked(game)
 		return r.resolveEntryOutcome(game, now)
 	}, guardDescriberTurn(playerID))

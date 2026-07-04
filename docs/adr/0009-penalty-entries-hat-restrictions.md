@@ -1,5 +1,10 @@
 # Penalty entries and Hat draw restrictions
 
+> **Amended by [ADR 0014](0014-penalty-modes-easy-hard.md) (issue 69):** this document now
+> describes the **Hard** penalty mode. It is no longer the default — **Easy** (frictionless
+> discard: 0 points, straight back into the **Hat**, no hold, no restriction) is. The rules below
+> apply only when `PenaltyMode` is **Hard**.
+
 During Play the **Describer** may mark the in-hand **Entry** as a **Penalty** when the
 active Team or Player broke the Round's rule (e.g. said the Entry aloud in Alias). This
 is honor-system, like per-Round rule display (ADR 0003): the server does not detect

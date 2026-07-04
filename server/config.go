@@ -256,6 +256,7 @@ type settingsWire struct {
 	TurnDurationSec  int    `json:"turnDurationSec"`
 	PlayFormat       string `json:"playFormat"`
 	Round2Mode       string `json:"round2Mode"`
+	PenaltyMode      string `json:"penaltyMode"`
 }
 
 func (g *Game) settingsWire() settingsWire {
@@ -264,6 +265,7 @@ func (g *Game) settingsWire() settingsWire {
 		TurnDurationSec:  int(g.TurnDuration.Seconds()),
 		PlayFormat:       g.PlayFormat.String(),
 		Round2Mode:       g.Round2Mode.String(),
+		PenaltyMode:      g.PenaltyMode.String(),
 	}
 }
 
@@ -310,6 +312,7 @@ func (r *Registry) UpdateSettings(
 	entriesPerPlayer *int,
 	turnDurationSec *int,
 	round2Mode *string,
+	penaltyMode *string,
 ) (settingsWire, error) {
 	return mutateLocked(r, gameID, func(game *Game) (settingsWire, error) {
 		if entriesPerPlayer != nil {
@@ -334,6 +337,13 @@ func (r *Registry) UpdateSettings(
 				return settingsWire{}, err
 			}
 			game.Round2Mode = mode
+		}
+		if penaltyMode != nil {
+			mode, err := parsePenaltyMode(*penaltyMode)
+			if err != nil {
+				return settingsWire{}, err
+			}
+			game.PenaltyMode = mode
 		}
 		return game.settingsWire(), nil
 	}, guardConfiguration)

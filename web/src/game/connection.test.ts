@@ -1211,6 +1211,7 @@ describe('lobbyStartBlockReason', () => {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    penaltyMode: 'easy',
     turnRecap: null,
     recapDeadline: null,
     players: [
@@ -1364,6 +1365,7 @@ describe('canHostCommands', () => {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    penaltyMode: 'easy',
     turnRecap: null,
     recapDeadline: null,
   }

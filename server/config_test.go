@@ -247,22 +247,22 @@ func TestUpdateSettingsHonorsBounds(t *testing.T) {
 	game := mustCreate(t, reg)
 	low := minEntriesPerPlayer - 1
 	high := maxEntriesPerPlayer + 1
-	if _, err := reg.UpdateSettings(game.ID, &low, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, &low, nil, nil, nil); err == nil {
 		t.Fatal("entries below min should fail")
 	}
-	if _, err := reg.UpdateSettings(game.ID, &high, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, &high, nil, nil, nil); err == nil {
 		t.Fatal("entries above max should fail")
 	}
 	badTurn := 35 // within range but off the 15s step
-	if _, err := reg.UpdateSettings(game.ID, nil, &badTurn, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, nil, &badTurn, nil, nil); err == nil {
 		t.Fatal("turn off step should fail")
 	}
 	shortTurn := lobbyMinTurnDurationSec - 1
-	if _, err := reg.UpdateSettings(game.ID, nil, &shortTurn, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, nil, &shortTurn, nil, nil); err == nil {
 		t.Fatal("turn below lobby min should fail")
 	}
 	longTurn := lobbyMaxTurnDurationSec + 1
-	if _, err := reg.UpdateSettings(game.ID, nil, &longTurn, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, nil, &longTurn, nil, nil); err == nil {
 		t.Fatal("turn above lobby max should fail")
 	}
 }
@@ -273,7 +273,7 @@ func TestUpdateSettingsAppliesValues(t *testing.T) {
 	game := mustCreate(t, reg)
 	wantN := 8
 	wantTurn := 90
-	settings, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil)
+	settings, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil, nil)
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
@@ -300,7 +300,7 @@ func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 	wantN := 8
-	_, err := reg.UpdateSettings(game.ID, &wantN, nil, nil)
+	_, err := reg.UpdateSettings(game.ID, &wantN, nil, nil, nil)
 	var cmdErr commandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
@@ -313,7 +313,7 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 	game := mustCreate(t, reg)
 	wantN := 8
 	wantTurn := 90
-	if _, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil); err != nil {
+	if _, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
@@ -336,7 +336,7 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	wantN := 8
-	if _, err := reg.UpdateSettings(game.ID, &wantN, nil, nil); err != nil {
+	if _, err := reg.UpdateSettings(game.ID, &wantN, nil, nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")

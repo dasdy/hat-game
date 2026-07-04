@@ -84,6 +84,7 @@ function viewWith(overrides: Partial<GameView> = {}): GameView {
     scoreboard: null,
     playFormat: 'teams',
     round2Mode: 'charades',
+    penaltyMode: 'easy',
     turnRecap: null,
     recapDeadline: null,
     ...overrides,

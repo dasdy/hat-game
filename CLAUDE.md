@@ -42,9 +42,11 @@ transport-only.
 - **Partial seal:** Hat seals on Start with whatever Entries exist; don't block stragglers.
 - **Host gates lobby only** — rounds auto-advance after scoreboard intermission.
 - **No skip; no steal** — timeout returns in-hand Entry to Hat.
-- **Penalty** (ADR 0009): Describer marks rule-break; −1 Score, Entry to **Penalty hold**
-  until Turn closes, then re-enters Hat with draw restrictions. Implemented in both online
-  and local engines.
+- **Penalty mode** (ADR 0014, amends 0009): Host setting frozen at roster lock. **Easy**
+  (default) — Describer's **Discard** deducts 0 and returns the Entry to the Hat immediately,
+  redrawable this Turn; no hold, no restriction, no recap row (only a discard tally). **Hard** —
+  ADR 0009: −1 Score, Entry to **Penalty hold** until Turn closes, then re-enters Hat with draw
+  restrictions. Both modes in both engines; Penalty is not a recap outcome in Easy.
 - **Turn recap** (ADR 0010, both engines): **Turn** ends into recap; Describer confirms or
   edits outcomes before rotation advances. Live Got it / **Penalty** during play are
   provisional until recap confirm. Backstop differs: online auto-confirms on a server recap
