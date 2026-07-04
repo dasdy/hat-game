@@ -53,6 +53,15 @@ func withShuffle(shuffles ...func(n int, swap func(i, j int))) *Registry {
 	return registry
 }
 
+// withOrderShuffle pins the Turn-rotation shuffle (issue 71) so tests can assert a known
+// permutation. The Hat shuffle keeps its own seam (rand.Shuffle by default); only the rotation
+// order is affected here.
+func withOrderShuffle(fn func(n int, swap func(i, j int))) *Registry {
+	registry := NewRegistry()
+	registry.orderShuffle = fn
+	return registry
+}
+
 func reverseShuffle(n int, swap func(i, j int)) {
 	for i, j := 0, n-1; i < j; i, j = i+1, j-1 {
 		swap(i, j)

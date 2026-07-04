@@ -1793,3 +1793,111 @@ describe('localEngine unhappy paths', () => {
     )
   })
 })
+
+describe('rotation shuffle at Play start (issue 71)', () => {
+  // A known permutation so the frozen order is assertable; the engine core defaults to identity.
+  const reverseShuffle = <T>(items: T[]): T[] => [...items].reverse()
+
+  function startPlayReversed(state: LocalEngineState): LocalEngineState {
+    const result = dispatch(
+      state,
+      { type: 'startPlay' },
+      BASE_NOW,
+      reverseShuffle,
+    )
+    if (!result.ok) {
+      throw new Error(result.code)
+    }
+    return result.state
+  }
+
+  function reachTeamsReversed(): LocalEngineState {
+    let state = setupFourPlayers()
+    state = apply(state, { type: 'lockRoster' })
+    for (const text of ['a', 'b']) {
+      state = apply(state, { type: 'submitEntry', payload: { text } })
+    }
+    return startPlayReversed(state)
+  }
+
+  it("shuffles Team order and each Team's Describer order", () => {
+    const state = reachTeamsReversed()
+    const [host, b, c, d] = state.players
+    const team0 = state.teams[0].id
+    const team1 = state.teams[1].id
+
+    // Natural order [team0, team1] with members [host,b] and [c,d] reverses to:
+    expect(state.teamOrder).toEqual([team1, team0])
+    expect(state.memberOrder[team0]).toEqual([b.id, host.id])
+    expect(state.memberOrder[team1]).toEqual([d.id, c.id])
+    // Order is a permutation of all units/members.
+    expect([...state.teamOrder].sort()).toEqual([team0, team1].sort())
+    // Opening Turn: first unit is team1, first Describer is that Team's first member.
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(team1)
+    expect(state.describerId).toBe(d.id)
+  })
+
+  it('freezes the shuffled order stably across all three Rounds', () => {
+    let state = reachTeamsReversed()
+    const [host, b, c, d] = state.players
+    const team0 = state.teams[0].id
+    const team1 = state.teams[1].id
+    const frozenTeamOrder = [...state.teamOrder]
+    const frozenMember0 = [...state.memberOrder[team0]]
+    const frozenMember1 = [...state.memberOrder[team1]]
+
+    // Each Round is one Describer's Turn (drains the 2-Entry Hat); pointers carry forward through
+    // the frozen order: team1(d) -> team0(b) -> team1(c).
+    const expectedDescribers = [d.id, b.id, c.id]
+    let now = BASE_NOW
+    for (let round = 1; round <= 3; round++) {
+      expect(state.teamOrder).toEqual(frozenTeamOrder)
+      expect(state.memberOrder[team0]).toEqual(frozenMember0)
+      expect(state.memberOrder[team1]).toEqual(frozenMember1)
+      expect(state.describerId).toBe(expectedDescribers[round - 1])
+
+      const describer = state.describerId
+      state = apply(
+        state,
+        { type: 'activatePlayer', payload: { playerId: describer } },
+        now,
+      )
+      state = apply(state, { type: 'startTurn' }, now)
+      state = apply(state, { type: 'gotIt' }, now + 1000)
+      state = apply(state, { type: 'gotIt' }, now + 2000)
+      state = confirmRecap(state, now + 2000)
+      if (round < 3) {
+        state = advanceIntermissions(
+          state,
+          (state.intermissionUntil ?? 0) + 1000,
+        ).state
+        now += 20_000
+      }
+    }
+
+    expect(state.stage).toBe('finished')
+    // team1 described in Rounds 1 and 3 (+2 each), team0 in Round 2 (+2).
+    expect(state.scores[team1]).toBe(4)
+    expect(state.scores[team0]).toBe(2)
+    // host is unused in the intentionally-reduced play-through above.
+    expect(host.id).toBeTruthy()
+  })
+
+  it('shuffles Player order in Free-for-all', () => {
+    let state = setupThreeFFAPlayers()
+    state = apply(state, { type: 'lockRoster' })
+    for (const text of ['a', 'b']) {
+      state = apply(state, { type: 'submitEntry', payload: { text } })
+    }
+    state = startPlayReversed(state)
+    const [host, theo, iris] = state.players
+
+    expect(state.teamOrder).toEqual([iris.id, theo.id, host.id])
+    expect([...state.teamOrder].sort()).toEqual(
+      [host.id, theo.id, iris.id].sort(),
+    )
+    // FFA has no within-unit Describer order: the active Player is the Describer.
+    expect(state.memberOrder).toEqual({})
+    expect(state.describerId).toBe(iris.id)
+  })
+})

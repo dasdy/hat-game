@@ -17,6 +17,7 @@ import {
   type LocalEngineState,
 } from './localEngine'
 import { startLocalTurnClock, type TurnClockStop } from './localTurnClock'
+import { shuffle } from './engine/util'
 
 /** In-process transport for Local games (issues 14–15, ADR 0006). */
 export class LocalEngineTransport implements GameTransport {
@@ -107,7 +108,9 @@ export class LocalEngineTransport implements GameTransport {
   }
 
   private runCommand(command: Command): void {
-    const result = dispatch(this.state, command)
+    // Inject the real shuffle so live Local games randomize the Turn-rotation order at Play start
+    // (issue 71, ADR 0015); the engine core defaults to a deterministic identity shuffle.
+    const result = dispatch(this.state, command, Date.now(), shuffle)
     if (!result.ok) {
       this.handlers?.onError?.(result.code)
       return

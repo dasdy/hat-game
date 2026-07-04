@@ -10,6 +10,11 @@ export function randomId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+// ShuffleFn is the injectable rotation-order shuffle seam (issue 71, ADR 0015): a pure
+// permutation of a list. Production wires the Math.random shuffle below; tests inject a known
+// permutation and the engine core defaults to identity so ordering stays deterministic.
+export type ShuffleFn = <T>(items: T[]) => T[]
+
 export function shuffle<T>(items: T[]): T[] {
   const copy = [...items]
   for (let i = copy.length - 1; i > 0; i--) {

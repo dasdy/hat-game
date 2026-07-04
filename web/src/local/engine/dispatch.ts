@@ -36,11 +36,16 @@ import {
   handleStartTurn,
 } from './playCommands'
 import type { EngineResult, LocalEngineState } from './types'
+import type { ShuffleFn } from './util'
 
 export function dispatch(
   state: LocalEngineState,
   command: Command,
   now = Date.now(),
+  // shuffle randomizes the Turn-rotation order once at startPlay (issue 71, ADR 0015). It defaults
+  // to identity so the engine core is deterministic (Team 1 / Player 1 first) and existing tests
+  // keep a stable order; the transport injects the real shuffle for live games.
+  shuffle: ShuffleFn = (items) => items,
 ): EngineResult {
   switch (command.type) {
     case 'addPlayer':
@@ -110,7 +115,7 @@ export function dispatch(
         now,
       )
     case 'startPlay':
-      return handleStartPlay(state, now)
+      return handleStartPlay(state, now, shuffle)
     case 'startNextRound':
       return handleStartNextRound(state, now)
     case 'startTurn':
