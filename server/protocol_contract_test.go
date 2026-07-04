@@ -267,57 +267,93 @@ func submissionProtocolFixture() protocolFixtureFile {
 	return protocolFixtureFile{
 		Description: "Representative Submission-stage wire samples for protocol contract tests.",
 		Stage:       "submission",
-		Events: mustRawMessages(
-			envelope{
-				Seq:  4,
-				Type: eventSnapshot,
-				Payload: snapshotPayload{
-					ID:               "fixture-submission-game",
-					JoinCode:         "SUB01",
-					Stage:            stageSubmission,
-					HostID:           "player-host",
-					EntriesPerPlayer: 5,
-					MyEntries: []entryWire{
-						{ID: "entry-1", Text: "orbit"},
-					},
-					SubmissionProgress: &submissionProgressWire{
-						DoneCount:    0,
-						TotalPlayers: 2,
-						Players: []submissionPlayerWire{
-							{PlayerID: "player-host", Count: 1, Done: false},
-							{PlayerID: "player-guest", Count: 0, Done: false},
-						},
-					},
-					Teams: []teamWire{
-						{ID: "team-red", Name: "Reds"},
-						{ID: "team-blue", Name: "Blues"},
-					},
-					Players: []rosterPlayer{
-						{
-							ID: "player-host", Nickname: "Mara", TeamID: "team-red",
-							IsHost: true, Connected: true,
-						},
-						{
-							ID: "player-guest", Nickname: "Theo", TeamID: "team-blue",
-							IsHost: false, Connected: true,
-						},
-					},
-				},
-			},
-			envelope{
-				Seq:  5,
-				Type: eventEntrySubmitted,
-				Payload: map[string]any{
-					"playerId": "player-host",
-					"count":    2,
-					"done":     false,
-					"entry":    entryWire{ID: "entry-2", Text: "comet"},
-				},
-			},
-		),
+		Events:      mustRawMessages(submissionFixtureEvents()...),
 		Commands: mustRawCommands(
 			commandSample{"submitEntry", submitEntryCmd{Text: "nebula"}},
+			commandSample{"editEntry", editEntryCmd{ID: "entry-2", Text: "commet"}},
+			commandSample{"removeEntry", removeEntryCmd{ID: "entry-2"}},
 		),
+	}
+}
+
+// submissionFixtureEvents is the Submission-stage snapshot plus one author's submit → edit →
+// remove Entry lifecycle, kept out of the fixture body so the fixture stays within length limits.
+func submissionFixtureEvents() []envelope {
+	return append([]envelope{submissionFixtureSnapshot()},
+		submissionEntryLifecycleEvents()...)
+}
+
+func submissionFixtureSnapshot() envelope {
+	return envelope{
+		Seq:  4,
+		Type: eventSnapshot,
+		Payload: snapshotPayload{
+			ID:               "fixture-submission-game",
+			JoinCode:         "SUB01",
+			Stage:            stageSubmission,
+			HostID:           "player-host",
+			EntriesPerPlayer: 5,
+			MyEntries: []entryWire{
+				{ID: "entry-1", Text: "orbit"},
+			},
+			SubmissionProgress: &submissionProgressWire{
+				DoneCount:    0,
+				TotalPlayers: 2,
+				Players: []submissionPlayerWire{
+					{PlayerID: "player-host", Count: 1, Done: false},
+					{PlayerID: "player-guest", Count: 0, Done: false},
+				},
+			},
+			Teams: []teamWire{
+				{ID: "team-red", Name: "Reds"},
+				{ID: "team-blue", Name: "Blues"},
+			},
+			Players: []rosterPlayer{
+				{
+					ID: "player-host", Nickname: "Mara", TeamID: "team-red",
+					IsHost: true, Connected: true,
+				},
+				{
+					ID: "player-guest", Nickname: "Theo", TeamID: "team-blue",
+					IsHost: false, Connected: true,
+				},
+			},
+		},
+	}
+}
+
+func submissionEntryLifecycleEvents() []envelope {
+	return []envelope{
+		{
+			Seq:  5,
+			Type: eventEntrySubmitted,
+			Payload: map[string]any{
+				"playerId": "player-host",
+				"count":    2,
+				"done":     false,
+				"entry":    entryWire{ID: "entry-2", Text: "comet"},
+			},
+		},
+		{
+			Seq:  6,
+			Type: eventEntryEdited,
+			Payload: map[string]any{
+				"playerId": "player-host",
+				"count":    2,
+				"done":     false,
+				"entry":    entryWire{ID: "entry-2", Text: "commet"},
+			},
+		},
+		{
+			Seq:  7,
+			Type: eventEntryRemoved,
+			Payload: map[string]any{
+				"playerId": "player-host",
+				"id":       "entry-2",
+				"count":    1,
+				"done":     false,
+			},
+		},
 	}
 }
 

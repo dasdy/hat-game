@@ -42,6 +42,8 @@ const (
 	eventSettingsChanged    = "settingsChanged"
 	eventStageChanged       = "stageChanged"
 	eventEntrySubmitted     = "entrySubmitted"
+	eventEntryEdited        = "entryEdited"
+	eventEntryRemoved       = "entryRemoved"
 	eventTurnStarted        = "turnStarted"
 	eventEntryGuessed       = "entryGuessed"
 	eventEntryPenalized     = "entryPenalized"
@@ -174,6 +176,15 @@ type reviseTurnOutcomeCmd struct {
 
 type submitEntryCmd struct {
 	Text string `json:"text"`
+}
+
+type editEntryCmd struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+type removeEntryCmd struct {
+	ID string `json:"id"`
 }
 
 type addPlayerCmd struct {

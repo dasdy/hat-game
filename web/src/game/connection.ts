@@ -30,6 +30,8 @@ import {
   strokeStart,
   strokeUndo,
   submitEntry,
+  editEntry,
+  removeEntry,
   updateSettings,
   type ConnectionCommandContext,
 } from './connectionCommands'
@@ -219,6 +221,14 @@ export class GameConnection {
 
   submitEntry(text: string): boolean {
     return submitEntry(this.commandCtx, text)
+  }
+
+  editEntry(id: string, text: string): boolean {
+    return editEntry(this.commandCtx, id, text)
+  }
+
+  removeEntry(id: string): boolean {
+    return removeEntry(this.commandCtx, id)
   }
 
   startPlay(): boolean {

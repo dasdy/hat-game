@@ -20,6 +20,8 @@ var commandHandlers = map[string]commandHandler{
 	"setPlayFormat":     (*Hub).handleSetPlayFormat,
 	"lockRoster":        (*Hub).handleLockRoster,
 	"submitEntry":       (*Hub).handleSubmitEntry,
+	"editEntry":         (*Hub).handleEditEntry,
+	"removeEntry":       (*Hub).handleRemoveEntry,
 	"startPlay":         (*Hub).handleStartPlay,
 	"startNextRound":    (*Hub).handleStartNextRound,
 	"startTurn":         (*Hub).handleStartTurn,

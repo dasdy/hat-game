@@ -24,6 +24,8 @@ export const noopActions: GameActions = {
   setPlayFormat: noop,
   lockRoster: noop,
   submitEntry: noop,
+  editEntry: noop,
+  removeEntry: noop,
   startPlay: noop,
   startNextRound: noop,
   startTurn: noop,

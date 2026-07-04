@@ -169,6 +169,8 @@ export type ServerEventType =
   | 'settingsChanged'
   | 'stageChanged'
   | 'entrySubmitted'
+  | 'entryEdited'
+  | 'entryRemoved'
   | 'turnStarted'
   | 'entryGuessed'
   | 'entryPenalized'
@@ -385,6 +387,24 @@ export interface EntrySubmittedPayload {
   entry?: EntryWire
 }
 
+/** An author edited one of their own not-yet-sealed Entries (issue 70). `entry` is
+ * author-private and scoped away for non-authors, exactly like {@link EntrySubmittedPayload}. */
+export interface EntryEditedPayload {
+  playerId: string
+  count: number
+  done: boolean
+  entry?: EntryWire
+}
+
+/** An author deleted one of their own not-yet-sealed Entries (issue 70). Carries only the
+ * opaque Entry `id` (not secret text) plus recomputed progress. */
+export interface EntryRemovedPayload {
+  playerId: string
+  id: string
+  count: number
+  done: boolean
+}
+
 export interface ErrorPayload {
   code: string
 }
@@ -408,6 +428,8 @@ export type ClientCommandType =
   | 'setPlayFormat'
   | 'lockRoster'
   | 'submitEntry'
+  | 'editEntry'
+  | 'removeEntry'
   | 'startPlay'
   | 'startNextRound'
   | 'startTurn'
@@ -502,6 +524,15 @@ export interface GotItPayload {
 
 export interface SubmitEntryPayload {
   text: string
+}
+
+export interface EditEntryPayload {
+  id: string
+  text: string
+}
+
+export interface RemoveEntryPayload {
+  id: string
 }
 
 export interface AddPlayerPayload {

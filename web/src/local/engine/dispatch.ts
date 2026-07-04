@@ -22,6 +22,8 @@ import {
   handleRenameTeam,
   handleSetPlayFormat,
   handleSubmitEntry,
+  handleEditEntry,
+  handleRemoveEntry,
   handleUpdateSettings,
 } from './lobbyCommands'
 import {
@@ -93,6 +95,14 @@ export function dispatch(
       return handleLockRoster(state, now)
     case 'submitEntry':
       return handleSubmitEntry(state, command.payload as { text: string }, now)
+    case 'editEntry':
+      return handleEditEntry(
+        state,
+        command.payload as { id: string; text: string },
+        now,
+      )
+    case 'removeEntry':
+      return handleRemoveEntry(state, command.payload as { id: string }, now)
     case 'activatePlayer':
       return handleActivatePlayer(
         state,

@@ -155,6 +155,12 @@ export class LocalEngineTransport implements GameTransport {
       submitEntry: (text) => {
         this.send({ type: 'submitEntry', payload: { text } })
       },
+      editEntry: (id, text) => {
+        this.send({ type: 'editEntry', payload: { id, text } })
+      },
+      removeEntry: (id) => {
+        this.send({ type: 'removeEntry', payload: { id } })
+      },
       startPlay: () => {
         this.send({ type: 'startPlay' })
       },

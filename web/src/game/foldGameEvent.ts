@@ -11,6 +11,8 @@ import type {
   EntryGuessedPayload,
   EntryPenalizedPayload,
   EntrySubmittedPayload,
+  EntryEditedPayload,
+  EntryRemovedPayload,
   Envelope,
   HostChangedPayload,
   PlayerDisconnectedPayload,
@@ -140,6 +142,8 @@ const DELTA_EVENT_TYPES = new Set([
   'settingsChanged',
   'stageChanged',
   'entrySubmitted',
+  'entryEdited',
+  'entryRemoved',
   'turnStarted',
   'entryGuessed',
   'entryPenalized',
@@ -246,6 +250,20 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
         kind: 'applied',
         view: reconcileHost(
           foldEntrySubmitted(view, env.payload as EntrySubmittedPayload),
+        ),
+      }
+    case 'entryEdited':
+      return {
+        kind: 'applied',
+        view: reconcileHost(
+          foldEntryEdited(view, env.payload as EntryEditedPayload),
+        ),
+      }
+    case 'entryRemoved':
+      return {
+        kind: 'applied',
+        view: reconcileHost(
+          foldEntryRemoved(view, env.payload as EntryRemovedPayload),
         ),
       }
     case 'turnStarted': {
@@ -531,6 +549,73 @@ function foldEntrySubmitted(
   }
 }
 
+/** Recompute the roster submission-progress row for one author from an edit/remove payload. */
+function foldSubmissionProgressRow(
+  view: GameView,
+  next: GameView,
+  playerId: string,
+  count: number,
+  done: boolean,
+): GameView {
+  if (view.stage !== 'submission') {
+    return next
+  }
+  const base = rosterSubmissionProgress(view.players, next.submissionProgress)
+  const players = base.players.map((player) =>
+    player.playerId === playerId ? { ...player, count, done } : player,
+  )
+  const doneCount = players.filter((player) => player.done).length
+  return {
+    ...next,
+    submissionProgress: {
+      players,
+      doneCount,
+      totalPlayers: view.players.length,
+    },
+  }
+}
+
+function foldEntryEdited(
+  view: GameView,
+  payload: EntryEditedPayload,
+): GameView {
+  let next = view
+  if (payload.entry && payload.playerId === view.youId) {
+    const entry = payload.entry
+    const myEntries = view.myEntries.map((existing) =>
+      existing.id === entry.id ? entry : existing,
+    )
+    next = { ...next, myEntries }
+  }
+  return foldSubmissionProgressRow(
+    view,
+    next,
+    payload.playerId,
+    payload.count,
+    payload.done,
+  )
+}
+
+function foldEntryRemoved(
+  view: GameView,
+  payload: EntryRemovedPayload,
+): GameView {
+  let next = view
+  if (payload.playerId === view.youId) {
+    const myEntries = view.myEntries.filter(
+      (existing) => existing.id !== payload.id,
+    )
+    next = { ...next, myEntries }
+  }
+  return foldSubmissionProgressRow(
+    view,
+    next,
+    payload.playerId,
+    payload.count,
+    payload.done,
+  )
+}
+
 /** Events handled outside the sequenced delta fold (strokes, welcome, snapshot). */
 export const OUT_OF_BAND_FOLD_EVENTS = new Set([
   'snapshot',
@@ -560,6 +645,8 @@ export const FOLDED_DELTA_EVENT_TYPES = [
   'settingsChanged',
   'stageChanged',
   'entrySubmitted',
+  'entryEdited',
+  'entryRemoved',
   'turnStarted',
   'entryGuessed',
   'entryPenalized',

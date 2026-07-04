@@ -155,6 +155,100 @@ describe('foldDelta', () => {
     expect(next.submissionProgress?.players[0]?.count).toBe(1)
   })
 
+  it('folds entryEdited: replaces the author own entry text in place', () => {
+    const view = baseView({
+      stage: 'submission',
+      myEntries: [
+        { id: 'e1', text: 'Marie Curei' },
+        { id: 'e2', text: 'Rubber duck' },
+      ],
+      submissionProgress: {
+        doneCount: 0,
+        totalPlayers: 1,
+        players: [{ playerId: 'p1', count: 2, done: false }],
+      },
+    })
+    const next = appliedView(view, {
+      seq: 1,
+      type: 'entryEdited',
+      payload: {
+        playerId: 'p1',
+        count: 2,
+        done: false,
+        entry: { id: 'e1', text: 'Marie Curie' },
+      },
+    })
+    expect(next.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+      { id: 'e2', text: 'Rubber duck' },
+    ])
+    expect(next.submissionProgress?.players[0]?.count).toBe(2)
+  })
+
+  it('folds entryEdited without secret text for other players', () => {
+    const view = baseView({
+      stage: 'submission',
+      youId: 'p1',
+      myEntries: [{ id: 'e1', text: 'mine' }],
+      players: [
+        ...baseView().players,
+        {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: 't1',
+          isHost: false,
+          connected: true,
+        },
+      ],
+      submissionProgress: {
+        doneCount: 0,
+        totalPlayers: 2,
+        players: [
+          { playerId: 'p1', count: 1, done: false },
+          { playerId: 'p2', count: 1, done: false },
+        ],
+      },
+    })
+    const next = appliedView(view, {
+      seq: 1,
+      type: 'entryEdited',
+      // A non-author edit arrives without the `entry` field (scoped away by the server).
+      payload: { playerId: 'p2', count: 1, done: false },
+    })
+    // Our own entries are untouched; only the remote progress row reflects the edit.
+    expect(next.myEntries).toEqual([{ id: 'e1', text: 'mine' }])
+    expect(next.submissionProgress?.players[1]).toMatchObject({
+      playerId: 'p2',
+      count: 1,
+    })
+  })
+
+  it('folds entryRemoved: drops the entry and reopens progress', () => {
+    const view = baseView({
+      stage: 'submission',
+      myEntries: [
+        { id: 'e1', text: 'one' },
+        { id: 'e2', text: 'two' },
+      ],
+      submissionProgress: {
+        doneCount: 1,
+        totalPlayers: 1,
+        players: [{ playerId: 'p1', count: 2, done: true }],
+      },
+    })
+    const next = appliedView(view, {
+      seq: 1,
+      type: 'entryRemoved',
+      payload: { playerId: 'p1', id: 'e1', count: 1, done: false },
+    })
+    expect(next.myEntries).toEqual([{ id: 'e2', text: 'two' }])
+    expect(next.submissionProgress?.players[0]).toMatchObject({
+      count: 1,
+      done: false,
+    })
+    expect(next.submissionProgress?.doneCount).toBe(0)
+  })
+
   it('tracks remote player progress when they were missing from submissionProgress', () => {
     const view = baseView({
       stage: 'submission',

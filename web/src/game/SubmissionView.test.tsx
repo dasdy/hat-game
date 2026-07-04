@@ -375,4 +375,79 @@ describe('SubmissionView', () => {
     )
     expect(acts.activatePlayer).toHaveBeenCalledWith('p2')
   })
+
+  it('edits an existing entry via the pencil control', () => {
+    const acts = mockGameActions()
+    render(
+      <SubmissionView
+        view={submissionStageView({
+          entriesPerPlayer: 2,
+          myEntries: [{ id: 'e1', text: 'Marie Curei' }],
+        })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit entry' }))
+    const input = screen.getByDisplayValue('Marie Curei')
+    fireEvent.change(input, { target: { value: 'Marie Curie' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(acts.editEntry).toHaveBeenCalledWith('e1', 'Marie Curie')
+  })
+
+  it('does not emit an edit when the text is unchanged', () => {
+    const acts = mockGameActions()
+    render(
+      <SubmissionView
+        view={submissionStageView({
+          entriesPerPlayer: 2,
+          myEntries: [{ id: 'e1', text: 'cat' }],
+        })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit entry' }))
+    const input = screen.getByDisplayValue('cat')
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(acts.editEntry).not.toHaveBeenCalled()
+  })
+
+  it('removes an entry via the delete control', () => {
+    const acts = mockGameActions()
+    render(
+      <SubmissionView
+        view={submissionStageView({
+          entriesPerPlayer: 2,
+          myEntries: [{ id: 'e1', text: 'cat' }],
+        })}
+        actions={acts}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove entry' }))
+    expect(acts.removeEntry).toHaveBeenCalledWith('e1')
+  })
+
+  it('disables edit and delete controls when the connection is offline', () => {
+    render(
+      <SubmissionView
+        view={submissionStageView({
+          entriesPerPlayer: 2,
+          myEntries: [{ id: 'e1', text: 'cat' }],
+        })}
+        actions={mockGameActions()}
+        connectionOffline
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Edit entry' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove entry' })).toBeDisabled()
+  })
 })

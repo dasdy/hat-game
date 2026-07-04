@@ -16,6 +16,8 @@ type GameCommandMethod =
   | 'setPlayFormat'
   | 'lockRoster'
   | 'submitEntry'
+  | 'editEntry'
+  | 'removeEntry'
   | 'startPlay'
   | 'startNextRound'
   | 'startTurn'
@@ -90,6 +92,8 @@ export function bindGameActions(
     ),
     lockRoster: send((c) => c.lockRoster()),
     submitEntry: send((c, text) => c.submitEntry(text)),
+    editEntry: send((c, id, text) => c.editEntry(id, text)),
+    removeEntry: send((c, id) => c.removeEntry(id)),
     startPlay: send((c) => c.startPlay()),
     startNextRound: send((c) => c.startNextRound()),
     startTurn: send((c) => c.startTurn()),
@@ -143,6 +147,8 @@ export function guardGameActions(
     setPlayFormat: guard(actions.setPlayFormat),
     lockRoster: guard(actions.lockRoster),
     submitEntry: guard(actions.submitEntry),
+    editEntry: guard(actions.editEntry),
+    removeEntry: guard(actions.removeEntry),
     startPlay: guard(actions.startPlay),
     startNextRound: guard(actions.startNextRound),
     startTurn: guard(actions.startTurn),

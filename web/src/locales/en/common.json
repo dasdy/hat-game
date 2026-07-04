@@ -127,6 +127,8 @@
       "subtitle": "Anything goes — names, characters, phrases. Only you see yours until play starts.",
       "placeholder": "Entry {{n}}…",
       "save": "Save",
+      "editEntry": "Edit entry",
+      "removeEntry": "Remove entry",
       "chars": "{{count}} chars",
       "yourEntriesIn": "your entries in the hat",
       "playersDone": "Players done",
