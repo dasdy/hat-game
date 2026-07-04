@@ -210,10 +210,13 @@ function RecapWordRow({
 }) {
   const { t } = useTranslation()
   // Easy mode has no Penalty outcome (issue 69): the only corrections are Got it and No Points.
-  const outcomeChoices =
-    penaltyMode === 'easy'
-      ? OUTCOME_CHOICES.filter((choice) => choice.value !== 'penalty')
-      : OUTCOME_CHOICES
+  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
+  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
+  const outcomeChoices = OUTCOME_CHOICES.filter(
+    (choice) =>
+      !(penaltyMode === 'easy' && choice.value === 'penalty') &&
+      !(isFFA && choice.value === 'got'),
+  )
 
   if (entry.outcome === 'missed') {
     return (
@@ -236,11 +239,6 @@ function RecapWordRow({
 
   const style = OUTCOME_STYLES[entry.outcome]
   const returnsToHat = entry.outcome !== 'got'
-  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
-  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
-  const outcomeChoices = isFFA
-    ? OUTCOME_CHOICES.filter((choice) => choice.value !== 'got')
-    : OUTCOME_CHOICES
   return (
     <div
       className={`flex flex-col gap-2 rounded-[14px] px-3.5 py-2.5 ${style.row}`}

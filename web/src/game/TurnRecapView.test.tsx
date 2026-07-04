@@ -133,6 +133,8 @@ describe('TurnRecapView', () => {
       <TurnRecapView
         view={turnRecapView({
           playFormat: 'freeForAll',
+          // Hard mode keeps the Penalty outcome, so the Got button is the only one dropped.
+          penaltyMode: 'hard',
           players: [
             {
               id: 'p1',
@@ -177,6 +179,34 @@ describe('TurnRecapView', () => {
       screen.queryByRole('button', { name: 'Got' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Penalty' })).toBeInTheDocument()
+  })
+
+  it('shows the Easy-mode discard tally when the Turn had discards (issue 69)', () => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({ penaltyMode: 'easy', turnPenaltyCount: 2 })}
+        actions={mockGameActions()}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByText('2 discarded · back in the hat'),
+    ).toBeInTheDocument()
+  })
+
+  it('omits the discard tally when the Turn had no discards', () => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({ penaltyMode: 'easy', turnPenaltyCount: 0 })}
+        actions={mockGameActions()}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    expect(
+      screen.queryByText(/discarded · back in the hat/),
+    ).not.toBeInTheDocument()
   })
 
   it('renders a neutral row as No Points with a 0 indicator', () => {

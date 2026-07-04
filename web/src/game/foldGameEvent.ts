@@ -577,7 +577,11 @@ function foldTurnRecap(view: GameView, payload: TurnRecapPayload): GameView {
     turn: payload.turn,
     hatSize: payload.hatSize,
     scores: payload.scores,
-    turnPenaltyCount: 0,
+    // Preserve the Turn's discard tally so Easy-mode recap can show "N discarded"
+    // (issue 69). The count accrues via entryPenalized during play; the turnRecap
+    // payload carries no discard count, so zeroing here loses it. Reset happens on
+    // the next turnStarted.
+    turnPenaltyCount: view.turnPenaltyCount ?? 0,
     turnScore: 0,
     turnRecap: {
       reason: payload.reason,
