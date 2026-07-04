@@ -1024,6 +1024,60 @@ describe('localEngine turn recap', () => {
     expect(state.scores[teamA]).toBe(2)
     // No Penalty rows left: nothing returns to the Hat.
     expect(state.penaltyHold).toHaveLength(0)
+    // The Turn had entered recap as `turnEnded` (a Penalty was held). Revising it
+    // to Got it empties the Hat, so confirm must re-evaluate the boundary and open
+    // the Round intermission instead of rotating into a Turn with an empty Hat.
+    expect(state.hat).toHaveLength(0)
+    expect(state.intermissionUntil).not.toBeNull()
+    expect(state.turnActive).toBe(false)
+  })
+
+  it('finishes the Game when a final-Round Penalty revised to Got it empties the Hat', () => {
+    let state = reachPlay(['first', 'second'])
+    let now = BASE_NOW
+    // Fast-forward to the final Round: each Round, one Turn clears both Entries.
+    for (let round = 1; round < 3; round += 1) {
+      state = apply(
+        state,
+        { type: 'activatePlayer', payload: { playerId: state.describerId } },
+        now,
+      )
+      state = apply(state, { type: 'startTurn' }, now)
+      state = apply(state, { type: 'gotIt' }, now + 1000)
+      state = apply(state, { type: 'gotIt' }, now + 2000)
+      state = confirmRecap(state, now + 2000)
+      state = advanceIntermissions(
+        state,
+        (state.intermissionUntil ?? 0) + 1000,
+      ).state
+      now += 20_000
+    }
+    expect(state.round).toBe(3)
+
+    const teamA = state.teams[0].id
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: state.describerId } },
+      now,
+    )
+    state = apply(state, { type: 'startTurn' }, now)
+    state = apply(state, { type: 'penalty' }, now + 1000)
+    state = apply(state, { type: 'gotIt' }, now + 2000)
+    expect(state.inRecap).toBe(true)
+
+    const penaltyRowId = state.turnLog.find(
+      (row) => row.outcome === 'penalty',
+    )?.entryId
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: { revisions: [{ entryId: penaltyRowId ?? '', outcome: 'got' }] },
+    })
+    state = apply(state, { type: 'confirmTurnRecap' })
+    // Empty Hat on the final Round: the Game finishes rather than stalling on a
+    // rotation into a Turn that would fail HAT_EMPTY.
+    expect(state.stage).toBe('finished')
+    expect(state.hat).toHaveLength(0)
+    expect(state.scores[teamA]).toBeGreaterThan(0)
   })
 
   it('revises the credited Guesser in FFA and rejects an invalid credit', () => {

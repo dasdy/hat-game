@@ -36,6 +36,7 @@ import type {
   LocalEngineState,
   RecapPendingBoundary,
 } from './types'
+import { TOTAL_ROUNDS } from './types'
 import { bumpSeq, randomId, shuffle } from './util'
 import { entryWire, scopedTurnWire, scoreboardWire, turnWire } from './view'
 
@@ -384,7 +385,6 @@ export function handleConfirmTurnRecap(
   const { scores, roundScores } = recomputeScoresFromLog(state)
   const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
   const confirmedRound = state.round
-  let pending: RecapPendingBoundary = state.recapPendingBoundary ?? 'turnEnded'
   let next = clearRecapFields({
     ...state,
     scores,
@@ -395,11 +395,18 @@ export function handleConfirmTurnRecap(
     turnScore: 0,
   })
   next = mergePenaltyHold(next)
-  if (
-    (pending === 'roundEnded' || pending === 'finished') &&
-    next.hat.length > 0
-  ) {
+  // Recompute the boundary from the settled Hat in both directions: the predicted
+  // recapPendingBoundary was made before revisions, so a revised Penalty→Got it can
+  // empty the Hat (upgrade turnEnded → roundEnded/finished) and a revised
+  // Got it→Penalty can refill it (downgrade back to turnEnded). Mirrors the online
+  // engine (server/turn_close.go).
+  let pending: RecapPendingBoundary
+  if (next.hat.length > 0) {
     pending = 'turnEnded'
+  } else if (next.round >= TOTAL_ROUNDS) {
+    pending = 'finished'
+  } else {
+    pending = 'roundEnded'
   }
 
   if (pending === 'finished') {

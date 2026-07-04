@@ -232,6 +232,10 @@ export function applyRevisions(
         return { ok: false, code: 'INVALID_CREDIT' }
       }
       row.guesserId = rev.guesserId
+    } else {
+      // Non-Got outcomes carry no Guesser credit; clear any stale id (mirrors
+      // the online applyRevision, which sets GuesserID = "").
+      delete row.guesserId
     }
     row.outcome = rev.outcome
   }
