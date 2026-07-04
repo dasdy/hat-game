@@ -20,6 +20,8 @@ import type {
   RenameTeamPayload,
   SetPlayFormatPayload,
   SubmitEntryPayload,
+  EditEntryPayload,
+  RemoveEntryPayload,
   UpdateSettingsPayload,
 } from './protocol'
 
@@ -123,6 +125,27 @@ export function submitEntry(
   return ctx.send({
     type: 'submitEntry',
     payload: { text } satisfies SubmitEntryPayload,
+  })
+}
+
+export function editEntry(
+  ctx: ConnectionCommandContext,
+  id: string,
+  text: string,
+): boolean {
+  return ctx.send({
+    type: 'editEntry',
+    payload: { id, text } satisfies EditEntryPayload,
+  })
+}
+
+export function removeEntry(
+  ctx: ConnectionCommandContext,
+  id: string,
+): boolean {
+  return ctx.send({
+    type: 'removeEntry',
+    payload: { id } satisfies RemoveEntryPayload,
   })
 }
 
@@ -287,6 +310,12 @@ export function sendCommand(
       return lockRoster(ctx)
     case 'submitEntry':
       return submitEntry(ctx, (command.payload as SubmitEntryPayload).text)
+    case 'editEntry': {
+      const payload = command.payload as EditEntryPayload
+      return editEntry(ctx, payload.id, payload.text)
+    }
+    case 'removeEntry':
+      return removeEntry(ctx, (command.payload as RemoveEntryPayload).id)
     case 'startPlay':
       return startPlay(ctx)
     case 'startNextRound':

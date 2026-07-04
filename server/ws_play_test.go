@@ -234,6 +234,88 @@ func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
 	}
 }
 
+// reachSubmissionWS joins four players over WS, assigns them to two teams, locks the roster into
+// Submission, and returns the host plus two observing sockets (fourth is left disconnected).
+func reachSubmissionWS(
+	t *testing.T, srv *httptest.Server, registry *Registry,
+) (*websocket.Conn, *websocket.Conn, *websocket.Conn) {
+	t.Helper()
+	game := mustCreate(t, registry)
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
+	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
+	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest, other)
+
+	stored := registry.Get(game.ID)
+	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
+	for _, assign := range []assignTeamCmd{
+		{PlayerID: hostID, TeamID: teamA},
+		{PlayerID: guestID, TeamID: teamA},
+		{PlayerID: otherID, TeamID: teamB},
+		{PlayerID: fourthID, TeamID: teamB},
+	} {
+		sendCommand(t, host, "assignTeam", assign)
+		expect(t, host, eventPlayerTeamChanged)
+		expect(t, guest, eventPlayerTeamChanged)
+		expect(t, other, eventPlayerTeamChanged)
+	}
+
+	sendCommand(t, host, "lockRoster", struct{}{})
+	expect(t, host, eventStageChanged)
+	expect(t, guest, eventStageChanged)
+	expect(t, other, eventStageChanged)
+	return host, guest, other
+}
+
+func TestWSEditAndRemoveEntryScopeAndFanOut(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	host, guest, other := reachSubmissionWS(t, srv, registry)
+
+	// The host authors an Entry; the id it returns is the handle for edit/remove.
+	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "typo word"})
+	submitted := payloadMap(t, expect(t, host, eventEntrySubmitted))
+	expect(t, guest, eventEntrySubmitted)
+	expect(t, other, eventEntrySubmitted)
+	entryID, _ := asObject(t, submitted["entry"])["id"].(string)
+	if entryID == "" {
+		t.Fatalf("entrySubmitted missing entry id: %v", submitted)
+	}
+
+	// Edit: the author sees the corrected text; the others get the event without the secret.
+	const corrected = "corrected word"
+	sendCommand(t, host, "editEntry", editEntryCmd{ID: entryID, Text: corrected})
+	edited := payloadMap(t, expect(t, host, eventEntryEdited))
+	if got := asObject(t, edited["entry"])["text"]; got != corrected {
+		t.Fatalf("author entryEdited text = %v, want %q", got, corrected)
+	}
+	for _, observer := range []*websocket.Conn{guest, other} {
+		p := payloadMap(t, expect(t, observer, eventEntryEdited))
+		if _, leaked := p["entry"]; leaked {
+			t.Fatalf("edited Entry leaked to a non-author: %v", p)
+		}
+	}
+
+	// Remove: fans out to everyone with the opaque id + recomputed progress, no secret text.
+	sendCommand(t, host, "removeEntry", removeEntryCmd{ID: entryID})
+	removed := payloadMap(t, expect(t, host, eventEntryRemoved))
+	if removed["id"] != entryID {
+		t.Fatalf("entryRemoved id = %v, want %v", removed["id"], entryID)
+	}
+	if got, _ := removed["count"].(float64); got != 0 {
+		t.Fatalf("entryRemoved count = %v, want 0", removed["count"])
+	}
+	for _, observer := range []*websocket.Conn{guest, other} {
+		p := payloadMap(t, expect(t, observer, eventEntryRemoved))
+		if p["id"] != entryID {
+			t.Fatalf("non-author entryRemoved id = %v, want %v", p["id"], entryID)
+		}
+	}
+}
+
 func assertWSRoundEnded(t *testing.T, round int, ended map[string]any) {
 	t.Helper()
 	got, _ := ended["round"].(float64)

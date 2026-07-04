@@ -26,6 +26,8 @@ export default function SubmissionView({
 }: SubmissionViewProps) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
   const hostControls = canHostCommands(view)
   const rosterReady = allPlayersSubmitted(view)
   const limit = view.entriesPerPlayer
@@ -82,6 +84,32 @@ export default function SubmissionView({
     setDraft('')
   }
 
+  function startEdit(id: string, text: string) {
+    setEditingId(id)
+    setEditDraft(text)
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setEditDraft('')
+  }
+
+  function commitEdit(id: string, original: string) {
+    const text = editDraft.trim()
+    // Empty commits are treated as a cancel, not a delete (deletion has its own × control).
+    if (text && text !== original) {
+      actions.editEntry(id, text)
+    }
+    cancelEdit()
+  }
+
+  function removeEntry(id: string) {
+    if (editingId === id) {
+      cancelEdit()
+    }
+    actions.removeEntry(id)
+  }
+
   return (
     <section className="min-h-full px-11 py-9">
       <div className="mb-5 text-center">
@@ -105,10 +133,61 @@ export default function SubmissionView({
               <span className="border-ink bg-toy-green flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm text-white">
                 ✓
               </span>
-              <span className="flex-1 text-lg font-semibold">{entry.text}</span>
-              <span className="text-sm opacity-40">
-                {t('flow.submission.chars', { count: entry.text.length })}
-              </span>
+              {editingId === entry.id ? (
+                <input
+                  value={editDraft}
+                  maxLength={MAX_ENTRY_LEN}
+                  // User-initiated focus (they just clicked to edit this Entry), not an
+                  // on-load focus grab, so the a11y autofocus concern doesn't apply.
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  autoFocus
+                  onChange={(event) => {
+                    setEditDraft(event.target.value)
+                  }}
+                  onBlur={() => {
+                    commitEdit(entry.id, entry.text)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      commitEdit(entry.id, entry.text)
+                    } else if (event.key === 'Escape') {
+                      cancelEdit()
+                    }
+                  }}
+                  className="border-ink text-ink min-w-0 flex-1 rounded-[10px] border-[3px] bg-white px-2.5 py-1 text-lg font-semibold outline-none"
+                />
+              ) : (
+                <>
+                  <span className="flex-1 text-lg font-semibold">
+                    {entry.text}
+                  </span>
+                  <span className="text-sm opacity-40">
+                    {t('flow.submission.chars', { count: entry.text.length })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      startEdit(entry.id, entry.text)
+                    }}
+                    disabled={connectionOffline}
+                    aria-label={t('flow.submission.editEntry')}
+                    className="text-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center text-base opacity-50 hover:opacity-100 disabled:cursor-default disabled:opacity-20"
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removeEntry(entry.id)
+                    }}
+                    disabled={connectionOffline}
+                    aria-label={t('flow.submission.removeEntry')}
+                    className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-black/5 text-lg font-bold disabled:cursor-default disabled:opacity-30"
+                  >
+                    ×
+                  </button>
+                </>
+              )}
               <span className="text-sm font-bold opacity-40">{index + 1}</span>
             </div>
           ))}

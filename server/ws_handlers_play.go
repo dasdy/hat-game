@@ -39,6 +39,69 @@ func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn,
 	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(RecipientView) any { return full })
 }
 
+func (h *Hub) handleEditEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	if !mayExecuteAsPlayer(conn, playerID) {
+		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
+		return
+	}
+	var body editEntryCmd
+	if !h.decodePayload(gameID, conn, payload, &body) {
+		return
+	}
+	result, err := registry.EditEntry(gameID, playerID, body.ID, body.Text)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return // Game reaped between the edit and the broadcast; nothing to fan out.
+	}
+	// Like eventEntrySubmitted, the author-private `entry` is carried unconditionally and stripped
+	// for non-authors by scopeEventPayload (ADR 0002/0012).
+	full := map[string]any{
+		"playerId": playerID,
+		"count":    result.Count,
+		"done":     result.Done,
+		"entry":    entryWire{ID: result.EntryID, Text: result.Text},
+	}
+	h.scopedBroadcast(gameID, eventEntryEdited, &scope, func(RecipientView) any { return full })
+}
+
+func (h *Hub) handleRemoveEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+	if !h.requireJoined(gameID, conn) {
+		return
+	}
+	playerID := conn.recipientPlayerID()
+	if !mayExecuteAsPlayer(conn, playerID) {
+		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
+		return
+	}
+	var body removeEntryCmd
+	if !h.decodePayload(gameID, conn, payload, &body) {
+		return
+	}
+	result, err := registry.RemoveEntry(gameID, playerID, body.ID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	scope, ok := registry.ScopeOf(gameID)
+	if !ok {
+		return // Game reaped between the remove and the broadcast; nothing to fan out.
+	}
+	// Carries only the opaque Entry id (not secret text) plus recomputed progress; broadcast to all.
+	full := map[string]any{
+		"playerId": playerID,
+		"id":       body.ID,
+		"count":    result.Count,
+		"done":     result.Done,
+	}
+	h.scopedBroadcast(gameID, eventEntryRemoved, &scope, func(RecipientView) any { return full })
+}
+
 func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireHost(registry, gameID, conn) {
 		return

@@ -120,6 +120,16 @@ function bindLocalActions(transportRef: {
         actions.submitEntry(text)
       })
     },
+    editEntry: (id, text) => {
+      send((actions) => {
+        actions.editEntry(id, text)
+      })
+    },
+    removeEntry: (id) => {
+      send((actions) => {
+        actions.removeEntry(id)
+      })
+    },
     startPlay: () => {
       send((actions) => {
         actions.startPlay()

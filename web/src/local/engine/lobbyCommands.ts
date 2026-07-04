@@ -501,6 +501,97 @@ export function handleSubmitEntry(
   )
 }
 
+export function handleEditEntry(
+  state: LocalEngineState,
+  payload: { id: string; text: string },
+  now: number,
+): EngineResult {
+  const stageErr = guardSubmission(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const playerId = state.activePlayerId
+  const trimmed = payload.text.trim()
+  if (!trimmed) {
+    return err('ENTRY_INVALID')
+  }
+  const existing = state.submissions[playerId] ?? []
+  const idx = existing.findIndex((entry) => entry.id === payload.id)
+  if (idx < 0) {
+    return err('ENTRY_NOT_FOUND')
+  }
+  const entry: EntryWire = { id: payload.id, text: trimmed }
+  const nextEntries = existing.slice()
+  nextEntries[idx] = entry
+  const count = nextEntries.length
+  const done = count >= state.entriesPerPlayer
+  const submissions = {
+    ...state.submissions,
+    [playerId]: nextEntries,
+  }
+  const seq = bumpSeq(state)
+  const next: LocalEngineState = { ...state, seq, submissions }
+  return ok(
+    next,
+    [
+      {
+        seq,
+        type: 'entryEdited',
+        payload: {
+          playerId,
+          count,
+          done,
+          entry,
+        },
+      },
+    ],
+    now,
+  )
+}
+
+export function handleRemoveEntry(
+  state: LocalEngineState,
+  payload: { id: string },
+  now: number,
+): EngineResult {
+  const stageErr = guardSubmission(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  const playerId = state.activePlayerId
+  const existing = state.submissions[playerId] ?? []
+  const idx = existing.findIndex((entry) => entry.id === payload.id)
+  if (idx < 0) {
+    return err('ENTRY_NOT_FOUND')
+  }
+  const nextEntries = existing.slice()
+  nextEntries.splice(idx, 1)
+  const count = nextEntries.length
+  const done = count >= state.entriesPerPlayer
+  const submissions = {
+    ...state.submissions,
+    [playerId]: nextEntries,
+  }
+  const seq = bumpSeq(state)
+  const next: LocalEngineState = { ...state, seq, submissions }
+  return ok(
+    next,
+    [
+      {
+        seq,
+        type: 'entryRemoved',
+        payload: {
+          playerId,
+          id: payload.id,
+          count,
+          done,
+        },
+      },
+    ],
+    now,
+  )
+}
+
 export function handleActivatePlayer(
   state: LocalEngineState,
   payload: { playerId: string },

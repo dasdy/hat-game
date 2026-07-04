@@ -97,6 +97,27 @@ func lockRosterOK(t *testing.T, reg *Registry, gameID string) {
 }
 
 // Players, and the two Team IDs in TeamOrder order.
+// submitEntryOK submits one Entry and fails the test on error, returning the result so callers
+// can address the Entry by its id.
+func submitEntryOK(t *testing.T, reg *Registry, gameID, playerID, text string) submitEntryResult {
+	t.Helper()
+	result, err := reg.SubmitEntry(gameID, playerID, text)
+	if err != nil {
+		t.Fatalf("SubmitEntry %q: %v", text, err)
+	}
+	return result
+}
+
+// lockedSubmission builds a four-player, two-team Game locked into the Submission stage.
+func lockedSubmission(t *testing.T, reg *Registry) (string, []joinResult) {
+	t.Helper()
+	game := mustCreate(t, reg)
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	lockRosterOK(t, reg, game.ID)
+	return game.ID, players
+}
+
 func reachPlay(t *testing.T, reg *Registry, entries ...string) (string, []joinResult, string, string) {
 	t.Helper()
 	game := mustCreate(t, reg)

@@ -14,6 +14,8 @@ export function mockGameActions(): GameActions {
     setPlayFormat: vi.fn(),
     lockRoster: vi.fn(),
     submitEntry: vi.fn(),
+    editEntry: vi.fn(),
+    removeEntry: vi.fn(),
     startPlay: vi.fn(),
     startNextRound: vi.fn(),
     startTurn: vi.fn(),

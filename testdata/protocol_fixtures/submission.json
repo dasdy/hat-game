@@ -73,6 +73,29 @@
         },
         "playerId": "player-host"
       }
+    },
+    {
+      "seq": 6,
+      "type": "entryEdited",
+      "payload": {
+        "count": 2,
+        "done": false,
+        "entry": {
+          "id": "entry-2",
+          "text": "commet"
+        },
+        "playerId": "player-host"
+      }
+    },
+    {
+      "seq": 7,
+      "type": "entryRemoved",
+      "payload": {
+        "count": 1,
+        "done": false,
+        "id": "entry-2",
+        "playerId": "player-host"
+      }
     }
   ],
   "commands": [
@@ -80,6 +103,19 @@
       "type": "submitEntry",
       "payload": {
         "text": "nebula"
+      }
+    },
+    {
+      "type": "editEntry",
+      "payload": {
+        "id": "entry-2",
+        "text": "commet"
+      }
+    },
+    {
+      "type": "removeEntry",
+      "payload": {
+        "id": "entry-2"
       }
     }
   ]

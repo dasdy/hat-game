@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -85,6 +86,129 @@ func TestSubmitEntryRejectsUnknownPlayer(t *testing.T) {
 
 	_, err := reg.SubmitEntry(game.ID, "no-such-player", "Marie Curie")
 	assertCommandError(t, err, "PLAYER_NOT_FOUND")
+}
+
+func TestEditEntryUpdatesTextInPlace(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := lockedSubmission(t, reg)
+	author := players[0].Player.ID
+
+	first := submitEntryOK(t, reg, gameID, author, "typo")
+	second := submitEntryOK(t, reg, gameID, author, "keep")
+
+	edited, err := reg.EditEntry(gameID, author, first.EntryID, "fixed")
+	if err != nil {
+		t.Fatalf("EditEntry: %v", err)
+	}
+	assertEditResult(t, edited, editEntryResult{EntryID: first.EntryID, Text: "fixed", Count: 2})
+
+	stored := reg.Get(gameID).Submissions[author]
+	// Edit keeps list length, position, and the stable id.
+	assertDrafts(t, stored, []entryDraft{
+		{ID: first.EntryID, Text: "fixed"},
+		{ID: second.EntryID, Text: "keep"},
+	})
+}
+
+func assertEditResult(t *testing.T, got, want editEntryResult) {
+	t.Helper()
+	if got.EntryID != want.EntryID || got.Text != want.Text || got.Count != want.Count {
+		t.Fatalf("EditEntry result = %+v, want %+v", got, want)
+	}
+}
+
+func assertDrafts(t *testing.T, got, want []entryDraft) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("drafts len = %d, want %d", len(got), len(want))
+	}
+	for i, draft := range want {
+		if got[i] != draft {
+			t.Fatalf("draft[%d] = %+v, want %+v", i, got[i], draft)
+		}
+	}
+}
+
+func TestEditEntryRejectsInvalidText(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := lockedSubmission(t, reg)
+	author := players[0].Player.ID
+
+	entry := submitEntryOK(t, reg, gameID, author, "keep me")
+	for _, text := range []string{"", "   ", strings.Repeat("x", maxEntryLen+1)} {
+		_, err := reg.EditEntry(gameID, author, entry.EntryID, text)
+		assertCommandError(t, err, "ENTRY_INVALID")
+	}
+	if reg.Get(gameID).Submissions[author][0].Text != "keep me" {
+		t.Fatal("rejected EditEntry mutated the Entry")
+	}
+}
+
+func TestEditEntryRejectsUnknownID(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := lockedSubmission(t, reg)
+
+	_, err := reg.EditEntry(gameID, players[0].Player.ID, "no-such-entry", "text")
+	assertCommandError(t, err, "ENTRY_NOT_FOUND")
+}
+
+func TestRemoveEntryDropsEntryAndReopensDone(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := lockedSubmission(t, reg)
+	author := players[0].Player.ID
+
+	var last submitEntryResult
+	for range defaultEntriesPerPlayer {
+		last = submitEntryOK(t, reg, gameID, author, "word")
+	}
+	if !last.Done {
+		t.Fatalf("expected author done after submitting the quota")
+	}
+
+	removed, err := reg.RemoveEntry(gameID, author, last.EntryID)
+	if err != nil {
+		t.Fatalf("RemoveEntry: %v", err)
+	}
+	if removed.Count != defaultEntriesPerPlayer-1 || removed.Done {
+		t.Fatalf("RemoveEntry result = %+v, want count dropped and done reopened", removed)
+	}
+	stored := reg.Get(gameID).Submissions[author]
+	if len(stored) != defaultEntriesPerPlayer-1 {
+		t.Fatalf("submissions len = %d, want %d", len(stored), defaultEntriesPerPlayer-1)
+	}
+	if slices.ContainsFunc(stored, func(d entryDraft) bool { return d.ID == last.EntryID }) {
+		t.Fatal("removed Entry still present")
+	}
+}
+
+func TestRemoveEntryRejectsUnknownID(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := lockedSubmission(t, reg)
+
+	_, err := reg.RemoveEntry(gameID, players[0].Player.ID, "no-such-entry")
+	assertCommandError(t, err, "ENTRY_NOT_FOUND")
+}
+
+func TestEditAndRemoveRejectedAfterSeal(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players := lockedSubmission(t, reg)
+	author := players[0].Player.ID
+
+	entry := submitEntryOK(t, reg, gameID, author, "before seal")
+	if _, err := reg.StartPlay(gameID); err != nil {
+		t.Fatalf("StartPlay: %v", err)
+	}
+
+	_, editErr := reg.EditEntry(gameID, author, entry.EntryID, "too late")
+	assertCommandError(t, editErr, "WRONG_STAGE")
+	_, removeErr := reg.RemoveEntry(gameID, author, entry.EntryID)
+	assertCommandError(t, removeErr, "WRONG_STAGE")
 }
 
 func TestStartPlayRejectsWrongStage(t *testing.T) {
