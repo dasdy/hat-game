@@ -25,6 +25,7 @@ import {
   penaltyRow,
   rebuildPenaltyHoldFromLog,
   recomputeScoresFromLog,
+  returnMissedEntriesToHat,
   returnNeutralEntriesToHat,
   turnLogWire,
   turnScoreFromLog,
@@ -37,6 +38,7 @@ import type {
   LocalEngineState,
   RecapPendingBoundary,
 } from './types'
+import { TOTAL_ROUNDS } from './types'
 import { bumpSeq, randomId, shuffle } from './util'
 import { entryWire, scopedTurnWire, scoreboardWire, turnWire } from './view'
 
@@ -403,24 +405,34 @@ export function handleConfirmTurnRecap(
   const { scores, roundScores } = recomputeScoresFromLog(state)
   const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
   const neutral = returnNeutralEntriesToHat({ ...state, sealedEntries })
+  const missed = returnMissedEntriesToHat({
+    ...state,
+    sealedEntries: neutral.sealedEntries,
+    hat: neutral.hat,
+  })
   const confirmedRound = state.round
-  let pending: RecapPendingBoundary = state.recapPendingBoundary ?? 'turnEnded'
   let next = clearRecapFields({
     ...state,
     scores,
     roundScores,
     penaltyHold,
     sealedEntries: neutral.sealedEntries,
-    hat: neutral.hat,
+    hat: missed.hat,
     turnPenaltyCount: 0,
     turnScore: 0,
   })
   next = mergePenaltyHold(next)
-  if (
-    (pending === 'roundEnded' || pending === 'finished') &&
-    next.hat.length > 0
-  ) {
+  // The pending boundary was predicted when recap opened, but recap edits change the Hat:
+  // neutral/missed Entries return and Penalties move to the hold (merged above), while a final
+  // in-hand Entry marked Got it in recap leaves the Hat for good (issue 68). Recompute from the
+  // settled Hat so the Round ends exactly when nothing remains to draw. Mirrors online.
+  let pending: RecapPendingBoundary
+  if (next.hat.length > 0) {
     pending = 'turnEnded'
+  } else if (next.round >= TOTAL_ROUNDS) {
+    pending = 'finished'
+  } else {
+    pending = 'roundEnded'
   }
 
   if (pending === 'finished') {

@@ -41,7 +41,12 @@ transport-only.
   require the **Active Player**.
 - **Partial seal:** Hat seals on Start with whatever Entries exist; don't block stragglers.
 - **Host gates lobby only** — rounds auto-advance after scoreboard intermission.
-- **No skip; no steal** — timeout returns in-hand Entry to Hat.
+- **No skip; no steal** — timeout ends the Turn with no steal, but the final in-hand Entry's
+  outcome stays recordable (issue 68, both engines): it becomes an **editable `missed` recap row**,
+  not an eager Hat return. Left `missed` it returns to the Hat on recap **confirm** (existing
+  restriction preserved); marked **Got it** it scores and stays out. No extra guessing time — the
+  server clock still owns Turn end; only outcome recording changes. Confirm recomputes the
+  Round/Game boundary from the settled Hat, so crediting the last Entry can end the Round.
 - **Penalty mode** (ADR 0014, amends 0009): Host setting frozen at roster lock. **Easy**
   (default) — Describer's **Discard** deducts 0 and returns the Entry to the Hat immediately,
   redrawable this Turn; no hold, no restriction, no recap row (only a discard tally). **Hard** —

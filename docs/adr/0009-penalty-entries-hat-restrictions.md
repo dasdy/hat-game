@@ -29,8 +29,10 @@ Player ID). `drawEntry` skips Entries the active unit is restricted from drawing
 remaining Entry in the **Hat** is restricted for the active unit, the **Describer** draws
 nothing (held **Turn** until the restriction clears or the **Round** ends).
 
-Timeout behavior is unchanged: the in-hand Entry at clock expiry returns to the **Hat**
-immediately (no restriction added). **Penalty hold** merges on **Turn** close regardless
+Timeout: the in-hand Entry at clock expiry is recorded as a `missed` recap row and, left
+unchanged, returns to the **Hat** on recap confirm with no restriction _added_ but any existing
+restriction _preserved_ (issue 68, ADR 0010) — no longer an eager return at expiry, so the
+**Describer** may still mark it **Got it**. **Penalty hold** merges on **Turn** close regardless
 of how the **Turn** ended.
 
 We rejected applying the restriction immediately on Penalty (Entry back in the **Hat**

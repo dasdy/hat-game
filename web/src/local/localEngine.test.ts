@@ -447,7 +447,7 @@ describe('localEngine play', () => {
     expect(state.teamTurns[teamA]).toBe(1)
   })
 
-  it('returns the in-hand entry to the hat on turn timeout', () => {
+  it('returns the in-hand entry to the hat on recap confirm, not at timeout (issue 68)', () => {
     let state = reachPlay()
     const describer = state.describerId
     state = apply(
@@ -459,12 +459,20 @@ describe('localEngine play', () => {
     expect(state.hat).toHaveLength(1)
     expect(state.currentEntry).not.toBeNull()
 
+    // At timeout the in-hand Entry is logged as missed and held out of the Hat until confirm — the
+    // Describer may still reclassify it — so the Hat keeps only the one undrawn Entry.
     state = expireTurns(
       state,
       BASE_NOW + state.turnDurationSec * 1000 + 1000,
     ).state
-    expect(state.hat).toHaveLength(2)
     expect(state.turnActive).toBe(false)
+    expect(state.hat).toHaveLength(1)
+    expect(state.turnLog).toHaveLength(1)
+    expect(state.turnLog[0].outcome).toBe('missed')
+
+    // Left as missed, it returns to the Hat on confirm (no steal).
+    state = confirmRecap(state)
+    expect(state.hat).toHaveLength(2)
   })
 
   it('scopes entry text to the active describer in snapshots', () => {
@@ -1304,13 +1312,16 @@ describe('localEngine turn recap', () => {
     )
   })
 
-  it('cannot edit a missed row from a timed-out Turn', () => {
+  it('credits a missed row reclassified to Got it and ends the Round (issue 68)', () => {
     let state = reachSingleEntryTurn()
+    const teamA = state.teamOrder[state.activeTeamIdx]
     const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
     state = expireTurns(state, timeout).state
     const missed = state.turnLog.find((row) => row.outcome === 'missed')
     expect(missed).toBeTruthy()
-    expectReject(
+
+    // The Guessers called it out right as the clock hit zero: the Describer marks it Got it.
+    state = apply(
       state,
       {
         type: 'reviseTurnOutcome',
@@ -1318,9 +1329,14 @@ describe('localEngine turn recap', () => {
           revisions: [{ entryId: missed?.entryId ?? '', outcome: 'got' }],
         },
       },
-      'MISSED_NOT_EDITABLE',
       timeout,
     )
+    state = confirmRecap(state, timeout)
+
+    // The lone Entry was credited, so the Hat is empty and the Round ends into intermission.
+    expect(state.scores[teamA]).toBe(1)
+    expect(state.hat).toHaveLength(0)
+    expect(state.intermissionUntil).not.toBeNull()
   })
 
   it('round-trips a mid-recap game through storage', () => {

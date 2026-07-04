@@ -21,21 +21,38 @@ func (r *Registry) closeTurnIntoRecap(
 	}
 }
 
+// recapBoundaryFromHat classifies what confirm does next from the settled Hat, after every recap
+// return has run and the Penalty hold has merged: the Round continues while any Entry remains to
+// draw, else the Game finishes on the final Round or a scoreboard intermission precedes the next.
+// It supersedes the predicted RecapPendingBoundary so a recap edit that empties or refills the Hat
+// (issue 67 neutral, issue 68 missed-to-Got-it) lands on the right boundary.
+func recapBoundaryFromHat(game *Game) gotItBoundary {
+	switch {
+	case len(game.Hat) > 0:
+		return gotItContinue
+	case game.Round >= totalRounds:
+		return gotItFinished
+	default:
+		return gotItRoundEnded
+	}
+}
+
 // confirmTurnClose finalizes recap: recompute scores, merge Penalty hold, then advance rotation,
 // intermission, or finish per RecapPendingBoundary. Used by manual confirm and recap expiry.
 func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) confirmRecapResult {
 	game.recomputeScoresFromLog()
 	game.rebuildPenaltyHoldFromLog()
 	game.returnNeutralEntriesToHat()
-	pending := game.RecapPendingBoundary
+	game.returnMissedEntriesToHat()
 	r.clearRecap(game)
 	r.mergePenaltyHold(game)
 
-	// Recap may have opened for a round/game boundary, but revised Penalties put Entries back
-	// in the Hat — the Round continues with another Turn instead of ending.
-	if (pending == gotItRoundEnded || pending == gotItFinished) && len(game.Hat) > 0 {
-		pending = gotItContinue
-	}
+	// The pending boundary was predicted when recap opened, but recap edits change the Hat:
+	// neutral/missed Entries return and Penalties move to the hold (merged above), while a final
+	// in-hand Entry marked Got it in recap leaves the Hat for good (issue 68). Recompute the
+	// boundary from the settled Hat so the Round ends exactly when nothing remains to draw —
+	// including a timeout whose last Entry was credited in recap instead of returned.
+	pending := recapBoundaryFromHat(game)
 
 	switch pending {
 	case gotItFinished:
