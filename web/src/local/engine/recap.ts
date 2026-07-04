@@ -273,7 +273,9 @@ export function applyRevisions(
       row.guesserId = rev.guesserId
     }
     if (rev.outcome !== 'got') {
-      delete row.guesserId // no credit on Penalty / neutral
+      // Non-Got outcomes (Penalty / neutral) carry no Guesser credit; clear any
+      // stale id (mirrors the online applyRevision, which sets GuesserID = "").
+      delete row.guesserId
     }
     row.outcome = rev.outcome
   }
