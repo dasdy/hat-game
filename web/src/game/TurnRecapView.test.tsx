@@ -74,6 +74,111 @@ describe('TurnRecapView', () => {
     ])
   })
 
+  it('lets FFA re-credit a Got it after moving a row off got', () => {
+    const act = mockGameActions()
+    render(
+      <TurnRecapView
+        view={turnRecapView({
+          playFormat: 'freeForAll',
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: '',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: '',
+              isHost: false,
+              connected: true,
+            },
+            {
+              id: 'p3',
+              nickname: 'Iris',
+              teamId: '',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          turn: {
+            phase: 'recap',
+            teamId: '',
+            describerId: 'p1',
+            recapDeadline: Date.now() + 60_000,
+          },
+          turnRecap: {
+            turnScore: -1,
+            wordsReturning: 1,
+            // A correctly-guessed Entry mis-tapped to Penalty: the guesser was cleared.
+            log: [{ entryId: 'e1', text: 'Marie Curie', outcome: 'penalty' }],
+          },
+        })}
+        actions={act}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    // Guesser buttons must render for the non-got row so the credit can be restored.
+    fireEvent.click(screen.getByRole('button', { name: 'Theo' }))
+    expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
+      { entryId: 'e1', outcome: 'got', guesserId: 'p2' },
+    ])
+  })
+
+  it('hides the redundant Got outcome button in FFA (guesser buttons stand in)', () => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({
+          playFormat: 'freeForAll',
+          players: [
+            {
+              id: 'p1',
+              nickname: 'Mara',
+              teamId: '',
+              isHost: true,
+              connected: true,
+            },
+            {
+              id: 'p2',
+              nickname: 'Theo',
+              teamId: '',
+              isHost: false,
+              connected: true,
+            },
+          ],
+          turn: {
+            phase: 'recap',
+            teamId: '',
+            describerId: 'p1',
+            recapDeadline: Date.now() + 60_000,
+          },
+          turnRecap: {
+            turnScore: 2,
+            wordsReturning: 0,
+            log: [
+              {
+                entryId: 'e1',
+                text: 'Marie Curie',
+                outcome: 'got',
+                guesserId: 'p2',
+              },
+            ],
+          },
+        })}
+        actions={mockGameActions()}
+        isDescriber
+        onLeave={vi.fn()}
+      />,
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Got' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Penalty' })).toBeInTheDocument()
+  })
+
   it('renders a neutral row as No Points with a 0 indicator', () => {
     render(
       <TurnRecapView

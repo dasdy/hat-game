@@ -220,6 +220,11 @@ function RecapWordRow({
 
   const style = OUTCOME_STYLES[entry.outcome]
   const returnsToHat = entry.outcome !== 'got'
+  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
+  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
+  const outcomeChoices = isFFA
+    ? OUTCOME_CHOICES.filter((choice) => choice.value !== 'got')
+    : OUTCOME_CHOICES
   return (
     <div
       className={`flex flex-col gap-2 rounded-[14px] px-3.5 py-2.5 ${style.row}`}
@@ -247,7 +252,7 @@ function RecapWordRow({
         </span>
       </div>
       <div className="flex gap-1.5 pl-8">
-        {OUTCOME_CHOICES.map((choice) => {
+        {outcomeChoices.map((choice) => {
           const active = entry.outcome === choice.value
           return (
             <button
@@ -264,8 +269,11 @@ function RecapWordRow({
           )
         })}
       </div>
-      {isFFA && entry.outcome === 'got' && guessers.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pl-8">
+      {isFFA && guessers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pl-8">
+          <span className="text-ink/50 text-xs font-bold">
+            {t('flow.recap.creditPrompt')}
+          </span>
           {guessers.map((g) => (
             <button
               key={g.id}
