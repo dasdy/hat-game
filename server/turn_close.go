@@ -26,6 +26,7 @@ func (r *Registry) closeTurnIntoRecap(
 func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) confirmRecapResult {
 	game.recomputeScoresFromLog()
 	game.rebuildPenaltyHoldFromLog()
+	game.returnNeutralEntriesToHat()
 	pending := game.RecapPendingBoundary
 	r.clearRecap(game)
 	r.mergePenaltyHold(game)

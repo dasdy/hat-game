@@ -34,16 +34,16 @@ export default function TurnRecapView({
   const activeTeam = view.teams.find((t) => t.id === turn?.teamId)
   const isFFA = view.playFormat === 'freeForAll'
 
-  function toggleOutcome(entry: TurnLogEntryWire) {
-    if (entry.outcome === 'missed') {
+  function setOutcome(entry: TurnLogEntryWire, next: TurnOutcome) {
+    if (entry.outcome === 'missed' || entry.outcome === next) {
       return
     }
-    const next: TurnOutcome = entry.outcome === 'penalty' ? 'got' : 'penalty'
     actions.reviseTurnOutcome([
       {
         entryId: entry.entryId,
         outcome: next,
-        guesserId: entry.guesserId,
+        // Guesser credit only rides a "Got it"; the server clears it for Penalty / No Points.
+        ...(next === 'got' ? { guesserId: entry.guesserId } : {}),
       },
     ])
   }
@@ -90,8 +90,8 @@ export default function TurnRecapView({
                     guessers={view.players.filter(
                       (p) => p.id !== turn?.describerId,
                     )}
-                    onToggle={() => {
-                      toggleOutcome(entry)
+                    onSetOutcome={(outcome) => {
+                      setOutcome(entry, outcome)
                     }}
                     onSetGuesser={(guesserId) => {
                       setGuesser(entry, guesserId)
@@ -140,17 +140,61 @@ export default function TurnRecapView({
   )
 }
 
+/** Per-outcome row styling and score indicator (issue 67 adds the neutral "No Points" state). */
+const OUTCOME_STYLES: Record<
+  'got' | 'penalty' | 'neutral',
+  {
+    row: string
+    badge: string
+    icon: string
+    word: string
+    score: string
+    scoreLabel: string
+  }
+> = {
+  got: {
+    row: 'border-ink bg-cream border-[3px]',
+    badge: 'bg-toy-green',
+    icon: '✓',
+    word: '',
+    score: 'text-ink/45',
+    scoreLabel: '+1',
+  },
+  penalty: {
+    row: 'border-toy-red bg-toy-red/10 border-[3px] border-dashed',
+    badge: 'bg-toy-red',
+    icon: '↩',
+    word: 'line-through opacity-70',
+    score: 'text-toy-red',
+    scoreLabel: '−1',
+  },
+  neutral: {
+    row: 'border-ink/30 bg-ink/5 border-[3px] border-dashed',
+    badge: 'bg-[#9aa0b0]',
+    icon: '○',
+    word: 'opacity-70',
+    score: 'text-ink/40',
+    scoreLabel: '0',
+  },
+}
+
+const OUTCOME_CHOICES = [
+  { value: 'got', labelKey: 'flow.recap.outcomeGot' },
+  { value: 'penalty', labelKey: 'flow.recap.outcomePenalty' },
+  { value: 'neutral', labelKey: 'flow.recap.outcomeNeutral' },
+] as const
+
 function RecapWordRow({
   entry,
   isFFA,
   guessers,
-  onToggle,
+  onSetOutcome,
   onSetGuesser,
 }: {
   entry: TurnLogEntryWire
   isFFA: boolean
   guessers: { id: string; nickname: string }[]
-  onToggle: () => void
+  onSetOutcome: (outcome: TurnOutcome) => void
   onSetGuesser: (guesserId: string) => void
 }) {
   const { t } = useTranslation()
@@ -174,42 +218,62 @@ function RecapWordRow({
     )
   }
 
-  const isPen = entry.outcome === 'penalty'
+  const style = OUTCOME_STYLES[entry.outcome]
+  const returnsToHat = entry.outcome !== 'got'
+  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
+  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
+  const outcomeChoices = isFFA
+    ? OUTCOME_CHOICES.filter((choice) => choice.value !== 'got')
+    : OUTCOME_CHOICES
   return (
     <div
-      className={`flex flex-col gap-2 rounded-[14px] px-3.5 py-2.5 ${isPen ? 'border-toy-red bg-toy-red/10 border-[3px] border-dashed' : 'border-ink bg-cream border-[3px]'}`}
+      className={`flex flex-col gap-2 rounded-[14px] px-3.5 py-2.5 ${style.row}`}
     >
       <div className="flex items-center gap-2.5">
         <span
-          className={`border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] text-white ${isPen ? 'bg-toy-red' : 'bg-toy-green'}`}
+          className={`border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] text-white ${style.badge}`}
         >
-          {isPen ? '↩' : '✓'}
+          {style.icon}
         </span>
         <span
-          className={`flex-1 text-left text-lg font-semibold ${isPen ? 'line-through opacity-70' : ''}`}
+          className={`flex-1 text-left text-lg font-semibold ${style.word}`}
         >
           {entry.text}
         </span>
-        {isPen && (
-          <span className="text-toy-red text-[13px] font-bold">
+        {returnsToHat && (
+          <span className="text-ink/60 text-[13px] font-bold">
             {t('flow.recap.backInHat')}
           </span>
         )}
         <span
-          className={`w-[26px] text-right text-[15px] font-bold ${isPen ? 'text-toy-red' : 'text-ink/45'}`}
+          className={`w-[26px] text-right text-[15px] font-bold ${style.score}`}
         >
-          {isPen ? '−1' : '+1'}
+          {style.scoreLabel}
         </span>
-        <button
-          type="button"
-          onClick={onToggle}
-          className={`border-ink cursor-pointer rounded-[10px] border-2 px-2.5 py-1.5 text-xs font-bold ${isPen ? 'bg-toy-red text-white' : 'text-ink bg-white'}`}
-        >
-          {isPen ? t('flow.recap.undo') : t('flow.recap.penalty')}
-        </button>
       </div>
-      {isFFA && !isPen && guessers.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pl-8">
+      <div className="flex gap-1.5 pl-8">
+        {outcomeChoices.map((choice) => {
+          const active = entry.outcome === choice.value
+          return (
+            <button
+              key={choice.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                onSetOutcome(choice.value)
+              }}
+              className={`border-ink cursor-pointer rounded-[10px] border-2 px-2.5 py-1 text-xs font-bold ${active ? 'bg-ink text-white' : 'text-ink bg-white'}`}
+            >
+              {t(choice.labelKey)}
+            </button>
+          )
+        })}
+      </div>
+      {isFFA && guessers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pl-8">
+          <span className="text-ink/50 text-xs font-bold">
+            {t('flow.recap.creditPrompt')}
+          </span>
           {guessers.map((g) => (
             <button
               key={g.id}

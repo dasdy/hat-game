@@ -22,19 +22,21 @@ forced to choose between "success", "penalty", or "missed".
 
 ## Acceptance criteria
 
-- [ ] A **neutral** outcome exists meaning: no Score change, no Penalty deduction; the Entry
+- [x] A **neutral** outcome exists meaning: no Score change, no Penalty deduction; the Entry
       re-enters the Hat with no draw restriction
-- [ ] The Describer can set/correct an Entry to neutral — during the Turn (undo a live
+- [x] The Describer can set/correct an Entry to neutral — during the Turn (undo a live
       Got it / Penalty) and/or in Turn recap; decide the surface(s) in the design
-- [ ] Online: reclassifying a provisional Penalty to neutral reverses the −1; reclassifying a
+      — **decided: Turn recap only** (the shared correction surface for both engines; a
+      three-way Got / Penalty / No Points control per editable row, `missed` stays non-editable)
+- [x] Online: reclassifying a provisional Penalty to neutral reverses the −1; reclassifying a
       Got it to neutral reverses the award (and, in FFA, the Guesser credit)
-- [ ] The neutral outcome is available in **both** engines' recap surfaces, in parity (local
+- [x] The neutral outcome is available in **both** engines' recap surfaces, in parity (local
       recap comes from [76](76-local-turn-recap-parity.md)); if 76 hasn't landed yet, ensure the
       outcome model and scoring/hat effects are defined so local recap can adopt it unchanged
-- [ ] Both engines stay in parity on the neutral outcome's scoring/hat effects
-- [ ] Tests cover: penalty→neutral reverses −1; got→neutral reverses the award; Entry returns
+- [x] Both engines stay in parity on the neutral outcome's scoring/hat effects
+- [x] Tests cover: penalty→neutral reverses −1; got→neutral reverses the award; Entry returns
       to the Hat
-- [ ] Docs: amend **ADR 0010** to add `neutral` to the recap outcome model
+- [x] Docs: amend **ADR 0010** to add `neutral` to the recap outcome model
       (`got | penalty | missed | neutral`), with the 0-score / 0-penalty / returns-to-Hat effect;
       update CONTEXT.md "Turn recap" (it enumerates correctable outcomes); cross-reference ADR 0009
 

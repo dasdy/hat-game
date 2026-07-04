@@ -132,7 +132,7 @@ func (g *Game) turnScoreFromLog() int {
 			}
 		case turnOutcomePenalty:
 			score--
-		case turnOutcomeMissed:
+		case turnOutcomeMissed, turnOutcomeNeutral:
 		}
 	}
 	return score
@@ -141,7 +141,8 @@ func (g *Game) turnScoreFromLog() int {
 func (g *Game) wordsReturningFromLog() int {
 	count := 0
 	for _, row := range g.TurnLog {
-		if row.Outcome == turnOutcomePenalty || row.Outcome == turnOutcomeMissed {
+		switch row.Outcome {
+		case turnOutcomePenalty, turnOutcomeMissed, turnOutcomeNeutral:
 			count++
 		}
 	}
@@ -201,8 +202,25 @@ func (g *Game) recomputeScoresFromLog() {
 		case turnOutcomePenalty:
 			g.Scores[unit]--
 			g.RoundScores[roundIdx][unit]--
-		case turnOutcomeMissed:
+		case turnOutcomeMissed, turnOutcomeNeutral:
 		}
+	}
+}
+
+// returnNeutralEntriesToHat re-enters every neutral-outcome Entry into the Hat unrestricted
+// (issue 67): a neutralized Got it / Penalty is in no live pool that returns to the Hat, so
+// confirm recovers it from the sealed copy and clears any restriction a live Penalty stamped.
+// Runs before the Round-boundary Hat check so a neutral Entry keeps the Round alive.
+func (g *Game) returnNeutralEntriesToHat() {
+	for _, row := range g.TurnLog {
+		if row.Outcome != turnOutcomeNeutral {
+			continue
+		}
+		entry := g.findSealedEntry(row.EntryID)
+		entry.Text = row.Text
+		entry.RestrictedFromUnitID = ""
+		g.Hat = append(g.Hat, entry)
+		g.syncSealedRestriction(row.EntryID, "")
 	}
 }
 
@@ -230,38 +248,51 @@ func (r *Registry) clearRecap(game *Game) {
 	game.RoundScoresAtTurnStart = nil
 }
 
-// ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
+// applyRevision validates one recap revision and applies it to the matching Turn log row.
+// Outcomes are got | penalty | neutral; missed rows are not editable. Guesser credit rides a
+// Got it only (FFA requires a valid Guesser); Penalty and neutral clear it (issue 67).
 //
-//nolint:cyclop // validates each revision outcome and FFA guesser rules in one place
+//nolint:cyclop // validates each revision's outcome and FFA guesser rules in one place
+func (g *Game) applyRevision(rev turnLogRevisionCmd) error {
+	if rev.Outcome != turnOutcomeGot && rev.Outcome != turnOutcomePenalty && rev.Outcome != turnOutcomeNeutral {
+		return commandError{Code: "INVALID_OUTCOME"}
+	}
+	idx := -1
+	for i, row := range g.TurnLog {
+		if row.EntryID == rev.EntryID {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return commandError{Code: "ENTRY_NOT_FOUND"}
+	}
+	if g.TurnLog[idx].Outcome == turnOutcomeMissed {
+		return commandError{Code: "MISSED_NOT_EDITABLE"}
+	}
+	if rev.Outcome == turnOutcomeGot && g.PlayFormat == PlayFormatFreeForAll {
+		if rev.GuesserID == "" || rev.GuesserID == g.DescriberID || g.playerByID(rev.GuesserID) == nil {
+			return commandError{Code: invalidCreditCode}
+		}
+		g.TurnLog[idx].GuesserID = rev.GuesserID
+	}
+	if rev.Outcome != turnOutcomeGot {
+		g.TurnLog[idx].GuesserID = "" // no credit on Penalty / neutral
+	}
+	g.TurnLog[idx].Outcome = rev.Outcome
+	return nil
+}
+
+// ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
 func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []turnLogRevisionCmd) (recapResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (recapResult, error) {
 		if !game.inRecap() {
 			return recapResult{}, commandError{Code: "NOT_IN_RECAP"}
 		}
 		for _, rev := range revisions {
-			if rev.Outcome != turnOutcomeGot && rev.Outcome != turnOutcomePenalty {
-				return recapResult{}, commandError{Code: "INVALID_OUTCOME"}
+			if err := game.applyRevision(rev); err != nil {
+				return recapResult{}, err
 			}
-			idx := -1
-			for i, row := range game.TurnLog {
-				if row.EntryID == rev.EntryID {
-					idx = i
-					break
-				}
-			}
-			if idx < 0 {
-				return recapResult{}, commandError{Code: "ENTRY_NOT_FOUND"}
-			}
-			if game.TurnLog[idx].Outcome == turnOutcomeMissed {
-				return recapResult{}, commandError{Code: "MISSED_NOT_EDITABLE"}
-			}
-			if rev.Outcome == turnOutcomeGot && game.PlayFormat == PlayFormatFreeForAll {
-				if rev.GuesserID == "" || rev.GuesserID == game.DescriberID || game.playerByID(rev.GuesserID) == nil {
-					return recapResult{}, commandError{Code: invalidCreditCode}
-				}
-				game.TurnLog[idx].GuesserID = rev.GuesserID
-			}
-			game.TurnLog[idx].Outcome = rev.Outcome
 		}
 		// Keep the live cumulative Scores in step with the revised log so the running
 		// scoreboard matches the turn-score preview before confirm (final recompute on confirm).

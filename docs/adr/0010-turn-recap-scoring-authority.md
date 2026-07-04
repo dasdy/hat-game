@@ -6,9 +6,18 @@ After a **Turn** ends — timer expiry or **Hat** empty mid-**Turn** — the Gam
 confirms before play continues.
 
 The server maintains a provisional **turn log** for the ended **Turn**: each row is an
-`entryId`, outcome (`got` | `penalty` | `missed`), and optional `guesserId` for
+`entryId`, outcome (`got` | `penalty` | `missed` | `neutral`), and optional `guesserId` for
 **Free-for-all** **Got it** attribution. **Entry** text in the log is **Describer-only**
 (ADR 0002); other clients receive aggregate turn score and running totals only.
+
+`neutral` (issue 67) means **no result**: 0 **Score**, 0 **Penalty**; the **Entry** re-enters
+the **Hat** with **no** draw restriction — effectively the deliberate, Describer-chosen twin of
+`missed` (`missed` is auto-assigned to the in-hand **Entry** at timeout; `neutral` is a recap
+correction). It exists to undo a misclicked **Got it** or **Penalty** cleanly: reclassifying a
+provisional **Penalty** to `neutral` reverses the −1 (and lifts the **Penalty hold** draw
+restriction, cross-ref ADR 0009); reclassifying a **Got it** to `neutral` reverses the award
+(and, in Free-for-all, the **Guesser** credit). The **Describer** may set any editable row to
+`got` / `penalty` / `neutral` in recap; `missed` rows stay non-editable.
 
 During the live **Turn**, scores update optimistically on each **Got it** and **Penalty**
 so guessers see the board move in real time. The recap is the authority for final
@@ -43,6 +52,10 @@ treats recap as a first-class pause between **Turns**.
   confirm. Events: `turnRecap` (per-recipient scoped), `turnRecapConfirmed`.
 - **Penalty** mechanics (ADR 0009) integrate with recap toggles; issue 38 depends on issue
   37 for the outcome model.
+- `neutral` rows (issue 67) return their **Entry** to the **Hat** unrestricted on confirm —
+  a confirm-time pass parallel to the **Penalty hold** rebuild — and, like revised **Penalties**,
+  a `neutral` **Entry** re-entering the **Hat** can revert a **Round**/**Game** boundary back to a
+  plain rotation (the **Round** isn't over). Both engines share this effect.
 - **Shared device** / **Handoff**: recap confirm is **Describer**-scoped; the Everyone tab
   is passive on the same client (ADR 0007).
 - Recap timeout is driven by the server clock (ADR 0002), like **Turn** deadlines and

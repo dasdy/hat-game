@@ -25,6 +25,7 @@ import {
   penaltyRow,
   rebuildPenaltyHoldFromLog,
   recomputeScoresFromLog,
+  returnNeutralEntriesToHat,
   turnLogWire,
   turnScoreFromLog,
   wordsReturningFromLog,
@@ -384,22 +385,24 @@ export function handleConfirmTurnRecap(
   }
   const { scores, roundScores } = recomputeScoresFromLog(state)
   const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
+  const neutral = returnNeutralEntriesToHat({ ...state, sealedEntries })
   const confirmedRound = state.round
   let next = clearRecapFields({
     ...state,
     scores,
     roundScores,
     penaltyHold,
-    sealedEntries,
+    sealedEntries: neutral.sealedEntries,
+    hat: neutral.hat,
     turnPenaltyCount: 0,
     turnScore: 0,
   })
   next = mergePenaltyHold(next)
   // Recompute the boundary from the settled Hat in both directions: the predicted
   // recapPendingBoundary was made before revisions, so a revised Penalty→Got it can
-  // empty the Hat (upgrade turnEnded → roundEnded/finished) and a revised
-  // Got it→Penalty can refill it (downgrade back to turnEnded). Mirrors the online
-  // engine (server/turn_close.go).
+  // empty the Hat (upgrade turnEnded → roundEnded/finished) and a revised Got it→Penalty
+  // (or a neutral outcome, issue 67) can refill it (downgrade back to turnEnded).
+  // Mirrors the online engine (server/turn_close.go).
   let pending: RecapPendingBoundary
   if (next.hat.length > 0) {
     pending = 'turnEnded'

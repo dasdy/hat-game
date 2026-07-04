@@ -52,7 +52,9 @@ export interface SubmissionProgress {
 /** The phase of the current Turn during Play. */
 export type TurnPhase = 'awaitingStart' | 'inProgress' | 'recap'
 
-export type TurnOutcome = 'got' | 'penalty' | 'missed'
+// `neutral` (issue 67): a Describer-set recap correction meaning no result — 0 Score, 0
+// Penalty; the Entry re-enters the Hat with no draw restriction (ADR 0010, cross-ref ADR 0009).
+export type TurnOutcome = 'got' | 'penalty' | 'missed' | 'neutral'
 
 /** One row in the Turn recap log. `text` is Describer-only (ADR 0002). */
 export interface TurnLogEntryWire {

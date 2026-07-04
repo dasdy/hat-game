@@ -1123,6 +1123,93 @@ describe('localEngine turn recap', () => {
     expect(state.scores[theo.id]).toBe(0)
   })
 
+  it('reverses a Got it award and returns the Entry to the Hat on Got it→neutral', () => {
+    let state = reachSingleEntryTurn()
+    const teamA = state.teams[0].id
+    const teamB = state.teams[1].id
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.scores[teamA]).toBe(1)
+    expect(state.inRecap).toBe(true)
+
+    const entryId = state.turnLog[0].entryId
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: { revisions: [{ entryId, outcome: 'neutral' }] },
+    })
+    // Live Scores track the reversed preview before confirm.
+    expect(state.scores[teamA]).toBe(0)
+
+    state = apply(state, { type: 'confirmTurnRecap' })
+    expect(state.scores[teamA]).toBe(0)
+    // The neutral Entry returns to the Hat unrestricted, so the Round continues (rotation advances).
+    expect(state.hat).toHaveLength(1)
+    expect(state.hat[0]?.restrictedFromUnitId).toBeFalsy()
+    expect(state.intermissionUntil).toBeNull()
+    expect(state.round).toBe(1)
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+  })
+
+  it('reverses a Penalty −1 and returns the Entry unrestricted on Penalty→neutral', () => {
+    let state = reachPlay(['Marie Curie'])
+    const teamA = state.teams[0].id
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(true)
+    expect(state.scores[teamA]).toBe(-1)
+    expect(state.penaltyHold).toHaveLength(1)
+
+    const entryId = state.turnLog[0].entryId
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: { revisions: [{ entryId, outcome: 'neutral' }] },
+    })
+    expect(state.scores[teamA]).toBe(0)
+
+    state = apply(state, { type: 'confirmTurnRecap' })
+    expect(state.scores[teamA]).toBe(0)
+    expect(state.penaltyHold).toHaveLength(0)
+    expect(state.hat).toHaveLength(1)
+    expect(state.hat[0]?.restrictedFromUnitId).toBeFalsy()
+    // The lifted restriction does not survive on the sealed copy either.
+    expect(
+      state.sealedEntries.find((e) => e.id === entryId)?.restrictedFromUnitId,
+    ).toBeFalsy()
+  })
+
+  it('reverses Describer and Guesser credit on an FFA Got it→neutral', () => {
+    let state = reachThreePlayerFFAPlay(['word'])
+    const [host, theo] = state.players
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: host.id } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    state = apply(
+      state,
+      { type: 'gotIt', payload: { guesserId: theo.id } },
+      BASE_NOW + 1000,
+    )
+    expect(state.scores[host.id]).toBe(2)
+    expect(state.scores[theo.id]).toBe(1)
+
+    const entryId = state.turnLog[0].entryId
+    state = apply(state, {
+      type: 'reviseTurnOutcome',
+      payload: { revisions: [{ entryId, outcome: 'neutral' }] },
+    })
+    state = apply(state, { type: 'confirmTurnRecap' })
+    expect(state.scores[host.id]).toBe(0)
+    expect(state.scores[theo.id]).toBe(0)
+    expect(state.hat).toHaveLength(1)
+  })
+
   it('scopes the recap log to the Describer only (ADR 0002)', () => {
     let state = reachSingleEntryTurn()
     const describer = state.describerId
