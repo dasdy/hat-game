@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { PenaltyMode } from '../protocol'
 import { DescriberActionRow, FFADescriberActions } from './DescriberActions'
 
 export default function DrawingDescriberControls({
@@ -6,6 +7,7 @@ export default function DrawingDescriberControls({
   hasInHandEntry,
   isFFA,
   guessers,
+  penaltyMode,
   onGotIt,
   onCredit,
   onPenalty,
@@ -14,6 +16,7 @@ export default function DrawingDescriberControls({
   hasInHandEntry: boolean
   isFFA: boolean
   guessers: { id: string; nickname: string }[]
+  penaltyMode: PenaltyMode
   onGotIt: () => void
   onCredit: (guesserId: string) => void
   onPenalty: () => void
@@ -32,12 +35,14 @@ export default function DrawingDescriberControls({
       {isFFA ? (
         <FFADescriberActions
           guessers={guessers}
+          penaltyMode={penaltyMode}
           onCredit={onCredit}
           onPenalty={onPenalty}
         />
       ) : (
         <DescriberActionRow
           gotItLabel={t('flow.play.gotIt')}
+          penaltyMode={penaltyMode}
           onGotIt={onGotIt}
           onPenalty={onPenalty}
         />

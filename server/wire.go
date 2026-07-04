@@ -75,6 +75,7 @@ type snapshotPayload struct {
 	HostID                  string                  `json:"hostId"`
 	PlayFormat              string                  `json:"playFormat,omitempty"`
 	Round2Mode              string                  `json:"round2Mode,omitempty"`
+	PenaltyMode             string                  `json:"penaltyMode,omitempty"`
 	Teams                   []teamWire              `json:"teams"`
 	Players                 []rosterPlayer          `json:"players"`
 	TurnDurationSec         int                     `json:"turnDurationSec,omitempty"`

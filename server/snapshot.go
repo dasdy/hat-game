@@ -40,6 +40,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		HostID:                  g.HostID,
 		PlayFormat:              g.PlayFormat.String(),
 		Round2Mode:              g.Round2Mode.String(),
+		PenaltyMode:             g.PenaltyMode.String(),
 		Teams:                   g.teamsWire(),
 		Players:                 players,
 		TurnDurationSec:         int(g.TurnDuration.Seconds()),

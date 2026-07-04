@@ -26,6 +26,7 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 		EntriesPerPlayer: intPtr(4),
 		TurnDurationSec:  intPtr(45),
 		Round2Mode:       strPtr(round2ModeDrawing),
+		PenaltyMode:      strPtr(penaltyModeHard),
 	})
 	settings := payloadMap(t, expect(t, host, eventSettingsChanged))
 	if settings["entriesPerPlayer"] != float64(4) {
@@ -36,6 +37,9 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	}
 	if settings["round2Mode"] != round2ModeDrawing {
 		t.Fatalf("round2Mode = %v, want %q", settings["round2Mode"], round2ModeDrawing)
+	}
+	if settings["penaltyMode"] != penaltyModeHard {
+		t.Fatalf("penaltyMode = %v, want %q", settings["penaltyMode"], penaltyModeHard)
 	}
 	// The delta fans out to every recipient, not just the Host who sent it.
 	guestSettings := payloadMap(t, expect(t, guest, eventSettingsChanged))
@@ -109,5 +113,10 @@ func TestWSUpdateSettingsRejectsMalformedCommand(t *testing.T) {
 	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(maxEntriesPerPlayer + 1)})
 	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != settingsBoundsCode {
 		t.Fatalf("out-of-bounds error code = %v, want %q", payload["code"], settingsBoundsCode)
+	}
+
+	sendCommand(t, host, "updateSettings", updateSettingsCmd{PenaltyMode: strPtr("nonsense")})
+	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != settingsBoundsCode {
+		t.Fatalf("invalid penaltyMode error code = %v, want %q", payload["code"], settingsBoundsCode)
 	}
 }

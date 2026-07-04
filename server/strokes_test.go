@@ -205,7 +205,7 @@ func TestUpdateSettingsRound2Mode(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	drawing := round2ModeDrawing
-	settings, err := reg.UpdateSettings(game.ID, nil, nil, &drawing)
+	settings, err := reg.UpdateSettings(game.ID, nil, nil, &drawing, nil)
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestUpdateSettingsRound2ModeOutOfRange(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	bad := "scribble"
-	_, err := reg.UpdateSettings(game.ID, nil, nil, &bad)
+	_, err := reg.UpdateSettings(game.ID, nil, nil, &bad, nil)
 	var cmdErr commandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != settingsBoundsCode {
 		t.Fatalf("UpdateSettings out-of-range = %v, want %s", err, settingsBoundsCode)
@@ -237,7 +237,7 @@ func TestUpdateSettingsRound2ModeFrozenAfterLock(t *testing.T) {
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 	drawing := round2ModeDrawing
-	_, err := reg.UpdateSettings(game.ID, nil, nil, &drawing)
+	_, err := reg.UpdateSettings(game.ID, nil, nil, &drawing, nil)
 	var cmdErr commandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)

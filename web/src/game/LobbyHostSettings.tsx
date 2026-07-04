@@ -11,6 +11,7 @@ import {
   TURN_DURATION_STEP_SEC,
 } from './lobbyBounds'
 import type { PlayFormat } from './protocol'
+import PenaltyModeControl from './PenaltyModeControl'
 import PlayFormatControl from './PlayFormatControl'
 import Round2ModeControl from './Round2ModeControl'
 
@@ -54,6 +55,13 @@ export default function LobbyHostSettings({
         hostControls={hostControls}
         onSelect={(mode) => {
           actions.updateSettings({ round2Mode: mode })
+        }}
+      />
+      <PenaltyModeControl
+        penaltyMode={view.penaltyMode}
+        hostControls={hostControls}
+        onSelect={(mode) => {
+          actions.updateSettings({ penaltyMode: mode })
         }}
       />
       <Stepper

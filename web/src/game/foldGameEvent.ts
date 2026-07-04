@@ -76,6 +76,7 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
     scoreboard: snapshot.scoreboard ?? null,
     playFormat: snapshot.playFormat ?? 'teams',
     round2Mode: snapshot.round2Mode ?? 'charades',
+    penaltyMode: snapshot.penaltyMode ?? 'easy',
   })
 }
 
@@ -234,6 +235,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           turnDurationSec: payload.turnDurationSec,
           playFormat: payload.playFormat,
           round2Mode: payload.round2Mode,
+          penaltyMode: payload.penaltyMode,
         }),
       }
     }
@@ -575,7 +577,11 @@ function foldTurnRecap(view: GameView, payload: TurnRecapPayload): GameView {
     turn: payload.turn,
     hatSize: payload.hatSize,
     scores: payload.scores,
-    turnPenaltyCount: 0,
+    // Preserve the Turn's discard tally so Easy-mode recap can show "N discarded"
+    // (issue 69). The count accrues via entryPenalized during play; the turnRecap
+    // payload carries no discard count, so zeroing here loses it. Reset happens on
+    // the next turnStarted.
+    turnPenaltyCount: view.turnPenaltyCount ?? 0,
     turnScore: 0,
     turnRecap: {
       reason: payload.reason,

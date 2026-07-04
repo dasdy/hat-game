@@ -8,6 +8,7 @@ func TestTeamsTurnScoreRunningTotal(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, _, _ := reachPlay(t, reg, "one", "two", "three")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)

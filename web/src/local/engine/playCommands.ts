@@ -251,29 +251,47 @@ export function handlePenalty(
   if (!state.turnActive || state.currentEntry == null) {
     return err('TURN_NOT_ACTIVE')
   }
-  const unitId = activeTeamId(state)
-  const held: HatEntry = {
-    ...state.currentEntry,
-    restrictedFromUnitId: unitId,
-  }
-  let next = syncSealedRestriction(state, held.id, unitId)
-  const roundIdx = state.round - 1
-  next = {
-    ...next,
-    penaltyHold: [...next.penaltyHold, held],
-    turnPenaltyCount: next.turnPenaltyCount + 1,
-    turnScore: next.turnScore + SCORING.penalty,
-    scores: {
-      ...next.scores,
-      [unitId]: (next.scores[unitId] ?? 0) + SCORING.penalty,
-    },
-    roundScores: next.roundScores.map((round, index) =>
-      index === roundIdx
-        ? { ...round, [unitId]: (round[unitId] ?? 0) + SCORING.penalty }
-        : { ...round },
-    ),
-    turnLog: [...next.turnLog, penaltyRow(held)],
-    currentEntry: null,
+  let next: LocalEngineState
+  if (state.penaltyMode === 'easy') {
+    // Easy discard (issue 69, ADR 0014): return the Entry to the Hat immediately (reshuffled),
+    // redrawable this Turn (possibly the same Entry twice) — no deduction, no Penalty hold, no draw
+    // restriction, no recap row. Only the running discard tally advances (turnPenaltyCount), which
+    // the HUD and recap relabel as "discarded".
+    const returned: HatEntry = {
+      id: state.currentEntry.id,
+      text: state.currentEntry.text,
+    }
+    next = {
+      ...state,
+      hat: shuffle([...state.hat, returned]),
+      turnPenaltyCount: state.turnPenaltyCount + 1,
+      currentEntry: null,
+    }
+  } else {
+    const unitId = activeTeamId(state)
+    const held: HatEntry = {
+      ...state.currentEntry,
+      restrictedFromUnitId: unitId,
+    }
+    next = syncSealedRestriction(state, held.id, unitId)
+    const roundIdx = state.round - 1
+    next = {
+      ...next,
+      penaltyHold: [...next.penaltyHold, held],
+      turnPenaltyCount: next.turnPenaltyCount + 1,
+      turnScore: next.turnScore + SCORING.penalty,
+      scores: {
+        ...next.scores,
+        [unitId]: (next.scores[unitId] ?? 0) + SCORING.penalty,
+      },
+      roundScores: next.roundScores.map((round, index) =>
+        index === roundIdx
+          ? { ...round, [unitId]: (round[unitId] ?? 0) + SCORING.penalty }
+          : { ...round },
+      ),
+      turnLog: [...next.turnLog, penaltyRow(held)],
+      currentEntry: null,
+    }
   }
   const { state: afterOutcome, boundary } = resolveEntryOutcome(next)
   next = afterOutcome
@@ -401,7 +419,8 @@ export function handleConfirmTurnRecap(
   // Recompute the boundary from the settled Hat in both directions: the predicted
   // recapPendingBoundary was made before revisions, so a revised Penalty→Got it can
   // empty the Hat (upgrade turnEnded → roundEnded/finished) and a revised Got it→Penalty
-  // (or a neutral outcome, issue 67) can refill it (downgrade back to turnEnded).
+  // (or a neutral outcome, issue 67) can refill it (downgrade back to turnEnded). Easy-mode
+  // discards already returned to the Hat live, so this settled Hat reflects them too.
   // Mirrors the online engine (server/turn_close.go).
   let pending: RecapPendingBoundary
   if (next.hat.length > 0) {

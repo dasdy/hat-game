@@ -206,6 +206,7 @@ export default function PlayView({
         ruleHint={t(ruleHintKey(ruleKey))}
         guessers={view.players.filter((player) => player.id !== youId)}
         penaltyCount={view.turnPenaltyCount ?? 0}
+        penaltyMode={view.penaltyMode}
         hatSize={view.hatSize}
         turnScore={view.turnScore ?? 0}
         actionsDisabled={connectionOffline}

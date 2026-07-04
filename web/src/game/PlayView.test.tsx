@@ -15,12 +15,14 @@ const emptyStrokeTraffic = emptyStrokeTrafficSnapshot()
 
 const emptyCanvas = { strokes: [], liveStroke: null, clearNonce: 0 }
 
+// These suites assert the Hard-mode "Penalty −1" copy and badge; Easy discard copy is covered by
+// its own case below. Default to Hard here so existing assertions hold; individual cases override.
 function playView(overrides: Partial<GameView>): GameView {
-  return playInProgressView(overrides)
+  return playInProgressView({ penaltyMode: 'hard', ...overrides })
 }
 
 function ffaView(overrides: Partial<GameView>): GameView {
-  return ffaInProgressView(overrides)
+  return ffaInProgressView({ penaltyMode: 'hard', ...overrides })
 }
 
 afterEach(() => {
@@ -66,6 +68,25 @@ describe('PlayView', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
+    expect(acts.penalty).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a Discard button (not Penalty) in Easy mode and sends penalty', () => {
+    const acts = mockGameActions()
+    render(
+      <PlayView
+        view={playView({ youId: 'p1', penaltyMode: 'easy' })}
+        actions={acts}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: /Penalty/ }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Discard/ }))
     expect(acts.penalty).toHaveBeenCalledTimes(1)
   })
 

@@ -12,6 +12,7 @@
 import type {
   Envelope,
   EntryWire,
+  PenaltyMode,
   PlayFormat,
   Round2Mode,
   Stage,
@@ -70,6 +71,7 @@ export interface LocalEngineState {
   intermissionDurationSec: number
   playFormat: PlayFormat
   round2Mode: Round2Mode
+  penaltyMode: PenaltyMode
   submissions: Record<string, EntryWire[]>
   hat: HatEntry[]
   round: number

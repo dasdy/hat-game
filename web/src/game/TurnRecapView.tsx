@@ -3,7 +3,7 @@ import { ChunkyButton, Sticker } from '../ui/primitives'
 import RunningScoreCard from './RunningScoreCard'
 import type { GameView } from './gameView'
 import type { GameActions } from './useGame'
-import type { TurnLogEntryWire, TurnOutcome } from './protocol'
+import type { PenaltyMode, TurnLogEntryWire, TurnOutcome } from './protocol'
 
 interface TurnRecapViewProps {
   view: GameView
@@ -87,6 +87,7 @@ export default function TurnRecapView({
                     key={entry.entryId}
                     entry={entry}
                     isFFA={isFFA}
+                    penaltyMode={view.penaltyMode}
                     guessers={view.players.filter(
                       (p) => p.id !== turn?.describerId,
                     )}
@@ -98,6 +99,14 @@ export default function TurnRecapView({
                     }}
                   />
                 ))}
+                {view.penaltyMode === 'easy' &&
+                  (view.turnPenaltyCount ?? 0) > 0 && (
+                    <div className="border-ink/30 bg-ink/5 rounded-[14px] border-[3px] border-dashed px-3.5 py-2.5 text-center text-[13px] font-bold opacity-55">
+                      {t('flow.recap.discarded', {
+                        count: view.turnPenaltyCount ?? 0,
+                      })}
+                    </div>
+                  )}
               </div>
             </Sticker>
           ) : (
@@ -187,17 +196,27 @@ const OUTCOME_CHOICES = [
 function RecapWordRow({
   entry,
   isFFA,
+  penaltyMode,
   guessers,
   onSetOutcome,
   onSetGuesser,
 }: {
   entry: TurnLogEntryWire
   isFFA: boolean
+  penaltyMode: PenaltyMode
   guessers: { id: string; nickname: string }[]
   onSetOutcome: (outcome: TurnOutcome) => void
   onSetGuesser: (guesserId: string) => void
 }) {
   const { t } = useTranslation()
+  // Easy mode has no Penalty outcome (issue 69): the only corrections are Got it and No Points.
+  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
+  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
+  const outcomeChoices = OUTCOME_CHOICES.filter(
+    (choice) =>
+      !(penaltyMode === 'easy' && choice.value === 'penalty') &&
+      !(isFFA && choice.value === 'got'),
+  )
 
   if (entry.outcome === 'missed') {
     return (
@@ -220,11 +239,6 @@ function RecapWordRow({
 
   const style = OUTCOME_STYLES[entry.outcome]
   const returnsToHat = entry.outcome !== 'got'
-  // FFA marks "Got" by crediting a Guesser, so the guesser buttons stand in for the
-  // Got choice; keeping a separate Got button would submit an empty credit (INVALID_CREDIT).
-  const outcomeChoices = isFFA
-    ? OUTCOME_CHOICES.filter((choice) => choice.value !== 'got')
-    : OUTCOME_CHOICES
   return (
     <div
       className={`flex flex-col gap-2 rounded-[14px] px-3.5 py-2.5 ${style.row}`}

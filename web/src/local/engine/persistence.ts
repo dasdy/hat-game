@@ -24,6 +24,7 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     intermissionDurationSec: state.intermissionDurationSec,
     playFormat: state.playFormat,
     round2Mode: state.round2Mode,
+    penaltyMode: state.penaltyMode,
     submissions: state.submissions,
     hat: state.hat,
     seq: state.seq,
@@ -68,6 +69,7 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     intermissionDurationSec: raw.intermissionDurationSec,
     playFormat: raw.playFormat,
     round2Mode: raw.round2Mode,
+    penaltyMode: raw.penaltyMode ?? 'easy',
     submissions: raw.submissions,
     hat: raw.hat,
     round:

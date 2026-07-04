@@ -133,6 +133,46 @@ func parseRound2Mode(s string) (Round2Mode, error) {
 	}
 }
 
+// PenaltyMode is the Host-configurable penalty ruleset (issue 69, ADR 0014, amends 0009):
+// Easy (default) or Hard. In Easy the Describer's discard action deducts nothing and returns
+// the Entry to the Hat immediately, redrawable this Turn — no Penalty hold, no draw
+// restriction. Hard keeps ADR 0009: −1, Penalty hold until Turn close, then re-entry with draw
+// restrictions. Frozen when the roster locks, like the other Game settings. PenaltyModeEasy is
+// the iota zero value so a freshly created Game defaults to Easy.
+type PenaltyMode int
+
+const (
+	PenaltyModeEasy PenaltyMode = iota
+	PenaltyModeHard
+)
+
+const (
+	penaltyModeEasy = "easy"
+	penaltyModeHard = "hard"
+)
+
+func (m PenaltyMode) String() string {
+	switch m {
+	case PenaltyModeEasy:
+		return penaltyModeEasy
+	case PenaltyModeHard:
+		return penaltyModeHard
+	default:
+		return penaltyModeEasy
+	}
+}
+
+func parsePenaltyMode(s string) (PenaltyMode, error) {
+	switch s {
+	case penaltyModeEasy:
+		return PenaltyModeEasy, nil
+	case penaltyModeHard:
+		return PenaltyModeHard, nil
+	default:
+		return 0, commandError{Code: settingsBoundsCode}
+	}
+}
+
 // Game is the in-memory, process-local state for a single game. There is no persistence
 // (ADR 0001): a server restart drops every Game.
 type Game struct {
@@ -154,6 +194,9 @@ type Game struct {
 	// Round2Mode is the Host-configurable conveyance for Round 2: Charades (default) or Drawing
 	// (issue 11, ADR 0005). Frozen when the roster locks.
 	Round2Mode Round2Mode
+	// PenaltyMode is the Host-configurable penalty ruleset: Easy (default, zero value) or Hard
+	// (issue 69, ADR 0014). Frozen when the roster locks. Read during Play by Registry.Penalty.
+	PenaltyMode PenaltyMode
 	// HostID is the ID of the Host Player (the creator, or the first to join), or "" when
 	// no Player is present. The Host has lobby authority; the role passes to the next
 	// connected Player only after the Host's grace window expires (SweepGrace).

@@ -28,6 +28,7 @@ func TestTeamsPenaltyDebitsScore(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	useHardPenalty(t, reg, gameID)
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -48,6 +49,7 @@ func TestFFAPenaltyDebitsDescriber(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo"}, "a", "b")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -65,6 +67,7 @@ func TestPenaltyHoldsEntryOutsideHatMidTurn(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	useHardPenalty(t, reg, gameID)
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -89,6 +92,7 @@ func TestPenaltyHoldMergesOnTurnEnd(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	useHardPenalty(t, reg, gameID)
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -112,6 +116,7 @@ func TestTeamsPenaltyRestrictionBlocksPenalizingTeam(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
 	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	useHardPenalty(t, reg, gameID)
 	describerA := players[0].Player.ID
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg.now = func() time.Time { return now }
@@ -163,6 +168,7 @@ func TestFFAPenaltyRestrictionBlocksPenalizerDescriber(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
 	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo"}, "first", "second")
+	useHardPenalty(t, reg, gameID)
 	penalizer := players[0].Player.ID
 	other := players[1].Player.ID
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
@@ -209,6 +215,7 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, teamB := reachPlay(t, reg, "only")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -257,6 +264,7 @@ func TestRestrictedOnlyHatRotatesNotRoundEnd(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, _, teamA, teamB := reachPlay(t, reg, "drawable", "restricted")
+	useHardPenalty(t, reg, gameID)
 	stored := reg.Get(gameID)
 	describer := stored.DescriberID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
@@ -311,6 +319,7 @@ func TestGotItLastEntryWithPenaltyHoldEntersRecap(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
+	useHardPenalty(t, reg, gameID)
 	describerA := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describerA); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -353,6 +362,7 @@ func TestPenaltyThenGotItCoexist(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -394,6 +404,7 @@ func TestPenaltyRejectsNonDescriber(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -423,6 +434,7 @@ func TestPenaltyRejectsAfterTurnEndsFromLastEntryPenalized(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, _, _ := reachPlay(t, reg, "only")
+	useHardPenalty(t, reg, gameID)
 	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -445,6 +457,7 @@ func TestPenaltyRejectsWithoutActiveEntry(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	useHardPenalty(t, reg, gameID)
 	_, err := reg.Penalty(gameID, players[0].Player.ID)
 	var cmdErr commandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {

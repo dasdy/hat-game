@@ -271,7 +271,7 @@ describe('LocalEngineTransport drawing canvas', () => {
     for (const text of ['Marie Curie', 'Rubber duck']) {
       state = apply(state, { type: 'submitEntry', payload: { text } })
     }
-    state = apply(state, { type: 'startPlay' })
+    state = { ...apply(state, { type: 'startPlay' }), penaltyMode: 'hard' }
     const describer = state.describerId
     state = apply(
       state,

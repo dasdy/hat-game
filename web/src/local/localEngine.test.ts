@@ -21,6 +21,7 @@ import {
 } from './localEngine'
 import { clearLocalGame, readLocalGame } from './localGameStorage'
 import { readResumableLocalGame } from './readResumableLocalGame'
+import type { PenaltyMode } from '../game/protocol'
 
 function fakeLocalStorage(): Storage {
   const store = new Map<string, string>()
@@ -126,13 +127,14 @@ function setupFourPlayers(): LocalEngineState {
 
 function reachPlay(
   entries: string[] = ['Marie Curie', 'Rubber duck'],
+  penaltyMode: PenaltyMode = 'easy',
 ): LocalEngineState {
   let state = setupFourPlayers()
   state = apply(state, { type: 'lockRoster' })
   for (const text of entries) {
     state = apply(state, { type: 'submitEntry', payload: { text } })
   }
-  return apply(state, { type: 'startPlay' })
+  return { ...apply(state, { type: 'startPlay' }), penaltyMode }
 }
 
 function setupFFAPlayers(): LocalEngineState {
@@ -167,24 +169,26 @@ function setupThreeFFAPlayers(): LocalEngineState {
 
 function reachThreePlayerFFAPlay(
   entries: string[] = ['Marie Curie', 'Rubber duck'],
+  penaltyMode: PenaltyMode = 'easy',
 ): LocalEngineState {
   let state = setupThreeFFAPlayers()
   state = apply(state, { type: 'lockRoster' })
   for (const text of entries) {
     state = apply(state, { type: 'submitEntry', payload: { text } })
   }
-  return apply(state, { type: 'startPlay' })
+  return { ...apply(state, { type: 'startPlay' }), penaltyMode }
 }
 
 function reachFFAPlay(
   entries: string[] = ['Marie Curie', 'Rubber duck'],
+  penaltyMode: PenaltyMode = 'easy',
 ): LocalEngineState {
   let state = setupFFAPlayers()
   state = apply(state, { type: 'lockRoster' })
   for (const text of entries) {
     state = apply(state, { type: 'submitEntry', payload: { text } })
   }
-  return apply(state, { type: 'startPlay' })
+  return { ...apply(state, { type: 'startPlay' }), penaltyMode }
 }
 
 describe('localEngine configuration', () => {
@@ -621,7 +625,7 @@ describe('localEngine play', () => {
   })
 
   it('applies penalty −1 and holds the entry outside the hat mid-turn', () => {
-    let state = reachPlay()
+    let state = reachPlay(undefined, 'hard')
     const teamA = state.teams[0].id
     const describer = state.describerId
     state = apply(
@@ -644,7 +648,7 @@ describe('localEngine play', () => {
   })
 
   it('tracks the running turnScore (+1 got, −1 penalty) and resets each turn', () => {
-    let state = reachPlay(['one', 'two', 'three'])
+    let state = reachPlay(['one', 'two', 'three'], 'hard')
     const describer = state.describerId
     state = apply(
       state,
@@ -670,7 +674,7 @@ describe('localEngine play', () => {
   })
 
   it('merges penalty hold back into the hat when the turn ends', () => {
-    let state = reachPlay()
+    let state = reachPlay(undefined, 'hard')
     const describer = state.describerId
     state = apply(
       state,
@@ -692,7 +696,7 @@ describe('localEngine play', () => {
   })
 
   it('enters recap when hat is empty and only penalties remain, then rotates on confirm', () => {
-    let state = reachPlay(['only'])
+    let state = reachPlay(['only'], 'hard')
     const teamA = state.teams[0].id
     const teamB = state.teams[1].id
     const describer = state.describerId
@@ -753,7 +757,7 @@ describe('localEngine play', () => {
   })
 
   it('ends turn after got it on last entry when penalty hold remains', () => {
-    let state = reachPlay(['first', 'second'])
+    let state = reachPlay(['first', 'second'], 'hard')
     const teamA = state.teams[0].id
     const teamB = state.teams[1].id
     const describer = state.describerId
@@ -924,10 +928,92 @@ describe('localEngine play', () => {
   })
 })
 
+// Easy penalty mode is the default (issue 69, ADR 0014): a discard is frictionless — no −1, no
+// Penalty hold, no draw restriction, no recap row; the Entry returns to the Hat and is redrawable
+// this Turn. These use reachPlay's default Easy mode.
+describe('localEngine easy penalty mode', () => {
+  function startEasyTurn(entries: string[]): LocalEngineState {
+    let state = reachPlay(entries)
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    return apply(state, { type: 'startTurn' }, BASE_NOW)
+  }
+
+  it('defaults new games to Easy penalty mode', () => {
+    expect(createLocalGame('Host').penaltyMode).toBe('easy')
+  })
+
+  it('discards with no deduction, no hold, no recap row, and returns the Entry to the Hat', () => {
+    let state = startEasyTurn(['Marie Curie', 'Rubber duck'])
+    const teamA = state.teams[0].id
+    const discardedId = state.currentEntry?.id
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    expect(state.scores[teamA] ?? 0).toBe(0)
+    expect(state.turnScore).toBe(0)
+    expect(state.penaltyHold).toHaveLength(0)
+    expect(state.turnLog).toHaveLength(0)
+    // Only the running discard tally advances (surfaced as "discarded" in the HUD/recap).
+    expect(state.turnPenaltyCount).toBe(1)
+    const backInPlay =
+      state.hat.some((e) => e.id === discardedId) ||
+      state.currentEntry?.id === discardedId
+    expect(backInPlay).toBe(true)
+    // No restriction is ever stamped in Easy mode.
+    expect(state.hat.every((e) => e.restrictedFromUnitId === undefined)).toBe(
+      true,
+    )
+  })
+
+  it('redraws the same last Entry and continues the Turn on discard (no recap)', () => {
+    let state = startEasyTurn(['only'])
+    const id = state.currentEntry?.id
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(false)
+    expect(state.turnActive).toBe(true)
+    expect(state.currentEntry?.id).toBe(id)
+    expect(state.turnPenaltyCount).toBe(1)
+  })
+
+  it('accepts hard and rejects an invalid penaltyMode in updateSettings', () => {
+    let state = createLocalGame('Host')
+    state = apply(state, {
+      type: 'updateSettings',
+      payload: { penaltyMode: 'hard' },
+    })
+    expect(state.penaltyMode).toBe('hard')
+    expectReject(
+      state,
+      { type: 'updateSettings', payload: { penaltyMode: 'nonsense' } },
+      'SETTINGS_BOUNDS',
+    )
+  })
+
+  it('rejects a Penalty revision during recap in Easy mode', () => {
+    let state = startEasyTurn(['Marie Curie'])
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(true)
+    const entryId = state.turnLog[0].entryId
+    expectReject(
+      state,
+      {
+        type: 'reviseTurnOutcome',
+        payload: { revisions: [{ entryId, outcome: 'penalty' }] },
+      },
+      'INVALID_OUTCOME',
+    )
+  })
+})
+
 describe('localEngine turn recap', () => {
   /** Reach a live one-Entry Teams Turn with the Describer activated (recap is one tap away). */
-  function reachSingleEntryTurn(): LocalEngineState {
-    let state = reachPlay(['Marie Curie'])
+  function reachSingleEntryTurn(
+    penaltyMode: PenaltyMode = 'easy',
+  ): LocalEngineState {
+    let state = reachPlay(['Marie Curie'], penaltyMode)
     const describer = state.describerId
     state = apply(
       state,
@@ -973,7 +1059,7 @@ describe('localEngine turn recap', () => {
   })
 
   it('recomputes score when a Got it is revised to a Penalty on confirm', () => {
-    let state = reachSingleEntryTurn()
+    let state = reachSingleEntryTurn('hard')
     const teamA = state.teams[0].id
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
     expect(state.scores[teamA]).toBe(1)
@@ -996,7 +1082,7 @@ describe('localEngine turn recap', () => {
   })
 
   it('recomputes score when a Penalty is revised to a Got it on confirm', () => {
-    let state = reachPlay(['first', 'second'])
+    let state = reachPlay(['first', 'second'], 'hard')
     const teamA = state.teams[0].id
     const describer = state.describerId
     state = apply(
@@ -1033,7 +1119,7 @@ describe('localEngine turn recap', () => {
   })
 
   it('finishes the Game when a final-Round Penalty revised to Got it empties the Hat', () => {
-    let state = reachPlay(['first', 'second'])
+    let state = reachPlay(['first', 'second'], 'hard')
     let now = BASE_NOW
     // Fast-forward to the final Round: each Round, one Turn clears both Entries.
     for (let round = 1; round < 3; round += 1) {
@@ -1150,7 +1236,7 @@ describe('localEngine turn recap', () => {
   })
 
   it('reverses a Penalty −1 and returns the Entry unrestricted on Penalty→neutral', () => {
-    let state = reachPlay(['Marie Curie'])
+    let state = reachPlay(['Marie Curie'], 'hard')
     const teamA = state.teams[0].id
     const describer = state.describerId
     state = apply(

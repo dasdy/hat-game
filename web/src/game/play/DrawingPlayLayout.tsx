@@ -61,7 +61,10 @@ export default function DrawingPlayLayout({
           ? t('flow.play.youDescribeNamed', { name: youName })
           : t('flow.play.youDescribeFFA')}
       </Pill>
-      <PenaltyBadge count={view.turnPenaltyCount ?? 0} />
+      <PenaltyBadge
+        count={view.turnPenaltyCount ?? 0}
+        penaltyMode={view.penaltyMode}
+      />
     </div>
   ) : (
     <Pill className="bg-toy-blue text-center text-[15px] text-white lg:text-[17px]">
@@ -137,6 +140,7 @@ export default function DrawingPlayLayout({
             hasInHandEntry={hasInHandEntry}
             isFFA={isFFA}
             guessers={view.players.filter((player) => player.id !== view.youId)}
+            penaltyMode={view.penaltyMode}
             onGotIt={() => {
               actions.gotIt()
             }}
