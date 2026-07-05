@@ -100,13 +100,14 @@ export default function ToyboxApp() {
             )
           })}
         </nav>
-        <div className="mt-auto pt-2">
-          <div className="bg-cream inline-flex rounded-lg px-2.5 py-1">
-            <LanguageSwitcher />
-          </div>
-        </div>
       </aside>
-      <main className="relative flex-1 overflow-auto">{active.render()}</main>
+      <main className="relative flex-1 overflow-auto">
+        {/* Top-right, matching the real app — clear of the Game-info drawer trigger (bottom-left). */}
+        <div className="bg-cream/80 absolute top-4 right-4 z-10 rounded-lg px-2.5 py-1">
+          <LanguageSwitcher />
+        </div>
+        {active.render()}
+      </main>
     </div>
   )
 }
