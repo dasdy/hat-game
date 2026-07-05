@@ -204,9 +204,15 @@ function playView(overrides: Partial<GameView>): GameView {
   })
 }
 
+// Sample "Guessed this Turn" reveal (issue 73) so the GameInfoDrawer's guessed list renders with
+// content in the dev gallery, not just its empty state. Public — a guessed Entry is no longer
+// secret (ADR 0002).
+const sampleTurnGuessed = ['Sherlock Holmes', 'The Matrix', 'Tardigrade']
+
 export const playDescriberView: GameView = playView({
   youId: 'p1',
   turnPenaltyCount: 2,
+  turnGuessed: sampleTurnGuessed,
 })
 
 export const playHandoffView: GameView = playView({
@@ -228,6 +234,7 @@ export const playGuesserView: GameView = playView({
     describerId: 'p1',
     deadline: Date.now() + 60_000,
   },
+  turnGuessed: sampleTurnGuessed,
 })
 
 export const playDrawingView: GameView = playView({
