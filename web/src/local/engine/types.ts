@@ -81,6 +81,12 @@ export interface LocalEngineState {
   turnPenaltyCount: number
   turnScore: number
   teamOrder: string[]
+  /**
+   * Each Team's frozen Describer rotation order (Team ID → member Player IDs), shuffled once at
+   * startPlay (issue 71, ADR 0015) and carried forward across Rounds. Teams format only; empty in
+   * Free-for-all, where the rotation unit is itself the Describer.
+   */
+  memberOrder: Record<string, string[]>
   activeTeamIdx: number
   teamTurns: Record<string, number>
   describerId: string

@@ -34,8 +34,9 @@ export function zeroScores(state: LocalEngineState): Record<string, number> {
 
 /**
  * Resolve the next describer for the currently active unit and reset the
- * in-turn fields. In Teams format the describer round-robins through members
- * by teamTurns; in FFA the active unit is itself the describer.
+ * in-turn fields. In Teams format the describer round-robins through the Team's
+ * frozen memberOrder (shuffled once at startPlay, issue 71) by teamTurns; in FFA
+ * the active unit is itself the describer.
  */
 export function readyNextDescriber(state: LocalEngineState): LocalEngineState {
   const unitId = activeTeamId(state)
@@ -45,10 +46,15 @@ export function readyNextDescriber(state: LocalEngineState): LocalEngineState {
       describerId = unitId
     }
   } else {
-    const members = teamMembers(state, unitId)
-    if (members.length > 0) {
+    // Fall back to roster order when memberOrder is absent so Local games persisted mid-Play
+    // before the issue-71 shuffle landed still resolve a Describer on the next Turn instead of
+    // hanging on a held Turn; fresh games always carry memberOrder from startPlay.
+    const order =
+      state.memberOrder[unitId] ??
+      teamMembers(state, unitId).map((player) => player.id)
+    if (order.length > 0) {
       const turns = state.teamTurns[unitId] ?? 0
-      describerId = members[turns % members.length]?.id ?? ''
+      describerId = order[turns % order.length] ?? ''
     }
   }
   return {

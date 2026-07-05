@@ -20,15 +20,22 @@ type Registry struct {
 	joinCodes map[string]string // join code → game ID; kept in sync on create/delete
 	now       func() time.Time
 	shuffle   func(n int, swap func(i, j int))
+	// orderShuffle randomizes the Turn-rotation order once at StartPlay (issue 71, ADR 0015):
+	// the rotation-unit order and, in Teams, each Team's Describer order. It defaults to a no-op
+	// (identity) so the engine core is deterministic — Team 1 / Player 1 first — and every
+	// existing test keeps a stable order without pinning. Production wires rand.Shuffle in main.
+	orderShuffle func(n int, swap func(i, j int))
 }
 
-// NewRegistry returns an empty Registry using the wall clock.
+// NewRegistry returns an empty Registry using the wall clock. orderShuffle defaults to a no-op:
+// the caller (main) injects rand.Shuffle for real games; tests inject a known permutation.
 func NewRegistry() *Registry {
 	return &Registry{
-		games:     make(map[string]*Game),
-		joinCodes: make(map[string]string),
-		now:       time.Now,
-		shuffle:   rand.Shuffle,
+		games:        make(map[string]*Game),
+		joinCodes:    make(map[string]string),
+		now:          time.Now,
+		shuffle:      rand.Shuffle,
+		orderShuffle: func(int, func(int, int)) {},
 	}
 }
 

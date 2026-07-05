@@ -57,6 +57,12 @@ transport-only.
   provisional until recap confirm. Backstop differs: online auto-confirms on a server recap
   timeout; local has no per-recap deadline (`recapDeadline` `null`, client owns the clock, ADR
   0006) — the no-progress reaper is the only backstop (issue 76).
+- **Rotation order** (ADR 0015): shuffled **once at Play start** and frozen for the Game — no
+  longer deterministic Team 1 / Player 1 first. Teams: unit order **and** each Team's Describer
+  order shuffled; FFA: Player order. Server-authoritative online; the shuffle is an injected seam
+  defaulting to identity (deterministic core), so tests pin a known permutation. Stable across
+  Rounds (pointers carry forward). Frozen in `TeamOrder` + `MemberOrder` (Go) / `teamOrder` +
+  `memberOrder` (TS).
 - **Round boundary:** empty Hat mid-Turn ends Turn immediately; next Round refills Hat,
   resumes next Team/Player in rotation (pointers carry forward).
 - **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.

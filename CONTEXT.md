@@ -69,7 +69,8 @@ _Avoid_: cycle, phase
 A timed window (default 60s, configurable) to guess as many Entries as possible. In the
 **Teams** Play format, each Turn belongs to one Team; Teams take Turns in round-robin
 order. In **Free-for-all**, each Turn belongs to one Player as Describer; Players take
-Turns in round-robin order. The Describer taps **Got it** to score an Entry or the
+Turns in round-robin order. The round-robin order is shuffled once at Play start and then
+stable for the Game (issue 71, ADR 0015). The Describer taps **Got it** to score an Entry or the
 **Penalty**/**Discard** action to set an Entry aside — its effect depends on the **Penalty mode**
 (ADR 0014): **Easy** (default) returns it to the Hat with no deduction; **Hard** applies −1 and a
 **Penalty hold**. When the timer expires the Turn ends with no steal, but the final in-hand
@@ -85,18 +86,21 @@ _Avoid_: go (do not call a Turn a "round" — that term is reserved for **Round*
 **Rotation unit**:
 The entity that owns a Turn slot in round-robin order during Play. In **Teams**, each
 rotation unit is a **Team** (identified by Team ID). In **Free-for-all**, each rotation
-unit is a **Player** (identified by Player ID). Server code stores the frozen order in
+unit is a **Player** (identified by Player ID). Server code stores the order in
 `TeamOrder` and keys `Scores` / `TeamTurns` by unit ID — legacy field names from before
 Free-for-all (ADR 0008); new code and docs should say "rotation unit" when the format
-may be either Teams or Free-for-all.
+may be either Teams or Free-for-all. The order is **shuffled once at Play start** and then
+frozen for the whole Game (issue 71, ADR 0015): it is stable-but-shuffled, no longer
+deterministic Team 1 / Player 1 first.
 _Avoid_: active team (when the format may be Free-for-all)
 
 **Describer**:
 The one Player who conveys Entries during a Turn, following the current Round's rule.
 In the **Teams** Play format, the Describer is on the active Team; the role rotates
-through that Team across Turns; the active Team's other members guess and other Teams
-watch. In **Free-for-all**, the active Player is the Describer; every other Player
-guesses. On **Got it**, the Describer credits one Guesser who guessed correctly and
+through that Team across Turns in a per-Team order that is **shuffled once at Play start**
+and frozen for the Game (issue 71, ADR 0015) — no longer the first-joined seat first; the
+active Team's other members guess and other Teams watch. In **Free-for-all**, the active
+Player is the Describer; every other Player guesses. On **Got it**, the Describer credits one Guesser who guessed correctly and
 receives +2 Score (not required in **Teams**, where the whole active Team scores).
 _Avoid_: clue-giver, actor
 

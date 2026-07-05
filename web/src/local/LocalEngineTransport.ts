@@ -17,6 +17,18 @@ import {
   type LocalEngineState,
 } from './localEngine'
 import { startLocalTurnClock, type TurnClockStop } from './localTurnClock'
+import { shuffle, type ShuffleFn } from './engine/util'
+
+// E2E pins the identity rotation order (issue 71, ADR 0015) so Local-game scoring and handoff
+// assertions stay reproducible against the real build, mirroring the server's
+// HAT_DETERMINISTIC_ROTATION seam. Local games are pure client-side, so there is no server env to
+// read: key off navigator.webdriver, which is true only under browser automation and never for
+// real players.
+const identityShuffle: ShuffleFn = (items) => [...items]
+
+function rotationShuffle(): ShuffleFn {
+  return navigator.webdriver ? identityShuffle : shuffle
+}
 
 /** In-process transport for Local games (issues 14–15, ADR 0006). */
 export class LocalEngineTransport implements GameTransport {
@@ -107,7 +119,9 @@ export class LocalEngineTransport implements GameTransport {
   }
 
   private runCommand(command: Command): void {
-    const result = dispatch(this.state, command)
+    // Inject the real shuffle so live Local games randomize the Turn-rotation order at Play start
+    // (issue 71, ADR 0015); the engine core defaults to a deterministic identity shuffle.
+    const result = dispatch(this.state, command, Date.now(), rotationShuffle())
     if (!result.ok) {
       this.handlers?.onError?.(result.code)
       return

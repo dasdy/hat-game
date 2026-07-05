@@ -14,18 +14,18 @@ arbitrary to repeat groups. There's no reason the first slot should always be th
 
 ## Acceptance criteria
 
-- [ ] At the start of Play (roster lock / Hat seal), the rotation-unit order is shuffled once:
+- [x] At the start of Play (roster lock / Hat seal), the rotation-unit order is shuffled once:
       - **Teams**: randomize Team order **and** the Describer order within each Team
       - **Free-for-all**: randomize Player order
-- [ ] The shuffled order is frozen for the whole Game and carries forward across Rounds
+- [x] The shuffled order is frozen for the whole Game and carries forward across Rounds
       (pointers carry forward — CLAUDE.md "Round boundary")
-- [ ] Deterministic for tests: seedable RNG (or inject the shuffle) so `go test` / Vitest can
+- [x] Deterministic for tests: seedable RNG (or inject the shuffle) so `go test` / Vitest can
       assert a known order rather than relying on chance
-- [ ] Implemented in **both** engines (Go online + TS local) with parity in *how* order is
+- [x] Implemented in **both** engines (Go online + TS local) with parity in *how* order is
       frozen (values differ by seed, mechanism matches)
-- [ ] Scores/`TeamTurns` keying by unit ID stays correct under the shuffled order
-- [ ] Tests: order is a permutation of all units/members; stable across all three Rounds
-- [ ] Docs: note in CONTEXT.md "Rotation unit" (and CLAUDE.md where rotation order is described)
+- [x] Scores/`TeamTurns` keying by unit ID stays correct under the shuffled order
+- [x] Tests: order is a permutation of all units/members; stable across all three Rounds
+- [x] Docs: note in CONTEXT.md "Rotation unit" (and CLAUDE.md where rotation order is described)
       that the order is stable-but-shuffled at Play start — no longer deterministic
       Team 1 / Player 1 first; consider a short ADR recording the seedable, server-authoritative
       shuffle decision

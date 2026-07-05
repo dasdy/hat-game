@@ -16,6 +16,7 @@ import {
   endTurn,
   readyNextDescriber,
   rotationUnitIDs,
+  teamMembers,
   zeroScores,
 } from './rotation'
 import {
@@ -40,11 +41,16 @@ import type {
 } from './types'
 import { TOTAL_ROUNDS } from './types'
 import { bumpSeq, randomId, shuffle } from './util'
+import type { ShuffleFn } from './util'
 import { entryWire, scopedTurnWire, scoreboardWire, turnWire } from './view'
 
 export function handleStartPlay(
   state: LocalEngineState,
   now: number,
+  // rotationShuffle randomizes the Turn-rotation order once, frozen for the whole Game (issue 71,
+  // ADR 0015). Defaults to identity so the engine core stays deterministic; the transport injects
+  // the real shuffle. Distinct from the Hat shuffle (util.shuffle) used just below.
+  rotationShuffle: ShuffleFn = (items) => items,
 ): EngineResult {
   const stageErr = guardSubmission(state)
   if (stageErr) {
@@ -59,7 +65,16 @@ export function handleStartPlay(
     text: entry.text,
   }))
   const hat = shuffle([...sealedEntries])
-  const teamOrder = rotationUnitIDs(state)
+  const teamOrder = rotationShuffle(rotationUnitIDs(state))
+  // Freeze each Team's Describer order (Teams only; empty in FFA where the unit is the Describer).
+  const memberOrder: Record<string, string[]> = {}
+  if (state.playFormat !== 'freeForAll') {
+    for (const team of state.teams) {
+      memberOrder[team.id] = rotationShuffle(
+        teamMembers(state, team.id).map((player) => player.id),
+      )
+    }
+  }
   const teamTurns: Record<string, number> = {}
   const scores: Record<string, number> = {}
   for (const teamId of teamOrder) {
@@ -76,6 +91,7 @@ export function handleStartPlay(
     round: 1,
     scores,
     teamOrder,
+    memberOrder,
     teamTurns,
     activeTeamIdx: 0,
     roundScores: [zeroScores({ ...state, teamOrder })],

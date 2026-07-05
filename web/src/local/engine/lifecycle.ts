@@ -23,6 +23,7 @@ export function emptyPlayFields(): Pick<
   | 'turnPenaltyCount'
   | 'turnScore'
   | 'teamOrder'
+  | 'memberOrder'
   | 'activeTeamIdx'
   | 'teamTurns'
   | 'describerId'
@@ -44,6 +45,7 @@ export function emptyPlayFields(): Pick<
     turnPenaltyCount: 0,
     turnScore: 0,
     teamOrder: [],
+    memberOrder: {},
     activeTeamIdx: 0,
     teamTurns: {},
     describerId: '',

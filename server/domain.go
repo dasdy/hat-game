@@ -241,6 +241,10 @@ type Game struct {
 	// TeamTurns counts how many Turns each rotation unit has begun, keyed by unit ID. In
 	// Teams format the key is a Team ID and drives Describer rotation within the Team.
 	TeamTurns map[string]int
+	// MemberOrder is each Team's frozen Describer rotation order (Team ID → member Player IDs),
+	// shuffled once at StartPlay (issue 71, ADR 0015) and carried forward across Rounds. Teams
+	// format only; empty in Free-for-all, where the rotation unit is itself the Describer.
+	MemberOrder map[string][]string
 	// Scores is each rotation unit's cumulative Score, keyed by unit ID (+1 per guessed Entry).
 	Scores map[string]int
 	// DescriberID is the Player describing the current Turn, chosen when the Turn becomes ready.

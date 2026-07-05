@@ -61,6 +61,8 @@ export interface PersistedLocalGameV2 {
   turnPenaltyCount?: number
   turnScore?: number
   teamOrder?: string[]
+  /** Frozen per-Team Describer order (issue 71) — absent in games persisted before the shuffle. */
+  memberOrder?: Record<string, string[]>
   activeTeamIdx?: number
   teamTurns?: Record<string, number>
   describerId?: string

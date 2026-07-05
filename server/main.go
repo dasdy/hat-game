@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"os/signal"
@@ -45,6 +46,13 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 	// into a "game ended" push to connected clients.
 
 	registry := NewRegistry()
+	// Randomize the Turn-rotation order at Play start for real games (issue 71, ADR 0015); the
+	// registry defaults to a deterministic no-op so tests and the engine core stay stable. E2E
+	// runs the real binary but pins the identity order (HAT_DETERMINISTIC_ROTATION) so scoring and
+	// handoff assertions stay reproducible — the same "tests pin a known permutation" seam.
+	if os.Getenv("HAT_DETERMINISTIC_ROTATION") == "" {
+		registry.orderShuffle = rand.Shuffle
+	}
 	hub := NewHub()
 	security := NewSecurity(LoadSecurityConfig())
 	reaper := NewReaper(registry)

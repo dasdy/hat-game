@@ -42,6 +42,13 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		logStageChange(gameID, from, StagePlay)
 		game.Round = 1
 		game.TeamOrder = game.rotationUnitIDs()
+		// Shuffle the rotation order once, frozen for the whole Game (issue 71, ADR 0015): the
+		// unit order plus, in Teams, each Team's Describer order. Keys below are unit IDs, so
+		// score/turn bookkeeping is order-independent; only the Turn sequence changes.
+		r.orderShuffle(len(game.TeamOrder), func(i, j int) {
+			game.TeamOrder[i], game.TeamOrder[j] = game.TeamOrder[j], game.TeamOrder[i]
+		})
+		game.MemberOrder = game.shuffledMemberOrder(r.orderShuffle)
 		game.Scores = make(map[string]int, len(game.TeamOrder))
 		for _, unitID := range game.TeamOrder {
 			game.Scores[unitID] = 0
@@ -80,11 +87,33 @@ func (g *Game) rotationUnitIDs() []string {
 	return ids
 }
 
+// shuffledMemberOrder freezes each Team's Describer rotation order for the whole Game (issue 71,
+// ADR 0015). It starts from teamMembers (roster order) and applies the injected shuffle per Team,
+// so the role no longer always opens with the first-joined seat. Returns nil in Free-for-all,
+// where the rotation unit is itself the Describer and there is no within-unit order.
+func (g *Game) shuffledMemberOrder(shuffle func(n int, swap func(i, j int))) map[string][]string {
+	if g.PlayFormat == PlayFormatFreeForAll {
+		return nil
+	}
+	order := make(map[string][]string, len(g.Teams))
+	for _, team := range g.Teams {
+		members := g.teamMembers(team.ID)
+		ids := make([]string, len(members))
+		for i, member := range members {
+			ids[i] = member.ID
+		}
+		shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+		order[team.ID] = ids
+	}
+	return order
+}
+
 // readyNextDescriber arms the active unit's next Turn and clears the clock and in-hand Entry so the
-// Turn waits for Start. In Teams it picks the Describer for this Team's current Turn (its
-// TeamTurns-th member, so the role rotates across Turns); a Team with no members yields a held Turn
-// (DescriberID ""), which simply waits (CLAUDE.md) until the no-progress reaper backstops it. In
-// Free-for-all the active unit is the Player, so that Player is the Describer (issue 17).
+// Turn waits for Start. In Teams it picks the Describer for this Team's current Turn — the
+// TeamTurns-th entry in the Team's frozen MemberOrder (shuffled once at StartPlay, issue 71), so
+// the role rotates across Turns; a Team with no members yields a held Turn (DescriberID ""), which
+// simply waits (CLAUDE.md) until the no-progress reaper backstops it. In Free-for-all the active
+// unit is the Player, so that Player is the Describer (issue 17).
 func (g *Game) readyNextDescriber() {
 	g.armAwaitingStart()
 	if g.PlayFormat == PlayFormatFreeForAll {
@@ -92,12 +121,12 @@ func (g *Game) readyNextDescriber() {
 		return
 	}
 	teamID := g.activeTeamID()
-	members := g.teamMembers(teamID)
-	if len(members) == 0 {
+	order := g.MemberOrder[teamID]
+	if len(order) == 0 {
 		g.DescriberID = ""
 		return
 	}
-	g.DescriberID = members[g.TeamTurns[teamID]%len(members)].ID
+	g.DescriberID = order[g.TeamTurns[teamID]%len(order)]
 }
 
 // endTurn closes the current Turn and advances the rotation: the Team's Turn count ticks (so its
