@@ -225,6 +225,9 @@ type gotItResult struct {
 	// PenaltyHoldSize is the Penalty hold depth after a Penalty mutation (diagnostic logging).
 	PenaltyHoldSize int
 	Turn            turnWire
+	// GuessedText is the text of the Entry just guessed (issue 73), set only on a Got it. Public — a
+	// guessed Entry is no longer secret (ADR 0002); clients append it to the Turn's guessed list.
+	GuessedText string
 	// Turn-continues only:
 	NextEntry *entryWire // the next in-hand Entry (Describer-private)
 	// Recap-entered (gotItEnterRecap):
@@ -338,9 +341,16 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 			return gotItResult{}, err
 		}
 		game.appendTurnLogGot(guesserID)
+		// Capture the guessed Entry's text before resolveEntryOutcome draws the next one (issue 73).
+		guessedText := game.CurrentEntry.Text
 		now := r.now()
 		r.recordProgressLocked(game)
-		return r.resolveEntryOutcome(game, now)
+		result, err := r.resolveEntryOutcome(game, now)
+		if err != nil {
+			return gotItResult{}, err
+		}
+		result.GuessedText = guessedText
+		return result, nil
 	}, guardDescriberTurn(playerID))
 }
 

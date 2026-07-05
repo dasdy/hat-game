@@ -131,6 +131,12 @@ export interface Snapshot {
   turn?: TurnWire
   /** Running net Score earned in the in-progress Turn, for a mid-Turn reconnect. */
   turnScore?: number
+  /**
+   * Text of the Entries guessed **this Turn** (issue 73). Public — a guessed Entry is no longer
+   * secret (ADR 0002). Never includes Entries still in the Hat, in-hand, or in Penalty hold, nor
+   * discarded/penalized Entries; resets each Turn.
+   */
+  turnGuessed?: string[]
   recapDeadline?: number
   turnRecap?: TurnRecapSummary
   /** Per-Round subtotals, present throughout Play so the scoreboard can render at any point. */
@@ -308,6 +314,11 @@ export interface EntryGuessedPayload {
   scores: Record<string, number>
   /** Running net Score earned this Turn so far (FFA aggregate: +2 Describer / +1 Guesser). */
   turnScore: number
+  /**
+   * Text of the just-guessed Entry (issue 73). Public — a guessed Entry is no longer secret
+   * (ADR 0002); clients append it to the Turn's guessed list.
+   */
+  guessedText?: string
 }
 
 /** Penalty: −1 to the active scoring unit; the next Entry drawn (Describer-only) while the Turn runs. */

@@ -188,7 +188,9 @@ export const submissionView: GameView = baseView({
 function playView(overrides: Partial<GameView>): GameView {
   return baseView({
     stage: 'play',
-    entriesPerPlayer: 0,
+    // A real Play snapshot preserves the configured entries-per-Player (server keeps EntriesPerPlayer
+    // set), so keep it realistic — the info drawer now surfaces it (issue 72).
+    entriesPerPlayer: 5,
     hatSize: 3,
     round: 1,
     scores: { t1: 0, t2: 0 },
@@ -204,9 +206,15 @@ function playView(overrides: Partial<GameView>): GameView {
   })
 }
 
+// Sample "Guessed this Turn" reveal (issue 73) so the GameInfoDrawer's guessed list renders with
+// content in the dev gallery, not just its empty state. Public — a guessed Entry is no longer
+// secret (ADR 0002).
+const sampleTurnGuessed = ['Sherlock Holmes', 'The Matrix', 'Tardigrade']
+
 export const playDescriberView: GameView = playView({
   youId: 'p1',
   turnPenaltyCount: 2,
+  turnGuessed: sampleTurnGuessed,
 })
 
 export const playHandoffView: GameView = playView({
@@ -228,6 +236,7 @@ export const playGuesserView: GameView = playView({
     describerId: 'p1',
     deadline: Date.now() + 60_000,
   },
+  turnGuessed: sampleTurnGuessed,
 })
 
 export const playDrawingView: GameView = playView({
@@ -281,6 +290,7 @@ export type ScreenshotId =
   | 'splash-resume'
   | 'local-lobby'
   | 'play-handoff'
+  | 'play-info'
 
 export interface ScreenshotManifestEntry {
   id: ScreenshotId

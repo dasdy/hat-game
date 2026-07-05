@@ -39,11 +39,16 @@ import type {
 /** Reset Turn-scoped HUD and recap fields when a Turn closes (issue 39). */
 export function clearTurnScopedFields(): Pick<
   GameView,
-  'turnPenaltyCount' | 'turnScore' | 'turnRecap' | 'recapDeadline'
+  | 'turnPenaltyCount'
+  | 'turnScore'
+  | 'turnGuessed'
+  | 'turnRecap'
+  | 'recapDeadline'
 > {
   return {
     turnPenaltyCount: 0,
     turnScore: 0,
+    turnGuessed: [],
     turnRecap: null,
     recapDeadline: null,
   }
@@ -67,6 +72,7 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
     turn: snapshot.turn ?? null,
     turnPenaltyCount: 0,
     turnScore: snapshot.turnScore ?? 0,
+    turnGuessed: snapshot.turnGuessed ?? [],
     turnRecap: snapshot.turnRecap ?? null,
     recapDeadline:
       snapshot.recapDeadline ?? snapshot.turn?.recapDeadline ?? null,
@@ -276,6 +282,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           hatSize: payload.hatSize,
           turnPenaltyCount: 0,
           turnScore: payload.turnScore,
+          turnGuessed: [],
         }),
       }
     }
@@ -289,6 +296,10 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           hatSize: payload.hatSize,
           scores: payload.scores,
           turnScore: payload.turnScore,
+          // Append the just-guessed (already revealed) Entry text (issue 73, ADR 0002).
+          turnGuessed: payload.guessedText
+            ? [...(view.turnGuessed ?? []), payload.guessedText]
+            : view.turnGuessed,
         }),
       }
     }
@@ -377,6 +388,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           intermissionDeadline: null,
           turnPenaltyCount: 0,
           turnScore: 0,
+          turnGuessed: [],
         }),
       }
     }
@@ -670,6 +682,9 @@ function foldTurnRecap(view: GameView, payload: TurnRecapPayload): GameView {
     // the next turnStarted.
     turnPenaltyCount: view.turnPenaltyCount ?? 0,
     turnScore: 0,
+    // The guessed list belongs to the live Turn; recap clears it (matches turnGuessedForSnapshot,
+    // which returns empty in recap). Issue 73.
+    turnGuessed: [],
     turnRecap: {
       reason: payload.reason,
       turnScore: payload.turnScore,

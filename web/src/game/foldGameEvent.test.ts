@@ -487,6 +487,77 @@ describe('foldDelta', () => {
     expect(view.turnScore).toBe(0)
   })
 
+  it('accumulates guessed Entries this Turn and clears them at boundaries', () => {
+    let view = baseView({
+      stage: 'play',
+      turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+      turnGuessed: ['stale from last Turn'],
+    })
+    view = appliedView(view, {
+      seq: 1,
+      type: 'turnStarted',
+      payload: {
+        turn: {
+          phase: 'inProgress',
+          teamId: 't1',
+          describerId: 'p1',
+          deadline: Date.now() + 60_000,
+        },
+        hatSize: 4,
+        turnScore: 0,
+      },
+    })
+    // Turn start resets the guessed list.
+    expect(view.turnGuessed).toEqual([])
+    view = appliedView(view, {
+      seq: 2,
+      type: 'entryGuessed',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
+        hatSize: 3,
+        scores: { t1: 1 },
+        turnScore: 1,
+        guessedText: 'Napoleon',
+      },
+    })
+    view = appliedView(view, {
+      seq: 3,
+      type: 'entryGuessed',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
+        hatSize: 2,
+        scores: { t1: 2 },
+        turnScore: 2,
+        guessedText: 'Pizza',
+      },
+    })
+    expect(view.turnGuessed).toEqual(['Napoleon', 'Pizza'])
+    // A discard / Penalty carries no guessedText and must never add a row (issue 73 privacy).
+    view = appliedView(view, {
+      seq: 4,
+      type: 'entryPenalized',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 't1', describerId: 'p1' },
+        hatSize: 1,
+        scores: { t1: 2 },
+        turnScore: 2,
+      },
+    })
+    expect(view.turnGuessed).toEqual(['Napoleon', 'Pizza'])
+    // The list belongs to the live Turn; it clears when the Turn ends.
+    view = appliedView(view, {
+      seq: 5,
+      type: 'turnEnded',
+      payload: {
+        reason: 'timeout',
+        turn: { phase: 'awaitingStart', teamId: 't2', describerId: 'p2' },
+        hatSize: 1,
+        scores: { t1: 2, t2: 0 },
+      },
+    })
+    expect(view.turnGuessed).toEqual([])
+  })
+
   it('folds turnRecapRevised and turnRecapConfirmed', () => {
     let view = baseView({
       stage: 'play',

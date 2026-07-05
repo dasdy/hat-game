@@ -35,6 +35,12 @@ export interface GameView {
   turnPenaltyCount?: number
   /** Running net Score earned during the current in-progress Turn (live turn HUD). */
   turnScore?: number
+  /**
+   * Text of the Entries guessed **this Turn** (issue 73). Public — a guessed Entry is no longer
+   * secret (ADR 0002). Never Entries in the Hat, in-hand, or Penalty hold, nor discarded/penalized
+   * ones; resets each Turn. Absent/empty outside a live Turn (optional, like turnScore).
+   */
+  turnGuessed?: string[]
   roundScores: Record<string, number>[]
   intermissionDeadline: number | null
   turnDurationSec: number
@@ -77,6 +83,7 @@ export const emptyGameView: GameView = {
   turn: null,
   turnPenaltyCount: 0,
   turnScore: 0,
+  turnGuessed: [],
   roundScores: [],
   intermissionDeadline: null,
   turnDurationSec: 60,

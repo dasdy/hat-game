@@ -151,7 +151,7 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _
 		if result.Entry.ID != "" {
 			entry = &result.Entry
 		}
-		return turnEventPayload(result.Turn, result.HatSize, nil, 0, entry, view)
+		return turnEventPayload(result.Turn, result.HatSize, nil, 0, entry, "", view)
 	})
 }
 
@@ -282,6 +282,7 @@ func turnEventPayload(
 	scores map[string]int,
 	turnScore int,
 	entry *entryWire,
+	guessedText string,
 	view RecipientView,
 ) any {
 	if entry != nil && view.Perspective == PerspectiveDescriber {
@@ -290,6 +291,11 @@ func turnEventPayload(
 	payload := map[string]any{"turn": turn, "hatSize": hatSize, "turnScore": turnScore}
 	if scores != nil {
 		payload["scores"] = scores
+	}
+	// guessedText is the just-guessed (already revealed) Entry text on entryGuessed — public to every
+	// recipient (issue 73, ADR 0002). Empty on turnStarted and entryPenalized, so it is omitted there.
+	if guessedText != "" {
+		payload["guessedText"] = guessedText
 	}
 	return payload
 }

@@ -1,132 +1,97 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import TimerDial from '../../components/TimerDial'
-import { ChunkyButton, Pill, Sticker } from '../../ui/primitives'
+import ConnectionBanner from '../../game/ConnectionBanner'
+import FinishedView from '../../game/FinishedView'
+import HandoffSplash from '../../game/HandoffSplash'
+import PenaltyModeControl from '../../game/PenaltyModeControl'
+import PlayFormatControl from '../../game/PlayFormatControl'
+import PlayView from '../../game/PlayView'
+import Round2ModeControl from '../../game/Round2ModeControl'
+import SplashView from '../../game/SplashView'
+import SubmissionView from '../../game/SubmissionView'
+import {
+  MAX_ENTRIES_PER_PLAYER,
+  MAX_TURN_DURATION_SEC,
+  MIN_ENTRIES_PER_PLAYER,
+  MIN_TEAMS,
+  MIN_TURN_DURATION_SEC,
+  TURN_DURATION_STEP_SEC,
+} from '../../game/lobbyBounds'
+import type { PenaltyMode, PlayFormat, Round2Mode } from '../../game/protocol'
+import { teamColor } from '../../game/teamColors'
+import { ChunkyButton, Sticker, Stepper } from '../../ui/primitives'
+import {
+  describerView,
+  drawingView,
+  emptyCanvas,
+  emptyStrokeTraffic,
+  finishedView,
+  guesserView,
+  intermissionView,
+  noopActions,
+  recapView,
+  submissionView,
+} from './mockViews'
 
 /**
- * The 11 Toybox screens, ported from the design export (Toybox flow). These are
- * presentational skeletons driven by local state and mock data — there is no server
- * wiring yet (ADR 0001 slice is embed/architecture only). They are the visual rail the
- * future game state will drive.
+ * The Toybox screens: a navigable rail of every game screen with mock data. Each screen renders the
+ * *shipped* view or Play layout (from `../../game/**`) fed by the inert fixtures in `./mockViews`, so
+ * the rail always reflects the real app's current layout and can't drift. The one exception is the
+ * Lobby, which has no single shipped presentational component — it stays hand-authored here but is
+ * built from the same shipped setting controls, so only its scaffolding is local.
  *
- * Mock content (player names, sample entries, scores, the HATX7 code) is left inline as
- * data; only UI chrome/labels go through i18next per CLAUDE.md.
+ * Actions are noops; Play screens carry the shipped GameInfoDrawer for free (PlayView mounts it).
  */
 
-// ----------------------------------------------------------------------------- Splash
-
-export function SplashScreen() {
-  const { t } = useTranslation()
-  return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-8 p-14 text-center">
-      <div className="relative h-[166px] w-[220px] [animation:tbbob_3s_ease-in-out_infinite]">
-        <div className="border-ink bg-toy-red absolute bottom-[42px] left-1/2 h-24 w-[120px] -translate-x-1/2 rounded-t-[18px] rounded-b-lg border-[5px]" />
-        <div className="border-ink bg-toy-blue absolute bottom-[30px] left-1/2 h-[34px] w-[200px] -translate-x-1/2 rounded-full border-[5px]" />
-        <div className="border-ink bg-toy-yellow absolute bottom-[120px] left-1/2 h-[54px] w-[54px] -translate-x-1/2 rounded-full border-[5px]" />
-      </div>
-      <div>
-        <h1 className="text-6xl leading-none font-bold">
-          {t('toybox.splash.title')}
-        </h1>
-        <p className="mt-2 text-xl font-medium opacity-60">
-          {t('toybox.splash.tagline')}
-        </p>
-      </div>
-      <div className="mt-1 flex items-stretch gap-6">
-        <ChunkyButton className="px-9 py-6 text-2xl">
-          {t('toybox.splash.createGame')}
-        </ChunkyButton>
-        <Sticker className="flex flex-col items-center gap-2 p-4">
-          <div className="flex gap-2">
-            {['H', 'A', 'T'].map((c) => (
-              <div
-                key={c}
-                className="border-ink bg-cream flex h-12 w-[38px] items-center justify-center rounded-[10px] border-[3px] text-2xl font-bold"
-              >
-                {c}
-              </div>
-            ))}
-            <div className="h-12 w-[38px] rounded-[10px] border-[3px] border-dashed border-[#b9b09a]" />
-          </div>
-          <div className="text-sm font-semibold opacity-55">
-            {t('toybox.splash.enterCode')}
-          </div>
-        </Sticker>
-      </div>
-      <div className="mt-2 flex gap-3.5">
-        <ModeCard
-          n="1"
-          color="bg-toy-blue"
-          name={t('toybox.mode.alias')}
-          hint={t('toybox.mode.aliasHint')}
-        />
-        <ModeCard
-          n="2"
-          color="bg-toy-red"
-          name={t('toybox.mode.charades')}
-          hint={t('toybox.mode.charadesHint')}
-        />
-        <ModeCard
-          n="3"
-          color="bg-toy-purple"
-          name={t('toybox.mode.oneWordAlias')}
-          hint={t('toybox.mode.oneWordAliasHint')}
-        />
-      </div>
-    </section>
-  )
+function noop(): void {
+  // Toybox rail — callbacks are inert.
 }
 
-function ModeCard({
-  n,
-  color,
-  name,
-  hint,
-}: {
-  n: string
-  color: string
-  name: string
-  hint: string
-}) {
+// ------------------------------------------------------------------------------ Splash
+
+export function SplashScreen() {
   return (
-    <div className="border-ink flex items-center gap-2.5 rounded-2xl border-4 bg-white px-[18px] py-3">
-      <div
-        className={`border-ink flex h-[34px] w-[34px] items-center justify-center rounded-full border-[3px] font-bold text-white ${color}`}
-      >
-        {n}
-      </div>
-      <div className="text-left">
-        <div className="text-[15px] font-bold">{name}</div>
-        <div className="text-[13px] font-medium opacity-55">{hint}</div>
-      </div>
-    </div>
+    <SplashView
+      busy={false}
+      error={null}
+      hasResumableGame={false}
+      onCreate={noop}
+      onJoin={noop}
+      onPlayLocal={noop}
+      onResumeLocal={noop}
+      onAbandonResumableGame={noop}
+    />
   )
 }
 
 // ------------------------------------------------------------------------------- Lobby
 
-interface Player {
+interface LobbyPlayer {
   id: string
   name: string
   host?: boolean
   you?: boolean
 }
-interface Team {
+interface LobbyTeam {
   id: string
   name: string
-  color: string
-  players: Player[]
+  players: LobbyPlayer[]
 }
 
-const ADD_PALETTE = ['#2ec27e', '#9b6dff', '#ff9f43', '#00b8d4', '#e056a0']
+const ADDED_TEAM_NAMES = [
+  'Team Green',
+  'Team Purple',
+  'Team Orange',
+  'Team Teal',
+  'Team Pink',
+]
 
 export function LobbyScreen() {
   const { t } = useTranslation()
-  const [teams, setTeams] = useState<Team[]>(() => [
+  const [teams, setTeams] = useState<LobbyTeam[]>(() => [
     {
-      id: 'blue',
-      name: t('toybox.team.blue'),
-      color: '#3d8bff',
+      id: 't1',
+      name: 'Team Blue',
       players: [
         { id: 'mara', name: 'Mara', host: true },
         { id: 'theo', name: 'Theo' },
@@ -134,120 +99,169 @@ export function LobbyScreen() {
       ],
     },
     {
-      id: 'red',
-      name: t('toybox.team.red'),
-      color: '#ff5a5f',
+      id: 't2',
+      name: 'Team Red',
       players: [
         { id: 'jonas', name: 'Jonas' },
         { id: 'lena', name: 'Lena', you: true },
       ],
     },
   ])
-  const [picked, setPicked] = useState<{
-    teamId: string
-    playerId: string
-  } | null>(null)
+  const [bench, setBench] = useState<LobbyPlayer[]>(() => [
+    { id: 'nadia', name: 'Nadia' },
+  ])
+  const [picked, setPicked] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [teamSeq, setTeamSeq] = useState(0)
+  const [copied, setCopied] = useState(false)
 
-  const addNames = [
-    t('toybox.team.green'),
-    t('toybox.team.purple'),
-    t('toybox.team.orange'),
-    t('toybox.team.teal'),
-    t('toybox.team.pink'),
-  ]
+  // Frozen-at-lock settings, here just local toggles so the shipped controls have somewhere to write.
+  const [playFormat, setPlayFormat] = useState<PlayFormat>('teams')
+  const [round2Mode, setRound2Mode] = useState<Round2Mode>('charades')
+  const [penaltyMode, setPenaltyMode] = useState<PenaltyMode>('easy')
+  const [entriesPerPlayer, setEntriesPerPlayer] = useState(5)
+  const [turnDurationSec, setTurnDurationSec] = useState(60)
 
-  const playerCount = teams.reduce((n, team) => n + team.players.length, 0)
-  const pickedName =
-    teams.flatMap((team) => team.players).find((p) => p.id === picked?.playerId)
-      ?.name ?? ''
+  const isFFA = playFormat === 'freeForAll'
+  const allPlayers = [...teams.flatMap((team) => team.players), ...bench]
+  const playerCount = allPlayers.length
+  const pickedName = allPlayers.find((p) => p.id === picked)?.name ?? ''
+  const benchPlayers = isFFA ? allPlayers : bench
 
+  function pickPlayer(id: string) {
+    setPicked((current) => (current === id ? null : id))
+  }
+  function moveToTeam(teamId: string) {
+    if (!picked) return
+    const player = allPlayers.find((p) => p.id === picked)
+    if (!player) {
+      setPicked(null)
+      return
+    }
+    setBench((b) => b.filter((p) => p.id !== picked))
+    setTeams((ts) =>
+      ts.map((team) => {
+        const players = team.players.filter((p) => p.id !== picked)
+        if (team.id === teamId) players.push(player)
+        return { ...team, players }
+      }),
+    )
+    setPicked(null)
+  }
   function addTeam() {
-    const i = teamSeq
+    const name = ADDED_TEAM_NAMES[teamSeq % ADDED_TEAM_NAMES.length]
     setTeams((ts) => [
       ...ts,
-      {
-        id: `t${Date.now().toString()}`,
-        name: addNames[i % addNames.length],
-        color: ADD_PALETTE[i % ADD_PALETTE.length],
-        players: [],
-      },
+      { id: `t${Date.now().toString()}`, name, players: [] },
     ])
-    setTeamSeq(i + 1)
+    setTeamSeq((n) => n + 1)
   }
   function removeTeam(id: string) {
     setTeams((ts) => ts.filter((team) => team.id !== id))
-    if (picked?.teamId === id) setPicked(null)
   }
   function renameTeam(id: string, name: string) {
     setTeams((ts) =>
       ts.map((team) => (team.id === id ? { ...team, name } : team)),
     )
   }
-  function pickPlayer(teamId: string, playerId: string) {
-    setPicked((p) =>
-      p?.teamId === teamId && p.playerId === playerId
-        ? null
-        : { teamId, playerId },
-    )
+  function copyLink() {
+    setCopied(true)
+    window.setTimeout(() => {
+      setCopied(false)
+    }, 1500)
   }
-  function dropOn(teamId: string) {
-    if (!picked) return
-    const { teamId: fromTeamId, playerId } = picked
-    setTeams((ts) => {
-      const moved = ts
-        .find((team) => team.id === fromTeamId)
-        ?.players.find((p) => p.id === playerId)
-      if (!moved) return ts
-      return ts.map((team) => {
-        const players = team.players.filter((p) => p.id !== playerId)
-        if (team.id === teamId) players.push(moved)
-        return { ...team, players }
-      })
-    })
-    setPicked(null)
-  }
+
+  const hint = picked
+    ? t('flow.lobby.hintMoving', { name: pickedName })
+    : t('flow.lobby.hintIdle')
 
   return (
     <section className="min-h-full px-11 py-9">
-      <div className="mb-5 flex items-start justify-between">
+      {/* Header (mirrors LobbyHeader) */}
+      <div className="mb-5 flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-[34px] leading-tight font-bold">
-            {t('toybox.lobby.title')}
-          </h2>
-          <p className="mt-0.5 text-base font-medium opacity-60">
-            {picked
-              ? t('toybox.lobby.hintMoving', { name: pickedName })
-              : t('toybox.lobby.hintIdle')}
-          </p>
+          <h1 className="text-4xl font-bold">{t('flow.lobby.title')}</h1>
+          <p className="mt-1 text-base font-medium opacity-60">{hint}</p>
         </div>
         <div className="flex flex-col items-end gap-2">
           <div className="border-ink flex items-center gap-2.5 rounded-2xl border-4 bg-white px-4 py-2 text-xl font-bold">
-            {t('toybox.lobby.code')}{' '}
+            {t('flow.lobby.code')}{' '}
             <span className="text-toy-red tracking-wide">HATX7</span>
           </div>
+          <ChunkyButton
+            variant="white"
+            className="px-4 py-2 text-sm"
+            onClick={copyLink}
+          >
+            {copied ? t('flow.lobby.linkCopied') : t('flow.lobby.copyLink')}
+          </ChunkyButton>
           <div className="text-sm font-semibold opacity-55">
-            {t('toybox.lobby.playersIn', { count: playerCount })}
+            {t('flow.lobby.players', { count: playerCount })}
           </div>
         </div>
       </div>
-      <div className="flex items-start gap-5">
-        <div className="flex flex-1 flex-wrap content-start gap-[18px]">
-          {teams.map((team) => {
-            const canRemove = teams.length > 2 && team.players.length === 0
+
+      {/* Bench (mirrors LobbyBench) */}
+      <div className="mb-5 rounded-[20px] border-4 border-dashed border-[#b9b09a] bg-white/45 p-4">
+        <p className="mb-3 text-[15px] font-bold">
+          {isFFA ? t('flow.lobby.benchFFA') : t('flow.lobby.bench')}
+          {!isFFA && (
+            <span className="ml-1 font-medium opacity-55">
+              {t('flow.lobby.benchHint')}
+            </span>
+          )}
+        </p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {benchPlayers.map((player) =>
+            isFFA ? (
+              <span
+                key={player.id}
+                className="border-ink rounded-[14px] border-3 bg-white px-3.5 py-2 text-[15px] font-semibold"
+              >
+                {player.name}
+              </span>
+            ) : (
+              <button
+                key={player.id}
+                type="button"
+                onClick={() => {
+                  pickPlayer(player.id)
+                }}
+                className={`rounded-[14px] border-3 px-3.5 py-2 text-[15px] font-semibold ${picked === player.id ? 'border-ink bg-cream border-dashed' : 'border-ink bg-white'}`}
+              >
+                {player.name}
+                {picked === player.id && (
+                  <span className="bg-ink ml-2 rounded-lg px-2 py-0.5 text-xs font-bold text-white">
+                    {t('flow.lobby.moving')}
+                  </span>
+                )}
+              </button>
+            ),
+          )}
+          {!isFFA && benchPlayers.length === 0 && (
+            <span className="text-[15px] font-semibold opacity-55">
+              {t('flow.lobby.allSeated')}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Team columns (mirrors LobbyRoster) — hidden in Free-for-all */}
+      {!isFFA && (
+        <div className="mb-5 flex flex-wrap content-start items-start gap-[18px]">
+          {teams.map((team, index) => {
+            const canRemove =
+              teams.length > MIN_TEAMS && team.players.length === 0
             return (
               <div
                 key={team.id}
                 className="border-ink min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e]"
-                style={{ background: team.color, maxWidth: 360 }}
+                style={{ background: teamColor(index), maxWidth: 360 }}
               >
                 <div className="mb-3.5 flex items-center justify-between gap-2 text-white">
                   {editing === team.id ? (
                     <input
                       value={team.name}
-                      // Focus is user-initiated (they just clicked to rename this team),
-                      // not an on-load focus grab, so the a11y concern doesn't apply here.
                       // eslint-disable-next-line jsx-a11y/no-autofocus
                       autoFocus
                       onChange={(e) => {
@@ -263,6 +277,7 @@ export function LobbyScreen() {
                     />
                   ) : (
                     <button
+                      type="button"
                       onClick={() => {
                         setEditing(team.id)
                       }}
@@ -274,10 +289,11 @@ export function LobbyScreen() {
                   <div className="flex items-center gap-1.5">
                     {canRemove && (
                       <button
+                        type="button"
                         onClick={() => {
                           removeTeam(team.id)
                         }}
-                        aria-label={t('toybox.lobby.removeTeam')}
+                        aria-label={t('flow.lobby.removeTeam')}
                         className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/20 text-lg font-bold text-white"
                       >
                         ×
@@ -290,193 +306,140 @@ export function LobbyScreen() {
                 </div>
                 <div className="flex flex-col gap-2.5">
                   {team.players.map((p) => {
-                    const isPicked =
-                      picked?.teamId === team.id && picked.playerId === p.id
+                    const isPicked = picked === p.id
                     return (
                       <button
                         key={p.id}
+                        type="button"
                         onClick={() => {
-                          pickPlayer(team.id, p.id)
+                          pickPlayer(p.id)
                         }}
                         className={`flex w-full cursor-pointer items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-lg ${p.you ? 'font-bold' : 'font-semibold'} ${isPicked ? 'border-ink bg-cream border-[3px] border-dashed' : 'border-ink border-[3px] bg-white'}`}
                       >
                         <span className="flex-1 text-left">{p.name}</span>
                         {isPicked ? (
                           <span className="bg-ink rounded-lg px-2 py-0.5 text-xs font-bold text-white">
-                            {t('toybox.lobby.moving')}
+                            {t('flow.lobby.moving')}
                           </span>
                         ) : p.host ? (
                           <span className="border-ink bg-toy-yellow rounded-lg border-2 px-2 py-px text-[13px] font-semibold">
-                            {t('toybox.lobby.host')}
+                            {t('flow.lobby.host')}
                           </span>
                         ) : p.you ? (
                           <span className="text-[13px] font-semibold opacity-55">
-                            {t('toybox.lobby.you')}
+                            {t('flow.lobby.you')}
                           </span>
                         ) : null}
                       </button>
                     )
                   })}
-                  {picked && picked.teamId !== team.id && (
+                  {picked && !team.players.some((p) => p.id === picked) && (
                     <button
+                      type="button"
                       onClick={() => {
-                        dropOn(team.id)
+                        moveToTeam(team.id)
                       }}
                       className="cursor-pointer rounded-[14px] border-[3px] border-dashed border-white bg-white/20 px-3.5 py-2.5 text-left text-base font-bold text-white"
                     >
-                      {t('toybox.lobby.moveHere', { name: pickedName })}
+                      {t('flow.lobby.moveHere', { name: pickedName })}
                     </button>
-                  )}
-                  {team.players.length === 0 && (
-                    <div className="px-0.5 py-1 text-sm font-medium text-white/70">
-                      {t('toybox.lobby.noPlayers')}
-                    </div>
                   )}
                 </div>
               </div>
             )
           })}
           <button
+            type="button"
             onClick={addTeam}
             className="text-ink flex min-h-[232px] min-w-[240px] flex-[1_1_240px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border-[5px] border-dashed border-[#b9b09a] bg-white/40"
             style={{ maxWidth: 360 }}
           >
             <span className="text-[34px] leading-none">＋</span>
             <span className="text-[17px] font-bold">
-              {t('toybox.lobby.addTeam')}
+              {t('flow.lobby.addTeam')}
             </span>
           </button>
         </div>
-        <Sticker className="flex w-[290px] flex-none flex-col gap-4 p-[18px]">
-          <div className="text-xl font-bold">{t('toybox.lobby.settings')}</div>
-          <Stepper label={t('toybox.lobby.entriesEach')} value="5" />
-          <Stepper
-            label={t('toybox.lobby.turnLength')}
-            value="60s"
-            valueWidth="w-16"
-          />
-          <ChunkyButton className="mt-0.5 rounded-2xl border-4 py-3.5 text-xl">
-            {t('toybox.lobby.lockStart')}
+      )}
+
+      {/* Settings bar (mirrors LobbyHostSettings) — shipped controls */}
+      <Sticker className="flex flex-wrap items-end gap-5 p-4">
+        <PlayFormatControl
+          playFormat={playFormat}
+          hostControls
+          pendingFormat={null}
+          onRequest={setPlayFormat}
+          onConfirm={noop}
+          onCancel={noop}
+        />
+        <Round2ModeControl
+          round2Mode={round2Mode}
+          hostControls
+          onSelect={setRound2Mode}
+        />
+        <PenaltyModeControl
+          penaltyMode={penaltyMode}
+          hostControls
+          onSelect={setPenaltyMode}
+        />
+        <Stepper
+          label={t('flow.lobby.entriesEach')}
+          value={String(entriesPerPlayer)}
+          onDecrement={() => {
+            setEntriesPerPlayer((n) => Math.max(MIN_ENTRIES_PER_PLAYER, n - 1))
+          }}
+          onIncrement={() => {
+            setEntriesPerPlayer((n) => Math.min(MAX_ENTRIES_PER_PLAYER, n + 1))
+          }}
+          decrementDisabled={entriesPerPlayer <= MIN_ENTRIES_PER_PLAYER}
+          incrementDisabled={entriesPerPlayer >= MAX_ENTRIES_PER_PLAYER}
+        />
+        <Stepper
+          label={t('flow.lobby.turnLength')}
+          value={t('flow.lobby.turnLengthSec', { count: turnDurationSec })}
+          valueWidth="w-16"
+          onDecrement={() => {
+            setTurnDurationSec((n) =>
+              Math.max(MIN_TURN_DURATION_SEC, n - TURN_DURATION_STEP_SEC),
+            )
+          }}
+          onIncrement={() => {
+            setTurnDurationSec((n) =>
+              Math.min(MAX_TURN_DURATION_SEC, n + TURN_DURATION_STEP_SEC),
+            )
+          }}
+          decrementDisabled={turnDurationSec <= MIN_TURN_DURATION_SEC}
+          incrementDisabled={turnDurationSec >= MAX_TURN_DURATION_SEC}
+        />
+        <div className="flex flex-1 flex-col items-end gap-1.5">
+          <ChunkyButton className="rounded-2xl border-4 py-3.5 text-xl">
+            {t('flow.lobby.lockStart')}
           </ChunkyButton>
-        </Sticker>
+        </div>
+      </Sticker>
+
+      {/* Footer (mirrors LobbyFooter) */}
+      <div className="mt-6 flex justify-end">
+        <button
+          type="button"
+          className="text-base font-semibold underline opacity-60"
+        >
+          {t('flow.lobby.leave')}
+        </button>
       </div>
     </section>
-  )
-}
-
-function Stepper({
-  label,
-  value,
-  valueWidth = 'w-10',
-}: {
-  label: string
-  value: string
-  valueWidth?: string
-}) {
-  return (
-    <div>
-      <div className="mb-1.5 text-sm font-semibold opacity-60">{label}</div>
-      <div className="flex items-center gap-3">
-        <button className="border-ink bg-toy-yellow h-10 w-10 cursor-pointer rounded-xl border-[3px] text-2xl font-bold">
-          –
-        </button>
-        <span className={`text-center text-3xl font-bold ${valueWidth}`}>
-          {value}
-        </span>
-        <button className="border-ink bg-toy-yellow h-10 w-10 cursor-pointer rounded-xl border-[3px] text-2xl font-bold">
-          +
-        </button>
-      </div>
-    </div>
   )
 }
 
 // ------------------------------------------------------------------------------- Entry
 
-const SAMPLE_ENTRIES = [
-  { text: 'Marie Curie', chars: 11 },
-  { text: 'a rubber duck', chars: 12 },
-  { text: 'The Matrix', chars: 10 },
-]
-
 export function EntryScreen() {
-  const { t } = useTranslation()
   return (
-    <section className="flex min-h-full flex-col items-center px-11 py-9">
-      <div className="mb-5 text-center">
-        <h2 className="text-[34px] font-bold">
-          {t('toybox.entry.title', { count: 5 })}
-        </h2>
-        <p className="text-base font-medium opacity-60">
-          {t('toybox.entry.subtitle')}
-        </p>
-      </div>
-      <div className="flex w-full max-w-[900px] items-start gap-9">
-        <div className="flex flex-1 flex-col gap-[11px]">
-          {SAMPLE_ENTRIES.map((e) => (
-            <div
-              key={e.text}
-              className="border-ink flex items-center gap-3 rounded-2xl border-4 bg-white px-4 py-3 shadow-[4px_4px_0_#2ec27e]"
-            >
-              <span className="border-ink bg-toy-green flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm text-white">
-                ✓
-              </span>
-              <span className="flex-1 text-lg font-semibold">{e.text}</span>
-              <span className="text-sm opacity-40">
-                {t('toybox.entry.chars', { count: e.chars })}
-              </span>
-            </div>
-          ))}
-          <div className="border-ink bg-cream flex items-center gap-3 rounded-2xl border-4 px-4 py-3 shadow-[4px_4px_0_#ffd23f]">
-            <span className="border-ink flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-bold">
-              4
-            </span>
-            <span className="flex-1 text-lg font-semibold">
-              Mount Everest
-              <span className="bg-ink ml-0.5 inline-block h-[22px] w-0.5 [animation:tbpulse_1s_steps(1)_infinite] align-middle" />
-            </span>
-            <span className="border-ink bg-toy-yellow rounded-lg border-2 px-2 py-px text-[13px] font-bold">
-              {t('toybox.entry.save')}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border-4 border-dashed border-[#b9b09a] bg-white/40 px-4 py-3">
-            <span className="text-xl font-bold opacity-40">5</span>
-            <span className="text-lg font-semibold opacity-40">
-              {t('toybox.entry.placeholder', { n: 5 })}
-            </span>
-          </div>
-        </div>
-        <div className="flex w-60 flex-none flex-col items-center gap-3.5">
-          <div className="relative h-[140px] w-[180px]">
-            <div className="border-ink bg-toy-purple absolute bottom-[30px] left-1/2 h-[84px] w-[104px] -translate-x-1/2 rounded-t-2xl rounded-b-lg border-[5px]" />
-            <div className="border-ink bg-toy-blue absolute bottom-5 left-1/2 h-[30px] w-[170px] -translate-x-1/2 rounded-full border-[5px]" />
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 [animation:tbbob_2s_ease-in-out_infinite] text-3xl">
-              🎴
-            </div>
-          </div>
-          <div className="bg-ink text-cream w-full rounded-2xl px-[22px] py-3.5 text-center">
-            <div className="text-[34px] font-bold">3 / 5</div>
-            <div className="text-[13px] font-medium opacity-70">
-              {t('toybox.entry.yourEntriesIn')}
-            </div>
-          </div>
-          <div className="border-ink w-full rounded-2xl border-4 bg-white px-4 py-3.5">
-            <div className="mb-2 text-[13px] font-bold opacity-55">
-              {t('toybox.entry.playersDone')}
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="border-ink bg-cream h-2.5 flex-1 overflow-hidden rounded-full border-2">
-                <div className="bg-toy-green h-full" style={{ width: '86%' }} />
-              </div>
-              <span className="text-base font-bold">6/7</span>
-            </div>
-            <div className="mt-2 text-[13px] font-medium opacity-55">
-              {t('toybox.entry.waitingOn', { name: 'Jonas' })}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <SubmissionView
+      view={submissionView}
+      actions={noopActions}
+      onLeave={noop}
+    />
   )
 }
 
@@ -485,599 +448,107 @@ export function EntryScreen() {
 export function HandoffScreen() {
   const { t } = useTranslation()
   return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-6 p-12 text-center [background:radial-gradient(circle_at_50%_36%,#fff,#fff6e0)]">
-      <Pill className="bg-toy-blue text-base text-white">
-        {t('toybox.handoff.banner')}
-      </Pill>
-      <div className="border-ink bg-toy-red flex h-24 w-24 [animation:tbbob_3s_ease-in-out_infinite] items-center justify-center rounded-full border-[5px] text-4xl font-bold text-white shadow-[6px_6px_0_#1a1a2e]">
-        M
-      </div>
-      <div>
-        <div className="text-lg font-semibold opacity-55">
-          {t('toybox.handoff.passTo')}
-        </div>
-        <h2 className="text-[46px] leading-tight font-bold">
-          {t('toybox.handoff.youreUp', { name: 'Mara' })}
-        </h2>
-        <p className="mt-1 text-lg font-medium opacity-60">
-          {t('toybox.handoff.describingFor')}{' '}
-          <span className="text-toy-red font-bold">{t('toybox.team.red')}</span>{' '}
-          {t('toybox.handoff.eyesUp')}
-        </p>
-      </div>
-      <div className="flex gap-3.5">
-        <StatCard value="6" label={t('toybox.handoff.wordsLeft')} />
-        <StatCard value="60s" label={t('toybox.handoff.onClock')} />
-        <StatCard
-          value="9–7"
-          label={t('toybox.handoff.leads', { team: t('toybox.team.red') })}
-          valueClass="text-toy-red"
-        />
-      </div>
-      <ChunkyButton className="rounded-[22px] px-14 py-5 text-[28px]">
-        {t('toybox.handoff.startTurn', { name: 'Mara' })}
-      </ChunkyButton>
-      <div className="text-sm font-medium opacity-50">
-        {t('toybox.handoff.tapWhenHolding', { name: 'Mara' })}
-      </div>
-    </section>
-  )
-}
-
-function StatCard({
-  value,
-  label,
-  valueClass = '',
-}: {
-  value: string
-  label: string
-  valueClass?: string
-}) {
-  return (
-    <div className="border-ink rounded-2xl border-4 bg-white px-[22px] py-3 text-center">
-      <div className={`text-[28px] font-bold ${valueClass}`}>{value}</div>
-      <div className="text-[13px] font-semibold opacity-55">{label}</div>
-    </div>
+    <HandoffSplash
+      playerName="Mara"
+      context={`${t('flow.play.roundBanner', { round: 1 })} · ${t('flow.play.ruleAlias')}`}
+      onConfirm={noop}
+    />
   )
 }
 
 // --------------------------------------------------------------------------- Describer
 
 export function DescriberScreen() {
-  const { t } = useTranslation()
-  const [penalties, setPenalties] = useState(0)
   return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-5 p-9 [background:radial-gradient(circle_at_50%_32%,#fff,#fff6e0)]">
-      <div className="flex items-center gap-3">
-        <Pill className="bg-toy-red text-[15px] text-white">
-          {t('toybox.describe.youDescribe')}
-        </Pill>
-        <span className="border-ink bg-toy-green rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
-          {t('toybox.describe.gotThisTurn', { count: 4 })}
-        </span>
-        {penalties > 0 && (
-          <span className="border-ink bg-ink rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
-            {t('toybox.describe.penaltyBadge', { count: penalties })}
-          </span>
-        )}
-      </div>
-      <TimerDial size={200} seconds={42} stroke="#ff5a5f" offset={83} />
-      <div className="border-ink bg-toy-yellow [animation:tbpulse_3s_ease-in-out_infinite] rounded-[28px] border-[6px] px-[70px] py-9 text-center shadow-[9px_9px_0_#1a1a2e]">
-        <div className="mb-2 text-sm font-bold tracking-widest opacity-55">
-          {t('toybox.describe.describeThis')}
-        </div>
-        <div className="text-[56px] leading-none font-bold">Marie Curie</div>
-      </div>
-      <p className="max-w-[540px] text-center text-[15px] font-medium opacity-55">
-        {t('toybox.describe.rule')}
-      </p>
-      <div className="flex items-center gap-4">
-        <ChunkyButton className="rounded-3xl border-[6px] px-14 py-5 text-3xl shadow-[7px_7px_0_#1a1a2e]">
-          {t('toybox.describe.gotIt')}
-        </ChunkyButton>
-        <ChunkyButton
-          variant="red-outline"
-          onClick={() => {
-            setPenalties((p) => p + 1)
-          }}
-          className="rounded-3xl border-[6px] px-8 py-5 text-2xl shadow-[7px_7px_0_#ff5a5f]"
-        >
-          {t('toybox.describe.penalty')}
-        </ChunkyButton>
-      </div>
-    </section>
+    <PlayView
+      view={describerView}
+      actions={noopActions}
+      canvas={emptyCanvas}
+      strokeTraffic={emptyStrokeTraffic}
+      onLeave={noop}
+    />
   )
 }
 
 // ----------------------------------------------------------------------------- Guesser
 
 export function GuesserScreen() {
-  const { t } = useTranslation()
   return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-6 p-10 [background:radial-gradient(circle_at_50%_38%,#fff,#fff6e0)]">
-      <Pill className="bg-toy-blue text-[17px] text-white">
-        {t('toybox.guess.banner')}
-      </Pill>
-      <TimerDial size={280} seconds={42} stroke="#2ec27e" offset={92} />
-      <div className="text-center">
-        <div className="text-[28px] font-bold">
-          {t('toybox.guess.describing', { name: 'Mara' })}
-        </div>
-        <div className="mt-1 text-[17px] font-medium opacity-55">
-          {t('toybox.guess.guessingFor', {
-            team: t('toybox.team.blue'),
-            name: 'Mara',
-          })}
-        </div>
-      </div>
-      <div className="border-ink bg-toy-red w-full max-w-[320px] rounded-[22px] border-[5px] p-[18px] text-white shadow-[6px_6px_0_#1a1a2e]">
-        <div className="text-center text-sm font-bold opacity-85">
-          {t('toybox.recap.runningScore')}
-        </div>
-        <ul className="mt-3 flex flex-col gap-1">
-          {[
-            {
-              name: t('toybox.team.blue'),
-              color: '#3d8bff',
-              score: 7,
-              active: true,
-            },
-            {
-              name: t('toybox.team.red'),
-              color: '#ff5a5f',
-              score: 5,
-              active: false,
-            },
-            {
-              name: t('toybox.team.green'),
-              color: '#2ec27e',
-              score: 4,
-              active: false,
-            },
-          ]
-            .sort((a, b) => b.score - a.score)
-            .map((unit, i) => {
-              const isLeader = i === 0
-              return (
-                <li
-                  key={unit.name}
-                  className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${isLeader ? 'bg-white/15' : ''}`}
-                >
-                  <span className="border-ink flex h-4 w-4 flex-none items-center justify-center rounded-full border-2 bg-white">
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: unit.color }}
-                    />
-                  </span>
-                  <span
-                    className={`flex-1 truncate text-left text-sm font-semibold ${isLeader ? '' : 'opacity-85'}`}
-                  >
-                    {unit.name}
-                  </span>
-                  <span
-                    className={`font-bold tabular-nums ${isLeader ? 'text-[26px]' : 'text-xl opacity-85'} ${unit.active ? 'underline decoration-4 underline-offset-2' : ''}`}
-                  >
-                    {unit.score}
-                  </span>
-                </li>
-              )
-            })}
-        </ul>
-      </div>
-    </section>
+    <PlayView
+      view={guesserView}
+      actions={noopActions}
+      canvas={emptyCanvas}
+      strokeTraffic={emptyStrokeTraffic}
+      onLeave={noop}
+    />
   )
 }
 
 // ------------------------------------------------------------------------------- Recap
 
-interface RecapWord {
-  name: string
-  missed?: boolean
-}
-const RECAP_WORDS: RecapWord[] = [
-  { name: 'Marie Curie' },
-  { name: 'The Matrix' },
-  { name: 'a rubber duck' },
-  { name: 'Sherlock Holmes' },
-  { name: 'Mount Everest', missed: true },
-]
-
 export function RecapScreen() {
-  const { t } = useTranslation()
-  const [penalized, setPenalized] = useState<Record<number, boolean>>({})
-
-  const penaltyCount = Object.values(penalized).filter(Boolean).length
-  const turnScore = 4 - 2 * penaltyCount
-  const turnScoreLabel = `${turnScore >= 0 ? '+' : ''}${turnScore.toString()}`
-  const totalRed = 9 + turnScore
-  const returnCount = 1 + penaltyCount
-
   return (
-    <section className="flex min-h-full flex-col items-center px-11 py-8">
-      <div className="mb-4 text-center">
-        <div className="text-[15px] font-semibold opacity-55">
-          {t('toybox.recap.turnOf', {
-            name: 'Mara',
-            team: t('toybox.team.red'),
-          })}
-        </div>
-        <h2 className="text-[38px] font-bold">
-          {t('toybox.recap.time', { score: turnScoreLabel })}
-        </h2>
-      </div>
-      <div className="flex w-full max-w-[900px] items-start gap-6">
-        <div className="flex-1">
-          <Sticker className="px-5 py-[18px]">
-            <div className="mb-3 text-[13px] font-bold tracking-wide opacity-55">
-              {t('toybox.recap.yourWords')}
-            </div>
-            <div className="flex flex-col gap-2.5">
-              {RECAP_WORDS.map((w, i) => {
-                if (w.missed) {
-                  return (
-                    <div
-                      key={w.name}
-                      className="border-ink/30 bg-ink/5 flex items-center gap-2.5 rounded-[14px] border-[3px] border-dashed px-3.5 py-2.5"
-                    >
-                      <span className="border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 bg-[#9aa0b0] text-[13px] text-white">
-                        ↩
-                      </span>
-                      <span className="flex-1 text-left text-lg font-semibold opacity-60">
-                        {w.name}
-                      </span>
-                      <span className="text-[13px] font-bold opacity-50">
-                        {t('toybox.recap.missed')}
-                      </span>
-                      <span className="w-[26px] text-right text-[15px] font-bold opacity-40">
-                        0
-                      </span>
-                    </div>
-                  )
-                }
-                const isPen = penalized[i] ?? false
-                return (
-                  <div
-                    key={w.name}
-                    className={`flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 ${isPen ? 'border-toy-red bg-toy-red/10 border-[3px] border-dashed' : 'border-ink bg-cream border-[3px]'}`}
-                  >
-                    <span
-                      className={`border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] text-white ${isPen ? 'bg-toy-red' : 'bg-toy-green'}`}
-                    >
-                      {isPen ? '↩' : '✓'}
-                    </span>
-                    <span
-                      className={`flex-1 text-left text-lg font-semibold ${isPen ? 'line-through opacity-70' : ''}`}
-                    >
-                      {w.name}
-                    </span>
-                    {isPen && (
-                      <span className="text-toy-red text-[13px] font-bold">
-                        {t('toybox.recap.backInHat')}
-                      </span>
-                    )}
-                    <span
-                      className={`w-[26px] text-right text-[15px] font-bold ${isPen ? 'text-toy-red' : 'text-ink/45'}`}
-                    >
-                      {isPen ? '−1' : '+1'}
-                    </span>
-                    <button
-                      onClick={() => {
-                        setPenalized((p) => ({ ...p, [i]: !p[i] }))
-                      }}
-                      className={`border-ink cursor-pointer rounded-[10px] border-2 px-2.5 py-1.5 text-xs font-bold ${isPen ? 'bg-toy-red text-white' : 'text-ink bg-white'}`}
-                    >
-                      {isPen
-                        ? t('toybox.recap.undo')
-                        : t('toybox.recap.penalty')}
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </Sticker>
-        </div>
-        <div className="flex w-[258px] flex-none flex-col gap-3.5">
-          <div className="border-ink bg-toy-red rounded-[22px] border-[5px] p-[18px] text-white shadow-[6px_6px_0_#1a1a2e]">
-            <div className="text-center text-sm font-bold opacity-85">
-              {t('toybox.recap.runningScore')}
-            </div>
-            <ul className="mt-3 flex flex-col gap-1">
-              {[
-                {
-                  name: t('toybox.team.red'),
-                  color: '#ff5a5f',
-                  score: totalRed,
-                  active: true,
-                },
-                {
-                  name: t('toybox.team.blue'),
-                  color: '#3d8bff',
-                  score: 7,
-                  active: false,
-                },
-                {
-                  name: t('toybox.team.green'),
-                  color: '#2ec27e',
-                  score: 4,
-                  active: false,
-                },
-              ]
-                .sort((a, b) => b.score - a.score)
-                .map((unit, i) => {
-                  const isLeader = i === 0
-                  return (
-                    <li
-                      key={unit.name}
-                      className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${isLeader ? 'bg-white/15' : ''}`}
-                    >
-                      <span className="border-ink flex h-4 w-4 flex-none items-center justify-center rounded-full border-2 bg-white">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: unit.color }}
-                        />
-                      </span>
-                      <span
-                        className={`flex-1 truncate text-left text-sm font-semibold ${isLeader ? '' : 'opacity-85'}`}
-                      >
-                        {unit.name}
-                      </span>
-                      <span
-                        className={`font-bold tabular-nums ${isLeader ? 'text-[26px]' : 'text-xl opacity-85'} ${unit.active ? 'underline decoration-4 underline-offset-2' : ''}`}
-                      >
-                        {unit.score}
-                      </span>
-                    </li>
-                  )
-                })}
-            </ul>
-          </div>
-          <div className="border-ink rounded-[18px] border-4 bg-white p-4 text-center text-base font-semibold opacity-60">
-            {t('toybox.recap.wordsBack', { count: returnCount })}
-          </div>
-          <ChunkyButton variant="yellow" className="rounded-[20px] py-4">
-            {t('toybox.recap.nextTurn', { name: 'Theo' })}
-          </ChunkyButton>
-        </div>
-      </div>
-    </section>
+    <PlayView
+      view={recapView}
+      actions={noopActions}
+      canvas={emptyCanvas}
+      strokeTraffic={emptyStrokeTraffic}
+      onLeave={noop}
+    />
   )
 }
 
 // ---------------------------------------------------------------------------- Scribble
 
 export function ScribbleScreen() {
-  const { t } = useTranslation()
   return (
-    <section className="flex h-full flex-col gap-4 px-10 py-6">
-      <div className="flex items-center justify-between">
-        <Pill className="bg-toy-purple text-[17px] text-white">
-          {t('toybox.scribble.banner')}
-        </Pill>
-        <div className="bg-ink text-cream rounded-full px-5 py-2 text-[22px] font-bold">
-          ⏱ 42s
-        </div>
-        <div className="border-ink rounded-full border-4 bg-white px-5 py-2 text-[17px] font-bold">
-          {t('toybox.scribble.drawIt')}
-        </div>
-      </div>
-      <div className="flex min-h-0 flex-1 gap-[18px]">
-        <Sticker className="relative flex flex-1 items-center justify-center [background-image:repeating-linear-gradient(45deg,#faf6ea_0_14px,#fff_14px_28px)]">
-          <div className="text-center opacity-50">
-            <div className="text-[46px]">✏️</div>
-            <div className="mt-2 font-mono text-[15px] font-semibold">
-              {t('toybox.scribble.canvasPlaceholder')}
-            </div>
-          </div>
-        </Sticker>
-        <div className="flex w-52 flex-none flex-col gap-3">
-          <div className="border-ink bg-toy-yellow rounded-2xl border-4 p-3.5 text-center">
-            <div className="text-[13px] font-bold opacity-55">
-              {t('toybox.scribble.youDraw')}
-            </div>
-            <div className="text-[26px] font-bold">Marie Curie</div>
-          </div>
-          <div className="border-ink rounded-2xl border-4 bg-white p-3">
-            <div className="mb-2 text-xs font-bold opacity-55">
-              {t('toybox.scribble.brush')}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {['#1a1a2e', '#ff5a5f', '#3d8bff', '#2ec27e'].map((c) => (
-                <div
-                  key={c}
-                  className="border-ink h-8 w-8 rounded-full border-[3px]"
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
-          </div>
-          <button className="border-ink bg-cream cursor-pointer rounded-2xl border-4 p-2.5 text-base font-bold">
-            {t('toybox.scribble.undo')}
-          </button>
-          <ChunkyButton className="mt-auto rounded-2xl border-4 py-3.5">
-            {t('toybox.scribble.gotIt')}
-          </ChunkyButton>
-        </div>
-      </div>
-    </section>
+    <PlayView
+      view={drawingView}
+      actions={noopActions}
+      canvas={emptyCanvas}
+      strokeTraffic={emptyStrokeTraffic}
+      onLeave={noop}
+    />
   )
 }
 
 // --------------------------------------------------------------------------- Round score
 
 export function RoundScoreScreen() {
-  const { t } = useTranslation()
   return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-6 p-10 text-center">
-      <div>
-        <div className="text-[17px] font-semibold opacity-50">
-          {t('toybox.round.complete')}
-        </div>
-        <h2 className="text-[42px] font-bold">{t('toybox.round.heading')}</h2>
-      </div>
-      <div className="flex items-end gap-[22px]">
-        <ScoreColumn
-          team={t('toybox.team.blue')}
-          color="#3d8bff"
-          score="12"
-          height={200}
-          players={['Mara 5', 'Theo 4', 'Iris 3']}
-        />
-        <ScoreColumn
-          team={t('toybox.team.red')}
-          color="#ff5a5f"
-          score="9"
-          height={152}
-          players={['Jonas 5', 'Lena 4']}
-        />
-      </div>
-      <div className="border-ink bg-cream rounded-2xl border-4 px-6 py-2.5 text-base font-semibold">
-        {t('toybox.round.allBack')}
-      </div>
-      <ChunkyButton variant="yellow" className="px-11 py-4 text-2xl">
-        {t('toybox.round.startCharades')}
-      </ChunkyButton>
-    </section>
-  )
-}
-
-function ScoreColumn({
-  team,
-  color,
-  score,
-  height,
-  players,
-}: {
-  team: string
-  color: string
-  score: string
-  height: number
-  players: string[]
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2.5">
-      <div className="flex gap-1.5">
-        {players.map((p) => (
-          <div
-            key={p}
-            className="border-ink rounded-lg border-2 bg-white px-2 py-0.5 text-[13px] font-semibold"
-          >
-            {p}
-          </div>
-        ))}
-      </div>
-      <div
-        className="border-ink flex w-[130px] items-start justify-center rounded-[18px] border-[5px] pt-4 text-5xl font-bold text-white shadow-[5px_5px_0_#1a1a2e]"
-        style={{ background: color, height }}
-      >
-        {score}
-      </div>
-      <div className="text-[22px] font-bold">{team}</div>
-    </div>
+    <PlayView
+      view={intermissionView}
+      actions={noopActions}
+      canvas={emptyCanvas}
+      strokeTraffic={emptyStrokeTraffic}
+      onLeave={noop}
+    />
   )
 }
 
 // ------------------------------------------------------------------------------- Final
 
 export function FinalScreen() {
-  const { t } = useTranslation()
-  return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-5 p-10 text-center">
-      <div className="[animation:tbbob_2.4s_ease-in-out_infinite] text-[52px]">
-        🏆
-      </div>
-      <h2 className="text-[44px] leading-none font-bold">
-        {t('toybox.final.wins', { team: t('toybox.team.blue') })}
-      </h2>
-      <div className="flex items-end gap-[18px]">
-        <FinalColumn
-          team={t('toybox.team.blue')}
-          color="#3d8bff"
-          total="34"
-          height={218}
-          breakdown="12 · 11 · 11"
-        />
-        <FinalColumn
-          team={t('toybox.team.red')}
-          color="#ff5a5f"
-          total="28"
-          height={170}
-          breakdown="9 · 10 · 9"
-        />
-      </div>
-      <div className="border-ink flex items-center gap-3 rounded-2xl border-4 bg-white px-[18px] py-2.5">
-        <span className="text-[26px]">⭐</span>
-        <div className="text-left">
-          <div className="text-[13px] font-semibold opacity-55">
-            {t('toybox.final.mvpLabel')}
-          </div>
-          <div className="text-lg font-bold">
-            {t('toybox.final.mvp', { name: 'Mara', count: 14 })}
-          </div>
-        </div>
-      </div>
-      <div className="mt-0.5 flex gap-3.5">
-        <ChunkyButton className="rounded-2xl border-4 px-8 py-3.5 shadow-[5px_5px_0_#1a1a2e]">
-          {t('toybox.final.playAgain')}
-        </ChunkyButton>
-        <ChunkyButton
-          variant="white"
-          className="rounded-2xl border-4 px-8 py-3.5 shadow-[5px_5px_0_#1a1a2e]"
-        >
-          {t('toybox.final.home')}
-        </ChunkyButton>
-      </div>
-    </section>
-  )
-}
-
-function FinalColumn({
-  team,
-  color,
-  total,
-  height,
-  breakdown,
-}: {
-  team: string
-  color: string
-  total: string
-  height: number
-  breakdown: string
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div
-        className="border-ink flex w-[150px] flex-col items-center justify-center rounded-[20px] border-[6px] text-white shadow-[7px_7px_0_#1a1a2e]"
-        style={{ background: color, height }}
-      >
-        <div className="text-[54px] font-bold">{total}</div>
-        <div className="text-lg font-semibold opacity-85">{team}</div>
-      </div>
-      <div className="text-[13px] font-semibold opacity-55">{breakdown}</div>
-    </div>
-  )
+  return <FinishedView view={finishedView} onLeave={noop} />
 }
 
 // --------------------------------------------------------------------------- Reconnect
 
 export function ReconnectScreen() {
-  const { t } = useTranslation()
+  // The reconnect state is a sticky top banner over the running game, not a full screen — so show
+  // the shipped ConnectionBanner above a dimmed sample play screen.
   return (
-    <section className="bg-ink/[0.04] flex h-full flex-col items-center justify-center gap-6 p-10 text-center">
-      <div className="border-ink/15 border-t-toy-red h-[90px] w-[90px] [animation:tbspin_1s_linear_infinite] rounded-full border-8" />
-      <div>
-        <h2 className="text-[38px] font-bold">{t('toybox.reconnect.title')}</h2>
-        <p className="mt-1.5 text-lg font-medium opacity-60">
-          {t('toybox.reconnect.body')}
-        </p>
+    <div className="relative min-h-full">
+      <ConnectionBanner joinCode="HATX7" onRetry={noop} />
+      <div className="pointer-events-none opacity-50">
+        <PlayView
+          view={guesserView}
+          actions={noopActions}
+          canvas={emptyCanvas}
+          strokeTraffic={emptyStrokeTraffic}
+          onLeave={noop}
+        />
       </div>
-      <Sticker className="px-[26px] py-3.5 text-[17px] font-semibold">
-        {t('toybox.reconnect.seatHeldPre')}{' '}
-        <span className="text-toy-red">HATX7</span>{' '}
-        {t('toybox.reconnect.seatHeldPost', { team: t('toybox.team.blue') })}
-      </Sticker>
-      <div className="text-sm font-medium opacity-50">
-        {t('toybox.reconnect.noPoints')}
-      </div>
-    </section>
+    </div>
   )
 }
