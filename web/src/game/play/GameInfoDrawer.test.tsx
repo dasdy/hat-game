@@ -27,8 +27,7 @@ describe('GameInfoDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Game info' }))
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    // Live: Hat count (a number, never the Entries) + the guessed-this-Turn reveal.
-    expect(screen.getByText(/7 in hat/)).toBeInTheDocument()
+    // Live: the guessed-this-Turn reveal (the Hat count lives in its own pill outside the drawer).
     expect(screen.getByText('Napoleon')).toBeInTheDocument()
     expect(screen.getByText('Pizza')).toBeInTheDocument()
     // Frozen settings and roster.

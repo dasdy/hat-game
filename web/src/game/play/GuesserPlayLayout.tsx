@@ -46,7 +46,7 @@ export default function GuesserPlayLayout({
         isFFA={isFFA}
         isGuesser={isGuesser}
       />
-      <TurnHud hatSize={view.hatSize} turnScore={view.turnScore ?? 0} />
+      <TurnHud turnScore={view.turnScore ?? 0} />
       <LiveScoreStrip view={view} variant="inTurn" isGuesser={isGuesser} />
       <PlayLeaveButton onLeave={onLeave} />
     </section>

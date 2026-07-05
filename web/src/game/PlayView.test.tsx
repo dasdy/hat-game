@@ -119,6 +119,40 @@ describe('PlayView', () => {
     expect(screen.getByText('+2 this turn')).toBeInTheDocument()
   })
 
+  it('shows the round + mode label on the Describer turn', () => {
+    render(
+      <PlayView
+        view={playView({ youId: 'p1' })}
+        actions={mockGameActions()}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Round 1 · Alias')).toBeInTheDocument()
+  })
+
+  it('keeps the Hat count visible before the Turn starts (awaiting start)', () => {
+    // The Hat count is a persistent pill (issue 74), so it shows on every Play route — not only the
+    // active Turn. Awaiting-start previously had no count at all.
+    render(
+      <PlayView
+        view={playView({
+          youId: 'p1',
+          hatSize: 7,
+          turn: { phase: 'awaitingStart', teamId: 't1', describerId: 'p1' },
+        })}
+        actions={mockGameActions()}
+        canvas={emptyCanvas}
+        strokeTraffic={emptyStrokeTraffic}
+        onLeave={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/7 in hat/)).toBeInTheDocument()
+  })
+
   it('hides Penalty and Got it when the Describer has no in-hand Entry', () => {
     render(
       <PlayView
@@ -375,6 +409,7 @@ describe('PlayView', () => {
     const view = playView({
       youId: 'p1',
       round: 1,
+      hatSize: 12,
       turn: null,
       intermissionDeadline: Date.now() + 8000,
       roundScores: [{ t1: 2, t2: 1 }],
@@ -395,6 +430,9 @@ describe('PlayView', () => {
     expect(
       screen.getByText(/All entries return to the hat/),
     ).toBeInTheDocument()
+    // The upcoming Round's mode and the persistent Hat count both show at intermission (issue 74).
+    expect(screen.getByText('Next up: Round 2 · Charades')).toBeInTheDocument()
+    expect(screen.getByText(/12 in hat/)).toBeInTheDocument()
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Got it/ }),

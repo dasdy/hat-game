@@ -207,7 +207,6 @@
         "settings": "Game settings",
         "roster": "Roster",
         "teams": "Teams",
-        "hat": "In the hat",
         "guessed": "Guessed this turn",
         "guessedEmpty": "Nothing guessed yet",
         "close": "Close"
@@ -238,6 +237,7 @@
     "intermission": {
       "complete": "Round {{round}} of 3 complete",
       "heading": "Round scoreboard",
+      "nextUp": "Next up: {{label}}",
       "allBack": "All entries return to the hat · next round starting soon"
     },
     "finished": {

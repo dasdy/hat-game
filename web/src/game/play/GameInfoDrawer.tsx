@@ -7,11 +7,12 @@ import { teamColor } from '../teamColors'
 
 /**
  * GameInfoDrawer surfaces the frozen Game settings and the roster on demand during Play (issue 72),
- * plus the live Hat count and the Entries guessed this Turn (issues 74 / 73). Read-only — settings
- * are frozen at roster lock and this surface never edits them. It shows only public data: settings,
- * nicknames, Teams, the Hat *count* (never its Entries), and Entries already revealed by being
- * guessed this Turn (`view.turnGuessed`) — never the in-hand Entry, the Hat, or Penalty hold
- * (ADR 0002). Works identically in Online and Local games (all data rides on `view`).
+ * plus the Entries guessed this Turn (issue 73). Read-only — settings are frozen at roster lock and
+ * this surface never edits them. It shows only public data: settings, nicknames, Teams, and Entries
+ * already revealed by being guessed this Turn (`view.turnGuessed`) — never the in-hand Entry, the
+ * Hat, or Penalty hold (ADR 0002). The live Hat *count* has its own always-visible pill outside the
+ * drawer (HatCountPill, issue 74). Works identically in Online and Local games (all data rides on
+ * `view`).
  *
  * `initialOpen` is a dev-only affordance: the screenshot gallery renders the drawer already open
  * (and pre-slid-in) so a reference screenshot can surface how the open drawer looks. It defaults to
@@ -111,14 +112,7 @@ export default function GameInfoDrawer({
             </header>
 
             <div className="flex flex-col gap-6 overflow-y-auto px-5 py-5">
-              {/* Live: Hat count + Entries guessed this Turn */}
-              <section>
-                <SectionLabel>{t('flow.play.info.hat')}</SectionLabel>
-                <span className="border-ink inline-flex rounded-full border-4 bg-white px-4 py-1 text-base font-bold">
-                  {t('flow.play.hatLeft', { count: view.hatSize })}
-                </span>
-              </section>
-
+              {/* Live: Entries guessed this Turn (the Hat count is its own always-on pill). */}
               <section>
                 <SectionLabel>{t('flow.play.info.guessed')}</SectionLabel>
                 {guessed.length === 0 ? (

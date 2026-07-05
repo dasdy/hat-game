@@ -24,6 +24,8 @@ describe('TurnRecapView', () => {
     )
     expect(screen.getByText('Marie Curie')).toBeInTheDocument()
     expect(screen.getByText(/next turn/i)).toBeInTheDocument()
+    // Recap names which Round/mode it belongs to (issue 74).
+    expect(screen.getByText('Round 1 · Alias')).toBeInTheDocument()
   })
 
   it('shows secret message on Everyone tab for non-Describers', () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
 import type { GameView } from '../gameView'
+import type { Round2Mode } from '../protocol'
 
 export const PLAY_GRADIENT =
   '[background:radial-gradient(circle_at_50%_32%,#fff,#fff6e0)]'
@@ -50,10 +51,15 @@ export function useCountdown(
   return computeRemaining(deadline, clockOffsetMs)
 }
 
-export function ruleKeyForView(view: GameView): string {
-  return view.round === 2 && view.round2Mode === 'drawing'
+/** Rule i18n key for an arbitrary Round number (Round 2's mode is Host-configurable). */
+export function ruleKeyForRound(round: number, round2Mode: Round2Mode): string {
+  return round === 2 && round2Mode === 'drawing'
     ? 'flow.play.ruleDrawing'
-    : (roundRuleKeys[view.round] ?? roundRuleKeys[1])
+    : (roundRuleKeys[round] ?? roundRuleKeys[1])
+}
+
+export function ruleKeyForView(view: GameView): string {
+  return ruleKeyForRound(view.round, view.round2Mode)
 }
 
 /**
@@ -65,7 +71,16 @@ export function ruleHintKey(ruleKey: string): string {
   return `${ruleKey}Hint`
 }
 
+/** "Round N · Mode" for an arbitrary Round (e.g. the upcoming one at intermission). */
+export function roundLabelForRound(
+  view: GameView,
+  t: TFunction,
+  round: number,
+): string {
+  const ruleKey = ruleKeyForRound(round, view.round2Mode)
+  return `${t('flow.play.roundBanner', { round })} · ${t(ruleKey)}`
+}
+
 export function roundLabel(view: GameView, t: TFunction): string {
-  const ruleKey = ruleKeyForView(view)
-  return `${t('flow.play.roundBanner', { round: view.round })} · ${t(ruleKey)}`
+  return roundLabelForRound(view, t, view.round)
 }

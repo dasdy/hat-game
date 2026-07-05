@@ -4,7 +4,7 @@ import type { GameView } from '../gameView'
 import { ScoreColumn } from '../ScoreColumn'
 import { scoreUnits } from '../scoreUnits'
 import { teamColor } from '../teamColors'
-import { useCountdown } from './playUtils'
+import { roundLabelForRound, useCountdown } from './playUtils'
 
 export default function IntermissionBoard({
   view,
@@ -21,6 +21,8 @@ export default function IntermissionBoard({
   const remaining = useCountdown(deadline, view.clockOffsetMs)
   const finishedRound = view.round
   const subtotals = view.roundScores[finishedRound - 1] ?? {}
+  const nextRound = finishedRound + 1
+  const hasNextRound = nextRound <= 3
 
   const units = scoreUnits(view)
   const maxRoundScore = Math.max(
@@ -59,6 +61,13 @@ export default function IntermissionBoard({
         <div className="text-sm font-semibold opacity-55">
           {t('flow.play.nextRoundIn')}
         </div>
+        {hasNextRound && (
+          <div className="text-sm font-bold opacity-70">
+            {t('flow.intermission.nextUp', {
+              label: roundLabelForRound(view, t, nextRound),
+            })}
+          </div>
+        )}
       </div>
       <ChunkyButton
         onClick={onStartNextRound}
