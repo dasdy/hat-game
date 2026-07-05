@@ -1900,4 +1900,39 @@ describe('rotation shuffle at Play start (issue 71)', () => {
     expect(state.memberOrder).toEqual({})
     expect(state.describerId).toBe(iris.id)
   })
+
+  it('resolves a Describer after reloading a Teams game persisted before memberOrder', () => {
+    // A Teams game persisted mid-Play before the issue-71 shuffle landed has teamOrder but no
+    // memberOrder; on reload it restores as {}. Without a roster fallback in readyNextDescriber
+    // the next Turn resolves no Describer and the game hangs on a held Turn.
+    let state = reachPlay()
+    const [, , c] = state.players
+    const legacy = toPersisted(state)
+    delete legacy.memberOrder
+    state = fromPersisted(legacy)
+    expect(state.memberOrder).toEqual({})
+
+    // Play Round 1's Turn (drains the 2-Entry Hat) and auto-advance into Round 2, where the next
+    // unit's Describer must resolve from roster order despite the missing memberOrder.
+    const describer = state.describerId
+    const now = BASE_NOW
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      now,
+    )
+    state = apply(state, { type: 'startTurn' }, now)
+    state = apply(state, { type: 'gotIt' }, now + 1000)
+    state = apply(state, { type: 'gotIt' }, now + 2000)
+    state = confirmRecap(state, now + 2000)
+    state = advanceIntermissions(
+      state,
+      (state.intermissionUntil ?? 0) + 1000,
+    ).state
+
+    expect(state.stage).toBe('play')
+    expect(state.round).toBe(2)
+    // Round 2 resumes on the next unit (team1); its Describer resolves via the roster fallback.
+    expect(state.describerId).toBe(c.id)
+  })
 })

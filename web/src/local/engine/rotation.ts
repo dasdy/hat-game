@@ -46,7 +46,12 @@ export function readyNextDescriber(state: LocalEngineState): LocalEngineState {
       describerId = unitId
     }
   } else {
-    const order = state.memberOrder[unitId] ?? []
+    // Fall back to roster order when memberOrder is absent so Local games persisted mid-Play
+    // before the issue-71 shuffle landed still resolve a Describer on the next Turn instead of
+    // hanging on a held Turn; fresh games always carry memberOrder from startPlay.
+    const order =
+      state.memberOrder[unitId] ??
+      teamMembers(state, unitId).map((player) => player.id)
     if (order.length > 0) {
       const turns = state.teamTurns[unitId] ?? 0
       describerId = order[turns % order.length] ?? ''
