@@ -166,6 +166,19 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
           onLeave={noopCallback}
         />
       )
+    case 'play-info':
+      // Describer play screen with the info drawer opened, so a reference screenshot surfaces
+      // the frozen settings, roster, Hat count, and guessed-this-Turn list (issues 72/73/74).
+      return (
+        <PlayView
+          view={playDescriberView}
+          actions={noopActions}
+          canvas={emptyCanvas}
+          strokeTraffic={emptyStrokeTraffic}
+          onLeave={noopCallback}
+          initialInfoOpen
+        />
+      )
     case 'finished':
       return <FinishedView view={finishedView} onLeave={noopCallback} />
   }

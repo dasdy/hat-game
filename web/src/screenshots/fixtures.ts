@@ -188,7 +188,9 @@ export const submissionView: GameView = baseView({
 function playView(overrides: Partial<GameView>): GameView {
   return baseView({
     stage: 'play',
-    entriesPerPlayer: 0,
+    // A real Play snapshot preserves the configured entries-per-Player (server keeps EntriesPerPlayer
+    // set), so keep it realistic — the info drawer now surfaces it (issue 72).
+    entriesPerPlayer: 5,
     hatSize: 3,
     round: 1,
     scores: { t1: 0, t2: 0 },
@@ -288,6 +290,7 @@ export type ScreenshotId =
   | 'splash-resume'
   | 'local-lobby'
   | 'play-handoff'
+  | 'play-info'
 
 export interface ScreenshotManifestEntry {
   id: ScreenshotId

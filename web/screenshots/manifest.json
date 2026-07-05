@@ -11,5 +11,6 @@
   { "id": "finished", "filename": "10-finished.png" },
   { "id": "splash-resume", "filename": "11-splash-resume.png" },
   { "id": "local-lobby", "filename": "12-local-lobby.png" },
-  { "id": "play-handoff", "filename": "13-play-handoff.png" }
+  { "id": "play-handoff", "filename": "13-play-handoff.png" },
+  { "id": "play-info", "filename": "14-play-info.png" }
 ]

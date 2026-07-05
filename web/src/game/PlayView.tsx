@@ -28,6 +28,8 @@ interface PlayViewProps {
   strokeTraffic: StrokeTrafficSnapshot
   connectionOffline?: boolean
   onLeave: () => void
+  /** Dev-only: open the info drawer on mount so the screenshot gallery can surface it. */
+  initialInfoOpen?: boolean
 }
 
 /**
@@ -44,7 +46,7 @@ export default function PlayView(props: PlayViewProps) {
   return (
     <>
       <PlayViewBody {...props} />
-      <GameInfoDrawer view={props.view} />
+      <GameInfoDrawer view={props.view} initialOpen={props.initialInfoOpen} />
     </>
   )
 }

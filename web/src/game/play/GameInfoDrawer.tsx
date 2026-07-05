@@ -12,13 +12,24 @@ import { teamColor } from '../teamColors'
  * nicknames, Teams, the Hat *count* (never its Entries), and Entries already revealed by being
  * guessed this Turn (`view.turnGuessed`) — never the in-hand Entry, the Hat, or Penalty hold
  * (ADR 0002). Works identically in Online and Local games (all data rides on `view`).
+ *
+ * `initialOpen` is a dev-only affordance: the screenshot gallery renders the drawer already open
+ * (and pre-slid-in) so a reference screenshot can surface how the open drawer looks. It defaults to
+ * false, so production always starts closed behind the trigger.
  */
-export default function GameInfoDrawer({ view }: { view: GameView }) {
+export default function GameInfoDrawer({
+  view,
+  initialOpen = false,
+}: {
+  view: GameView
+  initialOpen?: boolean
+}) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initialOpen)
   // `shown` drives the slide-in a frame after mount, so the panel is only in the DOM while open
-  // (nothing to distract or leak to a screen reader when closed).
-  const [shown, setShown] = useState(false)
+  // (nothing to distract or leak to a screen reader when closed). When initialOpen, start already
+  // shown so the gallery capture isn't mid-animation.
+  const [shown, setShown] = useState(initialOpen)
   const closeRef = useRef<HTMLButtonElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
