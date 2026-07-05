@@ -6,9 +6,11 @@ const baseURL = `http://127.0.0.1:${String(port)}`
 const addr = `127.0.0.1:${String(port)}`
 
 // CI runs `make build` before Playwright; locally the webServer bootstraps the binary.
+// HAT_DETERMINISTIC_ROTATION pins the identity Turn-rotation order (issue 71, ADR 0015) so
+// scoring and handoff assertions stay reproducible against the real binary.
 const serverCommand = process.env.CI
-  ? `bash -c "cd .. && ADDR=${addr} ./bin/hat"`
-  : `bash -c "cd .. && make build && ADDR=${addr} ./bin/hat"`
+  ? `bash -c "cd .. && ADDR=${addr} HAT_DETERMINISTIC_ROTATION=1 ./bin/hat"`
+  : `bash -c "cd .. && make build && ADDR=${addr} HAT_DETERMINISTIC_ROTATION=1 ./bin/hat"`
 
 export default defineConfig({
   testDir: './e2e',
