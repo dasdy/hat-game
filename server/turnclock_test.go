@@ -92,8 +92,9 @@ func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
 	reg := withClock(now)
 	gameID, _, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck") //nolint:dogsled // only the game id is needed here
 
-	// End Round 1, leaving the Game in a scoreboard intermission.
-	res := playRoundToBoundary(t, reg, gameID)
+	// End Round 1 via the timeout path, leaving the Game in a scoreboard intermission (issue 75,
+	// ADR 0016: a mid-Turn Hat exhaustion carries over instead of opening an intermission).
+	res := reachRoundIntermission(t, reg, gameID, "")
 	if res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}

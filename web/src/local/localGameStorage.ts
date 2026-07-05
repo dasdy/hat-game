@@ -78,6 +78,8 @@ export interface PersistedLocalGameV2 {
   recapReason?: 'timeout' | 'hatEmpty' | null
   recapPendingBoundary?: RecapPendingBoundary | null
   inRecap?: boolean
+  /** Round carry-over leftover time (issue 75) — absent in games persisted before it landed. */
+  carryRemainingMs?: number
 }
 
 export type PersistedLocalGame = PersistedLocalGameV2

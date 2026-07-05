@@ -62,6 +62,11 @@ export function turnWire(state: LocalEngineState): TurnWire {
   if (state.turnActive && state.deadline != null) {
     view.deadline = state.deadline
   }
+  // A pending Round carry-over surfaces the leftover time so the awaitingStart splash can tell
+  // players the resumed Turn will run only that long (issue 75, ADR 0016).
+  if (!state.turnActive && !state.inRecap && state.carryRemainingMs > 0) {
+    view.carryRemainingMs = state.carryRemainingMs
+  }
   // No recapDeadline: the client owns the clock (ADR 0006); recap waits for confirm.
   return view
 }

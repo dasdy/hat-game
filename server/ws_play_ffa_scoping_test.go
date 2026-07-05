@@ -17,80 +17,60 @@ func TestWSTurnStartedScopesEntryFFAEachDescriber(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	gameID, conns, all := reachFFAPlayWS(t, srv, registry)
-	clock := newTurnClockAt(registry, now.Add(defaultIntermissionDuration+time.Second))
-	clock.OnRoundStarted(hub.RoundStarted)
 
+	// Rotate through all three Players as Describer within Round 1 by timing each Turn out (issue
+	// 75, ADR 0016: emptying the Hat would carry the Turn over to the SAME Player, not rotate). Every
+	// Turn asserts the in-hand Entry reaches only its Describer (ADR 0002).
 	seenDescribers := make(map[string]bool)
-	for round := 1; round <= 3; round++ {
+	for turn := 1; turn <= 3; turn++ {
 		describerID := registry.Get(gameID).DescriberID
 		if seenDescribers[describerID] {
-			t.Fatalf("round %d: Describer %q repeated before all Players described", round, describerID)
+			t.Fatalf("turn %d: Describer %q repeated before all Players described", turn, describerID)
 		}
 		seenDescribers[describerID] = true
 
 		describer := conns[describerID]
-		wsPlayFFARoundEntryScoping(t, clock, round, describerID, describer, conns, all)
+		sendCommand(t, describer, "startTurn", struct{}{})
+		assertWSTurnStartedEntryScoping(t, describer, all)
+		wsTimeoutTurnEntryScoping(t, registry, hub, gameID, turn, describer, all)
 	}
 	if len(seenDescribers) != 3 {
 		t.Fatalf("saw %d Describers, want 3", len(seenDescribers))
 	}
 }
 
-func wsPlayFFARoundEntryScoping(
-	t *testing.T, clock *TurnClock, round int, describerID string, describer *websocket.Conn,
-	conns map[string]*websocket.Conn, all []*websocket.Conn,
+// wsTimeoutTurnEntryScoping times the active Turn out so the in-hand Entry is logged as a missed row
+// and returns to the Hat on confirm, advancing the rotation to the next Player without ending the
+// Round. It asserts the timeout recap keeps the Entry and log Describer-private (ADR 0002).
+func wsTimeoutTurnEntryScoping(
+	t *testing.T, registry *Registry, hub *Hub, gameID string, turn int,
+	describer *websocket.Conn, all []*websocket.Conn,
 ) {
 	t.Helper()
-	sendCommand(t, describer, "startTurn", struct{}{})
-	assertWSTurnStartedEntryScoping(t, describer, all)
-
-	guesserID := firstOtherPlayerID(conns, describerID)
-	sendCommand(t, describer, "gotIt", gotItCmd{GuesserID: guesserID})
-	assertWSTurnRecapEntryScoping(t, round, describer, all)
-
+	deadline := registry.Get(gameID).Deadline
+	clock := newTurnClockAt(registry, deadline.Add(time.Second))
+	clock.OnTurnEnded(hub.TurnRecap)
+	clock.sweep()
+	assertWSTurnRecapEntryScoping(t, turn, describer, all)
 	sendCommand(t, describer, "confirmTurnRecap", struct{}{})
 	drainAll(t, eventTurnRecapConfirmed, all...)
-	wsAdvanceFFARoundBoundary(t, clock, round, all)
 }
 
-func firstOtherPlayerID(conns map[string]*websocket.Conn, describerID string) string {
-	for id := range conns {
-		if id != describerID {
-			return id
-		}
-	}
-	return ""
-}
-
-func assertWSTurnRecapEntryScoping(t *testing.T, round int, describer *websocket.Conn, all []*websocket.Conn) {
+func assertWSTurnRecapEntryScoping(t *testing.T, turn int, describer *websocket.Conn, all []*websocket.Conn) {
 	t.Helper()
 	for _, conn := range all {
 		recap := payloadMap(t, expect(t, conn, eventTurnRecap))
 		if conn == describer {
 			if recap["log"] == nil {
-				t.Fatalf("round %d: describer turnRecap missing log", round)
+				t.Fatalf("turn %d: describer turnRecap missing log", turn)
 			}
 		} else if _, leaked := recap["log"]; leaked {
-			t.Fatalf("round %d: turnRecap log leaked to non-describer", round)
+			t.Fatalf("turn %d: turnRecap log leaked to non-describer", turn)
 		}
-		turn := asObject(t, recap["turn"])
-		if _, leaked := turn["entry"]; leaked {
-			t.Fatalf("round %d: turnRecap leaked Entry to non-describer", round)
+		turnView := asObject(t, recap["turn"])
+		if _, leaked := turnView["entry"]; leaked {
+			t.Fatalf("turn %d: turnRecap leaked Entry to non-describer", turn)
 		}
-	}
-}
-
-func wsAdvanceFFARoundBoundary(t *testing.T, clock *TurnClock, round int, all []*websocket.Conn) {
-	t.Helper()
-	if round < 3 {
-		assertWSRoundEnded(t, round, drainAll(t, eventRoundEnded, all...))
-		clock.sweep()
-		assertWSRoundStarted(t, round+1, drainAll(t, eventRoundStarted, all...))
-		return
-	}
-	finished := drainAll(t, eventStageChanged, all...)
-	if finished["stage"] != StageFinished.String() {
-		t.Fatalf("round %d: expected game finished, got stage %v", round, finished["stage"])
 	}
 }
 

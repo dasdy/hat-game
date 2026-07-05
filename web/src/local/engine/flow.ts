@@ -65,7 +65,10 @@ export function pendingBoundary(state: LocalEngineState): RecapPendingBoundary {
  * 0010). The in-hand outcome has already been appended to the turn log by the
  * caller.
  */
-export function resolveEntryOutcome(state: LocalEngineState): {
+export function resolveEntryOutcome(
+  state: LocalEngineState,
+  now: number,
+): {
   state: LocalEngineState
   boundary: EntryBoundary
 } {
@@ -73,9 +76,10 @@ export function resolveEntryOutcome(state: LocalEngineState): {
   if (drawn.currentEntry != null) {
     return { state: drawn, boundary: 'continue' }
   }
-  // Drawable-empty — enter recap immediately (reason: the Hat is empty for this unit).
+  // Drawable-empty — enter recap immediately (reason: the Hat is empty for this unit). `now`
+  // lets enterRecap capture the leftover Turn time for a possible Round carry-over (issue 75).
   return {
-    state: enterRecap(drawn, 'hatEmpty', pendingBoundary(drawn)),
+    state: enterRecap(drawn, 'hatEmpty', pendingBoundary(drawn), now),
     boundary: 'enterRecap',
   }
 }
@@ -130,7 +134,7 @@ export function expireTurns(
       turnLog: [...next.turnLog, missedRow(next.currentEntry)],
     }
   }
-  next = enterRecap(next, 'timeout', pendingBoundary(next))
+  next = enterRecap(next, 'timeout', pendingBoundary(next), now)
   return {
     state: { ...next, lastProgressAt: now },
     changed: true,

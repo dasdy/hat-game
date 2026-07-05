@@ -208,8 +208,8 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 		t.Fatalf("GotIt did not draw the next Entry for the Describer")
 	}
 
-	// Scoring the last Entry empties the Hat, completing the (non-final) Round: a scoreboard
-	// intermission, not the end of the Game.
+	// Scoring the last Entry empties the Hat mid-Turn on a non-final Round: the same unit carries
+	// its leftover time into the next Round (issue 75, ADR 0016) — no scoreboard intermission.
 	second, err := reg.GotIt(gameID, players[0].Player.ID, "")
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
@@ -221,17 +221,29 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 		t.Fatalf("second GotIt boundary = %q, want enterRecap", second.Boundary)
 	}
 	confirmed := confirmRecapOK(t, reg, gameID, players[0].Player.ID)
-	if confirmed.Boundary != gotItRoundEnded {
-		t.Fatalf("recap confirm boundary = %q, want roundEnded", confirmed.Boundary)
+	if confirmed.Boundary != gotItRoundCarry {
+		t.Fatalf("recap confirm boundary = %q, want roundCarry", confirmed.Boundary)
 	}
-	if confirmed.Round != 1 {
-		t.Fatalf("finished Round = %d, want 1", confirmed.Round)
+	if confirmed.Round != 2 {
+		t.Fatalf("carry-over Round = %d, want 2 (next Round)", confirmed.Round)
 	}
-	if confirmed.IntermissionDeadline == 0 {
-		t.Fatalf("roundEnded carried no intermission deadline")
+	if confirmed.IntermissionDeadline != 0 {
+		t.Fatalf("carry-over must not open a scoreboard intermission")
 	}
 	if got := confirmed.RoundScores[0][teamA]; got != 2 {
 		t.Fatalf("Round 1 subtotal for teamA = %d, want 2", got)
+	}
+	// The same Describer keeps the Turn (awaitingStart) with leftover time to resume under Round 2.
+	stored := reg.Get(gameID)
+	if stored.activeTeamID() != teamA || stored.DescriberID != players[0].Player.ID {
+		t.Fatalf("carry-over changed the active unit/Describer: team=%q describer=%q",
+			stored.activeTeamID(), stored.DescriberID)
+	}
+	if stored.Phase != PhaseAwaitingStart {
+		t.Fatalf("carry-over phase = %v, want awaitingStart", stored.Phase)
+	}
+	if stored.CarryRemaining <= 0 {
+		t.Fatalf("carry-over kept no leftover time: %v", stored.CarryRemaining)
 	}
 }
 
@@ -315,7 +327,7 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	reg := withClock(now)
 	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	res := playRoundToBoundary(t, reg, gameID)
+	res := reachRoundIntermission(t, reg, gameID, "")
 	if res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
@@ -362,7 +374,7 @@ func TestStartNextRoundSkipsIntermission(t *testing.T) {
 	reg := withClock(now)
 	gameID, players, _, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	if got := reg.AdvanceIntermissions(now); len(got) != 0 {
@@ -409,7 +421,7 @@ func TestStartNextRoundRejectsWhenNotInIntermission(t *testing.T) {
 	gameID, _, teamA, teamB = reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	_ = teamA
 	_ = teamB
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != gotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 	if _, startErr := reg.StartNextRound(gameID); startErr != nil {
@@ -428,7 +440,7 @@ func TestStartNextRoundRaceWithAdvanceIntermissions(t *testing.T) {
 	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	_ = teamA
 	_ = teamB
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != gotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 
@@ -459,7 +471,7 @@ func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	if _, err := reg.StartPlay(game.ID); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != gotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, game.ID, ""); res.Boundary != gotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 	if got := reg.Get(game.ID).IntermissionUntil; !got.Equal(now.Add(2 * time.Second)) {
@@ -477,7 +489,7 @@ func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
 	reg := withClock(now)
 	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != gotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != gotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	stored := reg.Get(gameID)
@@ -514,19 +526,18 @@ func TestPlayThroughAllRoundsFinishes(t *testing.T) {
 	reg := withClock(now)
 	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	// Round 1 (teamA describes) and Round 2 (teamB) end with intermissions that auto-advance.
+	// Each Round is emptied mid-Turn, so teamA carries its leftover time into the next Round and
+	// keeps describing (issue 75, ADR 0016): Rounds 1–2 carry over (no intermission, no rotation),
+	// Round 3 finishes the Game directly.
 	r1 := playRoundToBoundary(t, reg, gameID)
-	if r1.Boundary != gotItRoundEnded {
-		t.Fatalf("Round 1 boundary = %q, want roundEnded", r1.Boundary)
+	if r1.Boundary != gotItRoundCarry {
+		t.Fatalf("Round 1 boundary = %q, want roundCarry", r1.Boundary)
 	}
-	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 	r2 := playRoundToBoundary(t, reg, gameID)
-	if r2.Boundary != gotItRoundEnded {
-		t.Fatalf("Round 2 boundary = %q, want roundEnded", r2.Boundary)
+	if r2.Boundary != gotItRoundCarry {
+		t.Fatalf("Round 2 boundary = %q, want roundCarry", r2.Boundary)
 	}
-	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 
-	// Round 3 (teamA again) ends the Game directly — no trailing intermission.
 	round3 := playRoundToBoundary(t, reg, gameID)
 	if round3.Boundary != gotItFinished {
 		t.Fatalf("Round 3 boundary = %q, want finished", round3.Boundary)
@@ -535,19 +546,18 @@ func TestPlayThroughAllRoundsFinishes(t *testing.T) {
 		t.Fatalf("stage after Round 3 = %v, want finished", reg.Get(gameID).Stage)
 	}
 
-	// Cumulative scoring: each Round's 2 Entries went to the describing Team.
-	// Round 1 teamA, Round 2 teamB, Round 3 teamA -> teamA 4, teamB 2.
+	// Cumulative scoring: teamA carried every Round and took all 2 Entries each time -> teamA 6.
 	board := round3.Scoreboard
 	if board == nil {
 		t.Fatalf("finished result carried no scoreboard")
 	}
-	if board.Cumulative[teamA] != 4 || board.Cumulative[teamB] != 2 {
-		t.Fatalf("cumulative = {A:%d B:%d}, want {A:4 B:2}", board.Cumulative[teamA], board.Cumulative[teamB])
+	if board.Cumulative[teamA] != 6 || board.Cumulative[teamB] != 0 {
+		t.Fatalf("cumulative = {A:%d B:%d}, want {A:6 B:0}", board.Cumulative[teamA], board.Cumulative[teamB])
 	}
 	if len(board.PerRound) != 3 {
 		t.Fatalf("per-Round subtotals len = %d, want 3", len(board.PerRound))
 	}
-	want := []struct{ a, b int }{{2, 0}, {0, 2}, {2, 0}}
+	want := []struct{ a, b int }{{2, 0}, {2, 0}, {2, 0}}
 	for i, w := range want {
 		if board.PerRound[i][teamA] != w.a || board.PerRound[i][teamB] != w.b {
 			t.Fatalf("Round %d subtotal = {A:%d B:%d}, want {A:%d B:%d}",

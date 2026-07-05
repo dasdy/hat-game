@@ -107,6 +107,14 @@ export interface LocalEngineState {
   recapPendingBoundary: RecapPendingBoundary | null
   /** True while the Turn is in recap: rotation is paused until the Describer confirms (ADR 0010). */
   inRecap: boolean
+  /**
+   * Leftover Turn time (ms) carried into the next Round when the active unit empties the Hat
+   * mid-Turn (issue 75, ADR 0016): the same unit keeps describing with only the time it had left.
+   * Captured (deadline − now) when a Turn enters recap having emptied the Hat while the clock ran,
+   * consumed by the next handleStartTurn (deadline offset instead of the full duration). 0 outside
+   * a carry-over — a fresh Turn gets the full clock. Mirrors the online `CarryRemaining`.
+   */
+  carryRemainingMs: number
 }
 
 export type EngineResult =

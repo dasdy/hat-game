@@ -316,29 +316,6 @@ func TestWSEditAndRemoveEntryScopeAndFanOut(t *testing.T) {
 	}
 }
 
-func assertWSRoundEnded(t *testing.T, round int, ended map[string]any) {
-	t.Helper()
-	got, _ := ended["round"].(float64)
-	if int(got) != round {
-		t.Fatalf("roundEnded round = %v, want %d", ended["round"], round)
-	}
-	deadline, _ := ended["intermissionDeadline"].(float64)
-	if deadline == 0 {
-		t.Fatalf("round %d: roundEnded carried no intermission deadline", round)
-	}
-	if _, leaked := ended["entry"]; leaked {
-		t.Fatalf("round %d: roundEnded leaked an Entry", round)
-	}
-}
-
-func assertWSRoundStarted(t *testing.T, round int, started map[string]any) {
-	t.Helper()
-	got, _ := started["round"].(float64)
-	if int(got) != round {
-		t.Fatalf("roundStarted round = %v, want %d", started["round"], round)
-	}
-}
-
 func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
 	t.Helper()
 	if finished["stage"] != StageFinished.String() {
@@ -398,15 +375,11 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 
 	gameID, conns, all := reachPlayWS(t, srv, registry)
 
-	clock := newTurnClockAt(registry, now.Add(defaultIntermissionDuration+time.Second))
-	clock.OnRoundStarted(hub.RoundStarted)
-
-	// Rounds 1 and 2 each end with a scoreboard intermission the clock auto-advances.
+	// Each Round is emptied mid-Turn, so the same Describer carries their leftover time into the
+	// next Round with no intermission (issue 75, ADR 0016): Rounds 1–2 carry over, Round 3 finishes.
 	for round := 1; round <= 2; round++ {
-		wsGuessActiveTurn(t, registry, gameID, conns, all)
-		assertWSRoundEnded(t, round, drainAll(t, eventRoundEnded, all...))
-		clock.sweep() // intermission lapses; the next Round auto-advances
-		assertWSRoundStarted(t, round+1, drainAll(t, eventRoundStarted, all...))
+		confirmed := wsGuessActiveTurn(t, registry, gameID, conns, all)
+		assertWSRoundCarry(t, round+1, confirmed)
 	}
 
 	// Round 3: the final Entry ends the Game with no trailing intermission.
@@ -414,7 +387,7 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 	assertWSFinishedScoreboard(t, drainAll(t, eventStageChanged, all...))
 }
 
-func TestWSStartNextRoundDuringIntermission(t *testing.T) {
+func TestWSRoundCarryOverContinuesSameDescriber(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	registry := withClock(now)
@@ -423,13 +396,17 @@ func TestWSStartNextRoundDuringIntermission(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	gameID, conns, all := reachPlayWS(t, srv, registry)
+	describerID := registry.Get(gameID).DescriberID
 
-	wsGuessActiveTurn(t, registry, gameID, conns, all)
-	assertWSRoundEnded(t, 1, drainAll(t, eventRoundEnded, all...))
+	// Emptying the Hat mid-Turn carries over: the same Describer keeps the Turn into Round 2 with
+	// leftover time, no intermission (issue 75, ADR 0016).
+	confirmed := wsGuessActiveTurn(t, registry, gameID, conns, all)
+	assertWSRoundCarry(t, 2, confirmed)
+	if registry.Get(gameID).DescriberID != describerID {
+		t.Fatalf("carry-over changed the Describer over the wire")
+	}
 
-	sendCommand(t, all[0], "startNextRound", struct{}{})
-	assertWSRoundStarted(t, 2, drainAll(t, eventRoundStarted, all...))
-
+	// A reconnect snapshot reflects Round 2, no intermission, and the carried leftover time.
 	sendCommand(t, all[0], "requestSnapshot", struct{}{})
 	snap := payloadMap(t, expect(t, all[0], eventSnapshot))
 	if deadline, _ := snap["intermissionDeadline"].(float64); deadline != 0 {
@@ -437,6 +414,20 @@ func TestWSStartNextRoundDuringIntermission(t *testing.T) {
 	}
 	if round, _ := snap["round"].(float64); int(round) != 2 {
 		t.Fatalf("snapshot round = %v, want 2", snap["round"])
+	}
+	turn := asObject(t, snap["turn"])
+	if turn["carryRemainingMs"] == nil {
+		t.Fatalf("carry-over snapshot turn missing carryRemainingMs: %v", turn)
+	}
+
+	// The Describer resumes the carried Turn; the clock runs only the leftover time.
+	sendCommand(t, all[0], "startTurn", struct{}{})
+	started := asObject(t, drainAll(t, eventTurnStarted, all[0])["turn"])
+	if started["carryRemainingMs"] != nil {
+		t.Fatalf("resumed Turn still advertises carryRemainingMs: %v", started)
+	}
+	if started["deadline"] == nil {
+		t.Fatalf("resumed Turn missing running deadline: %v", started)
 	}
 }
 

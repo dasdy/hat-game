@@ -213,6 +213,9 @@ const (
 	gotItTurnEnded                       // the Hat is empty but Penalty hold remains; the Turn ends immediately
 	gotItRoundEnded                      // the Hat emptied; a scoreboard intermission precedes the next Round
 	gotItFinished                        // the Hat emptied on the final Round; the Game is over
+	// gotItRoundCarry: the Hat emptied mid-Turn; the same unit carries its leftover time into the
+	// next Round (issue 75, ADR 0016).
+	gotItRoundCarry
 )
 
 // gotItResult carries the outcome of a scored Entry. Boundary says whether the Turn continues,

@@ -63,6 +63,12 @@ One full pass through the Hat under a single rule set. A Game has three Rounds o
 same Entries: 1) Alias (describe with words, not the Entry itself), 2) Charades (act it
 out) or drawing (skribbl-style shared canvas), 3) one-word Alias (alias mode, a single
 word only). A Round ends when the Hat is empty. Rounds occur only during the Play Stage.
+When the active **Rotation unit** empties the Hat **mid-Turn** on a non-final Round, the
+Round ends and the **same unit keeps describing into the next Round with only the time it
+had left** — the clock is continuous across the boundary, no reset to a full Turn (issue
+75, ADR 0016). A Round that instead ends by **timeout** (the last in-hand Entry credited in
+recap after the clock expired) has no leftover time and opens a scoreboard intermission for
+the next unit, the older behavior. Emptying the Hat on the final Round finishes the Game.
 _Avoid_: cycle, phase
 
 **Turn**:

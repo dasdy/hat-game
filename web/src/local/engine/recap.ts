@@ -22,12 +22,22 @@ import type {
   TurnLogEntry,
 } from './types'
 
-/** Stop the Turn clock and enter recap until the Describer confirms (ADR 0010). */
+/**
+ * Stop the Turn clock and enter recap until the Describer confirms (ADR 0010). When the Hat
+ * emptied while the clock still ran (reason hatEmpty), capture the leftover time so a Round
+ * carry-over can resume the same unit with only that time (issue 75, ADR 0016); a timeout leaves
+ * none. Confirm keeps this value only if it settles on a carry-over.
+ */
 export function enterRecap(
   state: LocalEngineState,
   reason: 'timeout' | 'hatEmpty',
   pending: RecapPendingBoundary,
+  now: number,
 ): LocalEngineState {
+  const carryRemainingMs =
+    reason === 'hatEmpty' && state.deadline != null
+      ? Math.max(0, state.deadline - now)
+      : 0
   return {
     ...state,
     turnActive: false,
@@ -36,6 +46,7 @@ export function enterRecap(
     inRecap: true,
     recapReason: reason,
     recapPendingBoundary: pending,
+    carryRemainingMs,
   }
 }
 

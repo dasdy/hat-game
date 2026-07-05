@@ -25,12 +25,16 @@ type submissionProgressWire struct {
 // broadcast to guessers or watchers (ADR 0002).
 type turnWire struct {
 	// Phase is "awaitingStart", "inProgress", or "recap" (ADR 0010, issue 38).
-	Phase         string     `json:"phase"`
-	TeamID        string     `json:"teamId"`
-	DescriberID   string     `json:"describerId"`
-	Deadline      int64      `json:"deadline,omitempty"`      // server-owned, unix millis; set when inProgress
-	RecapDeadline int64      `json:"recapDeadline,omitempty"` // unix millis during recap
-	Entry         *entryWire `json:"entry,omitempty"`         // Describer-only
+	Phase         string `json:"phase"`
+	TeamID        string `json:"teamId"`
+	DescriberID   string `json:"describerId"`
+	Deadline      int64  `json:"deadline,omitempty"`      // server-owned, unix millis; set when inProgress
+	RecapDeadline int64  `json:"recapDeadline,omitempty"` // unix millis during recap
+	// CarryRemainingMs is the leftover Turn time (millis) a Round carry-over hands the same unit
+	// (issue 75, ADR 0016). Set only in awaitingStart when a carry-over is pending, so the special
+	// splash can show how long the resumed Turn will run before the Describer taps Start.
+	CarryRemainingMs int64      `json:"carryRemainingMs,omitempty"`
+	Entry            *entryWire `json:"entry,omitempty"` // Describer-only
 }
 
 // turnLogEntryWire is one row in the Turn recap log on the wire. Text is Describer-only.

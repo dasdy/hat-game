@@ -53,12 +53,11 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 		t.Fatalf("Round 1 hat order = %q, want shuffled gamma,beta,alpha", got)
 	}
 
-	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != gotItRoundEnded {
-		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
-	}
-	transitions := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
-	if len(transitions) != 1 {
-		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(transitions))
+	// Emptying the Hat mid-Turn carries over to the same unit and refills the Hat for the next
+	// Round on confirm (issue 75, ADR 0016) — the refill reshuffles the sealed pool with the next
+	// injected shuffle, so no intermission auto-advance is needed to see the reshuffled order.
+	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != gotItRoundCarry {
+		t.Fatalf("Round 1 boundary = %q, want roundCarry", res.Boundary)
 	}
 	if got := hatTexts(reg.Get(game.ID).Hat); got != "beta,alpha,gamma" {
 		t.Fatalf("Round 2 hat order = %q, want reshuffled beta,alpha,gamma", got)

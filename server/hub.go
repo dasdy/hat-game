@@ -112,9 +112,12 @@ func (h *Hub) RecapConfirmed(transition recapConfirmTransition) {
 			"roundScores":          result.RoundScores,
 			"intermissionDeadline": result.IntermissionDeadline,
 		})
-	case gotItContinue, gotItEnterRecap, gotItTurnEnded:
+	case gotItRoundCarry, gotItContinue, gotItEnterRecap, gotItTurnEnded:
 		fallthrough
 	default:
+		// gotItRoundCarry lands here too: the single turnRecapConfirmed carries the new Round, its
+		// zeroed subtotal, and the same unit's awaitingStart Turn (carryRemainingMs), so clients move
+		// straight to the resume splash with no intermission and no rotation (issue 75, ADR 0016).
 		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
 	}
 }
@@ -178,6 +181,9 @@ func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, resul
 				result.NextEntry, result.GuessedText, view,
 			)
 		})
+	case gotItRoundCarry:
+		// Unreachable here: a Round carry-over is a recap-confirm boundary (confirmTurnClose), never a
+		// live Got it / Penalty outcome — those enter recap (gotItEnterRecap) when the Hat empties.
 	}
 }
 

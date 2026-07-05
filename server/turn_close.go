@@ -37,9 +37,16 @@ func recapBoundaryFromHat(game *Game) gotItBoundary {
 	}
 }
 
-// confirmTurnClose finalizes recap: recompute scores, merge Penalty hold, then advance rotation,
-// intermission, or finish per RecapPendingBoundary. Used by manual confirm and recap expiry.
+// confirmTurnClose finalizes recap: recompute scores, merge Penalty hold, then carry over,
+// intermission, finish, or advance rotation per the settled Hat. Used by manual confirm and recap
+// expiry.
 func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) confirmRecapResult {
+	// Capture before clearRecap wipes RecapReason: a Round boundary reached because the unit
+	// emptied the Hat while the clock was still running (reason hatEmpty) carries the leftover time
+	// into the next Round for the same unit (issue 75, ADR 0016). A Round that ends via timeout —
+	// the last missed Entry credited in recap — has no leftover and takes the intermission path.
+	emptiedMidTurn := game.RecapReason == recapReasonHatEmpty
+
 	game.recomputeScoresFromLog()
 	game.rebuildPenaltyHoldFromLog()
 	game.returnNeutralEntriesToHat()
@@ -53,6 +60,14 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 	// boundary from the settled Hat so the Round ends exactly when nothing remains to draw —
 	// including a timeout whose last Entry was credited in recap instead of returned.
 	pending := recapBoundaryFromHat(game)
+
+	// A mid-Turn Hat exhaustion on a non-final Round carries over instead of opening an
+	// intermission (issue 75, ADR 0016). CarryRemaining was captured at recap entry; keep it so the
+	// resumed Turn runs only that long. Any other outcome resets it — the next Turn gets a full clock.
+	if pending == gotItRoundEnded && emptiedMidTurn {
+		return r.confirmRoundCarry(game)
+	}
+	game.CarryRemaining = 0
 
 	switch pending {
 	case gotItFinished:
@@ -76,7 +91,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 			RoundScores:          game.roundScoresWire(),
 			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
 		}
-	case gotItContinue, gotItEnterRecap, gotItTurnEnded:
+	case gotItContinue, gotItEnterRecap, gotItTurnEnded, gotItRoundCarry:
 		fallthrough
 	default:
 		game.endTurn()
@@ -86,5 +101,25 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 			HatSize:  len(game.Hat),
 			Turn:     game.turnWire(),
 		}
+	}
+}
+
+// confirmRoundCarry advances into the next Round without rotating: the same unit and Describer keep
+// the Turn, the Hat refills, and the Turn re-arms awaiting Start so the Describer resumes under the
+// new Round's rules with the leftover time (CarryRemaining, consumed by the next startTurnProgress).
+// No scoreboard intermission — the clock is continuous across the boundary (issue 75, ADR 0016).
+func (r *Registry) confirmRoundCarry(game *Game) confirmRecapResult {
+	game.Round++
+	game.RoundScores = append(game.RoundScores, game.zeroScores())
+	r.refillHatFromSealed(game)
+	game.IntermissionUntil = time.Time{}
+	game.armAwaitingStart() // keeps DescriberID and CarryRemaining; only clears the clock/entry
+	return confirmRecapResult{
+		Boundary:    gotItRoundCarry,
+		Scores:      game.scoresWire(),
+		HatSize:     len(game.Hat),
+		Turn:        game.turnWire(),
+		Round:       game.Round,
+		RoundScores: game.roundScoresWire(),
 	}
 }

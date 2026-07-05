@@ -524,6 +524,56 @@ describe('localEngine persistence', () => {
 
 const BASE_NOW = Date.parse('2026-06-24T12:00:00Z')
 
+/**
+ * Drive the active unit's Turn to a scoreboard intermission via the timeout path. Since issue 75
+ * (ADR 0016) a Round ends into an intermission — next unit, full clock — only when the clock runs
+ * out with no leftover time; a mid-Turn Hat exhaustion carries the leftover time over to the same
+ * unit instead. Got-its every Entry but the last, times the Turn out with the final Entry in hand,
+ * credits it in recap, and confirms — so the Hat empties under the timeout reason. `guesserId` is
+ * the credited Guesser in Free-for-all (empty in Teams).
+ */
+function reachRoundIntermission(
+  state: LocalEngineState,
+  guesserId = '',
+  now = BASE_NOW,
+): LocalEngineState {
+  const gotItCmd: Parameters<typeof dispatch>[1] = guesserId
+    ? { type: 'gotIt', payload: { guesserId } }
+    : { type: 'gotIt' }
+  let s = apply(
+    state,
+    { type: 'activatePlayer', payload: { playerId: state.describerId } },
+    now,
+  )
+  s = apply(s, { type: 'startTurn' }, now)
+  while (s.hat.length > 0) {
+    s = apply(s, gotItCmd, now)
+  }
+  const inHand = s.currentEntry
+  if (!inHand) {
+    throw new Error('reachRoundIntermission: no in-hand Entry to time out')
+  }
+  const timeout = (s.deadline ?? now) + 1000
+  s = expireTurns(s, timeout).state
+  s = apply(
+    s,
+    {
+      type: 'reviseTurnOutcome',
+      payload: {
+        revisions: [
+          {
+            entryId: inHand.id,
+            outcome: 'got',
+            ...(guesserId ? { guesserId } : {}),
+          },
+        ],
+      },
+    },
+    timeout,
+  )
+  return apply(s, { type: 'confirmTurnRecap' }, timeout)
+}
+
 describe('localEngine play', () => {
   it('arms the first player as describer in free-for-all', () => {
     const state = reachFFAPlay()
@@ -621,10 +671,9 @@ describe('localEngine play', () => {
     expect(guesserView.turn?.entry).toBeUndefined()
   })
 
-  it('ends the round when the hat empties mid-turn and auto-advances after intermission', () => {
+  it('carries leftover time to the same unit when the hat empties mid-turn', () => {
     let state = reachPlay()
     const teamA = state.teams[0].id
-    const teamB = state.teams[1].id
     const describer = state.describerId
     state = apply(
       state,
@@ -634,37 +683,25 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
-    // Emptying the Hat now closes the Turn into recap; confirm opens the intermission.
+    // Emptying the Hat mid-Turn on a non-final Round carries the leftover time over to the same
+    // unit (issue 75, ADR 0016): confirm advances the Round with no intermission and no rotation.
     state = confirmRecap(state, BASE_NOW + 2000)
-    expect(state.intermissionUntil).not.toBeNull()
-    expect(state.round).toBe(1)
-    expect(state.scores[teamA]).toBe(2)
-
-    const beforeAdvance = advanceIntermissions(state, BASE_NOW)
-    expect(beforeAdvance.changed).toBe(false)
-
-    state = advanceIntermissions(
-      state,
-      (state.intermissionUntil ?? 0) + 1000,
-    ).state
+    expect(state.intermissionUntil).toBeNull()
     expect(state.round).toBe(2)
+    expect(state.scores[teamA]).toBe(2)
+    // Same unit and Describer keep the Turn (awaitingStart) with the Hat refilled and time carried.
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamA)
+    expect(state.describerId).toBe(describer)
+    expect(state.turnActive).toBe(false)
     expect(state.hat).toHaveLength(2)
-    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+    // 60s Turn, emptied 2s in -> ~58s carried, never reset to a full clock.
+    expect(state.carryRemainingMs).toBe(state.turnDurationSec * 1000 - 2000)
   })
 
   it('skips intermission when startNextRound is sent early', () => {
     let state = reachPlay()
     const teamB = state.teams[1].id
-    const describer = state.describerId
-    state = apply(
-      state,
-      { type: 'activatePlayer', payload: { playerId: describer } },
-      BASE_NOW,
-    )
-    state = apply(state, { type: 'startTurn' }, BASE_NOW)
-    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
-    state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
-    state = confirmRecap(state, BASE_NOW + 2000)
+    state = reachRoundIntermission(state)
     expect(state.intermissionUntil).not.toBeNull()
 
     const skipped = apply(state, { type: 'startNextRound' }, BASE_NOW + 2500)
@@ -710,17 +747,10 @@ describe('localEngine play', () => {
     const teamB = state.teams[1].id
     let now = BASE_NOW
 
+    // Rounds end via the timeout path so the rotation advances to the next unit each Round (a
+    // mid-Turn Hat exhaustion would carry over to the same unit instead — issue 75, ADR 0016).
     for (let round = 1; round <= 3; round++) {
-      const describer = state.describerId
-      state = apply(
-        state,
-        { type: 'activatePlayer', payload: { playerId: describer } },
-        now,
-      )
-      state = apply(state, { type: 'startTurn' }, now)
-      state = apply(state, { type: 'gotIt' }, now + 1000)
-      state = apply(state, { type: 'gotIt' }, now + 2000)
-      state = confirmRecap(state, now + 2000)
+      state = reachRoundIntermission(state, '', now)
       if (round < 3) {
         state = advanceIntermissions(
           state,
@@ -1008,7 +1038,7 @@ describe('localEngine play', () => {
     expect(state.hat).toHaveLength(2)
   })
 
-  it('resumes FFA rotation at the next player after round boundary', () => {
+  it('carries the FFA turn to the same player when the hat empties mid-turn', () => {
     let state = reachThreePlayerFFAPlay(['only'])
     const [, p1] = state.players
     const describer = state.describerId
@@ -1023,14 +1053,13 @@ describe('localEngine play', () => {
       { type: 'gotIt', payload: { guesserId: p1.id } },
       BASE_NOW + 1000,
     )
+    // FFA parity with Teams (issue 75, ADR 0016): emptying the Hat mid-Turn carries over to the
+    // SAME Describer into the next Round — not the next Player — with no intermission.
     state = confirmRecap(state, BASE_NOW + 1000)
-    expect(state.intermissionUntil).not.toBeNull()
-    state = advanceIntermissions(
-      state,
-      (state.intermissionUntil ?? 0) + 1000,
-    ).state
+    expect(state.intermissionUntil).toBeNull()
     expect(state.round).toBe(2)
-    expect(state.describerId).toBe(p1.id)
+    expect(state.describerId).toBe(describer)
+    expect(state.carryRemainingMs).toBeGreaterThan(0)
   })
 
   it('finishes FFA games with player-ranked scoreboards', () => {
@@ -1038,29 +1067,16 @@ describe('localEngine play', () => {
     const [host, guest] = state.players
     let now = BASE_NOW
 
+    // Rounds end via the timeout path so the rotation advances to the next Player each Round
+    // (a mid-Turn Hat exhaustion would carry over to the same Player — issue 75, ADR 0016).
     for (let round = 1; round <= 3; round++) {
-      const describer = state.describerId
-      state = apply(
-        state,
-        { type: 'activatePlayer', payload: { playerId: describer } },
-        now,
+      const guesser = state.players.find(
+        (player) => player.id !== state.describerId,
       )
-      state = apply(state, { type: 'startTurn' }, now)
-      const guesser = state.players.find((player) => player.id !== describer)
       if (!guesser) {
         throw new Error('expected guesser')
       }
-      state = apply(
-        state,
-        { type: 'gotIt', payload: { guesserId: guesser.id } },
-        now + 1000,
-      )
-      state = apply(
-        state,
-        { type: 'gotIt', payload: { guesserId: guesser.id } },
-        now + 2000,
-      )
-      state = confirmRecap(state, now + 2000)
+      state = reachRoundIntermission(state, guesser.id, now)
       if (round < 3) {
         state = advanceIntermissions(
           state,
@@ -1276,12 +1292,15 @@ describe('localEngine turn recap', () => {
     expect(state.scores[teamA]).toBe(2)
     // No Penalty rows left: nothing returns to the Hat.
     expect(state.penaltyHold).toHaveLength(0)
-    // The Turn had entered recap as `turnEnded` (a Penalty was held). Revising it
-    // to Got it empties the Hat, so confirm must re-evaluate the boundary and open
-    // the Round intermission instead of rotating into a Turn with an empty Hat.
-    expect(state.hat).toHaveLength(0)
-    expect(state.intermissionUntil).not.toBeNull()
+    // The Turn had entered recap as `turnEnded` (a Penalty was held) with the reason `hatEmpty`.
+    // Revising it to Got it empties the Hat, so confirm re-evaluates the boundary and — because the
+    // Hat emptied mid-Turn — carries the leftover time over to the same unit into Round 2 (issue 75,
+    // ADR 0016), refilling the Hat rather than opening an intermission.
+    expect(state.round).toBe(2)
+    expect(state.hat).toHaveLength(2)
+    expect(state.intermissionUntil).toBeNull()
     expect(state.turnActive).toBe(false)
+    expect(state.carryRemainingMs).toBeGreaterThan(0)
   })
 
   it('finishes the Game when a final-Round Penalty revised to Got it empties the Hat', () => {
@@ -1888,16 +1907,9 @@ describe('rotation shuffle at Play start (issue 71)', () => {
       expect(state.memberOrder[team1]).toEqual(frozenMember1)
       expect(state.describerId).toBe(expectedDescribers[round - 1])
 
-      const describer = state.describerId
-      state = apply(
-        state,
-        { type: 'activatePlayer', payload: { playerId: describer } },
-        now,
-      )
-      state = apply(state, { type: 'startTurn' }, now)
-      state = apply(state, { type: 'gotIt' }, now + 1000)
-      state = apply(state, { type: 'gotIt' }, now + 2000)
-      state = confirmRecap(state, now + 2000)
+      // Timeout-path Round end so the rotation advances to the next unit each Round (a mid-Turn
+      // Hat exhaustion would carry over to the same unit — issue 75, ADR 0016).
+      state = reachRoundIntermission(state, '', now)
       if (round < 3) {
         state = advanceIntermissions(
           state,
@@ -1944,19 +1956,10 @@ describe('rotation shuffle at Play start (issue 71)', () => {
     state = fromPersisted(legacy)
     expect(state.memberOrder).toEqual({})
 
-    // Play Round 1's Turn (drains the 2-Entry Hat) and auto-advance into Round 2, where the next
-    // unit's Describer must resolve from roster order despite the missing memberOrder.
-    const describer = state.describerId
-    const now = BASE_NOW
-    state = apply(
-      state,
-      { type: 'activatePlayer', payload: { playerId: describer } },
-      now,
-    )
-    state = apply(state, { type: 'startTurn' }, now)
-    state = apply(state, { type: 'gotIt' }, now + 1000)
-    state = apply(state, { type: 'gotIt' }, now + 2000)
-    state = confirmRecap(state, now + 2000)
+    // End Round 1 via the timeout path and auto-advance into Round 2, where the next unit's
+    // Describer must resolve from roster order despite the missing memberOrder (a mid-Turn Hat
+    // exhaustion would carry over to the same unit — issue 75, ADR 0016).
+    state = reachRoundIntermission(state, '', BASE_NOW)
     state = advanceIntermissions(
       state,
       (state.intermissionUntil ?? 0) + 1000,

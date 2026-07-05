@@ -258,6 +258,13 @@ type Game struct {
 	// CurrentEntry is the in-hand Entry, revealed to the Describer alone (hard invariant, ADR
 	// 0002). nil before Start and between Turns.
 	CurrentEntry *hatEntry
+	// CarryRemaining is the leftover Turn time carried into the next Round when the active unit
+	// empties the Hat mid-Turn (issue 75, ADR 0016): the same unit keeps describing under the new
+	// Round's rules with only the time it had left. Captured (from Deadline − now) when a Turn
+	// enters recap having emptied the Hat while the clock ran, and consumed by the next
+	// startTurnProgress, which uses it as the deadline offset instead of the full TurnDuration and
+	// then clears it. Zero outside a carry-over — a fresh Turn gets the full clock.
+	CarryRemaining time.Duration
 
 	// Strokes and LiveStroke are the per-Entry drawing canvas for a Round 2 Drawing Turn (ADR
 	// 0005). Strokes holds the Describer's completed strokes for the in-hand Entry; LiveStroke is

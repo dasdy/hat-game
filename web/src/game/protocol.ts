@@ -91,6 +91,12 @@ export interface TurnWire {
   deadline?: number
   /** Server-owned recap auto-confirm deadline during `recap`. */
   recapDeadline?: number
+  /**
+   * Leftover Turn time (ms) a Round carry-over hands the same unit (issue 75, ADR 0016). Present
+   * only in `awaitingStart` when a carry-over is pending: the same Describer keeps the Turn into the
+   * next Round and resumes with this time instead of a full clock. The awaitingStart splash shows it.
+   */
+  carryRemainingMs?: number
   /** Describer-only: the Entry to convey this Turn. */
   entry?: EntryWire
 }

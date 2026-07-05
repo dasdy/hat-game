@@ -180,10 +180,11 @@ func reachFFAPlayWS(
 
 // wsGuessActiveTurn plays the active Describer's single-Entry Turn over the wire: it starts the
 // Turn (asserting the Entry reaches the Describer alone — the secrecy invariant), then marks the
-// lone Entry guessed so the Hat empties and the Round boundary fires.
+// lone Entry guessed so the Hat empties and the Round boundary fires. It returns the
+// turnRecapConfirmed payload (from a non-Describer's view) so callers can assert the boundary.
 func wsGuessActiveTurn(
 	t *testing.T, registry *Registry, gameID string, conns map[string]*websocket.Conn, all []*websocket.Conn,
-) {
+) map[string]any {
 	t.Helper()
 	describer := conns[registry.Get(gameID).DescriberID]
 	sendCommand(t, describer, "startTurn", struct{}{})
@@ -203,5 +204,25 @@ func wsGuessActiveTurn(
 	sendCommand(t, describer, "gotIt", struct{}{})
 	drainAll(t, eventTurnRecap, all...)
 	sendCommand(t, describer, "confirmTurnRecap", struct{}{})
-	drainAll(t, eventTurnRecapConfirmed, all...)
+	return drainAll(t, eventTurnRecapConfirmed, all...)
+}
+
+// assertWSRoundCarry asserts a confirmed Turn carried over to the next Round for the same unit
+// (issue 75, ADR 0016): the payload advances to the given Round, opens no intermission, and the
+// re-armed Turn is awaitingStart with leftover carryRemainingMs.
+func assertWSRoundCarry(t *testing.T, round int, confirmed map[string]any) {
+	t.Helper()
+	if got, _ := confirmed["round"].(float64); int(got) != round {
+		t.Fatalf("carry-over round = %v, want %d", confirmed["round"], round)
+	}
+	if _, leaked := confirmed["intermissionDeadline"]; leaked {
+		t.Fatalf("carry-over must not carry an intermission deadline: %v", confirmed)
+	}
+	turn := asObject(t, confirmed["turn"])
+	if turn["phase"] != turnPhaseAwaitingStart {
+		t.Fatalf("carry-over turn phase = %v, want awaitingStart", turn["phase"])
+	}
+	if turn["carryRemainingMs"] == nil {
+		t.Fatalf("carry-over turn missing carryRemainingMs: %v", turn)
+	}
 }

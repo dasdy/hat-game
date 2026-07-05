@@ -119,6 +119,8 @@ func penaltyBoundaryString(b gotItBoundary) string {
 		return "turn_ended"
 	case gotItRoundEnded:
 		return "round_ended"
+	case gotItRoundCarry:
+		return "round_carry"
 	case gotItFinished:
 		return "finished"
 	case gotItEnterRecap:
