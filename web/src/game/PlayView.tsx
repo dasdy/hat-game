@@ -13,6 +13,7 @@ import DescriberPlayLayout from './play/DescriberPlayLayout'
 import DrawingPlayLayout from './play/DrawingPlayLayout'
 import GameInfoDrawer from './play/GameInfoDrawer'
 import GuesserPlayLayout from './play/GuesserPlayLayout'
+import HatCountPill from './play/HatCountPill'
 import IntermissionBoard from './play/IntermissionBoard'
 import {
   roundLabel,
@@ -41,11 +42,13 @@ interface PlayViewProps {
  * Extension points: Penalty → play/DescriberActions; Turn recap → TurnRecapView (early return below).
  */
 export default function PlayView(props: PlayViewProps) {
-  // The read-only info drawer (settings, roster, Hat count, guessed-this-Turn) overlays every Play
-  // sub-state (issues 72/73/74), so it is mounted once here alongside the routed body.
+  // The always-visible Hat count (issue 74) and the read-only info drawer (settings, roster,
+  // guessed-this-Turn — issues 72/73) overlay every Play sub-state, so both are mounted once here
+  // alongside the routed body — fixed spots that stay put across sub-states and Rounds.
   return (
     <>
       <PlayViewBody {...props} />
+      <HatCountPill view={props.view} />
       <GameInfoDrawer view={props.view} initialOpen={props.initialInfoOpen} />
     </>
   )
@@ -213,6 +216,7 @@ function PlayViewBody({
         youName={youName}
         teamName={activeTeam?.name ?? ''}
         isFFA={isFFA}
+        roundLabel={roundLabel(view, t)}
         remaining={remaining}
         totalSeconds={view.turnDurationSec}
         entryText={turn.entry?.text ?? ''}
@@ -221,7 +225,6 @@ function PlayViewBody({
         guessers={view.players.filter((player) => player.id !== youId)}
         penaltyCount={view.turnPenaltyCount ?? 0}
         penaltyMode={view.penaltyMode}
-        hatSize={view.hatSize}
         turnScore={view.turnScore ?? 0}
         actionsDisabled={connectionOffline}
         onGotIt={() => {

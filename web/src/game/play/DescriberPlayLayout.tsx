@@ -12,6 +12,7 @@ export default function DescriberPlayLayout({
   youName,
   teamName,
   isFFA,
+  roundLabel,
   remaining,
   totalSeconds,
   entryText,
@@ -20,7 +21,6 @@ export default function DescriberPlayLayout({
   guessers,
   penaltyCount,
   penaltyMode,
-  hatSize,
   turnScore,
   actionsDisabled = false,
   onGotIt,
@@ -31,6 +31,7 @@ export default function DescriberPlayLayout({
   youName: string
   teamName: string
   isFFA: boolean
+  roundLabel: string
   remaining: number
   totalSeconds: number
   entryText: string
@@ -39,7 +40,6 @@ export default function DescriberPlayLayout({
   guessers: { id: string; nickname: string }[]
   penaltyCount: number
   penaltyMode: PenaltyMode
-  hatSize: number
   turnScore: number
   actionsDisabled?: boolean
   onGotIt: () => void
@@ -59,9 +59,10 @@ export default function DescriberPlayLayout({
       className={`flex min-h-full flex-col items-center justify-center gap-5 p-9 ${PLAY_GRADIENT}`}
     >
       <div className="flex flex-wrap items-center justify-center gap-3">
+        <Pill className="bg-toy-yellow text-ink text-[15px]">{roundLabel}</Pill>
         <Pill className="bg-toy-red text-[15px] text-white">{roleLabel}</Pill>
         <PenaltyBadge count={penaltyCount} penaltyMode={penaltyMode} />
-        <TurnHud hatSize={hatSize} turnScore={turnScore} />
+        <TurnHud turnScore={turnScore} />
       </div>
       <TimerDial
         size={200}

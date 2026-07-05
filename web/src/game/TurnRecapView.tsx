@@ -4,6 +4,7 @@ import RunningScoreCard from './RunningScoreCard'
 import type { GameView } from './gameView'
 import type { GameActions } from './useGame'
 import type { PenaltyMode, TurnLogEntryWire, TurnOutcome } from './protocol'
+import { roundLabel } from './play/playUtils'
 
 interface TurnRecapViewProps {
   view: GameView
@@ -62,6 +63,9 @@ export default function TurnRecapView({
   return (
     <section className="flex min-h-full flex-col items-center px-6 py-8 md:px-11">
       <div className="mb-4 text-center">
+        <div className="text-[13px] font-bold tracking-wide uppercase opacity-45">
+          {roundLabel(view, t)}
+        </div>
         <div className="text-[15px] font-semibold opacity-55">
           {isFFA
             ? t('flow.recap.turnOfFFA', { name: describerName })

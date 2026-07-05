@@ -22,24 +22,15 @@ export function PenaltyBadge({
   )
 }
 
-export function TurnHud({
-  hatSize,
-  turnScore,
-}: {
-  hatSize: number
-  turnScore: number
-}) {
+// The Hat count is surfaced once, globally, by HatCountPill (issue 74); this shows only the
+// running Turn score.
+export function TurnHud({ turnScore }: { turnScore: number }) {
   const { t } = useTranslation()
   const scoreLabel =
     turnScore >= 0 ? `+${String(turnScore)}` : String(turnScore)
   return (
-    <div className="flex items-center gap-2">
-      <span className="border-ink rounded-full border-4 bg-white px-[18px] py-1.5 text-lg font-bold">
-        {t('flow.play.hatLeft', { count: hatSize })}
-      </span>
-      <span className="border-ink bg-toy-green rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
-        {t('flow.play.turnScore', { score: scoreLabel })}
-      </span>
-    </div>
+    <span className="border-ink bg-toy-green rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
+      {t('flow.play.turnScore', { score: scoreLabel })}
+    </span>
   )
 }

@@ -91,7 +91,7 @@ export default function DrawingPlayLayout({
     >
       <div className="flex shrink-0 flex-col items-center gap-3 lg:col-start-1 lg:row-start-1 lg:gap-4">
         {roleHeader}
-        <TurnHud hatSize={view.hatSize} turnScore={view.turnScore ?? 0} />
+        <TurnHud turnScore={view.turnScore ?? 0} />
         <div className="flex w-full items-center justify-center gap-4 lg:flex-col lg:gap-4">
           <div className="shrink-0 lg:hidden">
             <TimerDial
