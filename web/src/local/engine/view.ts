@@ -21,7 +21,12 @@ import type {
 } from '../../game/protocol'
 import type { HatEntry, LocalEngineState } from './types'
 import { activeTeamId } from './rotation'
-import { turnLogWire, turnScoreFromLog, wordsReturningFromLog } from './recap'
+import {
+  turnGuessedTexts,
+  turnLogWire,
+  turnScoreFromLog,
+  wordsReturningFromLog,
+} from './recap'
 
 export function entryWire(entry: HatEntry): EntryWire {
   return { id: entry.id, text: entry.text }
@@ -162,6 +167,8 @@ export function toSnapshot(
       snapshot.turn = scopedTurnWire(state, activePlayerId)
       if (state.turnActive) {
         snapshot.turnScore = state.turnScore
+        // Public guessed-this-Turn list (issue 73): got rows only, live Turn only (ADR 0002).
+        snapshot.turnGuessed = turnGuessedTexts(state)
       }
       if (state.inRecap) {
         snapshot.turnRecap = turnRecapSummary(state, activePlayerId)

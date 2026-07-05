@@ -200,7 +200,18 @@
       "guesserTitleNamed": "{{name}}, shout your guesses!",
       "guessingForNamed": "Guessing for {{team}} · only {{describer}} sees the word",
       "guessingFFANamed": "{{describer}} is describing · shout it out!",
-      "watcherNamed": "{{name}}, watch and wait — {{team}} is up"
+      "watcherNamed": "{{name}}, watch and wait — {{team}} is up",
+      "info": {
+        "open": "Game info",
+        "title": "Game info",
+        "settings": "Game settings",
+        "roster": "Roster",
+        "teams": "Teams",
+        "hat": "In the hat",
+        "guessed": "Guessed this turn",
+        "guessedEmpty": "Nothing guessed yet",
+        "close": "Close"
+      }
     },
     "recap": {
       "turnOf": "{{name}}'s turn · {{team}}",

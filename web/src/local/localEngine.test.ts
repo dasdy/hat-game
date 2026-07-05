@@ -807,6 +807,38 @@ describe('localEngine play', () => {
     expect(state.turnScore).toBe(0)
   })
 
+  it('reveals the guessed-this-Turn list to everyone but never the in-hand Entry (issue 73)', () => {
+    let state = reachPlay(['one', 'two', 'three'], 'hard')
+    const describer = state.describerId
+    const other =
+      state.players.map((p) => p.id).find((id) => id !== describer) ?? ''
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    // Before any Got it the guessed list is empty for every seat.
+    expect(toSnapshot(state, describer).turnGuessed ?? []).toEqual([])
+    expect(toSnapshot(state, other).turnGuessed ?? []).toEqual([])
+
+    // Capture the in-hand Entry via the Describer's own (private) snapshot, then guess it.
+    const inHand = toSnapshot(state, describer).turn?.entry?.text ?? ''
+    expect(inHand).not.toBe('')
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+
+    // The guessed Entry's text is now public — revealed to the Describer and to other seats alike.
+    expect(toSnapshot(state, describer).turnGuessed).toEqual([inHand])
+    const guesserView = toSnapshot(state, other)
+    expect(guesserView.turnGuessed).toEqual([inHand])
+    // ...but a non-Describer still never sees the NEW in-hand Entry (ADR 0002).
+    expect(guesserView.turn?.entry).toBeUndefined()
+
+    // A discard/Penalty is not a guess: it must not extend the list.
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 2000)
+    expect(toSnapshot(state, describer).turnGuessed).toEqual([inHand])
+  })
+
   it('merges penalty hold back into the hat when the turn ends', () => {
     let state = reachPlay(undefined, 'hard')
     const describer = state.describerId

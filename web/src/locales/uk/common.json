@@ -200,7 +200,18 @@
       "guesserTitleNamed": "{{name}}, гукай варіанти!",
       "guessingForNamed": "Відгадуєш за {{team}} · лише {{describer}} бачить слово",
       "guessingFFANamed": "{{describer}} описує · гукай вголос!",
-      "watcherNamed": "{{name}}, спостерігай — хід команди {{team}}"
+      "watcherNamed": "{{name}}, спостерігай — хід команди {{team}}",
+      "info": {
+        "open": "Про гру",
+        "title": "Про гру",
+        "settings": "Налаштування",
+        "roster": "Склад",
+        "teams": "Команди",
+        "hat": "У шляпі",
+        "guessed": "Вгадано цей хід",
+        "guessedEmpty": "Ще нічого не вгадано",
+        "close": "Закрити"
+      }
     },
     "recap": {
       "turnOf": "Хід {{name}} · {{team}}",

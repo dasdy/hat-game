@@ -15,15 +15,19 @@ active — with no non-intrusive way to look it up.
 
 ## Acceptance criteria
 
-- [ ] During Play (and other post-Configuration Stages) Players can view, on demand, the frozen
+- [x] During Play (and other post-Configuration Stages) Players can view, on demand, the frozen
       Game settings and the full roster (Players grouped by Team, or the FFA Player list)
-- [ ] Non-distracting: tucked behind a tap (e.g. an info panel / sheet / drawer), not always
-      on screen; does not obscure the active Turn
-- [ ] Read-only — settings are frozen after roster lock (issue 08); this surface never edits them
-- [ ] Respects privacy invariants: shows settings and nicknames/Teams only, never Secret Entry
+      — `GameInfoDrawer` mounted in `PlayView`, covering every Play sub-state (awaiting-start,
+      in-progress, recap, intermission). Surfacing it in Submission/Finished is a trivial follow-up.
+- [x] Non-distracting: tucked behind a tap (e.g. an info panel / sheet / drawer), not always
+      on screen; does not obscure the active Turn — a corner icon opens a right-side drawer;
+      nothing renders until tapped.
+- [x] Read-only — settings are frozen after roster lock (issue 08); this surface never edits them
+- [x] Respects privacy invariants: shows settings and nicknames/Teams only, never Secret Entry
       text or Describer-private data (ADR 0002)
-- [ ] Works in both Online and Local games; on a Shared device it shows the shared roster
-- [ ] i18n per ADR 0004 / CONTEXT.md
+- [x] Works in both Online and Local games; on a Shared device it shows the shared roster
+- [x] i18n per ADR 0004 / CONTEXT.md — new `flow.play.info.*` block in `en` + `uk`, reusing the
+      lobby's setting labels
 
 ## Relationships
 

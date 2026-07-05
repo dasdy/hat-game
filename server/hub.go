@@ -175,7 +175,7 @@ func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, resul
 		h.scopedBroadcast(gameID, continueEvent, &scope, func(view RecipientView) any {
 			return turnEventPayload(
 				result.Turn, result.HatSize, result.Scores, result.TurnScore,
-				result.NextEntry, view,
+				result.NextEntry, result.GuessedText, view,
 			)
 		})
 	}

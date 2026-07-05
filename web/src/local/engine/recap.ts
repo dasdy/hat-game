@@ -96,6 +96,17 @@ export function turnScoreFromLog(state: LocalEngineState): number {
   return score
 }
 
+/**
+ * Text of the Entries guessed this Turn (issue 73), in order. Public — a guessed Entry is no
+ * longer secret (ADR 0002); this never includes Hat, in-hand, or penalized/missed Entries, and it
+ * resets with the Turn log each Turn. Mirrors the online `turnGuessedForSnapshot` (server/snapshot.go).
+ */
+export function turnGuessedTexts(state: LocalEngineState): string[] {
+  return state.turnLog
+    .filter((row) => row.outcome === 'got')
+    .map((row) => row.text)
+}
+
 /** How many Entries head back to the Hat (penalized, missed, or neutral) when the Turn closes. */
 export function wordsReturningFromLog(state: LocalEngineState): number {
   return state.turnLog.filter(

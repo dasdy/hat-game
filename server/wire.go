@@ -89,8 +89,11 @@ type snapshotPayload struct {
 	Scores                  map[string]int          `json:"scores,omitempty"`
 	Turn                    *turnWire               `json:"turn,omitempty"`
 	TurnScore               int                     `json:"turnScore,omitempty"`
-	RecapDeadline           int64                   `json:"recapDeadline,omitempty"`
-	TurnRecap               *turnRecapSummaryWire   `json:"turnRecap,omitempty"`
+	// TurnGuessed is the text of the Entries guessed this Turn (issue 73). Public — a guessed Entry
+	// is no longer secret (ADR 0002); never the Hat, in-hand, or Penalty-hold Entries. Resets each Turn.
+	TurnGuessed   []string              `json:"turnGuessed,omitempty"`
+	RecapDeadline int64                 `json:"recapDeadline,omitempty"`
+	TurnRecap     *turnRecapSummaryWire `json:"turnRecap,omitempty"`
 	// RoundScores and IntermissionDeadline are set during a between-Rounds intermission so a
 	// reconnecting client renders the scoreboard and its auto-advance countdown (issue 06).
 	RoundScores          []map[string]int `json:"roundScores,omitempty"`

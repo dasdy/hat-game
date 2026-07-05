@@ -11,6 +11,7 @@ import type { GameActions } from './useGame'
 import AwaitingStartPanel from './play/AwaitingStartPanel'
 import DescriberPlayLayout from './play/DescriberPlayLayout'
 import DrawingPlayLayout from './play/DrawingPlayLayout'
+import GameInfoDrawer from './play/GameInfoDrawer'
 import GuesserPlayLayout from './play/GuesserPlayLayout'
 import IntermissionBoard from './play/IntermissionBoard'
 import {
@@ -37,7 +38,18 @@ interface PlayViewProps {
  *
  * Extension points: Penalty → play/DescriberActions; Turn recap → TurnRecapView (early return below).
  */
-export default function PlayView({
+export default function PlayView(props: PlayViewProps) {
+  // The read-only info drawer (settings, roster, Hat count, guessed-this-Turn) overlays every Play
+  // sub-state (issues 72/73/74), so it is mounted once here alongside the routed body.
+  return (
+    <>
+      <PlayViewBody {...props} />
+      <GameInfoDrawer view={props.view} />
+    </>
+  )
+}
+
+function PlayViewBody({
   view,
   actions,
   canvas,

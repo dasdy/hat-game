@@ -53,6 +53,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		Scores:                  g.scoresForSnapshot(),
 		Turn:                    g.turnForSnapshot(),
 		TurnScore:               g.turnScoreForSnapshot(),
+		TurnGuessed:             g.turnGuessedForSnapshot(),
 		RecapDeadline:           g.recapDeadlineForSnapshot(),
 		TurnRecap:               g.snapshotTurnRecapSummary(),
 		RoundScores:             g.roundScoresForSnapshot(),
@@ -104,6 +105,24 @@ func (g *Game) turnScoreForSnapshot() int {
 		return 0
 	}
 	return g.turnScoreFromLog()
+}
+
+// turnGuessedForSnapshot returns the text of the Entries guessed this Turn (issue 73), so a
+// reconnecting or newly-opened client can populate the info drawer's guessed list. Public — a
+// guessed Entry is no longer secret (ADR 0002); never the Hat, in-hand, or Penalty-hold Entries.
+// Scoped like turnScoreForSnapshot: only during the in-progress Turn (cleared at Turn end and in
+// recap), so the event-fold and snapshot paths agree that the list belongs to the live Turn.
+func (g *Game) turnGuessedForSnapshot() []string {
+	if g.Stage != StagePlay || !g.inTurnProgress() || g.inRecap() {
+		return nil
+	}
+	out := make([]string, 0, len(g.TurnLog))
+	for _, row := range g.TurnLog {
+		if row.Outcome == turnOutcomeGot {
+			out = append(out, row.Text)
+		}
+	}
+	return out
 }
 
 // roundScoresForSnapshot returns the per-Round subtotals during Play (so a client can render the
