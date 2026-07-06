@@ -341,6 +341,9 @@ export function sendCommand(
         ctx,
         (command.payload as ActivatePlayerPayload).playerId,
       )
+    // The stroke/join/snapshot group is relayed verbatim. So are the developer-mode commands
+    // (issue 78, ADR 0017): the server honors them only when started with HAT_DEV_MODE, otherwise
+    // it answers UNKNOWN_COMMAND — no client-side gating needed here.
     case 'join':
     case 'requestSnapshot':
     case 'reclaimSeats':
@@ -350,6 +353,10 @@ export function sendCommand(
     case 'strokeFill':
     case 'strokeUndo':
     case 'strokeClear':
+    case 'devSkipTimer':
+    case 'devJumpToRound':
+    case 'devJumpToFinished':
+    case 'devFillEntries':
       return ctx.send(command)
     default:
       return false

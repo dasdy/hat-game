@@ -35,6 +35,12 @@ import {
   handleStartPlay,
   handleStartTurn,
 } from './playCommands'
+import {
+  handleDevFillEntries,
+  handleDevJumpToFinished,
+  handleDevJumpToRound,
+  handleDevSkipTimer,
+} from './devCommands'
 import type { EngineResult, LocalEngineState } from './types'
 import type { ShuffleFn } from './util'
 
@@ -138,6 +144,16 @@ export function dispatch(
       )
     case 'confirmTurnRecap':
       return handleConfirmTurnRecap(state, now)
+    // Developer-mode fast-forward commands (issue 78, ADR 0017); reachable only from the
+    // import.meta.env.DEV-gated dev surface.
+    case 'devSkipTimer':
+      return handleDevSkipTimer(state, now)
+    case 'devJumpToRound':
+      return handleDevJumpToRound(state, now)
+    case 'devJumpToFinished':
+      return handleDevJumpToFinished(state, now)
+    case 'devFillEntries':
+      return handleDevFillEntries(state, now)
     default:
       return err('WRONG_STAGE')
   }

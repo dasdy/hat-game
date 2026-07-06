@@ -5,6 +5,7 @@
     "BAD_REQUEST",
     "CANNOT_REMOVE_HOST",
     "COMMAND_FAILED",
+    "DEV_AT_FINAL_ROUND",
     "ENTRY_INVALID",
     "ENTRY_LIMIT",
     "ENTRY_NOT_FOUND",
@@ -42,6 +43,7 @@
   "untranslatedCodes": [
     "BAD_COMMAND",
     "BAD_REQUEST",
+    "DEV_AT_FINAL_ROUND",
     "UNKNOWN_COMMAND"
   ],
   "clientOnlyCodes": [

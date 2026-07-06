@@ -43,6 +43,10 @@ type Hub struct {
 	// the seat here, so the stale connection's cleanup knows it was superseded and must not
 	// mark the (now reconnected) seat disconnected. Player IDs are globally unique.
 	seatOwner map[string]*wsConn
+	// devEnabled gates developer-mode commands (issue 78, ADR 0017). Off by default; main sets it
+	// from HAT_DEV_MODE. When false, dev command types are treated as unknown (see handleCommand),
+	// so a production server never honors them.
+	devEnabled bool
 }
 
 // NewHub returns an empty Hub.

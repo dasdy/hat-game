@@ -6,6 +6,7 @@ import LobbyView from '../game/LobbyView'
 import PlayView from '../game/PlayView'
 import SubmissionView from '../game/SubmissionView'
 import { translateErrorCode } from '../i18n/translateApiError'
+import DevPanel from '../dev/DevPanel'
 import { clearLocalGame } from './localGameStorage'
 import { useLocalGame } from './useLocalGame'
 
@@ -26,7 +27,7 @@ export default function LocalGameRouter({
   onDiscarded,
 }: LocalGameRouterProps) {
   const { t } = useTranslation()
-  const { view, errorCode, actions, canvas } = useLocalGame(
+  const { view, errorCode, actions, devActions, canvas } = useLocalGame(
     hostNickname,
     resume,
     onDiscarded,
@@ -92,6 +93,7 @@ export default function LocalGameRouter({
         </div>
       )}
       {stageView}
+      {import.meta.env.DEV && <DevPanel view={view} actions={devActions} />}
     </>
   )
 }

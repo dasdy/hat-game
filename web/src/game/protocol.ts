@@ -422,7 +422,7 @@ export interface ErrorPayload {
 
 /** Client→server command. Validated against the Game's current stage before it takes effect. */
 export interface Command {
-  type: ClientCommandType
+  type: ClientCommandType | DevCommandType
   payload?: unknown
 }
 
@@ -458,6 +458,18 @@ export type ClientCommandType =
   | 'strokeFill'
   | 'strokeUndo'
   | 'strokeClear'
+
+// --- developer mode (issue 78, ADR 0017) ---
+// Fast-forward shortcuts for hand-testing, kept OUT of the canonical ClientCommandType vocabulary
+// (they are not in the Go commandHandlers map either — see protocolContract.test.ts). Online: the
+// server honors them only when started with HAT_DEV_MODE, rejecting them as UNKNOWN_COMMAND
+// otherwise. Local: handled by the client engine. The client dev surface is import.meta.env.DEV-
+// gated, so real players never reach them.
+export type DevCommandType =
+  | 'devSkipTimer'
+  | 'devJumpToRound'
+  | 'devJumpToFinished'
+  | 'devFillEntries'
 
 export interface JoinPayload {
   nickname: string

@@ -7,6 +7,7 @@ import {
   guardGameActions,
   type GameActions,
 } from './gameActions'
+import { bindDevActions, type DevActions } from './devActions'
 import type { GameTransportHandlers } from './GameTransport'
 import { createWsTransport, type WsTransport } from './WsTransport'
 import {
@@ -39,6 +40,7 @@ export interface UseGameResult {
   endedReason: EndedReason | null
   commandBlocked: boolean
   actions: GameActions
+  devActions: DevActions
   canvas: CanvasView
   strokeTraffic: StrokeTrafficSnapshot
   takeOver: () => void
@@ -182,6 +184,16 @@ export function useGame(
     setActions(guardGameActions(base, () => status === 'joined', onSendFailed))
   }, [status])
 
+  const devActions = useMemo(
+    () =>
+      bindDevActions({
+        get current() {
+          return transportRef.current
+        },
+      }),
+    [],
+  )
+
   const takeOver = useMemo(
     () => () => {
       setStatus('connecting')
@@ -205,6 +217,7 @@ export function useGame(
     endedReason,
     commandBlocked,
     actions,
+    devActions,
     canvas,
     strokeTraffic,
     takeOver,

@@ -40,6 +40,10 @@ func untranslatedErrorCodes() map[string]bool {
 		"BAD_COMMAND":     true,
 		"BAD_REQUEST":     true,
 		"UNKNOWN_COMMAND": true,
+		// Developer-mode only (issue 78, ADR 0017): the dev panel disables the control that would
+		// emit this, and dev mode is never reachable by real players, so it needs no player-facing
+		// translation.
+		"DEV_AT_FINAL_ROUND": true,
 	}
 }
 

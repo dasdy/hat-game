@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
+import DevPanel from '../dev/DevPanel'
 import { translateErrorCode } from '../i18n/translateApiError'
 import { ChunkyButton } from '../ui/primitives'
 import ConnectionBanner from './ConnectionBanner'
 import { isOnline, isReconnecting } from './connectionUx'
+import type { DevActions } from './devActions'
 import FinishedView from './FinishedView'
+import type { GameView } from './gameView'
 import LobbyView from './LobbyView'
 import PlayView from './PlayView'
 import SubmissionView from './SubmissionView'
@@ -24,12 +27,16 @@ function GameStageShell({
   joinCode,
   commandBlocked,
   onRetry,
+  view,
+  devActions,
   children,
 }: {
   showBanner: boolean
   joinCode: string
   commandBlocked: boolean
   onRetry: () => void
+  view: GameView
+  devActions: DevActions
   children: ReactNode
 }) {
   return (
@@ -42,6 +49,7 @@ function GameStageShell({
         />
       )}
       {children}
+      {import.meta.env.DEV && <DevPanel view={view} actions={devActions} />}
     </>
   )
 }
@@ -66,6 +74,7 @@ export default function GameRouter({
     endedReason,
     commandBlocked,
     actions,
+    devActions,
     canvas,
     strokeTraffic,
     takeOver,
@@ -129,6 +138,8 @@ export default function GameRouter({
         joinCode={joinCode}
         commandBlocked={commandBlocked}
         onRetry={retryConnection}
+        view={view}
+        devActions={devActions}
       >
         <SubmissionView
           view={view}
@@ -147,6 +158,8 @@ export default function GameRouter({
         joinCode={joinCode}
         commandBlocked={commandBlocked}
         onRetry={retryConnection}
+        view={view}
+        devActions={devActions}
       >
         <PlayView
           view={view}
@@ -167,6 +180,8 @@ export default function GameRouter({
         joinCode={joinCode}
         commandBlocked={commandBlocked}
         onRetry={retryConnection}
+        view={view}
+        devActions={devActions}
       >
         <FinishedView view={view} onLeave={onLeave} />
       </GameStageShell>
@@ -187,6 +202,8 @@ export default function GameRouter({
       joinCode={joinCode}
       commandBlocked={commandBlocked}
       onRetry={retryConnection}
+      view={view}
+      devActions={devActions}
     >
       <LobbyView
         joinCode={joinCode}
