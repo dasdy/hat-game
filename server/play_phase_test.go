@@ -92,6 +92,7 @@ func TestHatEmptyUsesClosePipeline(t *testing.T) {
 	}
 }
 
+//nolint:cyclop // one scenario asserts the carry boundary plus the unit/Describer/Round/clock state
 func TestRoundBoundaryConfirmUsesClosePipeline(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
@@ -113,18 +114,30 @@ func TestRoundBoundaryConfirmUsesClosePipeline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != gotItRoundEnded {
-		t.Fatalf("boundary = %v, want roundEnded", confirmed.Boundary)
+	// Emptying the Hat mid-Turn on a non-final Round carries the leftover time over to the same
+	// unit (issue 75, ADR 0016): confirm advances the Round without rotating or opening an
+	// intermission, and re-arms the same Describer awaiting Start.
+	if confirmed.Boundary != gotItRoundCarry {
+		t.Fatalf("boundary = %v, want roundCarry", confirmed.Boundary)
 	}
 	stored := reg.Get(gameID)
 	if stored.inTurnProgress() {
-		t.Fatal("Turn still in progress during intermission")
+		t.Fatal("Turn still in progress after carry-over confirm")
 	}
 	if stored.activeTeamID() != teamA {
-		t.Fatalf("rotation advanced during round-end recap: team = %q, want %q", stored.activeTeamID(), teamA)
+		t.Fatalf("carry-over rotated the active unit: team = %q, want %q", stored.activeTeamID(), teamA)
 	}
-	if stored.IntermissionUntil.IsZero() {
-		t.Fatal("expected intermission deadline after round-end confirm")
+	if stored.DescriberID != describer {
+		t.Fatalf("carry-over changed the Describer: %q, want %q", stored.DescriberID, describer)
+	}
+	if stored.Round != 2 {
+		t.Fatalf("carry-over Round = %d, want 2", stored.Round)
+	}
+	if !stored.IntermissionUntil.IsZero() {
+		t.Fatal("carry-over must not open a scoreboard intermission")
+	}
+	if stored.CarryRemaining <= 0 {
+		t.Fatalf("carry-over kept no leftover time: %v", stored.CarryRemaining)
 	}
 }
 

@@ -50,6 +50,7 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     recapReason: state.recapReason,
     recapPendingBoundary: state.recapPendingBoundary,
     inRecap: state.inRecap,
+    carryRemainingMs: state.carryRemainingMs,
   }
 }
 
@@ -96,6 +97,7 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     recapReason: raw.recapReason ?? null,
     recapPendingBoundary: raw.recapPendingBoundary ?? null,
     inRecap: raw.inRecap ?? false,
+    carryRemainingMs: raw.carryRemainingMs ?? 0,
   }
 }
 

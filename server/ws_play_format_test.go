@@ -32,7 +32,8 @@ func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 	expect(t, guest, eventStageChanged)
 
 	// The host opens as Describer (first in rotation); crediting the guest empties the single-Entry
-	// Hat, so the Round ends carrying the +2/+1 split keyed by Player ID (issue 17).
+	// Hat mid-Turn, so the Round carries over to the same Describer (issue 75, ADR 0016) with the
+	// +2/+1 split keyed by Player ID (issue 17) carried on the turnRecapConfirmed event.
 	sendCommand(t, host, "startTurn", struct{}{})
 	expect(t, host, eventTurnStarted)
 	expect(t, guest, eventTurnStarted)
@@ -41,9 +42,12 @@ func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 	expect(t, host, eventTurnRecap)
 	expect(t, guest, eventTurnRecap)
 	sendCommand(t, host, "confirmTurnRecap", struct{}{})
-	expect(t, host, eventTurnRecapConfirmed)
+	confirmed := payloadMap(t, expect(t, host, eventTurnRecapConfirmed))
 	expect(t, guest, eventTurnRecapConfirmed)
-	scores := asObject(t, payloadMap(t, expect(t, host, eventRoundEnded))["scores"])
+	if round, _ := confirmed["round"].(float64); int(round) != 2 {
+		t.Fatalf("carry-over round = %v, want 2", confirmed["round"])
+	}
+	scores := asObject(t, confirmed["scores"])
 	if scores[hostID] != float64(2) {
 		t.Fatalf("Describer score = %v, want 2", scores[hostID])
 	}

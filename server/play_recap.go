@@ -53,6 +53,11 @@ func (g *Game) turnWire() turnWire {
 	case PhaseInProgress:
 		view.Deadline = g.Deadline.UnixMilli()
 	case PhaseAwaitingStart:
+		// A pending Round carry-over surfaces the leftover time so the awaitingStart splash can
+		// tell players the resumed Turn will run only that long (issue 75, ADR 0016).
+		if g.CarryRemaining > 0 {
+			view.CarryRemainingMs = g.CarryRemaining.Milliseconds()
+		}
 	}
 	return view
 }
@@ -411,6 +416,13 @@ func recapConfirmPayload(result confirmRecapResult) map[string]any {
 		payload["round"] = result.Round
 		payload["roundScores"] = result.RoundScores
 		payload["intermissionDeadline"] = result.IntermissionDeadline
+	}
+	// A Round carry-over lands on the next Round's opening Turn directly (no intermission): the
+	// same unit keeps describing, so the confirm event carries the new Round and its zeroed subtotal
+	// and the awaitingStart Turn (with carryRemainingMs) rather than an intermission deadline (issue 75).
+	if result.Boundary == gotItRoundCarry {
+		payload["round"] = result.Round
+		payload["roundScores"] = result.RoundScores
 	}
 	if result.Boundary == gotItFinished {
 		payload["stage"] = StageFinished.String()

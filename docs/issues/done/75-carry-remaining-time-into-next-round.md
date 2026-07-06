@@ -36,24 +36,24 @@ Interaction with penalties:
 
 ## Acceptance criteria
 
-- [ ] Emptying the Hat mid-Turn advances to the next Round **and keeps the same rotation unit
+- [x] Emptying the Hat mid-Turn advances to the next Round **and keeps the same rotation unit
       describing with the remaining Turn time**, under the new Round's rules
-- [ ] The clock is continuous across the boundary (no reset to full, no bonus time) — server
+- [x] The clock is continuous across the boundary (no reset to full, no bonus time) — server
       owns the timer online (ADR 0002); local engine owns it (ADR 0006)
-- [ ] Handoff/ready-splash still happens where author/Describer privacy requires it, without
+- [x] Handoff/ready-splash still happens where author/Describer privacy requires it, without
       resetting the remaining time
-- [ ] Correct behavior when the Hat empties on the **final** Round (Game finishes; no carry)
-- [ ] Interacts correctly with Penalty hold (Hard) — can't "empty" the Hat while Entries are held
-- [ ] Implemented in **both** engines with parity; Hat-count surfacing ([74]) makes the
+- [x] Correct behavior when the Hat empties on the **final** Round (Game finishes; no carry)
+- [x] Interacts correctly with Penalty hold (Hard) — can't "empty" the Hat while Entries are held
+- [x] Implemented in **both** engines with parity; Hat-count surfacing ([74]) makes the
       transition legible to players
-- [ ] Works the same way in FFA mode: describer keeps the remaining time in their turn
-- [ ] Switch between turns in this case shows a special message that tells users that the new round is
+- [x] Works the same way in FFA mode: describer keeps the remaining time in their turn
+- [x] Switch between turns in this case shows a special message that tells users that the new round is
       planned, the same user is going to describe, and will explicitly tell how much time they have left for
       that round
-- [ ] Tests: mid-Turn exhaustion carries remaining time to next Round for the same unit;
+- [x] Tests: mid-Turn exhaustion carries remaining time to next Round for the same unit;
       full-clock reset does **not** happen; final-Round exhaustion finishes the Game; Hard-mode
       held Entries block early switch
-- [ ] Docs: add a **new ADR** for the Hat-exhaustion carry-over (same unit keeps describing with
+- [x] Docs: add a **new ADR** for the Hat-exhaustion carry-over (same unit keeps describing with
       its remaining time across the Round boundary; continuous server-owned clock, ADR 0002).
       Update CONTEXT.md ("Round", "Round boundary") and CLAUDE.md "Round boundary" — both currently
       document the opposite (Turn ends, next unit starts the next Round from a full clock)

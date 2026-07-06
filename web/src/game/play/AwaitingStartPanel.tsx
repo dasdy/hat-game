@@ -11,6 +11,7 @@ function AwaitingStart({
   teamName,
   isFFA,
   hatEmpty,
+  carrySeconds,
   actionsDisabled = false,
   onStart,
 }: {
@@ -19,6 +20,8 @@ function AwaitingStart({
   teamName: string
   isFFA: boolean
   hatEmpty: boolean
+  /** Set only for a Round carry-over (issue 75): the leftover seconds the resumed Turn will run. */
+  carrySeconds?: number
   actionsDisabled?: boolean
   onStart: () => void
 }) {
@@ -28,6 +31,38 @@ function AwaitingStart({
       <p className="text-center text-lg font-semibold opacity-70">
         {t('flow.play.hatEmpty')}
       </p>
+    )
+  }
+  // Round carry-over (issue 75, ADR 0016): the same unit keeps describing into the new Round with
+  // the time it had left. Tell players the Round is planned, who keeps describing, and how long.
+  if (carrySeconds != null) {
+    return (
+      <>
+        <p className="text-center text-base font-medium opacity-70">
+          {t('flow.play.carryHeading')}
+        </p>
+        {isDescriber ? (
+          <>
+            <p className="text-center text-lg font-semibold">
+              {t('flow.play.carryYouDescribe', { seconds: carrySeconds })}
+            </p>
+            <ChunkyButton
+              className="px-10 py-4"
+              disabled={actionsDisabled}
+              onClick={onStart}
+            >
+              {t('flow.play.startTurn')}
+            </ChunkyButton>
+          </>
+        ) : (
+          <p className="text-center text-lg font-semibold opacity-70">
+            {t('flow.play.carryDescriberContinues', {
+              name: describerName,
+              seconds: carrySeconds,
+            })}
+          </p>
+        )}
+      </>
     )
   }
   if (isDescriber) {
@@ -81,6 +116,11 @@ export default function AwaitingStartPanel({
 }) {
   const { t } = useTranslation()
   const ruleKey = ruleKeyForView(view)
+  // A pending Round carry-over (issue 75) rides on the awaitingStart Turn as carryRemainingMs; show
+  // it as whole seconds so the splash can announce the resumed Turn's remaining time.
+  const carryMs = view.turn?.carryRemainingMs
+  const carrySeconds =
+    carryMs != null && carryMs > 0 ? Math.ceil(carryMs / 1000) : undefined
 
   return (
     <section className="flex min-h-full flex-col items-center gap-6 px-8 py-9">
@@ -98,6 +138,7 @@ export default function AwaitingStartPanel({
           teamName={teamName}
           isFFA={isFFA}
           hatEmpty={view.hatSize === 0}
+          carrySeconds={carrySeconds}
           actionsDisabled={actionsDisabled}
           onStart={onStart}
         />

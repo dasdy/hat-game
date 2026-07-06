@@ -190,6 +190,44 @@ func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) gotItResult
 	}
 }
 
+// reachRoundIntermission drives the active unit's Turn to a scoreboard intermission via the timeout
+// path. Since issue 75 (ADR 0016) a Round ends into an intermission — next unit, full clock — only
+// when it ends with no leftover time (the clock ran out); a mid-Turn Hat exhaustion carries the
+// leftover time over to the same unit instead (playRoundToBoundary exercises that). Here the Turn
+// Got-its every Entry but the last, times out with the final Entry in hand, credits it in recap, and
+// confirms — so the Hat empties under the timeout reason and takes the intermission path. guesserID
+// is the credited Guesser in Free-for-all (empty in Teams). Returns the confirmed result.
+func reachRoundIntermission(t *testing.T, reg *Registry, gameID, guesserID string) confirmRecapResult {
+	t.Helper()
+	describer := reg.Get(gameID).DescriberID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	for len(reg.Get(gameID).Hat) > 0 {
+		res, err := reg.GotIt(gameID, describer, guesserID)
+		if err != nil {
+			t.Fatalf("GotIt: %v", err)
+		}
+		if res.Boundary != gotItContinue {
+			t.Fatalf("GotIt boundary = %v while draining, want continue", res.Boundary)
+		}
+	}
+	inHand := reg.Get(gameID).CurrentEntry
+	if inHand == nil {
+		t.Fatalf("reachRoundIntermission: no in-hand Entry to time out")
+	}
+	entryID := inHand.ID
+	reg.Get(gameID).Deadline = reg.now().Add(-time.Second)
+	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
+		t.Fatalf("ExpireTurns = %d, want 1", len(got))
+	}
+	rev := turnLogRevisionCmd{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: guesserID}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+		t.Fatalf("ReviseTurnOutcome: %v", err)
+	}
+	return confirmRecapOK(t, reg, gameID, describer)
+}
+
 func confirmRecapOK(t *testing.T, reg *Registry, gameID, describerID string) confirmRecapResult {
 	t.Helper()
 	result, err := reg.ConfirmTurnRecap(gameID, describerID)

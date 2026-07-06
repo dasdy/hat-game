@@ -69,8 +69,9 @@ func TestRotationOrderStableAcrossAllRounds(t *testing.T) {
 	wantMemberA := append([]string(nil), stored.MemberOrder[teamA]...)
 	wantMemberB := append([]string(nil), stored.MemberOrder[teamB]...)
 
-	// playRoundToBoundary drains the whole Hat in one Describer's Turn, so each Round is a single
-	// unit's Turn. Across the three Rounds the pointers carry forward through the frozen order:
+	// Each Round is ended via the timeout path (reachRoundIntermission), so the Round ends with no
+	// leftover time and the rotation advances to the next unit rather than carrying over (issue 75,
+	// ADR 0016). Across the three Rounds the pointers carry forward through the frozen order:
 	// teamB(Jonas) -> teamA(Theo) -> teamB(Iris), demonstrating both stable unit order and the
 	// reversed within-Team Describer rotation.
 	wantDescribers := []string{jonas, theo, iris}
@@ -86,7 +87,7 @@ func TestRotationOrderStableAcrossAllRounds(t *testing.T) {
 			t.Fatalf("Round %d Describer = %q, want %q", round, stored.DescriberID, wantDescribers[round-1])
 		}
 
-		res := playRoundToBoundary(t, reg, gameID)
+		res := reachRoundIntermission(t, reg, gameID, "")
 		if round < 3 {
 			if res.Boundary != gotItRoundEnded {
 				t.Fatalf("Round %d boundary = %q, want roundEnded", round, res.Boundary)

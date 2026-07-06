@@ -38,6 +38,7 @@ export function emptyPlayFields(): Pick<
   | 'recapReason'
   | 'recapPendingBoundary'
   | 'inRecap'
+  | 'carryRemainingMs'
 > {
   return {
     sealedEntries: [],
@@ -60,6 +61,7 @@ export function emptyPlayFields(): Pick<
     recapReason: null,
     recapPendingBoundary: null,
     inRecap: false,
+    carryRemainingMs: 0,
   }
 }
 

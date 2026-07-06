@@ -156,26 +156,30 @@ func TestFFATurnTimeoutAdvancesToNextPlayer(t *testing.T) {
 	}
 }
 
-func TestFFARoundBoundaryResumesNextPlayer(t *testing.T) {
+func TestFFARoundBoundaryCarriesToSamePlayer(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo", "Iris"}, "a")
 
+	// FFA parity with Teams (issue 75, ADR 0016): emptying the Hat mid-Turn carries the leftover
+	// time to the SAME Describer into the next Round — not the next Player.
 	res := playFFARoundCrediting(t, reg, gameID, players[1].Player.ID)
-	if res.Boundary != gotItRoundEnded {
-		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
+	if res.Boundary != gotItRoundCarry {
+		t.Fatalf("boundary = %q, want roundCarry", res.Boundary)
 	}
-	transitions := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
-	if len(transitions) != 1 {
-		t.Fatalf("AdvanceIntermissions = %d, want 1", len(transitions))
+	if got := reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second)); len(got) != 0 {
+		t.Fatalf("carry-over opened an intermission: %d transitions", len(got))
 	}
 	stored := reg.Get(gameID)
 	if stored.Round != 2 {
 		t.Fatalf("round = %d, want 2", stored.Round)
 	}
-	if stored.DescriberID != players[1].Player.ID {
-		t.Fatalf("Round 2 Describer = %q, want next Player %q", stored.DescriberID, players[1].Player.ID)
+	if stored.DescriberID != players[0].Player.ID {
+		t.Fatalf("Round 2 Describer = %q, want same Player %q", stored.DescriberID, players[0].Player.ID)
+	}
+	if stored.Phase != PhaseAwaitingStart || stored.CarryRemaining <= 0 {
+		t.Fatalf("carry-over not armed: phase=%v carry=%v", stored.Phase, stored.CarryRemaining)
 	}
 }
 
@@ -186,14 +190,17 @@ func TestFFAScoreboardRanksPlayers(t *testing.T) {
 	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo"}, "a", "b")
 	mara, theo := players[0].Player.ID, players[1].Player.ID
 
+	// Rounds end via the timeout path so the rotation advances to the next Player each Round
+	// (issue 75, ADR 0016: a Round ends into an intermission — next unit — only with no leftover
+	// time; a mid-Turn Hat exhaustion would carry over to the same Player instead).
 	// Round 1: Mara describes, credits Theo on both Entries (Mara +4, Theo +2).
-	playFFARoundCrediting(t, reg, gameID, theo)
+	reachRoundIntermission(t, reg, gameID, theo)
 	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 	// Round 2: Theo describes (pointer carried), credits Mara (Theo +4, Mara +2).
-	playFFARoundCrediting(t, reg, gameID, mara)
+	reachRoundIntermission(t, reg, gameID, mara)
 	reg.AdvanceIntermissions(now.Add(defaultIntermissionDuration + time.Second))
 	// Round 3: Mara describes again, credits Theo (Mara +4, Theo +2) → Game finishes.
-	final := playFFARoundCrediting(t, reg, gameID, theo)
+	final := reachRoundIntermission(t, reg, gameID, theo)
 
 	if final.Boundary != gotItFinished {
 		t.Fatalf("boundary = %q, want finished", final.Boundary)

@@ -154,13 +154,20 @@ export function handleStartTurn(
   if (state.hat.length === 0) {
     return err('HAT_EMPTY')
   }
-  const deadline = now + state.turnDurationSec * 1000
+  // A carry-over Turn (issue 75, ADR 0016) resumes with only the leftover time the unit carried
+  // across the Round boundary; the carry is consumed here so the next Turn gets the full clock again.
+  const durationMs =
+    state.carryRemainingMs > 0
+      ? state.carryRemainingMs
+      : state.turnDurationSec * 1000
+  const deadline = now + durationMs
   // Snapshot Score baselines so recap can recompute from baseline + log, and clear
   // the provisional log/recap fields for the new Turn (ADR 0010).
   let next = drawEntry({
     ...state,
     turnActive: true,
     deadline,
+    carryRemainingMs: 0,
     turnPenaltyCount: 0,
     turnScore: 0,
     turnLog: [],
@@ -223,7 +230,7 @@ export function handleGotIt(
     ],
     currentEntry: null,
   }
-  const { state: afterOutcome, boundary } = resolveEntryOutcome(next)
+  const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
   next = afterOutcome
   const seq = bumpSeq(next)
   next = { ...next, seq }
@@ -310,7 +317,7 @@ export function handlePenalty(
       currentEntry: null,
     }
   }
-  const { state: afterOutcome, boundary } = resolveEntryOutcome(next)
+  const { state: afterOutcome, boundary } = resolveEntryOutcome(next, now)
   next = afterOutcome
   const seq = bumpSeq(next)
   next = { ...next, seq }
@@ -427,6 +434,13 @@ export function handleConfirmTurnRecap(
     hat: neutral.hat,
   })
   const confirmedRound = state.round
+  // Capture before clearRecapFields: a Round boundary reached because the unit emptied the Hat
+  // while the clock still ran (reason hatEmpty) carries the leftover time into the next Round for
+  // the same unit (issue 75, ADR 0016). A Round that ends via timeout has no leftover and takes the
+  // intermission path. carryRemainingMs is zeroed for every non-carry outcome; the carry branch
+  // restores the captured value.
+  const emptiedMidTurn = state.recapReason === 'hatEmpty'
+  const carriedMs = state.carryRemainingMs
   let next = clearRecapFields({
     ...state,
     scores,
@@ -436,6 +450,7 @@ export function handleConfirmTurnRecap(
     hat: missed.hat,
     turnPenaltyCount: 0,
     turnScore: 0,
+    carryRemainingMs: 0,
   })
   next = mergePenaltyHold(next)
   // Recompute the boundary from the settled Hat in both directions: the predicted
@@ -470,6 +485,50 @@ export function handleConfirmTurnRecap(
             scores: { ...next.scores },
             stage: 'finished',
             scoreboard: scoreboardWire(next),
+          },
+        },
+      ],
+      now,
+    )
+  }
+
+  // Mid-Turn Hat exhaustion on a non-final Round carries over instead of opening an intermission
+  // (issue 75, ADR 0016): the same unit and Describer keep the Turn, the Hat refills, and the Turn
+  // re-arms awaiting Start so the Describer resumes under the new Round's rules with the leftover
+  // time (carriedMs, consumed by the next handleStartTurn). No intermission — the clock is
+  // continuous across the boundary. Mirrors the online engine (server/turn_close.go).
+  if (pending === 'roundEnded' && emptiedMidTurn) {
+    next = {
+      ...next,
+      round: next.round + 1,
+      roundScores: [...next.roundScores, zeroScores(next)],
+      hat: shuffle([...next.sealedEntries]).map((entry) => ({
+        id: randomId(),
+        text: entry.text,
+        ...(entry.restrictedFromUnitId
+          ? { restrictedFromUnitId: entry.restrictedFromUnitId }
+          : {}),
+      })),
+      turnActive: false,
+      currentEntry: null,
+      deadline: null,
+      intermissionUntil: null,
+      carryRemainingMs: carriedMs,
+    }
+    const seq = bumpSeq(next)
+    next = { ...next, seq }
+    return ok(
+      next,
+      [
+        {
+          seq,
+          type: 'turnRecapConfirmed',
+          payload: {
+            turn: turnWire(next),
+            hatSize: next.hat.length,
+            scores: { ...next.scores },
+            round: next.round,
+            roundScores: next.roundScores.map((round) => ({ ...round })),
           },
         },
       ],

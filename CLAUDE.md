@@ -63,8 +63,14 @@ transport-only.
   defaulting to identity (deterministic core), so tests pin a known permutation. Stable across
   Rounds (pointers carry forward). Frozen in `TeamOrder` + `MemberOrder` (Go) / `teamOrder` +
   `memberOrder` (TS).
-- **Round boundary:** empty Hat mid-Turn ends Turn immediately; next Round refills Hat,
-  resumes next Team/Player in rotation (pointers carry forward).
+- **Round boundary** (ADR 0016, both engines): emptying the Hat **mid-Turn while the clock runs**
+  (recap reason `hatEmpty`) on a non-final Round **carries the leftover time to the _same_ unit** —
+  bump the Round, refill the Hat, keep the same Describer awaiting Start, resume with `now + leftover`
+  (never a full reset; no intermission). Leftover captured at recap entry (`CarryRemaining` /
+  `carryRemainingMs`), consumed by the next Start, surfaced in awaitingStart `TurnWire.carryRemainingMs`
+  for the resume splash. A Round that ends by **timeout** (last in-hand Entry credited in recap) has
+  no leftover and takes the old intermission → **next** unit, full clock. Final Round empty → Game
+  finishes. Hard-mode held Entries aren't in the Hat, so a penalizing unit can't empty it early.
 - **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.
 - **Honor-system rules** (ADR 0003) — app shows Round rule; server does not enforce speech,
   gesture, or canvas content. Rounds: Alias → Charades _or drawing_ (Host setting) →
