@@ -38,11 +38,15 @@ import {
 import { parseEnvelope } from './envelopeValidator'
 import {
   foldDelta,
+  foldOptimisticEdit,
+  foldOptimisticRemove,
+  foldOptimisticSubmit,
   foldPlayerRemoved,
   foldRevertActivation,
   foldSeatsReclaimed,
   foldSnapshot,
   foldWelcome,
+  reconcileSubmittedEntry,
 } from './foldGameEvent'
 import {
   buildJoinCommand,
@@ -58,6 +62,7 @@ import { emptyGameView, reconcileHost, type GameView } from './gameView'
 import type {
   Command,
   Envelope,
+  EntrySubmittedPayload,
   ErrorPayload,
   PlayerRemovedPayload,
   ReviseTurnOutcomePayload,
@@ -106,6 +111,20 @@ const ACTIVATE_REJECTION_CODES = new Set(['NOT_HANDOFF_SAFE', 'NOT_YOUR_SEAT'])
 // where neither ever comes — so the optimistic youId can't orphan indefinitely (issue 63).
 const ACTIVATION_TIMEOUT_MS = 5000
 
+// Server error codes from an Entry mutation. On any of these the optimistic Submission state may
+// have diverged from server truth, so the connection resyncs authoritatively via a resnapshot
+// rather than attempting a fragile per-op rollback (issue 81).
+const ENTRY_ERROR_CODES = new Set([
+  'ENTRY_LIMIT',
+  'ENTRY_INVALID',
+  'ENTRY_NOT_FOUND',
+])
+
+// How long an optimistic submit may stay unreconciled before we resync. The echo normally lands in
+// a round-trip; this backstops a dropped echo that opened no sequence gap (e.g. the last-listener
+// seq-counter reset), so a pending Entry can't linger forever (issue 81).
+const OPTIMISTIC_SUBMIT_TIMEOUT_MS = 5000
+
 /**
  * GameConnection owns a single WebSocket to one Game. It folds the scoped snapshot and the
  * sequence-numbered event stream into a local GameView, detects gaps via the per-Game sequence
@@ -119,6 +138,14 @@ export class GameConnection {
   private view: GameView = emptyGameView
   private pendingActivation: { previousYouId: string | null } | null = null
   private activationTimeout: ReturnType<typeof setTimeout> | null = null
+  // FIFO queue of optimistic submits awaiting their server echo (issue 81). Each holds the temp id
+  // and the submitted text so an incoming `entrySubmitted` can be matched and the temp id rewritten
+  // to the server-assigned one, plus a timeout backstop for a dropped echo.
+  private pendingSubmits: {
+    tempId: string
+    text: string
+    timeout: ReturnType<typeof setTimeout>
+  }[] = []
   private readonly gameId: string
   private readonly nickname: string
   private readonly handlers: ConnectionHandlers
@@ -175,6 +202,7 @@ export class GameConnection {
 
   close(): void {
     this.setPendingActivation(null)
+    this.clearPendingSubmits()
     this.ws.close()
   }
 
@@ -219,15 +247,37 @@ export class GameConnection {
     return lockRoster(this.commandCtx)
   }
 
+  // Entry mutations apply optimistically so the list updates instantly; the server's sequenced echo
+  // is still the source of truth and reconciles (idempotently) when it folds in (issue 81).
+
   submitEntry(text: string): boolean {
-    return submitEntry(this.commandCtx, text)
+    const tempId = `optimistic:${crypto.randomUUID()}`
+    this.view = foldOptimisticSubmit(this.view, tempId, text)
+    this.emit()
+    const sent = submitEntry(this.commandCtx, text)
+    if (!sent) {
+      // Socket wasn't open — undo the optimistic add so the list matches reality.
+      this.view = foldOptimisticRemove(this.view, tempId)
+      this.emit()
+      return false
+    }
+    const timeout = setTimeout(() => {
+      this.dropPendingSubmit(tempId)
+      this.requestResnapshot('submit-timeout')
+    }, OPTIMISTIC_SUBMIT_TIMEOUT_MS)
+    this.pendingSubmits.push({ tempId, text, timeout })
+    return true
   }
 
   editEntry(id: string, text: string): boolean {
+    this.view = foldOptimisticEdit(this.view, id, text)
+    this.emit()
     return editEntry(this.commandCtx, id, text)
   }
 
   removeEntry(id: string): boolean {
+    this.view = foldOptimisticRemove(this.view, id)
+    this.emit()
     return removeEntry(this.commandCtx, id)
   }
 
@@ -375,6 +425,11 @@ export class GameConnection {
         if (ACTIVATE_REJECTION_CODES.has(code)) {
           this.revertPendingActivation()
         }
+        if (ENTRY_ERROR_CODES.has(code)) {
+          // An optimistic Entry mutation was rejected; resync to server truth (issue 81).
+          this.clearPendingSubmits()
+          this.requestResnapshot('entry-error')
+        }
         this.handlers.onError(code)
         break
       }
@@ -444,6 +499,9 @@ export class GameConnection {
     const snapshot = env.payload as Snapshot
     this.lastSeq = env.seq
     this.snapshotRequested = false
+    // The snapshot is authoritative for myEntries, so any in-flight optimistic submits are now
+    // resolved by server truth; drop their pending tracking (issue 81).
+    this.clearPendingSubmits()
     this.view = foldSnapshot(this.view, snapshot)
     this.canvas.loadSnapshot(snapshot.strokes ?? [])
     this.emit()
@@ -501,6 +559,51 @@ export class GameConnection {
     this.emit()
   }
 
+  // Match an incoming own `entrySubmitted` to the oldest optimistic submit of the same text (FIFO,
+  // since echoes preserve submission order) and rewrite its temp id to the server id. No match —
+  // e.g. an Entry submitted from another seat, or already reconciled — leaves it to the normal
+  // dedup-append fold (issue 81).
+  private reconcileOwnSubmit(payload: EntrySubmittedPayload): void {
+    if (payload.playerId !== this.view.youId || !payload.entry) {
+      return
+    }
+    const entry = payload.entry
+    const index = this.pendingSubmits.findIndex((p) => p.text === entry.text)
+    if (index < 0) {
+      return
+    }
+    const [pending] = this.pendingSubmits.splice(index, 1)
+    clearTimeout(pending.timeout)
+    this.view = reconcileSubmittedEntry(this.view, pending.tempId, entry)
+  }
+
+  private dropPendingSubmit(tempId: string): void {
+    const index = this.pendingSubmits.findIndex((p) => p.tempId === tempId)
+    if (index < 0) {
+      return
+    }
+    clearTimeout(this.pendingSubmits[index].timeout)
+    this.pendingSubmits.splice(index, 1)
+  }
+
+  private clearPendingSubmits(): void {
+    for (const pending of this.pendingSubmits) {
+      clearTimeout(pending.timeout)
+    }
+    this.pendingSubmits = []
+  }
+
+  // Ask the server for a fresh scoped snapshot to resync authoritatively, deduped by the same
+  // snapshotRequested guard as gap recovery so concurrent triggers send only one request.
+  private requestResnapshot(reason: string): void {
+    if (this.snapshotRequested) {
+      return
+    }
+    this.snapshotRequested = true
+    logConnection('resnapshot', { gameId: this.gameId, reason })
+    this.send({ type: 'requestSnapshot' })
+  }
+
   private applyDelta(env: Envelope): void {
     const expected = this.lastSeq + 1
     if (env.seq < expected) {
@@ -512,11 +615,7 @@ export class GameConnection {
         expected,
         received: env.seq,
       })
-      if (!this.snapshotRequested) {
-        this.snapshotRequested = true
-        logConnection('resnapshot', { gameId: this.gameId, reason: 'gap' })
-        this.send({ type: 'requestSnapshot' })
-      }
+      this.requestResnapshot('gap')
       return
     }
     this.lastSeq = env.seq
@@ -533,18 +632,18 @@ export class GameConnection {
       this.emit()
       return
     }
+    if (env.type === 'entrySubmitted') {
+      // Rewrite the matching optimistic temp id to the server id before folding, so the echo's
+      // dedup sees the real Entry already present and doesn't append a duplicate (issue 81).
+      this.reconcileOwnSubmit(env.payload as EntrySubmittedPayload)
+    }
     const result = foldDelta(this.view, env)
     if (result.kind === 'ignored') {
       return
     }
     this.view = result.view
-    if (result.needsSubmissionResnapshot && !this.snapshotRequested) {
-      this.snapshotRequested = true
-      logConnection('resnapshot', {
-        gameId: this.gameId,
-        reason: 'submission',
-      })
-      this.send({ type: 'requestSnapshot' })
+    if (result.needsSubmissionResnapshot) {
+      this.requestResnapshot('submission')
     }
     if (
       env.type === 'stageChanged' ||

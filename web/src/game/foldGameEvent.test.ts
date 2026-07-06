@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   FOLDED_DELTA_EVENT_TYPES,
   foldDelta,
+  foldOptimisticEdit,
+  foldOptimisticRemove,
+  foldOptimisticSubmit,
   foldSnapshot,
   foldWelcome,
+  reconcileSubmittedEntry,
 } from './foldGameEvent'
 import { emptyGameView, type GameView } from './gameView'
 import type { ServerEventType } from './protocol'
@@ -59,6 +63,101 @@ describe('foldSnapshot', () => {
     expect(view.stage).toBe('submission')
     expect(view.entriesPerPlayer).toBe(5)
     expect(view.submissionProgress?.totalPlayers).toBe(1)
+  })
+})
+
+describe('optimistic Submission mutations (issue 81)', () => {
+  function appliedView(
+    view: GameView,
+    env: Parameters<typeof foldDelta>[1],
+  ): GameView {
+    const result = foldDelta(view, env)
+    expect(result.kind).toBe('applied')
+    if (result.kind !== 'applied') {
+      throw new Error('expected applied fold')
+    }
+    return result.view
+  }
+
+  function submissionView(): GameView {
+    return baseView({
+      stage: 'submission',
+      entriesPerPlayer: 5,
+      myEntries: [{ id: 'e1', text: 'Marie Curie' }],
+      submissionProgress: {
+        doneCount: 0,
+        totalPlayers: 1,
+        players: [{ playerId: 'p1', count: 1, done: false }],
+      },
+    })
+  }
+
+  it('foldOptimisticSubmit appends a pending Entry and bumps the author count', () => {
+    const view = foldOptimisticSubmit(
+      submissionView(),
+      'optimistic:tmp',
+      'Duck',
+    )
+    expect(view.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+      { id: 'optimistic:tmp', text: 'Duck', pending: true },
+    ])
+    expect(view.submissionProgress?.players[0]).toMatchObject({
+      count: 2,
+      done: false,
+    })
+  })
+
+  it('reconcile then fold keeps one Entry (no duplicate) with the server id', () => {
+    const submitted = foldOptimisticSubmit(
+      submissionView(),
+      'optimistic:tmp',
+      'Duck',
+    )
+    // The echo carries the server id; reconcile rewrites the temp id in place first.
+    const reconciled = reconcileSubmittedEntry(submitted, 'optimistic:tmp', {
+      id: 'e2',
+      text: 'Duck',
+    })
+    const folded = appliedView(reconciled, {
+      seq: 2,
+      type: 'entrySubmitted',
+      payload: {
+        playerId: 'p1',
+        count: 2,
+        done: false,
+        entry: { id: 'e2', text: 'Duck' },
+      },
+    })
+    expect(folded.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+      { id: 'e2', text: 'Duck' },
+    ])
+    expect(folded.submissionProgress?.players[0]).toMatchObject({ count: 2 })
+  })
+
+  it('foldOptimisticEdit updates text in place', () => {
+    const view = foldOptimisticEdit(submissionView(), 'e1', 'Marie')
+    expect(view.myEntries).toEqual([{ id: 'e1', text: 'Marie' }])
+  })
+
+  it('foldOptimisticRemove drops the Entry and lowers the author count', () => {
+    const view = foldOptimisticRemove(submissionView(), 'e1')
+    expect(view.myEntries).toEqual([])
+    expect(view.submissionProgress?.players[0]).toMatchObject({
+      count: 0,
+      done: false,
+    })
+  })
+
+  it('reconcileSubmittedEntry is a no-op when the temp id is gone', () => {
+    const view = submissionView()
+    expect(
+      reconcileSubmittedEntry(view, 'optimistic:missing', {
+        id: 'e9',
+        text: 'x',
+      }),
+    ).toBe(view)
   })
 })
 

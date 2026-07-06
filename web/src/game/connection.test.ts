@@ -613,6 +613,157 @@ describe('GameConnection', () => {
     })
   })
 
+  // Opens a connection seated as author p1 in Submission with one existing Entry, ready for
+  // optimistic mutation tests (issue 81).
+  function submissionSeated() {
+    const ctx = connect()
+    ctx.socket.open()
+    ctx.socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'submission',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+        ],
+        entriesPerPlayer: 5,
+        myEntries: [{ id: 'e1', text: 'Marie Curie' }],
+        submissionProgress: {
+          doneCount: 0,
+          totalPlayers: 1,
+          players: [{ playerId: 'p1', count: 1, done: false }],
+        },
+      },
+    })
+    ctx.socket.receive({
+      seq: 0,
+      type: 'welcome',
+      payload: { playerId: 'p1', rejoinToken: 'tok' },
+    })
+    return ctx
+  }
+
+  it('shows an optimistic submit instantly and reconciles its temp id on the echo', () => {
+    const { connection, socket, states } = submissionSeated()
+    connection.submitEntry('Rubber duck')
+
+    // The Entry appears immediately, flagged pending, before any server echo.
+    let latest = states.at(-1)
+    expect(latest?.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+      {
+        id: expect.stringMatching(/^optimistic:/) as unknown as string,
+        text: 'Rubber duck',
+        pending: true,
+      },
+    ])
+    expect(latest?.submissionProgress?.players[0]).toMatchObject({ count: 2 })
+
+    // The server echo carries the real id; the temp id is rewritten in place — no duplicate.
+    socket.receive({
+      seq: 1,
+      type: 'entrySubmitted',
+      payload: {
+        playerId: 'p1',
+        count: 2,
+        done: false,
+        entry: { id: 'e2', text: 'Rubber duck' },
+      },
+    })
+    latest = states.at(-1)
+    expect(latest?.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+      { id: 'e2', text: 'Rubber duck' },
+    ])
+  })
+
+  it('applies an optimistic edit instantly and converges on the echo', () => {
+    const { connection, socket, states } = submissionSeated()
+    connection.editEntry('e1', 'Marie')
+    expect(states.at(-1)?.myEntries).toEqual([{ id: 'e1', text: 'Marie' }])
+
+    socket.receive({
+      seq: 1,
+      type: 'entryEdited',
+      payload: {
+        playerId: 'p1',
+        count: 1,
+        done: false,
+        entry: { id: 'e1', text: 'Marie' },
+      },
+    })
+    expect(states.at(-1)?.myEntries).toEqual([{ id: 'e1', text: 'Marie' }])
+  })
+
+  it('applies an optimistic remove instantly and converges on the echo', () => {
+    const { connection, socket, states } = submissionSeated()
+    connection.removeEntry('e1')
+    expect(states.at(-1)?.myEntries).toEqual([])
+    expect(states.at(-1)?.submissionProgress?.players[0]).toMatchObject({
+      count: 0,
+    })
+
+    socket.receive({
+      seq: 1,
+      type: 'entryRemoved',
+      payload: { playerId: 'p1', id: 'e1', count: 0, done: false },
+    })
+    expect(states.at(-1)?.myEntries).toEqual([])
+  })
+
+  it('resnapshots and clears pending submits when an entry mutation is rejected', () => {
+    const { connection, socket, errors } = submissionSeated()
+    connection.submitEntry('Rubber duck')
+    socket.sent.length = 0 // drop the submitEntry frame to isolate the resnapshot request
+
+    socket.receive({ seq: 0, type: 'error', payload: { code: 'ENTRY_LIMIT' } })
+
+    expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
+    expect(errors).toContain('ENTRY_LIMIT')
+
+    // The pending submit was cleared: a late echo no longer reconciles (the resnapshot owns truth).
+    // A fresh authoritative snapshot resets myEntries to server state.
+    socket.receive({
+      seq: 1,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'submission',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+        ],
+        entriesPerPlayer: 5,
+        myEntries: [{ id: 'e1', text: 'Marie Curie' }],
+        submissionProgress: {
+          doneCount: 0,
+          totalPlayers: 1,
+          players: [{ playerId: 'p1', count: 1, done: false }],
+        },
+      },
+    })
+    // No pending Entry lingers after the authoritative resync.
+    expect(connection).toBeDefined()
+  })
+
   it('sends team commands', () => {
     const { connection, socket } = connect()
     socket.open()

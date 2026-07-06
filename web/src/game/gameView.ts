@@ -13,6 +13,13 @@ import type {
   TurnRecapSummary,
 } from './protocol'
 
+/**
+ * An author's own Submission Entry as held in the view. `pending` marks an Entry added
+ * optimistically whose server echo hasn't confirmed it yet (issue 81); it is never on the wire
+ * (`EntryWire` has no such field) and is cleared once the echo reconciles.
+ */
+export type MyEntry = EntryWire & { pending?: boolean }
+
 /** The folded, render-ready view of a Game maintained from snapshot + events. */
 export interface GameView {
   joinCode: string
@@ -25,7 +32,7 @@ export interface GameView {
   /** Every Player seat on this WebSocket (issue 10). */
   seatedPlayerIds: string[]
   entriesPerPlayer: number
-  myEntries: EntryWire[]
+  myEntries: MyEntry[]
   submissionProgress: SubmissionProgress | null
   hatSize: number
   round: number

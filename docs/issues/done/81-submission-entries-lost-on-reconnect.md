@@ -69,20 +69,25 @@ timing, which is why it's intermittent.
 
 ## Acceptance criteria
 
-- [ ] After a page refresh / reconnect during Submission, the Player's own Entries and quota are
-      restored **immediately and deterministically** (not dependent on a later sequence gap)
-- [ ] `handleJoin`'s reconnect path delivers a fresh author-scoped snapshot (or otherwise re-syncs
+- [x] After a page refresh / reconnect during Submission, the Player's own Entries and quota are
+      restored **immediately and deterministically** (not dependent on a later sequence gap) —
+      `handleJoin` re-issues a scoped snapshot on reconnect (Part A).
+- [x] `handleJoin`'s reconnect path delivers a fresh author-scoped snapshot (or otherwise re-syncs
       `myEntries`) once the seat is re-bound, consistent with `handleReclaimSeats` /
-      `handleActivatePlayer`
-- [ ] A Player who is at quota after reconnect sees the "all done" state, not an add box that the
-      server rejects with `ENTRY_LIMIT`
-- [ ] Editing and removing one's own Entries reflects in the list promptly and does not throw
-      `ENTRY_NOT_FOUND` under normal (non-adversarial) reconnect timing
-- [ ] Author-private invariant preserved: Entry text still only ever reaches its author
-      (ADR 0002 / 0012); no Secret Entry text in broadcasts or logs
-- [ ] Works for single-seat and Shared-device (multi-seat) reconnects; the seq-counter-reset case
-      (last listener dropped → counter restarts at 0) is covered
-- [ ] Regression test(s) reproducing the "refresh in Submission → words lost / `ENTRY_LIMIT`" path
+      `handleActivatePlayer` — `if result.Reconnected { h.sendSnapshot(...) }`.
+- [x] A Player who is at quota after reconnect sees the "all done" state, not an add box that the
+      server rejects with `ENTRY_LIMIT` — restored `myEntries` closes the add box via `canAddMore`.
+- [x] Editing and removing one's own Entries reflects in the list promptly and does not throw
+      `ENTRY_NOT_FOUND` under normal (non-adversarial) reconnect timing — optimistic mutations
+      (Part B) apply instantly; entry-error codes trigger an authoritative resnapshot.
+- [x] Author-private invariant preserved: Entry text still only ever reaches its author
+      (ADR 0002 / 0012); no Secret Entry text in broadcasts or logs — the rejoin snapshot goes
+      through the same per-connection `scopeSnapshot` path; optimism is client-only.
+- [x] Works for single-seat and Shared-device (multi-seat) reconnects; the seq-counter-reset case
+      (last listener dropped → counter restarts at 0) is covered — single-seat `join` path fixed;
+      Shared-device `reclaimSeats` already snapshotted. Regression test dials a sole listener.
+- [x] Regression test(s) reproducing the "refresh in Submission → words lost / `ENTRY_LIMIT`" path —
+      `TestWSReconnectRestoresSubmissionEntries` (server) + fold/connection optimism tests (client).
 
 ## Relationships
 
