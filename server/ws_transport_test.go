@@ -146,6 +146,47 @@ func TestWSReconnectRestoresSeat(t *testing.T) {
 	}
 }
 
+// TestWSReconnectRestoresSubmissionEntries pins issue 81: rejoining via the `join` path during
+// Submission must immediately re-deliver the author's own Entries (MyEntries), not depend on a
+// later sequence gap. The reconnecting client is the sole listener, so the per-Game seq counter
+// was never created (restarts at 0) — the exact case where gap-detection can't rescue a stale
+// baseline.
+func TestWSReconnectRestoresSubmissionEntries(t *testing.T) {
+	t.Parallel()
+	registry := NewRegistry()
+	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	t.Cleanup(srv.Close)
+
+	// Reach Submission at the registry level and fill one author's quota. lockedSubmission seats
+	// four players and returns their rejoin tokens; the first is our reconnecting author.
+	gameID, players := lockedSubmission(t, registry)
+	author := players[0]
+	quota := registry.Get(gameID).EntriesPerPlayer
+	for i := range quota {
+		submitEntryOK(t, registry, gameID, author.Player.ID, "word"+string(rune('A'+i)))
+	}
+
+	// A brand-new socket first receives the WS-open snapshot, taken before the seat is bound, so it
+	// carries no author-private MyEntries.
+	conn := dialGame(t, srv, gameID)
+	connectSnap := payloadMap(t, expect(t, conn, eventSnapshot))
+	if connectSnap["myEntries"] != nil {
+		t.Fatalf("pre-join snapshot leaked myEntries = %v, want none", connectSnap["myEntries"])
+	}
+
+	// Rejoin with the author's token. After welcome + the roster broadcast, the fix delivers a
+	// fresh author-scoped snapshot restoring all of the author's Entries — deterministically, with
+	// no intervening gap event.
+	sendCommand(t, conn, "join", joinCmd{Nickname: author.Player.Nickname, RejoinToken: author.Token})
+	expect(t, conn, eventWelcome)
+	expect(t, conn, eventPlayerJoined)
+	rejoinSnap := payloadMap(t, expect(t, conn, eventSnapshot))
+	entries, isArray := rejoinSnap["myEntries"].([]any)
+	if !isArray || len(entries) != quota {
+		t.Fatalf("rejoin snapshot myEntries = %v, want %d restored entries", rejoinSnap["myEntries"], quota)
+	}
+}
+
 func TestWSHostTransfersAfterGrace(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)

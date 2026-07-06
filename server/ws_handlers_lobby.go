@@ -45,6 +45,16 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
 	h.sendDirect(gameID, conn, eventWelcome, map[string]string{"playerId": result.Player.ID, "rejoinToken": result.Token})
 	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+	// On a reconnect the WS-open snapshot was taken before this seat was bound (empty recipient),
+	// so it lacked this Player's author-private state (e.g. Submission MyEntries — scoping.go). Now
+	// that the seat is re-bound, re-issue a scoped snapshot so the client resyncs deterministically
+	// rather than depending on a later sequence gap (issue 81). Order matches handleReclaimSeats:
+	// after the playerJoined broadcast so the snapshot carries the current high-water seq. A fresh
+	// first-time join is only possible in the lobby, where there is no author-private state to
+	// restore, so it needs no extra frame.
+	if result.Reconnected {
+		h.sendSnapshot(registry, gameID, conn)
+	}
 }
 
 func (h *Hub) handlePickTeam(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {

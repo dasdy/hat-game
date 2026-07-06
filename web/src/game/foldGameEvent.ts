@@ -628,6 +628,78 @@ function foldEntryRemoved(
   )
 }
 
+// --- Optimistic Submission mutations (issue 81, Online transport only) ---
+// The connection applies these before the server echo so add/edit/delete land instantly; the
+// idempotent echo folds above (dedup/map/filter by id) then reconcile against server truth.
+
+/** Recompute the author's own progress row from their optimistic Entry count. */
+function foldMyProgress(view: GameView, next: GameView): GameView {
+  if (view.youId === null) {
+    return next
+  }
+  const count = next.myEntries.length
+  return foldSubmissionProgressRow(
+    view,
+    next,
+    view.youId,
+    count,
+    count >= view.entriesPerPlayer,
+  )
+}
+
+/** Optimistically append a not-yet-confirmed Entry under a client temp id. */
+export function foldOptimisticSubmit(
+  view: GameView,
+  tempId: string,
+  text: string,
+): GameView {
+  if (view.youId === null) {
+    return view
+  }
+  const myEntries = [...view.myEntries, { id: tempId, text, pending: true }]
+  return foldMyProgress(view, { ...view, myEntries })
+}
+
+/** Optimistically update the text of one's own confirmed Entry. */
+export function foldOptimisticEdit(
+  view: GameView,
+  id: string,
+  text: string,
+): GameView {
+  const myEntries = view.myEntries.map((existing) =>
+    existing.id === id ? { ...existing, text } : existing,
+  )
+  return { ...view, myEntries }
+}
+
+/** Optimistically remove one's own Entry. */
+export function foldOptimisticRemove(view: GameView, id: string): GameView {
+  if (view.youId === null || !view.myEntries.some((e) => e.id === id)) {
+    return view
+  }
+  const myEntries = view.myEntries.filter((existing) => existing.id !== id)
+  return foldMyProgress(view, { ...view, myEntries })
+}
+
+/**
+ * Reconcile an optimistic submit's temp id to the server-assigned id when its `entrySubmitted`
+ * echo arrives. Rewriting in place (rather than appending) lets the subsequent `foldEntrySubmitted`
+ * dedup see the real id and avoid a duplicate. Returns the view unchanged if the temp id is gone.
+ */
+export function reconcileSubmittedEntry(
+  view: GameView,
+  tempId: string,
+  entry: { id: string; text: string },
+): GameView {
+  if (!view.myEntries.some((e) => e.id === tempId)) {
+    return view
+  }
+  const myEntries = view.myEntries.map((existing) =>
+    existing.id === tempId ? { id: entry.id, text: entry.text } : existing,
+  )
+  return { ...view, myEntries }
+}
+
 /** Events handled outside the sequenced delta fold (strokes, welcome, snapshot). */
 export const OUT_OF_BAND_FOLD_EVENTS = new Set([
   'snapshot',

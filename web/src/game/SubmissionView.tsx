@@ -128,7 +128,11 @@ export default function SubmissionView({
           {view.myEntries.map((entry, index) => (
             <div
               key={entry.id}
-              className="border-ink flex items-center gap-3 rounded-2xl border-4 bg-white px-4 py-3 shadow-[4px_4px_0_#2ec27e]"
+              className={`border-ink flex items-center gap-3 rounded-2xl border-4 bg-white px-4 py-3 shadow-[4px_4px_0_#2ec27e] ${
+                // A not-yet-confirmed optimistic Entry (issue 81) reads as in-flight and can't be
+                // edited/removed until its server echo lands.
+                entry.pending ? 'opacity-50' : ''
+              }`}
             >
               <span className="border-ink bg-toy-green flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm text-white">
                 ✓
@@ -169,7 +173,7 @@ export default function SubmissionView({
                     onClick={() => {
                       startEdit(entry.id, entry.text)
                     }}
-                    disabled={connectionOffline}
+                    disabled={connectionOffline || entry.pending}
                     aria-label={t('flow.submission.editEntry')}
                     className="text-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center text-base opacity-50 hover:opacity-100 disabled:cursor-default disabled:opacity-20"
                   >
@@ -180,7 +184,7 @@ export default function SubmissionView({
                     onClick={() => {
                       removeEntry(entry.id)
                     }}
-                    disabled={connectionOffline}
+                    disabled={connectionOffline || entry.pending}
                     aria-label={t('flow.submission.removeEntry')}
                     className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-black/5 text-lg font-bold disabled:cursor-default disabled:opacity-30"
                   >
