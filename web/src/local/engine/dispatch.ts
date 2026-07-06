@@ -36,6 +36,7 @@ import {
   handleStartTurn,
 } from './playCommands'
 import {
+  handleDevDemoFinished,
   handleDevFillEntries,
   handleDevJumpToFinished,
   handleDevJumpToRound,
@@ -152,6 +153,8 @@ export function dispatch(
       return handleDevJumpToRound(state, now)
     case 'devJumpToFinished':
       return handleDevJumpToFinished(state, now)
+    case 'devDemoFinished':
+      return handleDevDemoFinished(state, now)
     case 'devFillEntries':
       return handleDevFillEntries(state, now)
     default:

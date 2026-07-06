@@ -250,7 +250,16 @@
       "team": "Команда",
       "player": "Гравець",
       "roundShort": "Р{{round}}",
-      "total": "Усього"
+      "total": "Усього",
+      "statsHeading": "Цікаві факти",
+      "statSeconds": "{{seconds}} с",
+      "stats": {
+        "bestDescriber": { "label": "Найкращий ведучий" },
+        "keptLosing": { "label": "Найчастіше не встигав" },
+        "fastestGuess": { "label": "Найшвидша відгадка" },
+        "slowestGuess": { "label": "Найповільніша відгадка" },
+        "hardestWord": { "label": "Найважче слово" }
+      }
     }
   },
   "toybox": {

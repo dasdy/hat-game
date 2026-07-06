@@ -42,8 +42,10 @@ advances.
 - **Turn recap makes outcomes provisional.** Online, live **Got it** / **Penalty** are
   provisional until the Describer confirms the **Turn recap** (ADR 0010); an Entry can be
   flipped success↔missed↔penalty during recap. The telemetry that reaches the Finished screen
-  must reflect the **confirmed** recap outcomes, not the live provisional ones. Local skips
-  recap, so live outcomes are final there.
+  must reflect the **confirmed** recap outcomes, not the live provisional ones. (Implementation
+  note: since issue 76 the Local engine also runs the Turn recap, so the fold happens at the
+  confirm seam in **both** engines — reading the final post-revision log is what makes a recap
+  correction update the tallies for free.)
 - **Secrecy (ADR 0002, 0012).** Timing/attempt counters may be tracked mid-game, but Entry
   **text** stays Describer-private / Secret Entry until the normal reveal. Stats keyed to Entry
   text are only assembled and shown at the **Finished** Stage, when the Game is over and all
@@ -54,30 +56,30 @@ advances.
 
 ## Acceptance criteria
 
-- [ ] Both engines record, per Entry, the in-hand time and draw count needed to guess it, plus
+- [x] Both engines record, per Entry, the in-hand time and draw count needed to guess it, plus
       whether it was unguessed at each Round's end — measured by the clock owner (server for
       Online, client for Local)
-- [ ] Penalty hold time and inter-draw time in the Hat are excluded; only in-hand intervals
+- [x] Penalty hold time and inter-draw time in the Hat are excluded; only in-hand intervals
       count toward time-to-guess
-- [ ] Online telemetry reflects **confirmed Turn-recap outcomes**, not live provisional ones;
+- [x] Online telemetry reflects **confirmed Turn-recap outcomes**, not live provisional ones;
       a recap correction updates the tallies accordingly
-- [ ] An aggregate stats payload is available at the **Finished** Stage and is consistent
+- [x] An aggregate stats payload is available at the **Finished** Stage and is consistent
       between Online and Local games where the data applies; it feeds into the stats payload /
       surface established by [80](80-finished-screen-stats-surface-and-player-awards.md)
-- [ ] Entry-timing widgets render into the [80](80-finished-screen-stats-surface-and-player-awards.md)
+- [x] Entry-timing widgets render into the [80](80-finished-screen-stats-surface-and-player-awards.md)
       Finished-screen stats surface — candidates to choose from: fastest guess, slowest guess,
       Entry with the highest average time-to-guess across Rounds, most re-drawn Entry (most
       attempts), Entries never guessed in a given Round. Keep it playful and uncluttered; final
       stat set is a design call within this slice
-- [ ] The [80](80-finished-screen-stats-surface-and-player-awards.md) dev-mode demo is extended
+- [x] The [80](80-finished-screen-stats-surface-and-player-awards.md) dev-mode demo is extended
       to include representative Entry-timing stats so the widgets can be previewed without
       playing a full Game
-- [ ] No Secret Entry text is broadcast or logged before the normal reveal; per-Entry stats are
+- [x] No Secret Entry text is broadcast or logged before the normal reveal; per-Entry stats are
       only surfaced at Finished (ADR 0002, 0012)
-- [ ] Counters stay correct across Penalty hold re-entry, Round refill, and empty-Hat
+- [x] Counters stay correct across Penalty hold re-entry, Round refill, and empty-Hat
       mid-Turn Turn ends (CLAUDE.md round-boundary rule)
-- [ ] Server restart dropping the Game is acceptable (ADR 0001) — no persistence required
-- [ ] i18n: all stat labels are error/UI **codes** or translation keys, not hardcoded strings
+- [x] Server restart dropping the Game is acceptable (ADR 0001) — no persistence required
+- [x] i18n: all stat labels are error/UI **codes** or translation keys, not hardcoded strings
       (ADR 0004); Ukrainian terms follow the CONTEXT.md glossary
 
 ## Relationships

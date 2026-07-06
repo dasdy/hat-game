@@ -10,7 +10,18 @@
 import type { EntryWire, ReviseTurnOutcomePayload } from '../../game/protocol'
 import { err, guardDescriber, guardPlay, guardSubmission, ok } from './guards'
 import { finishState, resolveEntryOutcome, startNextRound } from './flow'
-import { drawEntry, mergePenaltyHold, syncSealedRestriction } from './hat'
+import {
+  drawEntry,
+  inHandMs,
+  mergePenaltyHold,
+  syncSealedRestriction,
+} from './hat'
+import {
+  buildGameStats,
+  captureUnguessedAtRoundEnd,
+  emptyGameTelemetry,
+  foldTurnTelemetry,
+} from './telemetry'
 import {
   activeTeamId,
   endTurn,
@@ -98,8 +109,11 @@ export function handleStartPlay(
     intermissionUntil: null,
     turnActive: false,
     currentEntry: null,
+    drawnAt: null,
     deadline: null,
     describerId: '',
+    // Fresh fun-stats telemetry for the new Game (issues 79, 80).
+    telemetry: emptyGameTelemetry(),
   }
   next = readyNextDescriber(next)
   return ok(
@@ -163,20 +177,23 @@ export function handleStartTurn(
   const deadline = now + durationMs
   // Snapshot Score baselines so recap can recompute from baseline + log, and clear
   // the provisional log/recap fields for the new Turn (ADR 0010).
-  let next = drawEntry({
-    ...state,
-    turnActive: true,
-    deadline,
-    carryRemainingMs: 0,
-    turnPenaltyCount: 0,
-    turnScore: 0,
-    turnLog: [],
-    scoresAtTurnStart: { ...state.scores },
-    roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
-    inRecap: false,
-    recapReason: null,
-    recapPendingBoundary: null,
-  })
+  let next = drawEntry(
+    {
+      ...state,
+      turnActive: true,
+      deadline,
+      carryRemainingMs: 0,
+      turnPenaltyCount: 0,
+      turnScore: 0,
+      turnLog: [],
+      scoresAtTurnStart: { ...state.scores },
+      roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
+      inRecap: false,
+      recapReason: null,
+      recapPendingBoundary: null,
+    },
+    now,
+  )
   const seq = bumpSeq(next)
   next = { ...next, seq }
   const entry = next.currentEntry
@@ -226,7 +243,11 @@ export function handleGotIt(
     turnScore: state.turnScore + credit.turnScoreDelta,
     turnLog: [
       ...state.turnLog,
-      gotRow(entry, state.playFormat === 'freeForAll' ? guesserId : ''),
+      gotRow(
+        entry,
+        state.playFormat === 'freeForAll' ? guesserId : '',
+        inHandMs(state, now),
+      ),
     ],
     currentEntry: null,
   }
@@ -313,7 +334,7 @@ export function handlePenalty(
           ? { ...round, [unitId]: (round[unitId] ?? 0) + SCORING.penalty }
           : { ...round },
       ),
-      turnLog: [...next.turnLog, penaltyRow(held)],
+      turnLog: [...next.turnLog, penaltyRow(held, inHandMs(state, now))],
       currentEntry: null,
     }
   }
@@ -425,6 +446,9 @@ export function handleConfirmTurnRecap(
   if (!state.inRecap) {
     return err('NOT_IN_RECAP')
   }
+  // Fold the CONFIRMED (post-revision) Turn log into the fun-stats telemetry before it is cleared
+  // (issues 79, 80). Reading the final log is what makes a recap correction update the tallies.
+  const foldedTelemetry = foldTurnTelemetry(state)
   const { scores, roundScores } = recomputeScoresFromLog(state)
   const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
   const neutral = returnNeutralEntriesToHat({ ...state, sealedEntries })
@@ -451,6 +475,7 @@ export function handleConfirmTurnRecap(
     turnPenaltyCount: 0,
     turnScore: 0,
     carryRemainingMs: 0,
+    telemetry: foldedTelemetry,
   })
   next = mergePenaltyHold(next)
   // Recompute the boundary from the settled Hat in both directions: the predicted
@@ -470,7 +495,11 @@ export function handleConfirmTurnRecap(
   }
 
   if (pending === 'finished') {
+    // Record any Entries still unguessed as the Game ends (issue 79); a no-op in normal play (the
+    // Hat is empty), then finish and assemble the fun-stats payload (issues 79, 80).
+    next = { ...next, telemetry: captureUnguessedAtRoundEnd(next) }
     next = finishState(next)
+    const stats = buildGameStats(next)
     const seq = bumpSeq(next)
     next = { ...next, seq }
     return ok(
@@ -485,6 +514,7 @@ export function handleConfirmTurnRecap(
             scores: { ...next.scores },
             stage: 'finished',
             scoreboard: scoreboardWire(next),
+            ...(stats ? { stats } : {}),
           },
         },
       ],
@@ -498,6 +528,8 @@ export function handleConfirmTurnRecap(
   // time (carriedMs, consumed by the next handleStartTurn). No intermission — the clock is
   // continuous across the boundary. Mirrors the online engine (server/turn_close.go).
   if (pending === 'roundEnded' && emptiedMidTurn) {
+    // Record any Entries still unguessed as this Round closes, before the Hat refills (issue 79).
+    next = { ...next, telemetry: captureUnguessedAtRoundEnd(next) }
     next = {
       ...next,
       round: next.round + 1,
@@ -537,6 +569,8 @@ export function handleConfirmTurnRecap(
   }
 
   if (pending === 'roundEnded') {
+    // Record any Entries still unguessed as this Round closes (issue 79); a no-op in normal play.
+    next = { ...next, telemetry: captureUnguessedAtRoundEnd(next) }
     next = {
       ...next,
       turnActive: false,

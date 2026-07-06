@@ -1,6 +1,7 @@
 import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
 import type {
   EntryWire,
+  GameStats,
   PenaltyMode,
   PlayFormat,
   RosterPlayer,
@@ -53,6 +54,8 @@ export interface GameView {
   turnDurationSec: number
   intermissionDurationSec: number
   scoreboard: Scoreboard | null
+  /** Set only once the Game is Finished: the fun-stats / awards payload (issues 79, 80). */
+  stats: GameStats | null
   playFormat: PlayFormat
   round2Mode: Round2Mode
   penaltyMode: PenaltyMode
@@ -96,6 +99,7 @@ export const emptyGameView: GameView = {
   turnDurationSec: 60,
   intermissionDurationSec: 8,
   scoreboard: null,
+  stats: null,
   playFormat: 'teams',
   round2Mode: 'charades',
   penaltyMode: 'easy',

@@ -57,6 +57,10 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		game.TeamTurns = make(map[string]int, len(game.TeamOrder))
 		game.ActiveTeamIdx = 0
 		game.IntermissionUntil = time.Time{}
+		// Fresh fun-stats telemetry for the new Game (issues 79, 80).
+		game.EntryStats = make(map[string]*entryTelemetry)
+		game.DescriberStats = make(map[string]*describerTelemetry)
+		game.DrawnAt = time.Time{}
 		game.readyNextDescriber()
 		r.recordProgressLocked(game)
 		return startPlayResult{
@@ -191,7 +195,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 		}
 		now := r.now()
 		game.startTurnProgress(now)
-		game.drawEntry()
+		game.drawEntry(now)
 		r.recordProgressLocked(game)
 		var entry entryWire
 		if game.CurrentEntry != nil {
@@ -284,7 +288,7 @@ func (g *Game) debitPenalty() {
 // resolveEntryOutcome classifies what happens after an Entry leaves the Describer's hand (Got it
 // or Penalty): the Turn continues, the Round ends, or the Game finishes.
 func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, error) {
-	game.drawEntry()
+	game.drawEntry(now)
 	if game.CurrentEntry != nil {
 		return gotItResult{
 			Boundary:        gotItContinue,
@@ -343,10 +347,12 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		if err := game.creditEntry(playerID, guesserID); err != nil {
 			return gotItResult{}, err
 		}
-		game.appendTurnLogGot(guesserID)
+		now := r.now()
+		// Record the in-hand interval on the log row for fun-stats telemetry (issues 79, 80) before
+		// resolveEntryOutcome draws the next Entry (which restamps DrawnAt).
+		game.appendTurnLogGot(guesserID, game.inHandMs(now))
 		// Capture the guessed Entry's text before resolveEntryOutcome draws the next one (issue 73).
 		guessedText := game.CurrentEntry.Text
-		now := r.now()
 		r.recordProgressLocked(game)
 		result, err := r.resolveEntryOutcome(game, now)
 		if err != nil {
@@ -384,7 +390,7 @@ func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 		game.PenaltyHold = append(game.PenaltyHold, held)
 		game.syncSealedRestriction(held.ID, held.RestrictedFromUnitID)
 		game.debitPenalty()
-		game.appendTurnLogPenalty()
+		game.appendTurnLogPenalty(game.inHandMs(now))
 		r.recordProgressLocked(game)
 		return r.resolveEntryOutcome(game, now)
 	}, guardDescriberTurn(playerID))
@@ -406,7 +412,7 @@ func (r *Registry) ExpireTurns(now time.Time) []recapTransition {
 			continue
 		}
 		if game.CurrentEntry != nil {
-			game.appendTurnLogMissed(*game.CurrentEntry)
+			game.appendTurnLogMissed(*game.CurrentEntry, game.inHandMs(now))
 		}
 		describerID := game.DescriberID
 		r.closeTurnIntoRecap(game, now, recapReasonTimeout, gotItContinue)

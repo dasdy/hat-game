@@ -53,6 +53,30 @@ type scoreboardWire struct {
 	Winners    []string         `json:"winners"`
 }
 
+// statSubjectWire is what a Finished-screen callout is about (issues 79, 80): a Player (resolved to
+// a nickname client-side) or a literal Entry text. Entry text appears only at the Finished Stage
+// (ADR 0002).
+type statSubjectWire struct {
+	Kind     string `json:"kind"`               // "player" | "entry"
+	PlayerID string `json:"playerId,omitempty"` // kind == "player"
+	Text     string `json:"text,omitempty"`     // kind == "entry"
+}
+
+// statCalloutWire is one award / fun-stat callout. Code selects the icon and i18n label; Subjects
+// holds one winner or several co-winners on a tie.
+type statCalloutWire struct {
+	Code        string            `json:"code"`
+	Subjects    []statSubjectWire `json:"subjects"`
+	Value       *float64          `json:"value,omitempty"`
+	ValueFormat string            `json:"valueFormat,omitempty"` // "durationMs" | "count"
+}
+
+// gameStatsWire is the typed fun-stats / awards payload attached to the Finished Stage (issues 79,
+// 80), sibling of scoreboardWire and carried only where the scoreboard is.
+type gameStatsWire struct {
+	Callouts []statCalloutWire `json:"callouts"`
+}
+
 // rosterPlayer is the JSON view of a Player sent to clients. The secret RejoinToken is never
 // part of the roster — it is relayed once, privately, in the welcome ack (see ws_handlers.go).
 type rosterPlayer struct {
@@ -104,6 +128,8 @@ type snapshotPayload struct {
 	IntermissionDeadline int64            `json:"intermissionDeadline,omitempty"`
 	// Scoreboard is the final tally, set only once the Game is Finished (issue 06).
 	Scoreboard *scoreboardWire `json:"scoreboard,omitempty"`
+	// Stats is the fun-stats / awards payload, set only once the Game is Finished (issues 79, 80).
+	Stats *gameStatsWire `json:"stats,omitempty"`
 	// Strokes is the Drawing-canvas buffer for the in-hand Entry, set only during a Round 2 Drawing
 	// Turn so a reconnecting client rebuilds the live canvas (issue 11, ADR 0005). The canvas is
 	// public; the Describer-private Entry text is never part of it.

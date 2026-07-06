@@ -73,6 +73,7 @@ function drawingPlayView(
     turnDurationSec: DEMO_TURN_SECONDS,
     intermissionDurationSec: 8,
     scoreboard: null,
+    stats: null,
     turnRecap: null,
     recapDeadline: null,
     turnPenaltyCount: 0,

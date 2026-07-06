@@ -10,6 +10,7 @@ var devCommandHandlers = map[string]commandHandler{
 	"devSkipTimer":      (*Hub).handleDevSkipTimer,
 	"devJumpToRound":    (*Hub).handleDevJumpToRound,
 	"devJumpToFinished": (*Hub).handleDevJumpToFinished,
+	"devDemoFinished":   (*Hub).handleDevDemoFinished,
 	"devFillEntries":    (*Hub).handleDevFillEntries,
 }
 
@@ -43,11 +44,32 @@ func (h *Hub) handleDevJumpToFinished(registry *Registry, gameID string, conn *w
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventStageChanged, map[string]any{
+	h.broadcastDevFinished(gameID, result)
+}
+
+func (h *Hub) handleDevDemoFinished(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(registry, gameID, conn) {
+		return
+	}
+	result, err := registry.DevDemoFinished(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcastDevFinished(gameID, result)
+}
+
+// broadcastDevFinished fans out the Finished stageChanged for the dev jump/demo, carrying the
+// scoreboard and (when present) the fun-stats payload (issues 79, 80).
+func (h *Hub) broadcastDevFinished(gameID string, result devFinishResult) {
+	payload := map[string]any{
 		"stage":      StageFinished.String(),
 		"scores":     result.Scores,
 		"scoreboard": result.Scoreboard,
-	})
+	}
+	if result.Stats != nil {
+		payload["stats"] = result.Stats
+	}
+	h.broadcast(gameID, eventStageChanged, payload)
 }
 
 func (h *Hub) handleDevFillEntries(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {

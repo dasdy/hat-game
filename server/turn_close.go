@@ -47,6 +47,11 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 	// the last missed Entry credited in recap — has no leftover and takes the intermission path.
 	emptiedMidTurn := game.RecapReason == recapReasonHatEmpty
 
+	// Fold the CONFIRMED (post-revision) Turn log into the fun-stats telemetry before clearRecap
+	// wipes it (issues 79, 80). Reading the final log is what makes a recap correction update the
+	// tallies (ADR 0010).
+	game.foldTurnTelemetry()
+
 	game.recomputeScoresFromLog()
 	game.rebuildPenaltyHoldFromLog()
 	game.returnNeutralEntriesToHat()
@@ -71,6 +76,9 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 
 	switch pending {
 	case gotItFinished:
+		// Record any Entries still unguessed as the Game ends (issue 79); a no-op in normal play
+		// (the Hat is empty), then finish and assemble the fun-stats payload (issues 79, 80).
+		game.captureUnguessedAtRoundEnd()
 		from := game.Stage
 		game.finish(now)
 		logStageChange(gameID, from, StageFinished)
@@ -78,8 +86,10 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 			Boundary:   gotItFinished,
 			Scores:     game.scoresWire(),
 			Scoreboard: game.scoreboardWire(),
+			Stats:      game.buildGameStats(),
 		}
 	case gotItRoundEnded:
+		game.captureUnguessedAtRoundEnd()
 		game.armAwaitingStart()
 		game.IntermissionUntil = now.Add(game.IntermissionDuration)
 		return confirmRecapResult{
@@ -109,6 +119,8 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 // new Round's rules with the leftover time (CarryRemaining, consumed by the next startTurnProgress).
 // No scoreboard intermission — the clock is continuous across the boundary (issue 75, ADR 0016).
 func (r *Registry) confirmRoundCarry(game *Game) confirmRecapResult {
+	// Record any Entries still unguessed as this Round closes, before the Hat refills (issue 79).
+	game.captureUnguessedAtRoundEnd()
 	game.Round++
 	game.RoundScores = append(game.RoundScores, game.zeroScores())
 	r.refillHatFromSealed(game)

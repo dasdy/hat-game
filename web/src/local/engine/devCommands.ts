@@ -9,7 +9,12 @@ import type { EntryWire } from '../../game/protocol'
 import { expireTurns, finishState, startNextRound } from './flow'
 import { err, guardSubmission, ok } from './guards'
 import { clearRecapFields } from './recap'
-import type { EngineResult, LocalEngineState } from './types'
+import type {
+  DescriberTelemetry,
+  EngineResult,
+  GameTelemetry,
+  LocalEngineState,
+} from './types'
 import { TOTAL_ROUNDS } from './types'
 import { bumpSeq, randomId } from './util'
 import { randomDevWord } from './devWords'
@@ -80,6 +85,86 @@ export function handleDevJumpToFinished(
   const next = clearRecapFields(finishState(state))
   const seq = bumpSeq(next)
   return ok({ ...next, seq }, [], now)
+}
+
+/**
+ * Seed representative FAKE fun-stats (issues 79, 80) and end the Game, so the Finished-screen stats
+ * surface can be previewed without playing a full Game. Mirrors the server DevDemoFinished: fake
+ * words are obviously invented and Describer awards key on real roster Player IDs so their subjects
+ * resolve to real nicknames. DEV-gated — never reachable by real players.
+ */
+export function handleDevDemoFinished(
+  state: LocalEngineState,
+  now: number,
+): EngineResult {
+  if (state.stage !== 'play') {
+    return err('WRONG_STAGE')
+  }
+  const scores = { ...state.scores }
+  state.teamOrder.forEach((unitId, i) => {
+    scores[unitId] = Math.max(12 - i * 3, 1)
+  })
+  const seeded: LocalEngineState = {
+    ...state,
+    scores,
+    telemetry: demoTelemetry(state),
+  }
+  const next = clearRecapFields(finishState(seeded))
+  const seq = bumpSeq(next)
+  return ok({ ...next, seq }, [], now)
+}
+
+/** Build representative fake telemetry for the dev stats preview (mirrors Go seedDemoTelemetry). */
+function demoTelemetry(state: LocalEngineState): GameTelemetry {
+  const entries: GameTelemetry['entries'] = {
+    космодром: {
+      sumGuessMs: 2400,
+      guessCount: 3,
+      drawCount: 3,
+      fastestGuessMs: 700,
+      slowestGuessMs: 1100,
+      unguessedEnd: 0,
+    },
+    бутерброд: {
+      sumGuessMs: 34000,
+      guessCount: 2,
+      drawCount: 5,
+      fastestGuessMs: 12000,
+      slowestGuessMs: 22000,
+      unguessedEnd: 0,
+    },
+    парасолька: {
+      sumGuessMs: 9000,
+      guessCount: 3,
+      drawCount: 4,
+      fastestGuessMs: 2000,
+      slowestGuessMs: 4500,
+      unguessedEnd: 0,
+    },
+  }
+  const describers: Record<string, DescriberTelemetry> = {}
+  state.players.slice(0, 3).forEach((player, i) => {
+    if (i === 0) {
+      describers[player.id] = {
+        gotCount: 9,
+        turnsDescribed: 3,
+        keptLosingCount: 1,
+      }
+    } else if (i === 1) {
+      describers[player.id] = {
+        gotCount: 3,
+        turnsDescribed: 3,
+        keptLosingCount: 4,
+      }
+    } else {
+      describers[player.id] = {
+        gotCount: 5,
+        turnsDescribed: 3,
+        keptLosingCount: 2,
+      }
+    }
+  })
+  return { entries, describers }
 }
 
 /**

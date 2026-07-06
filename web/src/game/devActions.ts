@@ -10,6 +10,7 @@ export interface DevActions {
   skipTimer(): void
   jumpToRound(): void
   jumpToFinished(): void
+  demoFinished(): void
   fillEntries(): void
 }
 
@@ -35,6 +36,9 @@ export function bindDevActions(target: {
     },
     jumpToFinished: () => {
       send({ type: 'devJumpToFinished' })
+    },
+    demoFinished: () => {
+      send({ type: 'devDemoFinished' })
     },
     fillEntries: () => {
       send({ type: 'devFillEntries' })

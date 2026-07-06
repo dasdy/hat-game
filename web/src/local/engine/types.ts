@@ -45,6 +45,39 @@ export interface TurnLogEntry {
   text: string
   outcome: TurnOutcome
   guesserId?: string
+  /**
+   * How long the Entry spent in the Describer's hand on this draw (ms), for fun-stats telemetry
+   * (issues 79, 80). Client owns the clock (ADR 0006). Server-internal analogue keeps this off the
+   * wire; here it lives on the state row and is never surfaced to non-Describer seats.
+   */
+  inHandMs?: number
+}
+
+/**
+ * One Entry's guessing telemetry across the whole Game, keyed by Entry TEXT (issues 79, 80). Only
+ * in-hand intervals ending in a confirmed Got it feed the guess metrics; Penalty-hold and inter-draw
+ * Hat time are excluded because each interval is measured per draw. Mirrors the Go `entryTelemetry`.
+ */
+export interface EntryTelemetry {
+  sumGuessMs: number
+  guessCount: number
+  drawCount: number
+  fastestGuessMs: number | null
+  slowestGuessMs: number | null
+  unguessedEnd: number
+}
+
+/** One Player's Describer awards across the Game (issues 79, 80). Mirrors Go `describerTelemetry`. */
+export interface DescriberTelemetry {
+  gotCount: number
+  turnsDescribed: number
+  keptLosingCount: number
+}
+
+/** Game-wide fun-stats accumulator, folded from the confirmed recap log (issues 79, 80). */
+export interface GameTelemetry {
+  entries: Record<string, EntryTelemetry>
+  describers: Record<string, DescriberTelemetry>
 }
 
 /**
@@ -92,8 +125,13 @@ export interface LocalEngineState {
   describerId: string
   turnActive: boolean
   currentEntry: HatEntry | null
+  /** When the current in-hand Entry was drawn (unix ms), to measure its in-hand interval at the
+   * outcome for fun-stats telemetry (issues 79, 80). null between draws. Client owns the clock. */
+  drawnAt: number | null
   deadline: number | null
   intermissionUntil: number | null
+  /** Game-wide fun-stats accumulator, folded from the confirmed recap log at confirm (issues 79, 80). */
+  telemetry: GameTelemetry
   roundScores: Record<string, number>[]
   /** Provisional per-Entry outcomes for the current Turn, authority for recap scoring (ADR 0010). */
   turnLog: TurnLogEntry[]

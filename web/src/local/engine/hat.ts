@@ -25,16 +25,32 @@ export function nextDrawableHatIndex(state: LocalEngineState): number {
 
 /**
  * Draw the next drawable entry into the describer's hand, or clear the hand if
- * nothing the active unit may draw remains (drawable-empty).
+ * nothing the active unit may draw remains (drawable-empty). Stamps drawnAt with
+ * the draw time so the in-hand interval can be measured at the outcome (fun-stats
+ * telemetry, issues 79, 80); clears it when the hand goes empty.
  */
-export function drawEntry(state: LocalEngineState): LocalEngineState {
+export function drawEntry(
+  state: LocalEngineState,
+  now: number,
+): LocalEngineState {
   const idx = nextDrawableHatIndex(state)
   if (idx < 0) {
-    return { ...state, currentEntry: null }
+    return { ...state, currentEntry: null, drawnAt: null }
   }
   const entry = state.hat[idx]
   const hat = [...state.hat.slice(0, idx), ...state.hat.slice(idx + 1)]
-  return { ...state, hat, currentEntry: entry }
+  return { ...state, hat, currentEntry: entry, drawnAt: now }
+}
+
+/**
+ * How long (ms) the current in-hand Entry has been in hand, for fun-stats telemetry (issues 79,
+ * 80). 0 when drawnAt is unset or the interval is non-positive. Mirrors Go `Game.inHandMs`.
+ */
+export function inHandMs(state: LocalEngineState, now: number): number {
+  if (state.drawnAt == null) {
+    return 0
+  }
+  return Math.max(0, now - state.drawnAt)
 }
 
 /** Fold any penalty-held entries back into the Hat (shuffled) at turn close. */
