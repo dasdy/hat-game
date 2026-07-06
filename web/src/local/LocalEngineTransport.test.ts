@@ -294,4 +294,34 @@ describe('LocalEngineTransport drawing canvas', () => {
     expect(latest?.turnPenaltyCount).toBe(1)
     expect(latest?.scores[state.teams[0].id]).toBe(-1)
   })
+
+  it('routes a developer-mode command through transport.send to the view (issue 78)', () => {
+    let state = setupFourPlayers()
+    state = apply(state, { type: 'lockRoster' })
+    for (const text of ['Marie Curie', 'Rubber duck', 'Tesla coil']) {
+      state = apply(state, { type: 'submitEntry', payload: { text } })
+    }
+    state = apply(state, { type: 'startPlay' })
+    const describer = state.describerId
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: describer } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+
+    const errors: string[] = []
+    const views: ReturnType<LocalEngineTransport['getSnapshot']>[] = []
+    const transport = new LocalEngineTransport(state)
+    transport.subscribe({
+      onState: (view) => views.push(view),
+      onError: (code) => errors.push(code),
+    })
+
+    // The exact path a DevPanel button uses: bindDevActions → transport.send.
+    transport.send({ type: 'devSkipTimer' })
+
+    expect(errors).toEqual([])
+    expect(views[views.length - 1]?.turn?.phase).toBe('recap')
+  })
 })

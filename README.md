@@ -84,6 +84,12 @@ Dev-only prototype routes (Vite dev server, not shipped in production builds):
 `/toybox` (design showcase), `/drawing-demo` (drawing UX prototype), and
 `/screenshots/:id` (README screenshot gallery — production views with mock fixtures).
 
+A **developer-mode control panel** (issue 78, ADR 0017) also appears in-game under
+`import.meta.env.DEV` with fast-forward shortcuts — Skip Timer, Jump to Round, Jump to Finished,
+Fill with gibberish — for reaching late-game states without hand-playing. It works out of the box
+for Local games; for Online games the server must be started with `HAT_DEV_MODE` set (see the env
+table below), otherwise the dev commands are rejected. Never enable `HAT_DEV_MODE` in production.
+
 ```bash
 make screenshots   # regenerate docs/screenshots/ — see docs/screenshots/README.md
 ```
@@ -127,6 +133,7 @@ docker compose up -d --build
 | -------- | ----------- | ------------------------ |
 | `HAT_ALLOWED_ORIGINS` | *(empty — allow all)* | Your public origin, e.g. `https://hat.example.com` |
 | `HAT_TRUST_PROXY` | `false` | `true` behind Cloudflare Tunnel or nginx |
+| `HAT_DEV_MODE` | *(unset)* | **Leave unset.** When set, the server honors developer-mode fast-forward commands (Skip Timer, Jump to Round/Finished, Fill gibberish); a normal deployment must keep it unset so those commands are rejected (ADR 0017) |
 
 When `HAT_TRUST_PROXY` is set, client IP comes from `Cf-Connecting-Ip` (Cloudflare) or the
 **rightmost** `X-Forwarded-For` hop. Configure nginx to **append** the connecting client

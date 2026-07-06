@@ -27,31 +27,31 @@ A developer control surface (hidden by default) exposing:
 
 ## Gating (critical)
 
-- [ ] Off by default; **never** reachable in a production build / by real players. Prefer a
+- [x] Off by default; **never** reachable in a production build / by real players. Prefer a
       build-time flag (e.g. `import.meta.env.DEV`) and/or an explicit runtime toggle, not just a
       hidden URL
-- [ ] No new attack surface in production: the server dev commands (Skip Timer, Jump to Round)
+- [x] No new attack surface in production: the server dev commands (Skip Timer, Jump to Round)
       must be rejected unless the server was started with an explicit dev flag/env var — a
       normal deployment must not honor them even if a client sends them
 
 ## Acceptance criteria
 
-- [ ] Skip Timer ends the current Turn through the existing timeout logic (Online: server owns
+- [x] Skip Timer ends the current Turn through the existing timeout logic (Online: server owns
       the clock and drives the transition, ADR 0002/0006; Local: client engine). No divergence
       from a real timer expiry — same events, same Entry-return behavior
-- [ ] Jump to Round lands at the next Round's start with scores intact and a freshly refilled
+- [x] Jump to Round lands at the next Round's start with scores intact and a freshly refilled
       Hat; current-Round progress (guessed Entries this Round, in-hand, Penalty hold) is
       discarded cleanly. Behaves sanely from any Round, and is a no-op / disabled past the final
       Round (game would be Finished)
-- [ ] Fill with gibberish only works in the Submission stage; generated Entries flow through the
+- [x] Fill with gibberish only works in the Submission stage; generated Entries flow through the
       normal submission path so the seal-on-Start behavior is unchanged (partial seal still works)
-- [ ] Secret-Entry invariant preserved (ADR 0002, 0012): dev mode never reveals real Entry text
+- [x] Secret-Entry invariant preserved (ADR 0002, 0012): dev mode never reveals real Entry text
       to non-Describers or logs it. Gibberish Entries are fake, so no leak concern
-- [ ] Works in both engines where applicable, or the issue states explicitly which actions are
+- [x] Works in both engines where applicable, or the issue states explicitly which actions are
       Online-only vs. Local-only and why
-- [ ] Dev controls are visually unmistakable (clearly "debug", not styled as normal UI) to avoid
+- [x] Dev controls are visually unmistakable (clearly "debug", not styled as normal UI) to avoid
       confusion in screenshots/demos
-- [ ] Docs: add a short ADR for developer mode recording the gating/security boundary — server
+- [x] Docs: add a short ADR for developer mode recording the gating/security boundary — server
       dev commands rejected unless started with an explicit dev flag/env (no new production attack
       surface; relates to ADR 0002/0012), and the client surface build/flag-gated so real players
       can never reach it
@@ -64,3 +64,16 @@ A developer control surface (hidden by default) exposing:
   hand-testing more legible; random strings are zero-maintenance.
 - Consider whether Jump to Round should also support "jump to Finished" for testing the end
   screen (could be a fourth control or a follow-up).
+
+## Resolution (implemented)
+
+- **Scope:** both engines. Online dev commands are gated behind `HAT_DEV_MODE`; Local mirrors them
+  in the client engine. See ADR 0017.
+- **Dev surface:** a floating, deliberately garish `⚙ Dev` panel (`web/src/dev/DevPanel.tsx`),
+  mounted only under `import.meta.env.DEV`, collapsible, with per-stage-enabled buttons.
+- **Gibberish:** small built-in themed word list per engine (`server/devwords.go`,
+  `web/src/local/engine/devWords.ts`); fills **only missing** Entries per Player.
+- **Fourth control:** Jump to Finished included (Play stage only) for end-screen testing.
+- **Dev commands kept out of the canonical `ClientCommandType` vocabulary** (separate
+  `DevCommandType`) so the Go↔TS protocol-contract parity check still holds; `DEV_AT_FINAL_ROUND`
+  is an intentionally-untranslated code.

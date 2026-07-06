@@ -52,6 +52,14 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 	}
 	handler, ok := commandHandlers[cmd.Type]
 	if !ok {
+		// Developer-mode commands are honored only when the server was started with dev mode
+		// enabled (HAT_DEV_MODE, issue 78/ADR 0017). When disabled they are indistinguishable from
+		// any unknown type, so a normal deployment never advertises or honors them — no new
+		// production attack surface even if a client sends one.
+		if devHandler, isDev := devCommandHandlers[cmd.Type]; isDev && h.devEnabled {
+			devHandler(h, registry, gameID, conn, cmd.Payload)
+			return
+		}
 		h.sendError(gameID, conn, "UNKNOWN_COMMAND", cmd.Type)
 		return
 	}

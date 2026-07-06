@@ -54,6 +54,10 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 		registry.orderShuffle = rand.Shuffle
 	}
 	hub := NewHub()
+	// Developer-mode fast-forward commands are honored only when HAT_DEV_MODE is set (issue 78,
+	// ADR 0017). A normal deployment leaves it unset, so the dev commands are rejected as unknown —
+	// no new production attack surface. Mirrors the HAT_DETERMINISTIC_ROTATION opt-in above.
+	hub.devEnabled = os.Getenv("HAT_DEV_MODE") != ""
 	security := NewSecurity(LoadSecurityConfig())
 	reaper := NewReaper(registry)
 	reaper.OnReap(hub.GameEnded)

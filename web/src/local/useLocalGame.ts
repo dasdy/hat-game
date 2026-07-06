@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { emptyCanvasView } from '../drawing/canvasStore'
 import type { CanvasView } from '../game/connection'
 import type { GameActions } from '../game/gameActions'
+import { bindDevActions, type DevActions } from '../game/devActions'
 import type { GameView } from '../game/gameView'
 import {
   createLocalEngineTransport,
@@ -14,6 +15,7 @@ export interface UseLocalGameResult {
   view: GameView | null
   errorCode: string | null
   actions: GameActions
+  devActions: DevActions
   canvas: CanvasView
 }
 
@@ -62,7 +64,17 @@ export function useLocalGame(
     [],
   )
 
-  return { view, errorCode, actions, canvas }
+  const devActions = useMemo(
+    () =>
+      bindDevActions({
+        get current() {
+          return transportRef.current
+        },
+      }),
+    [],
+  )
+
+  return { view, errorCode, actions, devActions, canvas }
 }
 
 function bindLocalActions(transportRef: {
