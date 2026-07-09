@@ -73,4 +73,76 @@ describe('FinishedView', () => {
 
     expect(screen.getByText(/Reds & Blues tie for the win/)).toBeInTheDocument()
   })
+
+  const players = [
+    { id: 'p1', nickname: 'Mara', teamId: 't1', isHost: true, connected: true },
+    {
+      id: 'p2',
+      nickname: 'Theo',
+      teamId: 't2',
+      isHost: false,
+      connected: true,
+    },
+  ]
+
+  it('renders fun-stat callouts: labels, player nickname, entry text, and seconds', () => {
+    const view = finishedStageView({
+      players,
+      stats: {
+        callouts: [
+          {
+            code: 'bestDescriber',
+            subjects: [{ kind: 'player', playerId: 'p1' }],
+            value: 9,
+            valueFormat: 'count',
+          },
+          {
+            code: 'fastestGuess',
+            subjects: [{ kind: 'entry', text: 'космодром' }],
+            value: 700,
+            valueFormat: 'durationMs',
+          },
+        ],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    expect(screen.getByText('Fun stats')).toBeInTheDocument()
+    expect(screen.getByText('Best describer')).toBeInTheDocument()
+    // Player subject resolves to the roster nickname (awards key on the describing Player).
+    expect(screen.getByText('Mara')).toBeInTheDocument()
+    expect(screen.getByText('9')).toBeInTheDocument()
+    // Entry subject shows the revealed word (public only at Finished) and durationMs → seconds.
+    expect(screen.getByText('Fastest guess')).toBeInTheDocument()
+    expect(screen.getByText('космодром')).toBeInTheDocument()
+    expect(screen.getByText('0.7s')).toBeInTheDocument()
+  })
+
+  it('joins co-winner subjects with & ', () => {
+    const view = finishedStageView({
+      players,
+      stats: {
+        callouts: [
+          {
+            code: 'keptLosing',
+            subjects: [
+              { kind: 'player', playerId: 'p1' },
+              { kind: 'player', playerId: 'p2' },
+            ],
+            value: 3,
+            valueFormat: 'count',
+          },
+        ],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    expect(screen.getByText('Mara & Theo')).toBeInTheDocument()
+  })
+
+  it('renders no stats section when there are no callouts', () => {
+    render(<FinishedView view={finishedStageView({})} onLeave={vi.fn()} />)
+
+    expect(screen.queryByText('Fun stats')).not.toBeInTheDocument()
+  })
 })

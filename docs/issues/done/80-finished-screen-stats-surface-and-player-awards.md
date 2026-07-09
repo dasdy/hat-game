@@ -58,24 +58,24 @@ and [79](79-entry-guessing-telemetry-and-finish-stats.md) adds Entry-timing widg
 
 ## Acceptance criteria
 
-- [ ] The Finished screen has a stats/awards surface that renders a list of callout widgets from
+- [x] The Finished screen has a stats/awards surface that renders a list of callout widgets from
       a typed payload; adding a stat means contributing to the payload, not re-authoring layout
-- [ ] Per-Player awards computed and shown: **Best Describer** and **Kept losing the word**
+- [x] Per-Player awards computed and shown: **Best Describer** and **Kept losing the word**
       (Entry returned to Hat on timer expiry while that Player described); optional Penalty-based
       award. Awards handle ties gracefully (co-winners, matching the Score tie behavior)
-- [ ] Awards work in both **Teams** and **Free-for-all** and read on Player identity (ADR 0008)
-- [ ] Online stats come from the server and reflect **confirmed Turn-recap** outcomes, not live
+- [x] Awards work in both **Teams** and **Free-for-all** and read on Player identity (ADR 0008)
+- [x] Online stats come from the server and reflect **confirmed Turn-recap** outcomes, not live
       provisional ones (ADR 0002, 0010); Local measured by the client engine (ADR 0006)
-- [ ] Stats payload is consistent between Online and Local games and is added to
+- [x] Stats payload is consistent between Online and Local games and is added to
       `web/src/game/protocol.ts`
-- [ ] A **dev-mode demo** opens the Finished screen with representative fake stats without
+- [x] A **dev-mode demo** opens the Finished screen with representative fake stats without
       playing a full Game; dev-gated and never reachable by real players (same boundary as
       [78](78-developer-mode-for-game-modeling.md))
-- [ ] No Secret Entry text is exposed or logged; per-Player awards need no Entry text (ADR 0002,
+- [x] No Secret Entry text is exposed or logged; per-Player awards need no Entry text (ADR 0002,
       0012)
-- [ ] Empty/degenerate cases handled: nobody described (impossible past Play), all-tie, a Player
+- [x] Empty/degenerate cases handled: nobody described (impossible past Play), all-tie, a Player
       who never described, single-Turn games — no crash, sensible "—" fallbacks
-- [ ] i18n: award labels are translation **codes**/keys, not hardcoded strings (ADR 0004);
+- [x] i18n: award labels are translation **codes**/keys, not hardcoded strings (ADR 0004);
       Ukrainian follows the CONTEXT.md glossary (**Ведучий** for Describer, etc.)
 
 ## Relationships

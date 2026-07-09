@@ -50,6 +50,7 @@ function viewFromCase(rosterCase: RosterLockCase): GameView {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
+    stats: null,
     playFormat: rosterCase.playFormat,
     round2Mode: 'charades',
     penaltyMode: 'easy',

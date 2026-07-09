@@ -305,6 +305,19 @@ type Game struct {
 	RoundScoresAtTurnStart map[string]int
 	// RecapReason labels why recap started ("timeout" or "hatEmpty") for the client UI.
 	RecapReason string
+
+	// --- Fun-stats telemetry (issues 79, 80). Server-owned, in-memory only (ADR 0001). ---
+
+	// DrawnAt is when the current in-hand Entry was drawn (server clock, ADR 0002), used to measure
+	// its in-hand interval at the outcome. Zero between draws. Transient — not on the wire.
+	DrawnAt time.Time
+	// EntryStats aggregates per-Entry guessing telemetry, keyed by Entry TEXT (stable across Round
+	// refills, which remint IDs; secrecy-safe server-side, ADR 0002). Folded from the confirmed Turn
+	// log at recap confirm, so it reflects confirmed outcomes, not live provisional ones (ADR 0010).
+	EntryStats map[string]*entryTelemetry
+	// DescriberStats aggregates per-Player Describer awards, keyed by the Player who described the
+	// Turn (format-agnostic, ADR 0008). Folded at recap confirm.
+	DescriberStats map[string]*describerTelemetry
 }
 
 // entryDraft is an author-private Entry before the Hat is sealed.
@@ -387,6 +400,11 @@ type turnLogEntry struct {
 	Text      string
 	Outcome   string
 	GuesserID string
+	// InHandMs is the interval (server-owned, ADR 0002) the Entry spent in the Describer's hand
+	// on this draw — from drawEntry to this outcome (Got it / Penalty / timer expiry). Server-
+	// internal fun-stats telemetry (issues 79, 80); it is NEVER put on the wire (turnLogWire maps
+	// fields explicitly to keep it off) and never logged.
+	InHandMs int64
 }
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).

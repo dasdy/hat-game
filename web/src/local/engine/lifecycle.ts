@@ -10,6 +10,7 @@ import {
   DEFAULT_INTERMISSION_SEC,
   DEFAULT_TURN_SEC,
 } from './types'
+import { emptyGameTelemetry } from './telemetry'
 import { randomId } from './util'
 
 /**
@@ -29,6 +30,7 @@ export function emptyPlayFields(): Pick<
   | 'describerId'
   | 'turnActive'
   | 'currentEntry'
+  | 'drawnAt'
   | 'deadline'
   | 'intermissionUntil'
   | 'roundScores'
@@ -39,6 +41,7 @@ export function emptyPlayFields(): Pick<
   | 'recapPendingBoundary'
   | 'inRecap'
   | 'carryRemainingMs'
+  | 'telemetry'
 > {
   return {
     sealedEntries: [],
@@ -52,6 +55,7 @@ export function emptyPlayFields(): Pick<
     describerId: '',
     turnActive: false,
     currentEntry: null,
+    drawnAt: null,
     deadline: null,
     intermissionUntil: null,
     roundScores: [],
@@ -62,6 +66,7 @@ export function emptyPlayFields(): Pick<
     recapPendingBoundary: null,
     inRecap: false,
     carryRemainingMs: 0,
+    telemetry: emptyGameTelemetry(),
   }
 }
 

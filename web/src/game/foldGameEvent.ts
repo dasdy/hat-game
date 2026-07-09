@@ -82,6 +82,7 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
     intermissionDurationSec:
       snapshot.intermissionDurationSec ?? view.intermissionDurationSec,
     scoreboard: snapshot.scoreboard ?? null,
+    stats: snapshot.stats ?? null,
     playFormat: snapshot.playFormat ?? 'teams',
     round2Mode: snapshot.round2Mode ?? 'charades',
     penaltyMode: snapshot.penaltyMode ?? 'easy',
@@ -358,6 +359,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
           intermissionDeadline:
             payload.intermissionDeadline ?? view.intermissionDeadline,
           scoreboard: payload.scoreboard ?? view.scoreboard,
+          stats: payload.stats ?? view.stats,
         }),
       }
     }
@@ -520,6 +522,7 @@ function foldStageChanged(
     turn: finished ? null : (payload.turn ?? view.turn),
     intermissionDeadline: finished ? null : view.intermissionDeadline,
     scoreboard: payload.scoreboard ?? view.scoreboard,
+    stats: payload.stats ?? view.stats,
   }
   const needsSubmissionResnapshot =
     enteringSubmission && !view.submissionProgress

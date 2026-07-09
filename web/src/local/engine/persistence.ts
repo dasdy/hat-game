@@ -5,6 +5,7 @@
 
 import type { PersistedLocalGame } from '../localGameStorage'
 import { readLocalGame, writeLocalGame } from '../localGameStorage'
+import { emptyGameTelemetry } from './telemetry'
 import type { LocalEngineState } from './types'
 
 export function toPersisted(state: LocalEngineState): PersistedLocalGame {
@@ -41,6 +42,7 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     describerId: state.describerId,
     turnActive: state.turnActive,
     currentEntry: state.currentEntry,
+    drawnAt: state.drawnAt,
     deadline: state.deadline,
     intermissionUntil: state.intermissionUntil,
     roundScores: state.roundScores,
@@ -51,6 +53,7 @@ export function toPersisted(state: LocalEngineState): PersistedLocalGame {
     recapPendingBoundary: state.recapPendingBoundary,
     inRecap: state.inRecap,
     carryRemainingMs: state.carryRemainingMs,
+    telemetry: state.telemetry,
   }
 }
 
@@ -88,6 +91,7 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     describerId: raw.describerId ?? '',
     turnActive: raw.turnActive ?? false,
     currentEntry: raw.currentEntry ?? null,
+    drawnAt: raw.drawnAt ?? null,
     deadline: raw.deadline ?? null,
     intermissionUntil: raw.intermissionUntil ?? null,
     roundScores: raw.roundScores ?? [],
@@ -98,6 +102,7 @@ export function fromPersisted(raw: PersistedLocalGame): LocalEngineState {
     recapPendingBoundary: raw.recapPendingBoundary ?? null,
     inRecap: raw.inRecap ?? false,
     carryRemainingMs: raw.carryRemainingMs ?? 0,
+    telemetry: raw.telemetry ?? emptyGameTelemetry(),
   }
 }
 

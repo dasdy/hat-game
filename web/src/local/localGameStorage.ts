@@ -9,7 +9,11 @@ import type {
   Stage,
   TeamWire,
 } from '../game/protocol'
-import type { RecapPendingBoundary, TurnLogEntry } from './engine/types'
+import type {
+  GameTelemetry,
+  RecapPendingBoundary,
+  TurnLogEntry,
+} from './engine/types'
 import { hasLocalStorage } from '../safeStorage'
 
 export const LOCAL_GAME_KEY = 'hat.localGame'
@@ -80,6 +84,10 @@ export interface PersistedLocalGameV2 {
   inRecap?: boolean
   /** Round carry-over leftover time (issue 75) — absent in games persisted before it landed. */
   carryRemainingMs?: number
+  /** When the in-hand Entry was drawn (issues 79, 80) — absent before fun-stats telemetry landed. */
+  drawnAt?: number | null
+  /** Fun-stats accumulator (issues 79, 80) — absent before it landed; defaults to empty on restore. */
+  telemetry?: GameTelemetry
 }
 
 export type PersistedLocalGame = PersistedLocalGameV2

@@ -37,6 +37,9 @@ type confirmRecapResult struct {
 	RoundScores          []map[string]int
 	IntermissionDeadline int64
 	Scoreboard           *scoreboardWire
+	// Stats is the fun-stats / awards payload, set only when the confirmed Turn finished the Game
+	// (issues 79, 80).
+	Stats *gameStatsWire
 }
 
 func (g *Game) turnWire() turnWire {
@@ -80,7 +83,10 @@ func (g *Game) recapDeadlineForSnapshot() int64 {
 	return g.RecapDeadline.UnixMilli()
 }
 
-func (g *Game) appendTurnLogGot(guesserID string) {
+// The inHandMs argument is the interval the Entry spent in hand for this draw (fun-stats telemetry,
+// issues 79, 80); it rides the log row so the confirm-time fold reads it against the confirmed
+// outcome. It never reaches the wire (turnLogWire maps fields explicitly).
+func (g *Game) appendTurnLogGot(guesserID string, inHandMs int64) {
 	if g.CurrentEntry == nil {
 		return
 	}
@@ -89,28 +95,31 @@ func (g *Game) appendTurnLogGot(guesserID string) {
 		Text:      g.CurrentEntry.Text,
 		Outcome:   turnOutcomeGot,
 		GuesserID: guesserID,
+		InHandMs:  inHandMs,
 	})
 }
 
-func (g *Game) appendTurnLogPenalty() {
+func (g *Game) appendTurnLogPenalty(inHandMs int64) {
 	if g.CurrentEntry == nil {
 		return
 	}
 	g.TurnLog = append(g.TurnLog, turnLogEntry{
-		EntryID: g.CurrentEntry.ID,
-		Text:    g.CurrentEntry.Text,
-		Outcome: turnOutcomePenalty,
+		EntryID:  g.CurrentEntry.ID,
+		Text:     g.CurrentEntry.Text,
+		Outcome:  turnOutcomePenalty,
+		InHandMs: inHandMs,
 	})
 }
 
 // appendTurnLogMissed records the in-hand Entry that was still in the Describer's hand at Turn
 // timeout (issue 68). The row is editable in recap (unlike before): the Describer may mark it
 // Got it / neutral / (Hard) Penalty. Left as missed, the Entry returns to the Hat on confirm.
-func (g *Game) appendTurnLogMissed(entry hatEntry) {
+func (g *Game) appendTurnLogMissed(entry hatEntry, inHandMs int64) {
 	g.TurnLog = append(g.TurnLog, turnLogEntry{
-		EntryID: entry.ID,
-		Text:    entry.Text,
-		Outcome: turnOutcomeMissed,
+		EntryID:  entry.ID,
+		Text:     entry.Text,
+		Outcome:  turnOutcomeMissed,
+		InHandMs: inHandMs,
 	})
 }
 
@@ -157,10 +166,17 @@ func (g *Game) wordsReturningFromLog() int {
 	return count
 }
 
+// turnLogWire maps each recap row to its wire view, field by field, so the server-internal
+// InHandMs telemetry (issues 79, 80) never reaches the wire (ADR 0002).
 func (g *Game) turnLogWire() []turnLogEntryWire {
 	out := make([]turnLogEntryWire, 0, len(g.TurnLog))
 	for _, row := range g.TurnLog {
-		out = append(out, turnLogEntryWire(row))
+		out = append(out, turnLogEntryWire{
+			EntryID:   row.EntryID,
+			Text:      row.Text,
+			Outcome:   row.Outcome,
+			GuesserID: row.GuesserID,
+		})
 	}
 	return out
 }
@@ -426,6 +442,9 @@ func recapConfirmPayload(result confirmRecapResult) map[string]any {
 	}
 	if result.Boundary == gotItFinished {
 		payload["stage"] = StageFinished.String()
+		if result.Stats != nil {
+			payload["stats"] = result.Stats
+		}
 	}
 	return payload
 }

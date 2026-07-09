@@ -59,6 +59,7 @@ func (g *Game) buildSnapshot() snapshotPayload {
 		RoundScores:             g.roundScoresForSnapshot(),
 		IntermissionDeadline:    g.intermissionDeadlineForSnapshot(),
 		Scoreboard:              g.scoreboardForSnapshot(),
+		Stats:                   g.statsForSnapshot(),
 		Strokes:                 g.strokesForSnapshot(),
 	}
 }
@@ -149,6 +150,16 @@ func (g *Game) scoreboardForSnapshot() *scoreboardWire {
 		return nil
 	}
 	return g.scoreboardWire()
+}
+
+// statsForSnapshot returns the fun-stats / awards payload once the Game is Finished, or nil
+// otherwise (issues 79, 80). Per-Entry text is assembled here only — the Game is over and every
+// Entry is revealed (ADR 0002, 0012).
+func (g *Game) statsForSnapshot() *gameStatsWire {
+	if g.Stage != StageFinished {
+		return nil
+	}
+	return g.buildGameStats()
 }
 
 func (g *Game) entriesPerPlayerForSnapshot() int {

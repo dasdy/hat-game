@@ -94,6 +94,7 @@ function baseView(overrides: Partial<GameView>): GameView {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
+    stats: null,
     playFormat: 'teams',
     round2Mode: 'charades',
     penaltyMode: 'easy',
@@ -204,7 +205,7 @@ export const intermissionView: GameView = baseView({
   roundScores: [{ t1: 7, t2: 5 }],
 })
 
-/** Finished game with a per-Round breakdown and a winner. */
+/** Finished game with a per-Round breakdown, a winner, and the fun-stats surface (issues 79, 80). */
 export const finishedView: GameView = baseView({
   youId: 'p1',
   stage: 'finished',
@@ -220,5 +221,39 @@ export const finishedView: GameView = baseView({
       { t1: 11, t2: 9 },
     ],
     winners: ['t1'],
+  },
+  stats: {
+    callouts: [
+      {
+        code: 'bestDescriber',
+        subjects: [{ kind: 'player', playerId: 'p1' }],
+        value: 11,
+        valueFormat: 'count',
+      },
+      {
+        code: 'keptLosing',
+        subjects: [{ kind: 'player', playerId: 'p3' }],
+        value: 3,
+        valueFormat: 'count',
+      },
+      {
+        code: 'fastestGuess',
+        subjects: [{ kind: 'entry', text: 'The Matrix' }],
+        value: 900,
+        valueFormat: 'durationMs',
+      },
+      {
+        code: 'slowestGuess',
+        subjects: [{ kind: 'entry', text: 'Tardigrade' }],
+        value: 24000,
+        valueFormat: 'durationMs',
+      },
+      {
+        code: 'hardestWord',
+        subjects: [{ kind: 'entry', text: 'Schrödinger' }],
+        value: 18000,
+        valueFormat: 'durationMs',
+      },
+    ],
   },
 })

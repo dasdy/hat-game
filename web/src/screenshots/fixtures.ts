@@ -154,6 +154,7 @@ function baseView(overrides: Partial<GameView>): GameView {
     turnDurationSec: 60,
     intermissionDurationSec: 8,
     scoreboard: null,
+    stats: null,
     playFormat: 'teams',
     round2Mode: 'charades',
     penaltyMode: 'easy',
@@ -268,6 +269,40 @@ export const finishedView: GameView = baseView({
       { t1: 2, t2: 0 },
     ],
     winners: ['t1'],
+  },
+  stats: {
+    callouts: [
+      {
+        code: 'bestDescriber',
+        subjects: [{ kind: 'player', playerId: 'p1' }],
+        value: 9,
+        valueFormat: 'count',
+      },
+      {
+        code: 'keptLosing',
+        subjects: [{ kind: 'player', playerId: 'p3' }],
+        value: 4,
+        valueFormat: 'count',
+      },
+      {
+        code: 'fastestGuess',
+        subjects: [{ kind: 'entry', text: 'космодром' }],
+        value: 700,
+        valueFormat: 'durationMs',
+      },
+      {
+        code: 'slowestGuess',
+        subjects: [{ kind: 'entry', text: 'бутерброд' }],
+        value: 22000,
+        valueFormat: 'durationMs',
+      },
+      {
+        code: 'hardestWord',
+        subjects: [{ kind: 'entry', text: 'бутерброд' }],
+        value: 17000,
+        valueFormat: 'durationMs',
+      },
+    ],
   },
 })
 

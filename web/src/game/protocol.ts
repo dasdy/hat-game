@@ -111,6 +111,40 @@ export interface Scoreboard {
   winners: string[]
 }
 
+/** How a stat callout's numeric `value` is formatted by the Finished UI (issues 79, 80). */
+export type StatValueFormat = 'durationMs' | 'count'
+
+/**
+ * What a Finished-screen callout is about: a scoring participant (a Player, resolved to a nickname
+ * client-side) or a literal Entry text. Entry text is public only at the Finished Stage — the whole
+ * Game is over and every Entry is revealed (ADR 0002, 0012); it is never carried mid-game.
+ */
+export type StatSubject =
+  | { kind: 'player'; playerId: string }
+  | { kind: 'entry'; text: string }
+
+/**
+ * One award / fun-stat callout on the Finished screen (issues 79, 80). `code` selects the icon and
+ * i18n label (`flow.finished.stats.<code>`); `subjects` holds one winner or several co-winners on a
+ * tie. Extensible by design: a new stat is a new `code` plus its computation, never new layout.
+ */
+export interface StatCallout {
+  code: string
+  subjects: StatSubject[]
+  value?: number
+  valueFormat?: StatValueFormat
+}
+
+/**
+ * The typed stats/awards payload attached to the Finished Stage (issues 79, 80). A flat, ordered
+ * list the Finished screen renders as callout widgets; a callout is omitted entirely when no
+ * confirmed data supports it (degenerate Games → empty list). Sibling of `Scoreboard`, carried
+ * only where the scoreboard is (Finished only) so per-Entry text never leaks earlier.
+ */
+export interface GameStats {
+  callouts: StatCallout[]
+}
+
 /** The scoped full state sent on connect and on a resnapshot request. */
 export interface Snapshot {
   id: string
@@ -151,6 +185,8 @@ export interface Snapshot {
   intermissionDeadline?: number
   /** Set only once the Game is Finished: the final tally. */
   scoreboard?: Scoreboard
+  /** Set only once the Game is Finished: the fun-stats / awards payload (issues 79, 80). */
+  stats?: GameStats
   /** The Drawing-canvas buffer for the in-hand Entry, present only during a Round 2 Drawing Turn (ADR 0005). */
   strokes?: Stroke[]
 }
@@ -303,6 +339,8 @@ export interface StageChangedPayload {
   turn?: TurnWire
   /** On the transition into Finished: the final tally. */
   scoreboard?: Scoreboard
+  /** On the transition into Finished: the fun-stats / awards payload (issues 79, 80). */
+  stats?: GameStats
 }
 
 /** The Describer tapped Start: the clock is running and (for the Describer) the Entry is in hand. */
@@ -363,6 +401,8 @@ export interface TurnRecapConfirmedPayload {
   /** Present when the confirmed Turn ended the Game. */
   stage?: Stage
   scoreboard?: Scoreboard
+  /** Present when the confirmed Turn ended the Game: the fun-stats / awards payload (issues 79, 80). */
+  stats?: GameStats
   /** Present when the confirmed Turn ended a (non-final) Round: drives the intermission directly. */
   round?: number
   roundScores?: Record<string, number>[]
@@ -476,6 +516,10 @@ export type DevCommandType =
   | 'devJumpToRound'
   | 'devJumpToFinished'
   | 'devFillEntries'
+  // Jump straight to Finished with representative FAKE fun-stats seeded (issues 79, 80) so the
+  // Finished-screen stats surface can be previewed without playing a full Game. Distinct from
+  // devJumpToFinished, which finishes the real Game with whatever real (usually empty) stats exist.
+  | 'devDemoFinished'
 
 export interface JoinPayload {
   nickname: string
