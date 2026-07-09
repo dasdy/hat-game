@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -52,6 +53,16 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 	// handoff assertions stay reproducible — the same "tests pin a known permutation" seam.
 	if os.Getenv("HAT_DETERMINISTIC_ROTATION") == "" {
 		registry.orderShuffle = rand.Shuffle
+	}
+	// Admission cap on concurrent live Games (issue 82). Unset keeps defaultMaxGames; a valid
+	// non-negative HAT_MAX_GAMES overrides it (0 disables the cap for dev modeling); an
+	// unparseable value is ignored with a warning so a typo fails safe on the default.
+	if raw := os.Getenv("HAT_MAX_GAMES"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+			registry.maxGames = n
+		} else {
+			logger.Warn("ignoring invalid HAT_MAX_GAMES", "value", raw, "default", registry.maxGames)
+		}
 	}
 	hub := NewHub()
 	// Developer-mode fast-forward commands are honored only when HAT_DEV_MODE is set (issue 78,

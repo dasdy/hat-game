@@ -11,6 +11,17 @@ services:
     cap_drop:
       - ALL
     read_only: true
+    # Resource caps so a runaway or abusive game can't starve the host.
+    # Overridable per-deployment; limits are hard ceilings, reservations are
+    # soft guarantees for the scheduler.
+    deploy:
+      resources:
+        limits:
+          cpus: "${HAT_CPU_LIMIT:-1.0}"
+          memory: ${HAT_MEM_LIMIT:-512M}
+        reservations:
+          cpus: "${HAT_CPU_RESERVATION:-0.25}"
+          memory: ${HAT_MEM_RESERVATION:-128M}
     environment:
       ADDR: ":8080"
       # Logging (server/log.go): LOG_LEVEL = debug|info|warn|error, LOG_FORMAT = text|json.
@@ -24,7 +35,8 @@ services:
     ports:
       - "${HAT_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/health"]
+      test:
+        ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -49,6 +61,15 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    # cloudflared is a lightweight proxy; a small cap is plenty.
+    deploy:
+      resources:
+        limits:
+          cpus: "${CLOUDFLARED_CPU_LIMIT:-0.5}"
+          memory: ${CLOUDFLARED_MEM_LIMIT:-128M}
+        reservations:
+          cpus: "${CLOUDFLARED_CPU_RESERVATION:-0.1}"
+          memory: ${CLOUDFLARED_MEM_RESERVATION:-32M}
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
     depends_on:

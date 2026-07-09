@@ -157,8 +157,15 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 		if err != nil {
 			var cmdErr commandError
 			if errors.As(err, &cmdErr) {
+				// The admission cap (issue 82) is capacity exhaustion, not a bad request: answer 503
+				// so it is distinct from the per-IP RATE_LIMITED 429. Other command errors (e.g.
+				// out-of-bounds timing overrides) stay 400.
+				status := http.StatusBadRequest
+				if cmdErr.Code == registryFullCode {
+					status = http.StatusServiceUnavailable
+				}
 				logger.Warn("create game rejected", "error_code", cmdErr.Code)
-				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
+				writeJSON(writer, status, map[string]string{"code": cmdErr.Code})
 				return
 			}
 			logger.Error("create game failed", "err", err)

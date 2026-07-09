@@ -19,6 +19,26 @@ const (
 	joinLockoutDuration    = 60 * time.Second
 	joinLockoutEscalated   = 5 * time.Minute
 	joinLockoutEscalateGap = time.Hour
+
+	// Per-connection command rate limit (issue 81). Once a WebSocket is past the handshake, the
+	// connect limiter no longer applies, so a single open socket could stream commands as fast as it
+	// can write — each taking the per-Game lock, decoding JSON, and running guard checks. This token
+	// bucket throttles that flood on the readPump goroutine before dispatch.
+	//
+	// Stroke commands are EXEMPT: one stroke *message* batches many points (~30–60 msg/s during a
+	// drawing Round, roughly one per animation frame) and already has its own per-Game point bucket
+	// (server/strokes.go). A tight command cap must never touch the drawing Round, so the bucket
+	// below covers only non-stroke commands, which are genuinely low-rate (a few/sec — Got it,
+	// Penalty, Handoff, settings). 20/s with burst 40 gives real protection with wide headroom.
+	commandRatePerSec = 20.0
+	commandBurst      = 40.0
+	// commandStrikeLimit closes the socket after this many *dropped* commands. On breach we drop
+	// (never error-reply — a reply invites amplification); a persistent flooder trips the strike
+	// counter and the socket is closed, releasing its seat as on any disconnect.
+	commandStrikeLimit = 10
+	// commandWarnInterval is the minimum gap between per-connection breach warn logs, so a flood
+	// cannot turn logging itself into the cost.
+	commandWarnInterval = time.Second
 )
 
 type ipLimiter struct {

@@ -42,6 +42,25 @@ var commandHandlers = map[string]commandHandler{
 	"reclaimSeats":      (*Hub).handleReclaimSeats,
 }
 
+// strokeCommands is the drawing command family exempt from the per-connection command rate limit
+// (issue 81): stroke messages are high-cadence during a drawing Round and already carry their own
+// per-Game point bucket (server/strokes.go). It is colocated with commandHandlers so the exemption
+// set stays in sync with the stroke handlers registered above.
+var strokeCommands = map[string]struct{}{
+	"strokeStart":  {},
+	"strokePoints": {},
+	"strokeEnd":    {},
+	"strokeFill":   {},
+	"strokeUndo":   {},
+	"strokeClear":  {},
+}
+
+// isStrokeCommand reports whether a wire command type is part of the exempt drawing family.
+func isStrokeCommand(commandType string) bool {
+	_, ok := strokeCommands[commandType]
+	return ok
+}
+
 // handleCommand validates and dispatches one inbound command. Unparseable frames and unknown
 // types are answered with a stable error code rather than dropping the connection.
 func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, data []byte) {

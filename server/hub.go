@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"runtime/debug"
 	"sync"
@@ -24,12 +25,56 @@ type wsConn struct {
 	playerID        string
 	seatedPlayerIDs []string
 	activePlayerID  string
-	closeOnce       sync.Once
+	// sendMu guards send and closed so enqueue and close are mutually exclusive: a flood that
+	// overflows the buffer closes the channel, and any later enqueue (a concurrent broadcast, or
+	// the disconnect broadcast in readPump's own teardown) must see closed and no-op instead of
+	// panicking on a send to a closed channel (issue 81 — throttling must not itself crash the hub).
+	sendMu sync.Mutex
+	closed bool
+	// cmdTokens/cmdLastRefill/cmdStrikes/cmdLastWarn drive the per-connection command rate limit
+	// (issue 81). They are touched only by this connection's single readPump goroutine, so they
+	// need no lock; keep every access on that goroutine.
+	cmdTokens     float64
+	cmdLastRefill time.Time
+	cmdStrikes    int
+	cmdLastWarn   time.Time
 }
 
-// close shuts the outbound queue exactly once; the writer goroutine then closes the socket.
+// allowCommand applies the per-connection token bucket for non-stroke commands (issue 81) and
+// reports whether this command may be dispatched. It mirrors ipLimiter.allow's refill math and is
+// safe to call lock-free because only the readPump goroutine touches these fields.
+func (c *wsConn) allowCommand(now time.Time) bool {
+	if c.cmdLastRefill.IsZero() {
+		c.cmdLastRefill = now
+		c.cmdTokens = commandBurst
+	}
+	elapsed := now.Sub(c.cmdLastRefill).Seconds()
+	c.cmdLastRefill = now
+	c.cmdTokens += elapsed * commandRatePerSec
+	if c.cmdTokens > commandBurst {
+		c.cmdTokens = commandBurst
+	}
+	if c.cmdTokens < 1 {
+		return false
+	}
+	c.cmdTokens--
+	return true
+}
+
+// close shuts the outbound queue exactly once; the writer goroutine then closes the socket. It is
+// safe to call concurrently with enqueue: both take sendMu, so a close never races a send.
 func (c *wsConn) close() {
-	c.closeOnce.Do(func() { close(c.send) })
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	c.closeLocked()
+}
+
+// closeLocked closes the send channel once. The caller must hold sendMu.
+func (c *wsConn) closeLocked() {
+	if !c.closed {
+		c.closed = true
+		close(c.send)
+	}
 }
 
 // Hub tracks live connections grouped by Game and owns each Game's monotonic sequence
@@ -352,12 +397,19 @@ func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
 	h.seatOwner[playerID] = conn
 }
 
-// enqueue queues a single message to one connection, dropping the peer if its buffer is full.
+// enqueue queues a single message to one connection, dropping the peer if its buffer is full. It
+// holds sendMu so it never sends on a channel a concurrent close() has already closed (which would
+// panic); once closed it silently no-ops, since a dropped connection has no queue to feed.
 func (c *wsConn) enqueue(msg envelope) {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if c.closed {
+		return
+	}
 	select {
 	case c.send <- msg:
 	default:
-		c.close()
+		c.closeLocked()
 	}
 }
 
@@ -419,8 +471,52 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 		if err != nil {
 			return
 		}
+		dispatch, keepOpen := h.admitCommand(gameID, conn, data)
+		if !keepOpen {
+			// Strike limit reached: stop reading and fall through to teardown, which releases the
+			// seat exactly as on any disconnect. Dropping the read loop closes the socket.
+			return
+		}
+		if !dispatch {
+			continue
+		}
 		h.handleCommand(registry, gameID, conn, data)
 	}
+}
+
+// admitCommand applies the per-connection command rate limit (issue 81) before dispatch. It peeks
+// the command type: stroke commands are exempt (their own point bucket guards drawing), everything
+// else draws from the connection's token bucket. On breach it drops the command (never replies — a
+// reply invites amplification) and counts a strike; once strikes reach commandStrikeLimit it signals
+// the socket should close. Breach logging is rate-limited so log spam is not itself the cost.
+// It runs on the readPump goroutine, the sole owner of the bucket fields.
+//
+// It returns (dispatch, keepOpen): whether handleCommand should run for this frame, and whether the
+// socket should stay open (false once the strike limit is reached).
+func (h *Hub) admitCommand(gameID string, conn *wsConn, data []byte) (bool, bool) {
+	var peek struct {
+		Type string `json:"type"`
+	}
+	// A frame we cannot even peek (malformed JSON) is treated as non-stroke, so a malformed flood is
+	// throttled too; handleCommand will answer it with BAD_COMMAND if it survives the bucket.
+	_ = json.Unmarshal(data, &peek)
+	if isStrokeCommand(peek.Type) {
+		return true, true
+	}
+	now := time.Now()
+	if conn.allowCommand(now) {
+		return true, true
+	}
+	conn.cmdStrikes++
+	if now.Sub(conn.cmdLastWarn) >= commandWarnInterval {
+		conn.cmdLastWarn = now
+		withGame(gameID).Warn("command rate limit exceeded",
+			"player_id", conn.recipientPlayerID(), "strikes", conn.cmdStrikes)
+	}
+	if conn.cmdStrikes >= commandStrikeLimit {
+		return false, false
+	}
+	return false, true
 }
 
 // releaseSeat holds every seat on this connection disconnected when it drops, unless a fresher
