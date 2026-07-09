@@ -36,5 +36,6 @@
   "invalidOutcome": "that outcome isn't allowed",
   "entryNotFound": "that entry isn't available",
   "invalidCredit": "pick a valid guesser",
-  "rateLimited": "too many attempts — please wait and try again"
+  "rateLimited": "too many attempts — please wait and try again",
+  "registryFull": "the server is at capacity — please try again soon"
 }

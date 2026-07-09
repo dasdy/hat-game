@@ -7,6 +7,18 @@ import (
 	"time"
 )
 
+const (
+	// registryFullCode is returned by Create when the live-Game count is at the admission cap
+	// (issue 82). Stable wire code (ADR 0004); handleCreateGame maps it to HTTP 503.
+	registryFullCode = "REGISTRY_FULL"
+	// defaultMaxGames caps concurrent live Games so an attacker rotating IPs cannot create Games
+	// faster than the reaper reclaims them and exhaust host memory (issue 82; every Game is
+	// resident heap, ADR 0001). High enough that dev modeling and any real party never reach it,
+	// yet protective for a small single-host deployment. Overridable via HAT_MAX_GAMES; a value of
+	// 0 disables the cap (unlimited escape hatch for dev).
+	defaultMaxGames = 1000
+)
+
 // Registry is the in-memory store of live Games. It is the single source of truth for
 // game existence and is safe for concurrent use.
 //
@@ -25,6 +37,10 @@ type Registry struct {
 	// (identity) so the engine core is deterministic — Team 1 / Player 1 first — and every
 	// existing test keeps a stable order without pinning. Production wires rand.Shuffle in main.
 	orderShuffle func(n int, swap func(i, j int))
+	// maxGames is the admission cap on concurrent live Games (issue 82); 0 disables it. Set from
+	// defaultMaxGames by NewRegistry; main overrides it from HAT_MAX_GAMES (mirrors orderShuffle's
+	// post-construction injection). Enforced in Create under the write lock.
+	maxGames int
 }
 
 // NewRegistry returns an empty Registry using the wall clock. orderShuffle defaults to a no-op:
@@ -36,6 +52,7 @@ func NewRegistry() *Registry {
 		now:          time.Now,
 		shuffle:      rand.Shuffle,
 		orderShuffle: func(int, func(int, int)) {},
+		maxGames:     defaultMaxGames,
 	}
 }
 
@@ -44,6 +61,14 @@ func NewRegistry() *Registry {
 func (r *Registry) Create(params ...GameParams) (*Game, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	// Admission cap: reject rather than append when at the ceiling, so the live-Game count has a
+	// steady-state bound the reaper's lifetime TTLs cannot provide (issue 82). The check and the
+	// insert below share this one lock hold, so it is atomic against concurrent Creates. Rejection
+	// is a returned error, never a panic (issue 51).
+	if r.maxGames > 0 && len(r.games) >= r.maxGames {
+		return nil, commandError{Code: registryFullCode}
+	}
 
 	var raw GameParams
 	if len(params) > 0 {

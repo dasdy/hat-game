@@ -41,13 +41,32 @@ associated warn log so log spam is not itself the cost.
 
 ## Acceptance criteria
 
-- [ ] A per-connection command rate limit is enforced in `readPump` before `handleCommand`
-- [ ] Normal play (including a full drawing Round at realistic stroke cadence) is never throttled
-- [ ] Limits are named constants with documented reasoning; stroke handling (exempt vs. high
+- [x] A per-connection command rate limit is enforced in `readPump` before `handleCommand`
+- [x] Normal play (including a full drawing Round at realistic stroke cadence) is never throttled
+- [x] Limits are named constants with documented reasoning; stroke handling (exempt vs. high
       ceiling) is decided and commented
-- [ ] Breach behavior drops/closes rather than error-replying; breach logging is rate-limited
-- [ ] A server test drives an over-rate command stream and asserts throttling without a panic and
+- [x] Breach behavior drops/closes rather than error-replying; breach logging is rate-limited
+- [x] A server test drives an over-rate command stream and asserts throttling without a panic and
       without leaking the seat (seat released as on any disconnect)
+
+## Implementation notes
+
+- **Design 1 chosen (exempt strokes).** `readPump` peeks the command type; the six `stroke*`
+  commands (`isStrokeCommand`, colocated with `commandHandlers` in `server/ws_handlers.go`) bypass
+  the bucket and keep their own per-Game point bucket, so a drawing Round is never throttled. All
+  other commands draw from a per-connection token bucket (`commandRatePerSec = 20`,
+  `commandBurst = 40`) held on `wsConn` and touched only by that connection's `readPump` goroutine
+  (no lock).
+- **Breach = drop, then close on strikes.** A dropped command never gets an error reply (avoids
+  amplification); each drop counts a strike, and after `commandStrikeLimit = 10` the read loop
+  returns, running the normal seat-release/unregister teardown. Breach warn logs are rate-limited
+  to one per `commandWarnInterval` (1s) per connection.
+- **`enqueue` made panic-safe (latent bug surfaced by the flood test).** A flood overflows the
+  16-slot send buffer, which closes the channel; a later `enqueue` (a concurrent broadcast, or the
+  disconnect broadcast in the socket's own teardown) then sent on a closed channel and panicked —
+  and the repanic inside the teardown defer crashed the process. `wsConn` now guards send/close
+  with `sendMu` + a `closed` flag (replacing `closeOnce`), so `enqueue` no-ops once closed. This is
+  what makes "throttling without a panic" hold.
 
 ## Blocked by
 

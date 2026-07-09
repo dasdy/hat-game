@@ -133,6 +133,7 @@ docker compose up -d --build
 | -------- | ----------- | ------------------------ |
 | `HAT_ALLOWED_ORIGINS` | *(empty — allow all)* | Your public origin, e.g. `https://hat.example.com` |
 | `HAT_TRUST_PROXY` | `false` | `true` behind Cloudflare Tunnel or nginx |
+| `HAT_MAX_GAMES` | `1000` | Max concurrent live Games (admission cap for memory safety). Lower to match host memory; `0` disables the cap |
 | `HAT_DEV_MODE` | *(unset)* | **Leave unset.** When set, the server honors developer-mode fast-forward commands (Skip Timer, Jump to Round/Finished, Fill gibberish); a normal deployment must keep it unset so those commands are rejected (ADR 0017) |
 
 When `HAT_TRUST_PROXY` is set, client IP comes from `Cf-Connecting-Ip` (Cloudflare) or the
@@ -140,7 +141,7 @@ When `HAT_TRUST_PROXY` is set, client IP comes from `Cf-Connecting-Ip` (Cloudfla
 (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`) — do not pass through a
 client-supplied XFF alone, or per-IP limits can be bypassed.
 
-**In-app limits** (per IP): game create (10/min, burst 3), join-code resolve (30/min, burst 10), WebSocket connect (20/min, burst 5). Repeated failed resolves for the same code trigger escalating lockouts. Excess requests return HTTP 429 with code `RATE_LIMITED`.
+**In-app limits** (per IP): game create (10/min, burst 3), join-code resolve (30/min, burst 10), WebSocket connect (20/min, burst 5). Repeated failed resolves for the same code trigger escalating lockouts. Excess requests return HTTP 429 with code `RATE_LIMITED`. Each open WebSocket also has a per-connection command bucket (20/s, burst 40) that exempts high-cadence drawing strokes; a sustained flood drops commands and then closes that one socket. Independently, a concurrent-Game admission cap (`HAT_MAX_GAMES`) bounds steady-state memory: at the ceiling, create returns HTTP 503 with code `REGISTRY_FULL`.
 
 **Join codes** are 6 characters from a 32-symbol alphabet (~1 billion combinations). Longer codes trade usability for brute-force resistance; rate limits and backoff are the primary guard.
 

@@ -32,17 +32,36 @@ with a stable error code (ADR 0004) rather than appending.
 - Count the same set the reaper manages (all live Games regardless of Stage), guarded by the
   registry lock so the check-and-insert is atomic.
 
+## Implementation notes
+
+- Ceiling is `Registry.maxGames`, defaulting to `defaultMaxGames = 1000` (`server/registry.go`).
+  `main` overrides it from `HAT_MAX_GAMES` (`0` disables the cap — an unlimited escape hatch for
+  dev modeling); an unparseable value is ignored with a warning so a typo fails safe on the
+  default. `NewRegistry` keeps the 1000 default, high enough that dev and any real party never
+  reach it.
+- `Registry.Create` checks `len(r.games) >= r.maxGames` immediately after taking the write lock and
+  returns `commandError{Code: "REGISTRY_FULL"}` (never a panic — honoring issue 51); the check and
+  insert share the one lock hold, so admission is atomic.
+- `handleCreateGame` maps `REGISTRY_FULL` to **HTTP 503** (capacity — distinct from the per-IP
+  `RATE_LIMITED` 429). Client: `REGISTRY_FULL` added to `web/src/api.ts`, `translateApiError.ts`,
+  and the EN/UK `errors.json` catalogs.
+- **Opportunistic reap-then-retry: out of scope (decided).** At the cap almost every Game is still
+  within its 15-min pre-play TTL, so an inline sweep would free little; the 30s scheduled reaper
+  plus the returned `REGISTRY_FULL` error already recover capacity, and an inline sweep would
+  duplicate the reaper's TTL logic under the registry lock. The 30s worst-case recovery window is
+  acceptable for an admission cap.
+
 ## Acceptance criteria
 
-- [ ] `Registry.Create` rejects with a stable error code when live Games are at the configured cap;
+- [x] `Registry.Create` rejects with a stable error code when live Games are at the configured cap;
       check-and-insert is atomic under the registry lock
-- [ ] Ceiling is configurable via env with a documented default; dev/local retains an ergonomic
+- [x] Ceiling is configurable via env with a documented default; dev/local retains an ergonomic
       (high or effectively-unbounded) default
-- [ ] `handleCreateGame` maps the rejection to an HTTP status + error code; the client translates it
+- [x] `handleCreateGame` maps the rejection to an HTTP status + error code; the client translates it
       (i18n catalog updated)
-- [ ] Decision recorded on opportunistic reap-then-retry (implement or document as out of scope)
-- [ ] Tests cover the at-cap rejection path and that reaping frees capacity for a later create
-- [ ] `README.md` / `.env.example` document the new variable
+- [x] Decision recorded on opportunistic reap-then-retry (implement or document as out of scope)
+- [x] Tests cover the at-cap rejection path and that reaping frees capacity for a later create
+- [x] `README.md` / `.env.example` document the new variable
 
 ## Blocked by
 

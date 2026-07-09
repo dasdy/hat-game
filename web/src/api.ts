@@ -3,6 +3,7 @@ export type ApiErrorCode =
   | 'GAME_NOT_FOUND'
   | 'CREATE_FAILED'
   | 'RATE_LIMITED'
+  | 'REGISTRY_FULL'
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode
@@ -26,7 +27,8 @@ async function apiErrorFromResponse(
     if (
       data.code === 'RATE_LIMITED' ||
       data.code === 'GAME_NOT_FOUND' ||
-      data.code === 'CREATE_FAILED'
+      data.code === 'CREATE_FAILED' ||
+      data.code === 'REGISTRY_FULL'
     ) {
       code = data.code
     }
