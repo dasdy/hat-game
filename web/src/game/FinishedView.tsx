@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import { ChunkyButton, Pill } from '../ui/primitives'
 import { ScoreColumn } from './ScoreColumn'
+import { StatCallouts } from './StatCallouts'
 import { scoreUnits } from './scoreUnits'
 import { teamColor } from './teamColors'
 import type { GameView } from './gameView'
@@ -75,6 +76,11 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
           )
         })}
       </div>
+
+      <StatCallouts
+        callouts={view.stats?.callouts ?? []}
+        players={view.players}
+      />
 
       <ChunkyButton variant="yellow" className="px-10 py-3" onClick={onLeave}>
         {t('flow.lobby.leave')}

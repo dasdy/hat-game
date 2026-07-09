@@ -62,6 +62,14 @@ export default function DevPanel({
       enabled: isPlay,
       hint: 'Play only',
     },
+    {
+      label: 'Demo finished (stats)',
+      onClick: () => {
+        actions.demoFinished()
+      },
+      enabled: isPlay,
+      hint: 'Play only — fake fun-stats preview',
+    },
   ]
 
   return (

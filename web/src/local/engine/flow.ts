@@ -11,7 +11,7 @@
 
 import type { LocalEngineState, RecapPendingBoundary } from './types'
 import { TOTAL_ROUNDS } from './types'
-import { drawEntry } from './hat'
+import { drawEntry, inHandMs } from './hat'
 import { enterRecap, missedRow } from './recap'
 import { randomId, shuffle } from './util'
 import { endTurn, zeroScores } from './rotation'
@@ -72,7 +72,7 @@ export function resolveEntryOutcome(
   state: LocalEngineState
   boundary: EntryBoundary
 } {
-  const drawn = drawEntry(state)
+  const drawn = drawEntry(state, now)
   if (drawn.currentEntry != null) {
     return { state: drawn, boundary: 'continue' }
   }
@@ -131,7 +131,10 @@ export function expireTurns(
   if (next.currentEntry != null) {
     next = {
       ...next,
-      turnLog: [...next.turnLog, missedRow(next.currentEntry)],
+      turnLog: [
+        ...next.turnLog,
+        missedRow(next.currentEntry, inHandMs(state, now)),
+      ],
     }
   }
   next = enterRecap(next, 'timeout', pendingBoundary(next), now)

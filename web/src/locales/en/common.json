@@ -250,7 +250,16 @@
       "team": "Team",
       "player": "Player",
       "roundShort": "R{{round}}",
-      "total": "Total"
+      "total": "Total",
+      "statsHeading": "Fun stats",
+      "statSeconds": "{{seconds}}s",
+      "stats": {
+        "bestDescriber": { "label": "Best describer" },
+        "keptLosing": { "label": "Kept losing the word" },
+        "fastestGuess": { "label": "Fastest guess" },
+        "slowestGuess": { "label": "Slowest guess" },
+        "hardestWord": { "label": "Hardest word" }
+      }
     }
   },
   "toybox": {

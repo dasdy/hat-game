@@ -27,6 +27,7 @@ import {
   turnScoreFromLog,
   wordsReturningFromLog,
 } from './recap'
+import { buildGameStats } from './telemetry'
 
 export function entryWire(entry: HatEntry): EntryWire {
   return { id: entry.id, text: entry.text }
@@ -182,6 +183,11 @@ export function toSnapshot(
     }
     if (state.stage === 'finished') {
       snapshot.scoreboard = scoreboardWire(state)
+      // Fun-stats / awards payload, assembled only at the Finished Stage (issues 79, 80, ADR 0002).
+      const stats = buildGameStats(state)
+      if (stats) {
+        snapshot.stats = stats
+      }
       snapshot.turn = undefined
     }
   }
@@ -217,6 +223,7 @@ export function engineToGameView(state: LocalEngineState) {
     turnDurationSec: state.turnDurationSec,
     intermissionDurationSec: state.intermissionDurationSec,
     scoreboard: null,
+    stats: null,
     playFormat: state.playFormat,
     round2Mode: state.round2Mode,
     penaltyMode: state.penaltyMode,

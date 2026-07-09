@@ -18,7 +18,7 @@ func (r *Registry) DevSkipTurn(gameID string) (recapTransition, error) {
 		}
 		now := r.now()
 		if game.CurrentEntry != nil {
-			game.appendTurnLogMissed(*game.CurrentEntry)
+			game.appendTurnLogMissed(*game.CurrentEntry, game.inHandMs(now))
 		}
 		describerID := game.DescriberID
 		r.closeTurnIntoRecap(game, now, recapReasonTimeout, gotItContinue)
@@ -66,11 +66,13 @@ func (r *Registry) DevJumpToRound(gameID string) (roundTransition, error) {
 type devFinishResult struct {
 	Scores     map[string]int
 	Scoreboard *scoreboardWire
+	Stats      *gameStatsWire
 }
 
 // DevJumpToFinished ends the Game immediately with the current Scores, for testing the end screen.
 // Only meaningful during Play (that is where cumulative Scores exist); it reuses game.finish and
-// scoreboardWire so the Finished state matches a real Game-over.
+// scoreboardWire so the Finished state matches a real Game-over. Stats reflect whatever real
+// telemetry accrued (usually none on a jump) — DevDemoFinished seeds representative fake stats.
 func (r *Registry) DevJumpToFinished(gameID string) (devFinishResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (devFinishResult, error) {
 		if game.Stage != StagePlay {
@@ -83,8 +85,62 @@ func (r *Registry) DevJumpToFinished(gameID string) (devFinishResult, error) {
 		return devFinishResult{
 			Scores:     game.scoresWire(),
 			Scoreboard: game.scoreboardWire(),
+			Stats:      game.buildGameStats(),
 		}, nil
 	})
+}
+
+// DevDemoFinished ends the Game with representative FAKE fun-stats seeded, so the Finished-screen
+// stats/awards surface (issues 79, 80) can be previewed without playing a full Game. The fake
+// words are clearly invented; the Describer awards are keyed on real roster Player IDs so their
+// subjects resolve to real nicknames. Dev-gated (HAT_DEV_MODE) — never reachable by real players.
+func (r *Registry) DevDemoFinished(gameID string) (devFinishResult, error) {
+	return mutateLocked(r, gameID, func(game *Game) (devFinishResult, error) {
+		if game.Stage != StagePlay {
+			return devFinishResult{}, commandError{Code: "WRONG_STAGE"}
+		}
+		game.seedDemoTelemetry()
+		from := game.Stage
+		game.finish(r.now())
+		logStageChange(gameID, from, StageFinished)
+		r.recordProgressLocked(game)
+		return devFinishResult{
+			Scores:     game.scoresWire(),
+			Scoreboard: game.scoreboardWire(),
+			Stats:      game.buildGameStats(),
+		}, nil
+	})
+}
+
+// seedDemoTelemetry fills the telemetry maps and Scores with representative fake data for the dev
+// stats preview (DevDemoFinished). Fake entry words are obviously invented; awards key on real
+// roster Player IDs when available.
+//
+//nolint:mnd // hand-picked fixture values for the dev-only stats preview, not domain constants
+func (g *Game) seedDemoTelemetry() {
+	g.EntryStats = map[string]*entryTelemetry{
+		"космодром":  {SumGuessMs: 2400, GuessCount: 3, DrawCount: 3, FastestMs: 700, SlowestMs: 1100},
+		"бутерброд":  {SumGuessMs: 34000, GuessCount: 2, DrawCount: 5, FastestMs: 12000, SlowestMs: 22000},
+		"парасолька": {SumGuessMs: 9000, GuessCount: 3, DrawCount: 4, FastestMs: 2000, SlowestMs: 4500},
+	}
+	g.DescriberStats = map[string]*describerTelemetry{}
+	for idx, player := range g.Players {
+		switch idx {
+		case 0:
+			g.DescriberStats[player.ID] = &describerTelemetry{GotCount: 9, TurnsDescribed: 3, KeptLosingCount: 1}
+		case 1:
+			g.DescriberStats[player.ID] = &describerTelemetry{GotCount: 3, TurnsDescribed: 3, KeptLosingCount: 4}
+		default:
+			g.DescriberStats[player.ID] = &describerTelemetry{GotCount: 5, TurnsDescribed: 3, KeptLosingCount: 2}
+		}
+		if idx >= 2 {
+			break
+		}
+	}
+	// Give the scoreboard some spread so the winner reads clearly.
+	for idx, unitID := range g.TeamOrder {
+		g.Scores[unitID] = max(12-idx*3, 1)
+	}
 }
 
 // devFilledEntry is one generated Entry produced by DevFillEntries, shaped like a normal

@@ -63,19 +63,28 @@ export function clearRecapFields(state: LocalEngineState): LocalEngineState {
   }
 }
 
+// The inHandMs argument is the interval the Entry spent in hand for this draw (fun-stats telemetry,
+// issues 79, 80); it rides the log row so the confirm-time fold reads it against the confirmed
+// outcome (view.ts scopes text but never surfaces inHandMs).
+
 /** A "Got it" row (Describer conveyed the Entry); guesserId is only meaningful in FFA. */
-export function gotRow(entry: HatEntry, guesserId: string): TurnLogEntry {
+export function gotRow(
+  entry: HatEntry,
+  guesserId: string,
+  inHandMs: number,
+): TurnLogEntry {
   return {
     entryId: entry.id,
     text: entry.text,
     outcome: 'got',
+    inHandMs,
     ...(guesserId ? { guesserId } : {}),
   }
 }
 
 /** A "Penalty" row: the Entry is held out of the Hat until the Turn closes (ADR 0009). */
-export function penaltyRow(entry: HatEntry): TurnLogEntry {
-  return { entryId: entry.id, text: entry.text, outcome: 'penalty' }
+export function penaltyRow(entry: HatEntry, inHandMs: number): TurnLogEntry {
+  return { entryId: entry.id, text: entry.text, outcome: 'penalty', inHandMs }
 }
 
 /**
@@ -83,8 +92,8 @@ export function penaltyRow(entry: HatEntry): TurnLogEntry {
  * (the Describer may mark it Got it / neutral / Hard Penalty); left as missed, the
  * Entry returns to the Hat on confirm (no steal).
  */
-export function missedRow(entry: HatEntry): TurnLogEntry {
-  return { entryId: entry.id, text: entry.text, outcome: 'missed' }
+export function missedRow(entry: HatEntry, inHandMs: number): TurnLogEntry {
+  return { entryId: entry.id, text: entry.text, outcome: 'missed', inHandMs }
 }
 
 /** Net Score earned this Turn per the current log (FFA aggregate: +2 Describer / +1 Guesser). */
