@@ -6,12 +6,14 @@ export default function GuesserHeadlines({
   teamName,
   isFFA,
   isGuesser,
+  compact = false,
 }: {
   youName: string
   describerName: string
   teamName: string
   isFFA: boolean
   isGuesser: boolean
+  compact?: boolean
 }) {
   const { t } = useTranslation()
 
@@ -36,8 +38,14 @@ export default function GuesserHeadlines({
 
   return (
     <div className="text-center">
-      <div className="text-[28px] font-bold">{headline}</div>
-      <div className="mt-1 text-[17px] font-medium opacity-55">{subline}</div>
+      <div className={`font-bold ${compact ? 'text-xl' : 'text-[28px]'}`}>
+        {headline}
+      </div>
+      <div
+        className={`mt-1 font-medium opacity-55 ${compact ? 'text-sm' : 'text-[17px]'}`}
+      >
+        {subline}
+      </div>
     </div>
   )
 }

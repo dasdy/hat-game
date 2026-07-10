@@ -6,7 +6,7 @@ import GameInfoPanel from './GameInfoPanel'
 /**
  * GameInfoDrawer surfaces the frozen Game settings and the roster on demand during Play (issue 72),
  * plus the Entries guessed this Turn (issue 73). On lg+ viewports the same content is shown inline
- * (PlayView sidebar or DrawingPlayLayout bottom panel); this drawer is the narrow-viewport fallback.
+ * (PlayView sidebar or DrawingPlayLayout timer column); this drawer is the narrow-viewport fallback.
  *
  * `initialOpen` is a dev-only affordance for screenshot gallery captures below the lg breakpoint.
  */

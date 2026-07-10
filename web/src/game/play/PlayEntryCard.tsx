@@ -13,7 +13,7 @@ export default function PlayEntryCard({
   return (
     <div
       className={`border-ink bg-toy-yellow [animation:tbpulse_3s_ease-in-out_infinite] rounded-[28px] border-[6px] text-center shadow-[9px_9px_0_#1a1a2e] ${
-        isCompact ? 'w-full max-w-xl px-8 py-5' : 'px-[70px] py-9'
+        isCompact ? 'w-full px-5 py-4' : 'px-[70px] py-9'
       }`}
     >
       <div
@@ -25,7 +25,7 @@ export default function PlayEntryCard({
       </div>
       <div
         className={`font-bold break-words ${
-          isCompact ? 'text-4xl leading-tight' : 'text-[56px] leading-none'
+          isCompact ? 'text-2xl leading-tight' : 'text-[56px] leading-none'
         }`}
       >
         {entryText}

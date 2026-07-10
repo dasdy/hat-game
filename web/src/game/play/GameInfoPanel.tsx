@@ -7,7 +7,7 @@ import { teamColor } from '../teamColors'
 
 /**
  * Read-only game info content: guessed-this-Turn words, frozen settings, and roster. Shared by the
- * narrow-viewport overlay drawer and the lg+ inline sidebar / drawing bottom panel.
+ * narrow-viewport overlay drawer and the lg+ inline sidebar (PlayView rail or drawing timer column).
  */
 export default function GameInfoPanel({
   view,
