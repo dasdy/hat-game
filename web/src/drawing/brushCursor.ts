@@ -1,3 +1,4 @@
+import { DRAWING_WHITE } from './constants'
 import type { DrawingTool } from './types'
 
 interface BuildBrushCursorOptions {
@@ -17,8 +18,9 @@ export function buildBrushCursor({
   const center = size / 2
   const radius = brushWidth / 2
 
-  const circle = isEraser
-    ? `<circle cx="${String(center)}" cy="${String(center)}" r="${String(radius - 0.5)}" fill="white" stroke="black" stroke-width="1"/>`
+  const needsBorder = isEraser || color === DRAWING_WHITE
+  const circle = needsBorder
+    ? `<circle cx="${String(center)}" cy="${String(center)}" r="${String(isEraser ? radius - 0.5 : radius)}" fill="${isEraser ? 'white' : color}" stroke="black" stroke-width="1"/>`
     : `<circle cx="${String(center)}" cy="${String(center)}" r="${String(radius)}" fill="${color}"/>`
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(size)}" height="${String(size)}">${circle}</svg>`
