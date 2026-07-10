@@ -103,8 +103,8 @@ func TestDevJumpToRoundCarriesScoresAndRefills(t *testing.T) {
 	}
 }
 
-// TestDevJumpToRoundClearsPenaltyState verifies held Entries and draw restrictions are reset so the
-// next Round starts from a pristine sealed pool.
+// TestDevJumpToRoundClearsPenaltyState verifies held Entries are reset and the next Round refills a
+// full Hat (penalized Entries return unrestricted, ADR 0018, so nothing is held back).
 func TestDevJumpToRoundClearsPenaltyState(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -122,11 +122,6 @@ func TestDevJumpToRoundClearsPenaltyState(t *testing.T) {
 	game := reg.Get(gameID)
 	if len(game.PenaltyHold) != 0 {
 		t.Fatalf("PenaltyHold = %d, want 0", len(game.PenaltyHold))
-	}
-	for _, entry := range game.SealedEntries {
-		if entry.RestrictedFromUnitID != "" {
-			t.Fatalf("sealed entry %q still restricted to %q", entry.Text, entry.RestrictedFromUnitID)
-		}
 	}
 	if got := len(game.Hat); got != 3 {
 		t.Fatalf("Hat = %d, want 3 (all entries drawable)", got)

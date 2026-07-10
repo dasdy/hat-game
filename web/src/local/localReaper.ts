@@ -2,11 +2,11 @@
 
 import type { PersistedLocalGame } from './localGameStorage'
 
-/** Matches server/reaper.go preplayTTL (15 minutes). */
-export const PREPLAY_TTL_MS = 15 * 60 * 1000
+/** Matches server/reaper.go preplayTTL (1 hour). */
+export const PREPLAY_TTL_MS = 60 * 60 * 1000
 
-/** Matches server/reaper.go noProgressTTL (5 minutes). */
-export const NO_PROGRESS_TTL_MS = 5 * 60 * 1000
+/** Matches server/reaper.go noProgressTTL (1 hour). */
+export const NO_PROGRESS_TTL_MS = 60 * 60 * 1000
 
 export function isPreplayExpired(
   game: PersistedLocalGame,

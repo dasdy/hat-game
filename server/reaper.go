@@ -10,10 +10,10 @@ import (
 const (
 	// preplayTTL is how long a Game has to reach Play (covers Configuration + Submission)
 	// before it is reaped.
-	preplayTTL = 15 * time.Minute
+	preplayTTL = 1 * time.Hour
 	// noProgressTTL is how long an in-Play Game may sit with no progress before it is
 	// reaped. Progress events bump Game.LastProgressAt (once gameplay exists).
-	noProgressTTL = 5 * time.Minute
+	noProgressTTL = 1 * time.Hour
 	// finishedTTL is how long a Finished Game may remain in the registry before silent
 	// server-side cleanup (issue 43). Clients already saw the final board; no gameEnded push.
 	finishedTTL = 30 * time.Minute

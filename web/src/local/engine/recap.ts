@@ -13,7 +13,6 @@
 
 import type { TurnLogEntryWire, TurnOutcome } from '../../game/protocol'
 import { activeTeamId } from './rotation'
-import { syncSealedRestriction } from './hat'
 import { SCORING, playerById } from './scoring'
 import type {
   HatEntry,
@@ -72,12 +71,14 @@ export function gotRow(
   entry: HatEntry,
   guesserId: string,
   inHandMs: number,
+  remainingMs: number,
 ): TurnLogEntry {
   return {
     entryId: entry.id,
     text: entry.text,
     outcome: 'got',
     inHandMs,
+    ...(remainingMs > 0 ? { remainingMs } : {}),
     ...(guesserId ? { guesserId } : {}),
   }
 }
@@ -209,70 +210,49 @@ export function recomputeScoresFromLog(state: LocalEngineState): {
 }
 
 /**
- * Rebuild the Penalty hold from the confirmed log so revisions settle which
- * Entries return under a draw restriction (ADR 0009). Also carries the
- * restriction onto the sealed copy so it survives the next Round's refill.
+ * Rebuild the Penalty hold from the confirmed log so revisions settle which Entries are held. The
+ * hold merges back into the Hat unrestricted on Turn close (ADR 0018); nothing is mirrored to the
+ * sealed pool. Mirrors the online `rebuildPenaltyHoldFromLog` (server/play_recap.go).
  */
 export function rebuildPenaltyHoldFromLog(state: LocalEngineState): {
   penaltyHold: HatEntry[]
-  sealedEntries: HatEntry[]
 } {
-  const unit = activeTeamId(state)
-  let sealedEntries = state.sealedEntries
   const penaltyHold: HatEntry[] = []
   for (const row of state.turnLog) {
     if (row.outcome !== 'penalty') {
       continue
     }
     const found = findSealedEntry(state, row.entryId)
-    penaltyHold.push({
-      ...found,
-      text: row.text,
-      restrictedFromUnitId: unit,
-    })
-    sealedEntries = syncSealedRestriction(
-      { ...state, sealedEntries },
-      found.id,
-      unit,
-    ).sealedEntries
+    penaltyHold.push({ ...found, text: row.text })
   }
-  return { penaltyHold, sealedEntries }
+  return { penaltyHold }
 }
 
 /**
- * Re-enter every neutral-outcome Entry into the Hat unrestricted (issue 67): a neutralized
- * Got it / Penalty sits in no live pool that returns to the Hat, so confirm recovers it from
- * the sealed copy and clears any restriction a live Penalty stamped. Mirrors the online
+ * Re-enter every neutral-outcome Entry into the Hat (issue 67): a neutralized Got it / Penalty sits
+ * in no live pool that returns to the Hat, so confirm recovers it from the sealed copy. Penalized
+ * Entries carry no draw restriction (ADR 0018), so there is none to clear. Mirrors the online
  * `returnNeutralEntriesToHat` (server/play_recap.go).
  */
 export function returnNeutralEntriesToHat(state: LocalEngineState): {
   hat: HatEntry[]
-  sealedEntries: HatEntry[]
 } {
-  let sealedEntries = state.sealedEntries
   const hat = [...state.hat]
   for (const row of state.turnLog) {
     if (row.outcome !== 'neutral') {
       continue
     }
-    const found = findSealedEntry({ ...state, sealedEntries }, row.entryId)
+    const found = findSealedEntry(state, row.entryId)
     hat.push({ id: found.id, text: row.text })
-    sealedEntries = syncSealedRestriction(
-      { ...state, sealedEntries },
-      found.id,
-      '',
-    ).sealedEntries
   }
-  return { hat, sealedEntries }
+  return { hat }
 }
 
 /**
  * Re-enter every missed-outcome Entry into the Hat (issue 68): the in-hand Entry at Turn timeout
  * is no longer returned to the Hat eagerly, so a row still marked missed at confirm returns here
  * (no steal). A missed row the Describer revised to Got it is scored instead and never reaches
- * this pass. Unlike returnNeutralEntriesToHat, a timeout does not undo a Penalty, so the Entry's
- * existing draw restriction is preserved from the sealed copy. Mirrors the online
- * `returnMissedEntriesToHat` (server/play_recap.go).
+ * this pass. Mirrors the online `returnMissedEntriesToHat` (server/play_recap.go).
  */
 export function returnMissedEntriesToHat(state: LocalEngineState): {
   hat: HatEntry[]
@@ -283,13 +263,7 @@ export function returnMissedEntriesToHat(state: LocalEngineState): {
       continue
     }
     const found = findSealedEntry(state, row.entryId)
-    hat.push({
-      id: found.id,
-      text: row.text,
-      ...(found.restrictedFromUnitId
-        ? { restrictedFromUnitId: found.restrictedFromUnitId }
-        : {}),
-    })
+    hat.push({ id: found.id, text: row.text })
   }
   return { hat }
 }

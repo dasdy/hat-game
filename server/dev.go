@@ -34,8 +34,8 @@ func (r *Registry) DevSkipTurn(gameID string) (recapTransition, error) {
 // DevJumpToRound discards the current Round's in-progress state and advances to the start of the
 // next Round: cumulative Scores carry forward, the Hat is refilled from a pristine sealed pool, and
 // rotation pointers carry forward exactly like a real Round boundary (startNextRound). In-hand,
-// Penalty-hold, recap, and any Penalty draw restrictions are cleared first so the next Round starts
-// clean. It is a no-op error on the final Round (use DevJumpToFinished to end the Game).
+// Penalty-hold, and recap state are cleared first so the next Round starts clean. It is a no-op
+// error on the final Round (use DevJumpToFinished to end the Game).
 func (r *Registry) DevJumpToRound(gameID string) (roundTransition, error) {
 	return mutateLocked(r, gameID, func(game *Game) (roundTransition, error) {
 		if game.Stage != StagePlay {
@@ -44,15 +44,13 @@ func (r *Registry) DevJumpToRound(gameID string) (roundTransition, error) {
 		if game.Round >= totalRounds {
 			return roundTransition{}, commandError{Code: "DEV_AT_FINAL_ROUND"}
 		}
-		// Discard current-Round progress before advancing: drop held Entries and any Penalty draw
-		// restrictions (including on the sealed pool, so the refill is pristine), and clear recap.
+		// Discard current-Round progress before advancing: drop held Entries and clear recap.
+		// Penalized Entries carry no cross-Turn draw restriction (ADR 0018), so the sealed pool is
+		// already pristine.
 		game.PenaltyHold = nil
-		for i := range game.SealedEntries {
-			game.SealedEntries[i].RestrictedFromUnitID = ""
-		}
 		r.clearRecap(game)
 		// startNextRound carries the rotation forward, ticks the Round, seeds its subtotal, and
-		// refills the Hat from the (now pristine) sealed pool — the same path a real boundary uses.
+		// refills the Hat from the sealed pool — the same path a real boundary uses.
 		r.startNextRound(game)
 		r.recordProgressLocked(game)
 		return roundTransition{
@@ -118,20 +116,34 @@ func (r *Registry) DevDemoFinished(gameID string) (devFinishResult, error) {
 //
 //nolint:mnd // hand-picked fixture values for the dev-only stats preview, not domain constants
 func (g *Game) seedDemoTelemetry() {
+	// DrawCount spread drives Tough Cookie (бутерброд, 5); DrawingPoints drives Masterpiece
+	// (космодром, 342) — the online-only drawing awards (issue 85).
 	g.EntryStats = map[string]*entryTelemetry{
-		"космодром":  {SumGuessMs: 2400, GuessCount: 3, DrawCount: 3, FastestMs: 700, SlowestMs: 1100},
-		"бутерброд":  {SumGuessMs: 34000, GuessCount: 2, DrawCount: 5, FastestMs: 12000, SlowestMs: 22000},
-		"парасолька": {SumGuessMs: 9000, GuessCount: 3, DrawCount: 4, FastestMs: 2000, SlowestMs: 4500},
+		"космодром":  {SumGuessMs: 2400, GuessCount: 3, DrawCount: 3, FastestMs: 700, SlowestMs: 1100, DrawingPoints: 342},
+		"бутерброд":  {SumGuessMs: 34000, GuessCount: 2, DrawCount: 5, FastestMs: 12000, SlowestMs: 22000, DrawingPoints: 87},
+		"парасолька": {SumGuessMs: 9000, GuessCount: 3, DrawCount: 4, FastestMs: 2000, SlowestMs: 4500, DrawingPoints: 218},
 	}
 	g.DescriberStats = map[string]*describerTelemetry{}
 	for idx, player := range g.Players {
 		switch idx {
 		case 0:
-			g.DescriberStats[player.ID] = &describerTelemetry{GotCount: 9, TurnsDescribed: 3, KeptLosingCount: 1}
+			// Best describer (9 got) and sharpest guesser, but not the quickest.
+			g.DescriberStats[player.ID] = &describerTelemetry{
+				GotCount: 9, TurnsDescribed: 3, SumGotMs: 45000,
+				GuessedCount: 6, BestDrawingPoints: 218,
+			}
 		case 1:
-			g.DescriberStats[player.ID] = &describerTelemetry{GotCount: 3, TurnsDescribed: 3, KeptLosingCount: 4}
+			// Most Turns described → hardest worker; clutchest buzzer-beater (700ms left).
+			g.DescriberStats[player.ID] = &describerTelemetry{
+				GotCount: 3, TurnsDescribed: 4, SumGotMs: 21000,
+				GuessedCount: 2, MinGotRemainingMs: 700,
+			}
 		default:
-			g.DescriberStats[player.ID] = &describerTelemetry{GotCount: 5, TurnsDescribed: 3, KeptLosingCount: 2}
+			// Lowest avg in-hand time (8000ms/got) → quickest describer; Picasso (342 points).
+			g.DescriberStats[player.ID] = &describerTelemetry{
+				GotCount: 5, TurnsDescribed: 3, SumGotMs: 40000, GuessedCount: 4,
+				BestDrawingPoints: 342, MinGotRemainingMs: 3000,
+			}
 		}
 		if idx >= 2 {
 			break

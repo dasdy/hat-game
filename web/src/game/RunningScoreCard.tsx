@@ -34,6 +34,12 @@ export default function RunningScoreCard({
         score: view.scores[team.id] ?? 0,
       }))
   const ranked = [...units].sort((a, b) => b.score - a.score)
+  // Only crown a leader when one unit is genuinely ahead. At the start (and on any
+  // tie for first) every score matches, so emphasizing the first-listed row would
+  // just make the rows look mismatched — keep them uniform instead.
+  const hasLeader =
+    ranked[0]?.score > 0 &&
+    (ranked.length < 2 || ranked[0].score > ranked[1].score)
 
   return (
     <div
@@ -44,7 +50,7 @@ export default function RunningScoreCard({
       </div>
       <ul className="mt-3 flex flex-col gap-1">
         {ranked.map((unit, i) => {
-          const isLeader = i === 0
+          const isLeader = hasLeader && i === 0
           const isActive = unit.id === activeUnitId
           return (
             <li

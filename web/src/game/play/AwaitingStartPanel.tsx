@@ -123,7 +123,7 @@ export default function AwaitingStartPanel({
     carryMs != null && carryMs > 0 ? Math.ceil(carryMs / 1000) : undefined
 
   return (
-    <section className="flex min-h-full flex-col items-center gap-6 px-8 py-9">
+    <section className="flex min-h-full flex-col items-center gap-6 px-8 pt-24 pb-9">
       <div className="flex flex-col items-center gap-2 text-center">
         <Pill className="bg-toy-yellow text-ink">{roundLabel(view, t)}</Pill>
         <p className="text-sm font-medium opacity-60">

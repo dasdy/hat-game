@@ -107,14 +107,24 @@ func clampStrokeWidth(width float64) float64 {
 // bufferPointCount totals the sampled points across the per-Entry buffer (committed strokes plus
 // the in-progress one). It is the memory measure the point cap bounds. Caller holds the lock.
 func (g *Game) bufferPointCount() int {
+	return g.committedBufferPointCount() + g.liveStrokePointCount()
+}
+
+// committedBufferPointCount totals sampled points across committed strokes only (excludes the
+// in-progress LiveStroke). Used for drawing-complexity telemetry at word boundaries.
+func (g *Game) committedBufferPointCount() int {
 	total := 0
 	for i := range g.Strokes {
 		total += len(g.Strokes[i].Points)
 	}
-	if g.LiveStroke != nil {
-		total += len(g.LiveStroke.Points)
-	}
 	return total
+}
+
+func (g *Game) liveStrokePointCount() int {
+	if g.LiveStroke == nil {
+		return 0
+	}
+	return len(g.LiveStroke.Points)
 }
 
 // bufferAtCap reports whether the per-Entry buffer has hit either the stroke-count or point cap, so

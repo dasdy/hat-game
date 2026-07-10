@@ -19,7 +19,7 @@ export type Round2Mode = 'charades' | 'drawing'
  * The penalty ruleset (issue 69, ADR 0014, amends 0009). Easy (default): the Describer's discard
  * deducts nothing and returns the Entry to the Hat immediately, redrawable this Turn — no Penalty
  * hold, no draw restriction, no recap row. Hard: ADR 0009 — −1, Penalty hold until the Turn
- * closes, then re-entry with draw restrictions. Frozen when the roster locks.
+ * closes, then re-entry into the Hat unrestricted (ADR 0018). Frozen when the roster locks.
  */
 export type PenaltyMode = 'easy' | 'hard'
 
@@ -61,7 +61,7 @@ export interface SubmissionProgress {
 export type TurnPhase = 'awaitingStart' | 'inProgress' | 'recap'
 
 // `neutral` (issue 67): a Describer-set recap correction meaning no result — 0 Score, 0
-// Penalty; the Entry re-enters the Hat with no draw restriction (ADR 0010, cross-ref ADR 0009).
+// Penalty; the Entry re-enters the Hat with no draw restriction (ADR 0010, cross-ref ADR 0018).
 export type TurnOutcome = 'got' | 'penalty' | 'missed' | 'neutral'
 
 /** One row in the Turn recap log. `text` is Describer-only (ADR 0002). */

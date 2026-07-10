@@ -1,5 +1,12 @@
 # Penalty entries and Hat draw restrictions
 
+> **Draw restrictions superseded by [ADR 0018](0018-penalty-restriction-turn-scoped.md):** the
+> **Penalty hold** (Entry out of the **Hat** for the current **Turn**) and the −1 stand, but a
+> penalized Entry no longer carries a cross-**Turn** `RestrictedFromUnitID` when it re-enters the
+> **Hat** — it returns unrestricted, drawable by any unit (including the penalizing one) next
+> **Turn**. Every mention of `RestrictedFromUnitID` / "drawable only by an opposing unit" below is
+> superseded; treat the hold as the whole mechanism.
+>
 > **Amended by [ADR 0014](0014-penalty-modes-easy-hard.md) (issue 69):** this document now
 > describes the **Hard** penalty mode. It is no longer the default — **Easy** (frictionless
 > discard: 0 points, straight back into the **Hat**, no hold, no restriction) is. The rules below

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { RosterPlayer, StatCallout } from './protocol'
+import { selectCallouts } from './selectCallouts'
 
 /**
  * The Finished-screen fun-stats / awards surface (issues 79, 80): a row of playful callout cards
@@ -12,10 +13,19 @@ import type { RosterPlayer, StatCallout } from './protocol'
 /** Icons per stat code. Emojis aren't translatable, so they live here, not in the locale files. */
 const STAT_ICONS: Record<string, string> = {
   bestDescriber: '🎙️',
-  keptLosing: '😅',
+  quickestDescriber: '🔥',
+  sharpestGuesser: '🎯',
+  hardestWorker: '💪',
+  wordMachine: '📣',
+  lightningGuesser: '🏎️',
+  butterfingers: '🧈',
+  clutch: '⏱️',
+  picasso: '🎨',
   fastestGuess: '⚡',
   slowestGuess: '🐢',
   hardestWord: '🧩',
+  toughCookie: '🍪',
+  masterpiece: '🖼️',
 }
 
 interface StatCalloutsProps {
@@ -28,6 +38,8 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
   if (callouts.length === 0) {
     return null
   }
+
+  const shown = selectCallouts(callouts, players)
 
   const nameOf = (playerId: string) =>
     players.find((player) => player.id === playerId)?.nickname ?? playerId
@@ -57,7 +69,7 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
         {t('flow.finished.statsHeading')}
       </div>
       <div className="flex flex-wrap justify-center gap-3">
-        {callouts.map((callout) => {
+        {shown.map((callout) => {
           const value = valueLabel(callout)
           return (
             <div

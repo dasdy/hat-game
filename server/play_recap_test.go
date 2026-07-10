@@ -529,9 +529,6 @@ func TestRecapReviseGotToNeutralReversesAwardAndReturnsToHat(t *testing.T) {
 	if len(stored.Hat) != 1 {
 		t.Fatalf("hat size after neutral = %d, want 1 (Entry back in Hat)", len(stored.Hat))
 	}
-	if stored.Hat[0].RestrictedFromUnitID != "" {
-		t.Fatalf("neutral Entry restricted from %q, want unrestricted", stored.Hat[0].RestrictedFromUnitID)
-	}
 	// The Entry returning to the Hat keeps the Round alive: rotation advances to the next Team.
 	if stored.Round != 1 || stored.activeTeamID() != teamB {
 		t.Fatalf("after neutral confirm: round=%d team=%q, want round 1 team %q", stored.Round, stored.activeTeamID(), teamB)
@@ -567,13 +564,10 @@ func TestRecapRevisePenaltyToNeutralReversesDeductionUnrestricted(t *testing.T) 
 	if len(stored.PenaltyHold) != 0 {
 		t.Fatalf("penalty hold after neutral = %d, want 0", len(stored.PenaltyHold))
 	}
-	// The Entry returns to the Hat unrestricted, and the sealed copy loses the lifted Penalty
-	// too, so a Round refill would not carry it back.
-	if got := hatRestriction(stored, entryID); got != "" {
-		t.Fatalf("hat restriction after neutral = %q, want unrestricted", got)
-	}
-	if got := sealedRestriction(stored, entryID); got != "" {
-		t.Fatalf("sealed restriction after neutral = %q, want unrestricted", got)
+	// The Entry returns to the Hat: a neutral revision lifts the Penalty and its −1. Penalized
+	// Entries carry no draw restriction (ADR 0018), so nothing lingers on the Hat or sealed pool.
+	if !hatHasEntryID(stored, entryID) {
+		t.Fatalf("Entry %q not returned to the Hat after Penalty→neutral", entryID)
 	}
 }
 
@@ -610,24 +604,4 @@ func TestFFARecapReviseGotToNeutralReversesGuesserCredit(t *testing.T) {
 	if len(reg.Get(gameID).Hat) != 1 {
 		t.Fatalf("hat after FFA neutral = %d, want 1", len(reg.Get(gameID).Hat))
 	}
-}
-
-// hatRestriction reports the draw restriction on entryID in the Hat, or "missing" if absent.
-func hatRestriction(g *Game, entryID string) string {
-	for _, e := range g.Hat {
-		if e.ID == entryID {
-			return e.RestrictedFromUnitID
-		}
-	}
-	return "missing"
-}
-
-// sealedRestriction reports the draw restriction on the sealed copy of entryID.
-func sealedRestriction(g *Game, entryID string) string {
-	for _, e := range g.SealedEntries {
-		if e.ID == entryID {
-			return e.RestrictedFromUnitID
-		}
-	}
-	return "missing"
 }

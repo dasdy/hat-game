@@ -86,16 +86,17 @@ func (g *Game) recapDeadlineForSnapshot() int64 {
 // The inHandMs argument is the interval the Entry spent in hand for this draw (fun-stats telemetry,
 // issues 79, 80); it rides the log row so the confirm-time fold reads it against the confirmed
 // outcome. It never reaches the wire (turnLogWire maps fields explicitly).
-func (g *Game) appendTurnLogGot(guesserID string, inHandMs int64) {
+func (g *Game) appendTurnLogGot(guesserID string, inHandMs, remainingMs int64) {
 	if g.CurrentEntry == nil {
 		return
 	}
 	g.TurnLog = append(g.TurnLog, turnLogEntry{
-		EntryID:   g.CurrentEntry.ID,
-		Text:      g.CurrentEntry.Text,
-		Outcome:   turnOutcomeGot,
-		GuesserID: guesserID,
-		InHandMs:  inHandMs,
+		EntryID:     g.CurrentEntry.ID,
+		Text:        g.CurrentEntry.Text,
+		Outcome:     turnOutcomeGot,
+		GuesserID:   guesserID,
+		InHandMs:    inHandMs,
+		RemainingMs: remainingMs,
 	})
 }
 
@@ -231,10 +232,10 @@ func (g *Game) recomputeScoresFromLog() {
 	}
 }
 
-// returnNeutralEntriesToHat re-enters every neutral-outcome Entry into the Hat unrestricted
-// (issue 67): a neutralized Got it / Penalty is in no live pool that returns to the Hat, so
-// confirm recovers it from the sealed copy and clears any restriction a live Penalty stamped.
-// Runs before the Round-boundary Hat check so a neutral Entry keeps the Round alive.
+// returnNeutralEntriesToHat re-enters every neutral-outcome Entry into the Hat (issue 67): a
+// neutralized Got it / Penalty is in no live pool that returns to the Hat, so confirm recovers it
+// from the sealed copy. Runs before the Round-boundary Hat check so a neutral Entry keeps the Round
+// alive. Penalized Entries carry no draw restriction (ADR 0018), so there is none to clear here.
 func (g *Game) returnNeutralEntriesToHat() {
 	for _, row := range g.TurnLog {
 		if row.Outcome != turnOutcomeNeutral {
@@ -242,18 +243,14 @@ func (g *Game) returnNeutralEntriesToHat() {
 		}
 		entry := g.findSealedEntry(row.EntryID)
 		entry.Text = row.Text
-		entry.RestrictedFromUnitID = ""
 		g.Hat = append(g.Hat, entry)
-		g.syncSealedRestriction(row.EntryID, "")
 	}
 }
 
 // returnMissedEntriesToHat re-enters every missed-outcome Entry into the Hat (issue 68): the
 // in-hand Entry at Turn timeout is no longer returned to the Hat eagerly, so a row still marked
 // missed at confirm returns here (no steal). A missed row the Describer revised to Got it is
-// scored instead and never reaches this pass. Unlike returnNeutralEntriesToHat, a timeout does
-// not undo a Penalty, so the Entry's existing draw restriction is preserved from the sealed copy
-// (a restricted Entry the opposing unit drew and then timed out stays restricted).
+// scored instead and never reaches this pass.
 func (g *Game) returnMissedEntriesToHat() {
 	for _, row := range g.TurnLog {
 		if row.Outcome != turnOutcomeMissed {
@@ -265,18 +262,18 @@ func (g *Game) returnMissedEntriesToHat() {
 	}
 }
 
+// rebuildPenaltyHoldFromLog reconstructs the Penalty hold from the confirmed log so recap revisions
+// settle which Entries are held; the hold merges back into the Hat unrestricted on Turn close
+// (ADR 0018).
 func (g *Game) rebuildPenaltyHoldFromLog() {
 	g.PenaltyHold = nil
-	unit := g.activeTeamID()
 	for _, row := range g.TurnLog {
 		if row.Outcome != turnOutcomePenalty {
 			continue
 		}
 		held := g.findSealedEntry(row.EntryID)
 		held.Text = row.Text
-		held.RestrictedFromUnitID = unit
 		g.PenaltyHold = append(g.PenaltyHold, held)
-		g.syncSealedRestriction(held.ID, unit)
 	}
 }
 

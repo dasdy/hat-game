@@ -262,9 +262,16 @@
         "quickestDescriber": { "label": "Quickest describer" },
         "sharpestGuesser": { "label": "Sharpest guesser" },
         "hardestWorker": { "label": "Hardest worker" },
+        "wordMachine": { "label": "Word machine" },
+        "lightningGuesser": { "label": "Lightning guesser" },
+        "butterfingers": { "label": "Butterfingers" },
+        "clutch": { "label": "Clutch" },
+        "picasso": { "label": "Picasso" },
         "fastestGuess": { "label": "Fastest guess" },
         "slowestGuess": { "label": "Slowest guess" },
-        "hardestWord": { "label": "Hardest word" }
+        "hardestWord": { "label": "Hardest word" },
+        "toughCookie": { "label": "Tough cookie" },
+        "masterpiece": { "label": "Masterpiece" }
       }
     }
   },

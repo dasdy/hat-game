@@ -1,7 +1,7 @@
 # In-memory transient games in a single embedded binary
 
 Games live entirely in server memory with no database or persistence layer, and are
-reaped automatically (15 minutes to reach Play; 5 minutes of no-progress during Play).
+reaped automatically (1 hour to reach Play; 1 hour of no-progress during Play).
 The React/Vite frontend is built to static assets and embedded into the Go binary via
 `go:embed`, so the whole app ships and runs as one process serving both `/ws` and the
 static assets.

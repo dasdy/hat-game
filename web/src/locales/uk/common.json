@@ -262,9 +262,16 @@
         "quickestDescriber": { "label": "Найшвидший ведучий" },
         "sharpestGuesser": { "label": "Найкращий відгадник" },
         "hardestWorker": { "label": "Найпрацьовитіший" },
+        "wordMachine": { "label": "Машина слів" },
+        "lightningGuesser": { "label": "Блискавичний відгадник" },
+        "butterfingers": { "label": "Незграба" },
+        "clutch": { "label": "Холоднокровний" },
+        "picasso": { "label": "Пікассо" },
         "fastestGuess": { "label": "Найшвидша відгадка" },
         "slowestGuess": { "label": "Найповільніша відгадка" },
-        "hardestWord": { "label": "Найважче слово" }
+        "hardestWord": { "label": "Найважче слово" },
+        "toughCookie": { "label": "Міцний горішок" },
+        "masterpiece": { "label": "Шедевр" }
       }
     }
   },

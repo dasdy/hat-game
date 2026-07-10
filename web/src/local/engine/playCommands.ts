@@ -10,15 +10,11 @@
 import type { EntryWire, ReviseTurnOutcomePayload } from '../../game/protocol'
 import { err, guardDescriber, guardPlay, guardSubmission, ok } from './guards'
 import { finishState, resolveEntryOutcome, startNextRound } from './flow'
-import {
-  drawEntry,
-  inHandMs,
-  mergePenaltyHold,
-  syncSealedRestriction,
-} from './hat'
+import { drawEntry, inHandMs, mergePenaltyHold } from './hat'
 import {
   buildGameStats,
   captureUnguessedAtRoundEnd,
+  creditDiscard,
   emptyGameTelemetry,
   foldTurnTelemetry,
 } from './telemetry'
@@ -247,6 +243,8 @@ export function handleGotIt(
         entry,
         state.playFormat === 'freeForAll' ? guesserId : '',
         inHandMs(state, now),
+        // Remaining clock at this live Got it (Clutch, issue 85); client owns the clock (ADR 0006).
+        Math.max((state.deadline ?? now) - now, 0),
       ),
     ],
     currentEntry: null,
@@ -301,7 +299,8 @@ export function handlePenalty(
     // Easy discard (issue 69, ADR 0014): return the Entry to the Hat immediately (reshuffled),
     // redrawable this Turn (possibly the same Entry twice) — no deduction, no Penalty hold, no draw
     // restriction, no recap row. Only the running discard tally advances (turnPenaltyCount), which
-    // the HUD and recap relabel as "discarded".
+    // the HUD and recap relabel as "discarded". The fumble is credited live to the Describer's
+    // Butterfingers tally here, since there is no log row to fold at confirm (mirrors server play.go).
     const returned: HatEntry = {
       id: state.currentEntry.id,
       text: state.currentEntry.text,
@@ -310,31 +309,30 @@ export function handlePenalty(
       ...state,
       hat: shuffle([...state.hat, returned]),
       turnPenaltyCount: state.turnPenaltyCount + 1,
+      telemetry: creditDiscard(state.telemetry, state.describerId),
       currentEntry: null,
     }
   } else {
     const unitId = activeTeamId(state)
-    const held: HatEntry = {
-      ...state.currentEntry,
-      restrictedFromUnitId: unitId,
-    }
-    next = syncSealedRestriction(state, held.id, unitId)
+    // Hard mode: hold the Entry out of the Hat for the rest of the Turn; it re-enters unrestricted
+    // on Turn close (ADR 0018) — no cross-Turn draw restriction, nothing mirrored to the sealed pool.
+    const held: HatEntry = { ...state.currentEntry }
     const roundIdx = state.round - 1
     next = {
-      ...next,
-      penaltyHold: [...next.penaltyHold, held],
-      turnPenaltyCount: next.turnPenaltyCount + 1,
-      turnScore: next.turnScore + SCORING.penalty,
+      ...state,
+      penaltyHold: [...state.penaltyHold, held],
+      turnPenaltyCount: state.turnPenaltyCount + 1,
+      turnScore: state.turnScore + SCORING.penalty,
       scores: {
-        ...next.scores,
-        [unitId]: (next.scores[unitId] ?? 0) + SCORING.penalty,
+        ...state.scores,
+        [unitId]: (state.scores[unitId] ?? 0) + SCORING.penalty,
       },
-      roundScores: next.roundScores.map((round, index) =>
+      roundScores: state.roundScores.map((round, index) =>
         index === roundIdx
           ? { ...round, [unitId]: (round[unitId] ?? 0) + SCORING.penalty }
           : { ...round },
       ),
-      turnLog: [...next.turnLog, penaltyRow(held, inHandMs(state, now))],
+      turnLog: [...state.turnLog, penaltyRow(held, inHandMs(state, now))],
       currentEntry: null,
     }
   }
@@ -450,13 +448,11 @@ export function handleConfirmTurnRecap(
   // (issues 79, 80). Reading the final log is what makes a recap correction update the tallies.
   const foldedTelemetry = foldTurnTelemetry(state)
   const { scores, roundScores } = recomputeScoresFromLog(state)
-  const { penaltyHold, sealedEntries } = rebuildPenaltyHoldFromLog(state)
-  const neutral = returnNeutralEntriesToHat({ ...state, sealedEntries })
-  const missed = returnMissedEntriesToHat({
-    ...state,
-    sealedEntries: neutral.sealedEntries,
-    hat: neutral.hat,
-  })
+  // Penalized Entries carry no draw restriction (ADR 0018), so recap no longer touches the sealed
+  // pool — it settles only Entry membership (penalty hold, neutral/missed returns) and scores.
+  const { penaltyHold } = rebuildPenaltyHoldFromLog(state)
+  const neutral = returnNeutralEntriesToHat(state)
+  const missed = returnMissedEntriesToHat({ ...state, hat: neutral.hat })
   const confirmedRound = state.round
   // Capture before clearRecapFields: a Round boundary reached because the unit emptied the Hat
   // while the clock still ran (reason hatEmpty) carries the leftover time into the next Round for
@@ -470,7 +466,6 @@ export function handleConfirmTurnRecap(
     scores,
     roundScores,
     penaltyHold,
-    sealedEntries: neutral.sealedEntries,
     hat: missed.hat,
     turnPenaltyCount: 0,
     turnScore: 0,
@@ -537,9 +532,6 @@ export function handleConfirmTurnRecap(
       hat: shuffle([...next.sealedEntries]).map((entry) => ({
         id: randomId(),
         text: entry.text,
-        ...(entry.restrictedFromUnitId
-          ? { restrictedFromUnitId: entry.restrictedFromUnitId }
-          : {}),
       })),
       turnActive: false,
       currentEntry: null,

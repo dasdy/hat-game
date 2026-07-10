@@ -327,23 +327,11 @@ type entryDraft struct {
 }
 
 // hatEntry is an anonymized Entry in the Hat — authorship is never exposed on the wire.
+// A hard-mode Penalty only holds an Entry out of the Hat for the current Turn (Penalty hold);
+// on Turn close it re-enters unrestricted (ADR 0018), so there is no per-Entry draw restriction.
 type hatEntry struct {
 	ID   string
 	Text string
-	// RestrictedFromUnitID is the penalizing Team or Player ID when set (ADR 0009): the active
-	// scoring unit that marked the Entry as a Penalty. Empty means no draw restriction.
-	RestrictedFromUnitID string
-}
-
-// syncSealedRestriction copies a draw restriction onto the sealed pool entry so it survives
-// Round refills (issue 37).
-func (g *Game) syncSealedRestriction(entryID, unitID string) {
-	for i := range g.SealedEntries {
-		if g.SealedEntries[i].ID == entryID {
-			g.SealedEntries[i].RestrictedFromUnitID = unitID
-			return
-		}
-	}
 }
 
 // TurnPhase is the explicit Turn lifecycle within Play (issue 39).
@@ -405,6 +393,10 @@ type turnLogEntry struct {
 	// internal fun-stats telemetry (issues 79, 80); it is NEVER put on the wire (turnLogWire maps
 	// fields explicitly to keep it off) and never logged.
 	InHandMs int64
+	// RemainingMs is the Turn clock left (Deadline − now) at a LIVE Got it, for the Clutch award
+	// (issue 85). Only got rows recorded during play carry a positive value; a recap-credited
+	// missed→got row keeps 0. Server-internal like InHandMs — NEVER wired or logged.
+	RemainingMs int64
 }
 
 // Team is a named group of Players that takes turns and accumulates a score (CONTEXT.md).
