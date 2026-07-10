@@ -143,3 +143,11 @@ export function removeSeatToken(gameId: string, playerId: string): void {
   }
   localStorage.setItem(rejoinKey(gameId), JSON.stringify(next))
 }
+
+/** Clears every stored rejoin token for a Game (issue 84 — host kick). */
+export function clearSeatTokens(gameId: string): void {
+  if (!hasLocalStorage()) {
+    return
+  }
+  localStorage.removeItem(rejoinKey(gameId))
+}

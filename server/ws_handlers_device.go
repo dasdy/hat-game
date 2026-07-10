@@ -31,6 +31,35 @@ func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, p
 	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
 }
 
+// removePlayerSeatsLocked unbinds a removed Player from seatOwner. Host kicks evict the victim
+// connection; seat-owner removal clears only the requesting connection (issue 84).
+func (h *Hub) removePlayerSeatsLocked(gameID string, conn *wsConn, playerID string, hostKick bool) {
+	if hostKick {
+		h.evictKickedSeatLocked(gameID, playerID)
+		return
+	}
+	delete(h.seatOwner, playerID)
+	conn.removeSeatedPlayer(playerID)
+}
+
+func removePlayerAuthority(
+	registry *Registry, gameID string, conn *wsConn, playerID string,
+) (bool, string, bool) {
+	hostID, hasPlayer, gameOK := registry.HostAndPlayer(gameID, playerID)
+	if !gameOK {
+		return false, "GAME_NOT_FOUND", false
+	}
+	if !hasPlayer {
+		return false, "PLAYER_NOT_FOUND", false
+	}
+	hostOK := mayExecuteHostCommand(conn, hostID)
+	seatOK := conn.hasSeatedPlayer(playerID)
+	if !hostOK && !seatOK {
+		return false, "NOT_YOUR_SEAT", false
+	}
+	return hostOK && !seatOK, "", true
+}
+
 func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
@@ -41,24 +70,18 @@ func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn
 		return
 	}
 	h.mu.Lock()
-	if !conn.hasSeatedPlayer(body.PlayerID) {
+	hostKick, errCode, ok := removePlayerAuthority(registry, gameID, conn, body.PlayerID)
+	if !ok {
 		h.mu.Unlock()
-		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
+		h.sendError(gameID, conn, errCode)
 		return
 	}
 	err := registry.RemovePlayer(gameID, body.PlayerID)
 	if err == nil {
-		delete(h.seatOwner, body.PlayerID)
-		conn.removeSeatedPlayer(body.PlayerID)
+		h.removePlayerSeatsLocked(gameID, conn, body.PlayerID, hostKick)
 	}
 	h.mu.Unlock()
-	if err != nil {
-		var cmdErr commandError
-		if errors.As(err, &cmdErr) {
-			h.sendError(gameID, conn, cmdErr.Code)
-			return
-		}
-		h.sendError(gameID, conn, "COMMAND_FAILED")
+	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
 	h.broadcast(gameID, eventPlayerRemoved, map[string]string{"playerId": body.PlayerID})

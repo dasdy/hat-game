@@ -2,6 +2,7 @@ import {
   readOrCreateClientKey,
   readSeatTokens,
   removeSeatToken,
+  clearSeatTokens,
   writeActivePlayerId,
   writeSeatToken,
 } from '../storage'
@@ -66,4 +67,8 @@ export function persistActivePlayer(gameId: string, playerId: string): void {
 
 export function removePlayerSeat(gameId: string, playerId: string): void {
   removeSeatToken(gameId, playerId)
+}
+
+export function clearGameSeats(gameId: string): void {
+  clearSeatTokens(gameId)
 }

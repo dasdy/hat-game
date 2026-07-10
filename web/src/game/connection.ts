@@ -51,6 +51,7 @@ import {
 import {
   buildJoinCommand,
   buildReclaimCommand,
+  clearGameSeats,
   persistActivePlayer,
   persistSeatsReclaimed,
   persistWelcome,
@@ -98,6 +99,8 @@ export interface ConnectionHandlers {
   onClosed: () => void
   /** This seat was reclaimed by another tab of the same browser (issue 19): stop and offer takeover. */
   onSuperseded: () => void
+  /** The Host removed this client from the lobby (issue 84): stop reconnect and leave. */
+  onKicked: () => void
   /** The live Drawing canvas changed (issue 11); separate from onState to keep stroke churn cheap. */
   onCanvas: (canvas: CanvasView) => void
   /** Dev-only stroke traffic counters (issue 36). */
@@ -420,6 +423,12 @@ export class GameConnection {
         if (code === 'SUPERSEDED') {
           this.ws.stopReconnect()
           this.handlers.onSuperseded()
+          break
+        }
+        if (code === 'KICKED') {
+          this.ws.stopReconnect()
+          clearGameSeats(this.gameId)
+          this.handlers.onKicked()
           break
         }
         if (ACTIVATE_REJECTION_CODES.has(code)) {

@@ -397,6 +397,23 @@ func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
 	h.seatOwner[playerID] = conn
 }
 
+// evictKickedSeatLocked unbinds playerID from its owning connection after a host kick (issue 84).
+// The caller must hold the hub lock. When the victim holds no remaining seats, it receives a
+// terminal KICKED error and is closed — same lifecycle as SUPERSEDED in claimSeatLocked.
+func (h *Hub) evictKickedSeatLocked(gameID, playerID string) {
+	victim := h.seatOwner[playerID]
+	delete(h.seatOwner, playerID)
+	if victim == nil {
+		return
+	}
+	victim.removeSeatedPlayer(playerID)
+	if len(victim.seatedPlayers()) == 0 {
+		victim.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: map[string]string{"code": "KICKED"}})
+		delete(h.conns[gameID], victim)
+		victim.close()
+	}
+}
+
 // enqueue queues a single message to one connection, dropping the peer if its buffer is full. It
 // holds sendMu so it never sends on a channel a concurrent close() has already closed (which would
 // panic); once closed it silently no-ops, since a dropped connection has no queue to feed.

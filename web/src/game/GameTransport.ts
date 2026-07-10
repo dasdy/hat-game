@@ -10,6 +10,7 @@ export interface GameTransportHandlers {
   onEnded?: (reason: EndedReason) => void
   onClosed?: () => void
   onSuperseded?: () => void
+  onKicked?: () => void
   onCanvas?: (canvas: CanvasView) => void
   onStrokeTraffic?: (snapshot: StrokeTrafficSnapshot) => void
 }

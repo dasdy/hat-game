@@ -283,7 +283,7 @@ describe('LobbyView', () => {
 
     // The bench caption is present and Jonas (now un-teamed) sits there.
     expect(screen.getByText(/🎒 Bench/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Jonas/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Jonas' })).toBeInTheDocument()
   })
 
   it('assigns a player to the team it is dropped on', () => {
@@ -295,7 +295,7 @@ describe('LobbyView', () => {
       }),
     })
 
-    const chip = screen.getByRole('button', { name: /Jonas/ })
+    const chip = screen.getByRole('button', { name: 'Jonas' })
     fireEvent.dragStart(chip, {
       dataTransfer: { setData: vi.fn(), effectAllowed: '' },
     })
@@ -309,5 +309,39 @@ describe('LobbyView', () => {
     fireEvent.drop(teamCard)
 
     expect(mockActions.assignTeam).toHaveBeenCalledWith('p4', 't1')
+  })
+
+  it('shows kick control for host on non-host players', () => {
+    renderLobby({
+      view: lobbyReadyView({
+        youId: 'p1',
+        seatedPlayerIds: ['p1'],
+      }),
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Remove Mara from the lobby' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
+    )
+    expect(mockActions.removePlayer).toHaveBeenCalledWith('p3')
+  })
+
+  it('hides kick control for non-host players', () => {
+    renderLobby({
+      view: lobbyReadyView({
+        youId: 'p3',
+        seatedPlayerIds: ['p3'],
+      }),
+    })
+
+    expect(
+      screen.queryByRole('button', { name: /Remove .* from the lobby/ }),
+    ).not.toBeInTheDocument()
   })
 })
