@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BRUSH_SIZES } from './constants'
+import { BRUSH_SIZES, DRAWING_WHITE } from './constants'
 import { buildBrushCursor } from './brushCursor'
 
 function decodeCursorSvg(cursor: string): string {
@@ -55,6 +55,17 @@ describe('buildBrushCursor', () => {
     expect(svg).toContain('fill="#2ec27e"')
     expect(svg).toContain('width="10"')
     expect(hotspot(cursor)).toEqual({ x: 5, y: 5 })
+  })
+
+  it('white pen cursor has a black border for visibility', () => {
+    const cursor = buildBrushCursor({
+      tool: 'pen',
+      color: DRAWING_WHITE,
+      brushWidth: 5,
+    })
+    const svg = decodeCursorSvg(cursor)
+    expect(svg).toContain(`fill="${DRAWING_WHITE}"`)
+    expect(svg).toContain('stroke="black"')
   })
 
   it.each(Object.values(BRUSH_SIZES))(

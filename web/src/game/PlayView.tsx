@@ -12,6 +12,7 @@ import AwaitingStartPanel from './play/AwaitingStartPanel'
 import DescriberPlayLayout from './play/DescriberPlayLayout'
 import DrawingPlayLayout from './play/DrawingPlayLayout'
 import GameInfoDrawer from './play/GameInfoDrawer'
+import GameInfoPanel from './play/GameInfoPanel'
 import GuesserPlayLayout from './play/GuesserPlayLayout'
 import HatCountPill from './play/HatCountPill'
 import IntermissionBoard from './play/IntermissionBoard'
@@ -42,15 +43,48 @@ interface PlayViewProps {
  * Extension points: Penalty → play/DescriberActions; Turn recap → TurnRecapView (early return below).
  */
 export default function PlayView(props: PlayViewProps) {
-  // The always-visible Hat count (issue 74) and the read-only info drawer (settings, roster,
-  // guessed-this-Turn — issues 72/73) overlay every Play sub-state, so both are mounted once here
-  // alongside the routed body — fixed spots that stay put across sub-states and Rounds.
+  const skipInlineInfo = isDrawingInProgress(props.view)
+
   return (
     <>
-      <PlayViewBody {...props} />
+      <PlayWithInlineInfo view={props.view} skipInlineInfo={skipInlineInfo}>
+        <PlayViewBody {...props} />
+      </PlayWithInlineInfo>
       <HatCountPill view={props.view} />
       <GameInfoDrawer view={props.view} initialOpen={props.initialInfoOpen} />
     </>
+  )
+}
+
+function isDrawingInProgress(view: GameView): boolean {
+  const turn = view.turn
+  return (
+    view.round2Mode === 'drawing' &&
+    view.round === 2 &&
+    turn?.phase === 'inProgress'
+  )
+}
+
+function PlayWithInlineInfo({
+  view,
+  skipInlineInfo,
+  children,
+}: {
+  view: GameView
+  skipInlineInfo: boolean
+  children: React.ReactNode
+}) {
+  if (skipInlineInfo) {
+    return children
+  }
+
+  return (
+    <div className="flex min-h-full w-full">
+      <div className="min-w-0 flex-1">{children}</div>
+      <aside className="border-ink hidden shrink-0 flex-col overflow-y-auto border-l-[5px] bg-white lg:flex lg:w-[300px]">
+        <GameInfoPanel view={view} />
+      </aside>
+    </div>
   )
 }
 

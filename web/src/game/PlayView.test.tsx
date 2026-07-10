@@ -398,8 +398,14 @@ describe('PlayView', () => {
       />,
     )
 
-    expect(screen.getByText('Mara')).toBeInTheDocument()
-    expect(screen.getByText('Iris')).toBeInTheDocument()
+    const maraInScoreboard = screen
+      .getAllByText('Mara')
+      .find((el) => el.closest('[class*="bg-toy-red"]'))
+    const irisInScoreboard = screen
+      .getAllByText('Iris')
+      .find((el) => el.closest('[class*="bg-toy-red"]'))
+    expect(maraInScoreboard).toBeDefined()
+    expect(irisInScoreboard).toBeDefined()
     expect(screen.queryByText('Reds')).not.toBeInTheDocument()
   })
 

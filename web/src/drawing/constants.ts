@@ -1,8 +1,11 @@
 // Shared canvas constants for the Drawing Round (issue 11) and the standalone demo. The palette is
 // the fixed pen color set; brush sizes and tools were extended in issue 12.
 
+export const DRAWING_WHITE = '#ffffff'
+
 export const DRAWING_PALETTE = [
   '#1a1a2e', // ink (default)
+  DRAWING_WHITE, // white
   '#4a4a68', // slate
   '#795548', // brown
   '#ff5a5f', // toy red

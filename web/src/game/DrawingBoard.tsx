@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   DEFAULT_BRUSH_WIDTH,
   DRAWING_PALETTE,
+  DRAWING_WHITE,
   MAX_BRUSH_WIDTH,
   MIN_BRUSH_WIDTH,
 } from '../drawing/constants'
@@ -214,7 +215,14 @@ export default function DrawingBoard({
                           ? 'ring-toy-purple scale-110 ring-2 ring-offset-2'
                           : ''
                       }`}
-                      style={{ background: swatch }}
+                      style={
+                        swatch === DRAWING_WHITE
+                          ? {
+                              background:
+                                'repeating-conic-gradient(#d4d4d4 0% 25%, #ffffff 0% 50%) 50% / 8px 8px',
+                            }
+                          : { background: swatch }
+                      }
                     />
                   ))}
                 </div>
