@@ -16,40 +16,25 @@ func (r *Registry) mergePenaltyHold(game *Game) {
 	r.shuffleHat(game.Hat)
 }
 
-// entryDrawable reports whether the active scoring unit may draw e (ADR 0009).
-func (g *Game) entryDrawable(e hatEntry) bool {
-	if e.RestrictedFromUnitID == "" {
-		return true
-	}
-	return e.RestrictedFromUnitID != g.activeTeamID()
-}
-
-// nextDrawableHatIndex returns the index of the first drawable Entry in the Hat, or -1.
-func (g *Game) nextDrawableHatIndex() int {
-	for i, entry := range g.Hat {
-		if g.entryDrawable(entry) {
-			return i
-		}
-	}
-	return -1
-}
-
-// drawEntry pops the next drawable Entry from the Hat into the Describer's hand, or clears the
-// hand when the Hat is empty or every remaining Entry is restricted for the active unit. It stamps
-// DrawnAt with the draw time so the in-hand interval can be measured at the outcome (fun-stats
-// telemetry, issues 79, 80). The caller must hold the registry lock.
+// drawEntry pops the next Entry from the Hat into the Describer's hand, or clears the hand when the
+// Hat is empty. It stamps DrawnAt with the draw time so the in-hand interval can be measured at the
+// outcome (fun-stats telemetry, issues 79, 80). The caller must hold the registry lock. Penalized
+// Entries are held in PenaltyHold (outside the Hat) for the current Turn and carry no draw
+// restriction on re-entry (ADR 0018), so any Entry in the Hat is drawable.
 func (g *Game) drawEntry(now time.Time) {
+	// Snapshot the outgoing Entry's final drawing (Picasso + Masterpiece, issue 85) before the buffer
+	// is wiped — this is the "next Entry" boundary after a Got it / Penalty / discard / empty Hat.
+	g.captureDrawingStrokes()
 	// A fresh Entry starts on a blank canvas; clearing here covers Start (first draw), Got it (next
 	// Entry), and the empty-Hat clear in one place — the buffer lifecycle rides the Entry's.
 	g.clearStrokes()
-	idx := g.nextDrawableHatIndex()
-	if idx < 0 {
+	if len(g.Hat) == 0 {
 		g.CurrentEntry = nil
 		g.DrawnAt = time.Time{}
 		return
 	}
-	entry := g.Hat[idx]
-	g.Hat = append(g.Hat[:idx], g.Hat[idx+1:]...)
+	entry := g.Hat[0]
+	g.Hat = g.Hat[1:]
 	g.CurrentEntry = &entry
 	g.DrawnAt = now
 }

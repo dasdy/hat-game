@@ -105,12 +105,16 @@ func TestReaperLeavesFinishedWithinTTL(t *testing.T) {
 
 	fresh := mustCreate(t, reg)
 
+	sweepAt := now.Add(preplayTTL + time.Minute)
+
 	old := mustCreate(t, reg)
 	stored := reg.Get(old.ID)
 	stored.Stage = StageFinished
-	stored.FinishedAt = now
+	// Finished recently enough to still be within finishedTTL at sweep time (independent of
+	// how preplayTTL compares to finishedTTL).
+	stored.FinishedAt = sweepAt.Add(-finishedTTL + time.Minute)
 
-	rp := newReaperAt(reg, now.Add(preplayTTL+time.Minute))
+	rp := newReaperAt(reg, sweepAt)
 	if n := rp.sweep(); n != 1 {
 		// only `fresh` (still in Configuration, now way past pre-play TTL) should go.
 		t.Fatalf("reaped %d, want 1 (the stale pre-play game)", n)

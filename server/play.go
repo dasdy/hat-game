@@ -300,14 +300,13 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (gotItResult, 
 			Turn:            game.turnWire(),
 		}, nil
 	}
-	// Drawable-empty — no in-hand Entry and nothing this unit may draw (ADR 0010). Enter Turn
-	// recap immediately instead of leaving the Turn clock running until timeout.
+	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap
+	// immediately instead of leaving the Turn clock running until timeout.
 	//
-	// The pending boundary predicts what confirm (confirmTurnClose) will do, so it uses the same
-	// raw Hat count: an Entry restricted from the current unit is still drawable by the opposing
-	// unit the rotation hands off to (ADR 0009), so the Round is not over while any Entry remains —
-	// held or restricted. The Round ends only when the Hat is genuinely empty. Matches the Local
-	// engine's pendingBoundary (issue 76).
+	// The pending boundary predicts what confirm (confirmTurnClose) will do: a penalized Entry sits
+	// in the Penalty hold (outside the Hat) until it merges back on Turn close (ADR 0018), so while
+	// the hold is non-empty the Round is not over even with an empty Hat. The Round ends only when
+	// both the Hat and the hold are empty. Matches the Local engine's pendingBoundary (issue 76).
 	var pending gotItBoundary
 	reason := recapReasonHatEmpty
 	switch {
@@ -349,8 +348,9 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (gotItResult, error
 		}
 		now := r.now()
 		// Record the in-hand interval on the log row for fun-stats telemetry (issues 79, 80) before
-		// resolveEntryOutcome draws the next Entry (which restamps DrawnAt).
-		game.appendTurnLogGot(guesserID, game.inHandMs(now))
+		// resolveEntryOutcome draws the next Entry (which restamps DrawnAt). Remaining clock (Clutch,
+		// issue 85) is captured live here while the Deadline is still set.
+		game.appendTurnLogGot(guesserID, game.inHandMs(now), max(game.Deadline.Sub(now).Milliseconds(), 0))
 		// Capture the guessed Entry's text before resolveEntryOutcome draws the next one (issue 73).
 		guessedText := game.CurrentEntry.Text
 		r.recordProgressLocked(game)
@@ -378,17 +378,21 @@ func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 		now := r.now()
 		if game.PenaltyMode == PenaltyModeEasy {
 			returned := *game.CurrentEntry
-			returned.RestrictedFromUnitID = ""
 			game.Hat = append(game.Hat, returned)
 			r.shuffleHat(game.Hat)
 			game.CurrentEntry = nil
+			// Easy discards leave no recap row, so the Butterfingers fumble tally is credited to the
+			// current Describer live here (Hard-mode Penalties fold from the log instead, telemetry.go).
+			if game.DescriberID != "" {
+				game.describerStat(game.DescriberID).PenaltyCount++
+			}
 			r.recordProgressLocked(game)
 			return r.resolveEntryOutcome(game, now)
 		}
+		// Hard mode: the Entry sits in the Penalty hold (outside the Hat) for the rest of the Turn,
+		// then re-enters the Hat unrestricted on Turn close (ADR 0018) — no cross-Turn draw restriction.
 		held := *game.CurrentEntry
-		held.RestrictedFromUnitID = game.activeTeamID()
 		game.PenaltyHold = append(game.PenaltyHold, held)
-		game.syncSealedRestriction(held.ID, held.RestrictedFromUnitID)
 		game.debitPenalty()
 		game.appendTurnLogPenalty(game.inHandMs(now))
 		r.recordProgressLocked(game)

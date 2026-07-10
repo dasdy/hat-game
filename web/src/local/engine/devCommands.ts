@@ -41,8 +41,8 @@ export function handleDevSkipTimer(
 /**
  * Discard the current Round's in-progress state and jump to the start of the next Round: cumulative
  * Scores carry forward, the Hat refills from a pristine sealed pool, and rotation pointers carry
- * forward exactly like a real Round boundary (startNextRound). In-hand, Penalty-hold, recap, and
- * Penalty draw restrictions are cleared first. Rejected on the final Round (use Jump to Finished).
+ * forward exactly like a real Round boundary (startNextRound). In-hand, Penalty-hold, and recap
+ * state are cleared first. Rejected on the final Round (use Jump to Finished).
  */
 export function handleDevJumpToRound(
   state: LocalEngineState,
@@ -54,16 +54,9 @@ export function handleDevJumpToRound(
   if (state.round >= TOTAL_ROUNDS) {
     return err('DEV_AT_FINAL_ROUND')
   }
-  // Drop held Entries and strip every Penalty draw restriction (including on the sealed pool, so
-  // the refill is pristine), then clear recap before advancing.
-  let next: LocalEngineState = {
-    ...state,
-    penaltyHold: [],
-    sealedEntries: state.sealedEntries.map((entry) => ({
-      id: entry.id,
-      text: entry.text,
-    })),
-  }
+  // Drop held Entries and clear recap before advancing. Penalized Entries carry no draw restriction
+  // (ADR 0018), so the sealed pool is already pristine.
+  let next: LocalEngineState = { ...state, penaltyHold: [] }
   next = clearRecapFields(next)
   next = startNextRound(next)
   const seq = bumpSeq(next)
@@ -145,22 +138,29 @@ function demoTelemetry(state: LocalEngineState): GameTelemetry {
   const describers: Record<string, DescriberTelemetry> = {}
   state.players.slice(0, 3).forEach((player, i) => {
     if (i === 0) {
+      // Best describer (9 got) and sharpest guesser, but not the quickest.
       describers[player.id] = {
         gotCount: 9,
         turnsDescribed: 3,
-        keptLosingCount: 1,
+        sumGotMs: 45000,
+        guessedCount: 6,
       }
     } else if (i === 1) {
+      // Most Turns described → hardest worker; clutchest buzzer-beater (700ms left).
       describers[player.id] = {
         gotCount: 3,
-        turnsDescribed: 3,
-        keptLosingCount: 4,
+        turnsDescribed: 4,
+        sumGotMs: 21000,
+        guessedCount: 2,
+        minGotRemainingMs: 700,
       }
     } else {
+      // Lowest avg in-hand time (8000ms/got) → quickest describer.
       describers[player.id] = {
         gotCount: 5,
         turnsDescribed: 3,
-        keptLosingCount: 2,
+        sumGotMs: 40000,
+        guessedCount: 4,
       }
     }
   })

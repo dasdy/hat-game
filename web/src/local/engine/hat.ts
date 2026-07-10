@@ -1,44 +1,26 @@
-// Hat pool management and draw restrictions (ADR 0009).
-// Owns: which entry the active unit may draw next (penalty draw restrictions),
-// removing the drawn entry into the describer's hand, merging the penalty hold
-// back into the Hat once a turn closes, and keeping a sealed entry's restriction
-// in sync so it survives the next round's refill.
+// Hat pool management (ADR 0009, 0018).
+// Owns: removing the drawn entry into the describer's hand and merging the penalty
+// hold back into the Hat once a turn closes. A penalized Entry sits in the Penalty
+// hold (outside the Hat) for the current Turn and re-enters unrestricted (ADR 0018),
+// so any Entry in the Hat is drawable — there is no per-entry draw restriction.
 
-import type { HatEntry, LocalEngineState } from './types'
-import { activeTeamId } from './rotation'
+import type { LocalEngineState } from './types'
 import { shuffle } from './util'
 
-/** An entry is drawable unless it is restricted from the active unit (ADR 0009). */
-export function entryDrawable(
-  state: LocalEngineState,
-  entry: HatEntry,
-): boolean {
-  if (!entry.restrictedFromUnitId) {
-    return true
-  }
-  return entry.restrictedFromUnitId !== activeTeamId(state)
-}
-
-export function nextDrawableHatIndex(state: LocalEngineState): number {
-  return state.hat.findIndex((entry) => entryDrawable(state, entry))
-}
-
 /**
- * Draw the next drawable entry into the describer's hand, or clear the hand if
- * nothing the active unit may draw remains (drawable-empty). Stamps drawnAt with
- * the draw time so the in-hand interval can be measured at the outcome (fun-stats
- * telemetry, issues 79, 80); clears it when the hand goes empty.
+ * Draw the next entry into the describer's hand, or clear the hand if the Hat is
+ * empty. Stamps drawnAt with the draw time so the in-hand interval can be measured
+ * at the outcome (fun-stats telemetry, issues 79, 80); clears it when the hand goes
+ * empty.
  */
 export function drawEntry(
   state: LocalEngineState,
   now: number,
 ): LocalEngineState {
-  const idx = nextDrawableHatIndex(state)
-  if (idx < 0) {
+  if (state.hat.length === 0) {
     return { ...state, currentEntry: null, drawnAt: null }
   }
-  const entry = state.hat[idx]
-  const hat = [...state.hat.slice(0, idx), ...state.hat.slice(idx + 1)]
+  const [entry, ...hat] = state.hat
   return { ...state, hat, currentEntry: entry, drawnAt: now }
 }
 
@@ -62,22 +44,5 @@ export function mergePenaltyHold(state: LocalEngineState): LocalEngineState {
     ...state,
     hat: shuffle([...state.hat, ...state.penaltyHold]),
     penaltyHold: [],
-  }
-}
-
-/**
- * Mirror a penalty restriction onto the sealed copy of an entry so the
- * restriction carries into the next round's Hat refill.
- */
-export function syncSealedRestriction(
-  state: LocalEngineState,
-  entryId: string,
-  unitId: string,
-): LocalEngineState {
-  return {
-    ...state,
-    sealedEntries: state.sealedEntries.map((entry) =>
-      entry.id === entryId ? { ...entry, restrictedFromUnitId: unitId } : entry,
-    ),
   }
 }

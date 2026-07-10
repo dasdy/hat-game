@@ -27,11 +27,14 @@ export interface LocalPlayer {
   isHost: boolean
 }
 
-/** Hat pool entry; draw restrictions are engine-internal (ADR 0009). */
+/**
+ * Hat pool entry. A hard-mode Penalty only holds an Entry out of the Hat for the current Turn
+ * (Penalty hold); it re-enters unrestricted on Turn close (ADR 0018), so there is no per-Entry
+ * draw restriction.
+ */
 export interface HatEntry {
   id: string
   text: string
-  restrictedFromUnitId?: string
 }
 
 /**
@@ -51,6 +54,12 @@ export interface TurnLogEntry {
    * wire; here it lives on the state row and is never surfaced to non-Describer seats.
    */
   inHandMs?: number
+  /**
+   * Turn clock left (ms) at a LIVE Got it, for the Clutch award (issue 85). Only got rows recorded
+   * during play carry a positive value; a recap-credited missed→got row keeps it unset. Client owns
+   * the clock (ADR 0006); kept off the wire like `inHandMs`.
+   */
+  remainingMs?: number
 }
 
 /**
@@ -67,11 +76,32 @@ export interface EntryTelemetry {
   unguessedEnd: number
 }
 
-/** One Player's Describer awards across the Game (issues 79, 80). Mirrors Go `describerTelemetry`. */
+/**
+ * One Player's per-Player awards across the Game (issues 79, 80). Despite the name it also carries
+ * the Player's guessing tally (`guessedCount`) so every Finished-screen award keys off one per-Player
+ * record. Mirrors Go `describerTelemetry`.
+ */
 export interface DescriberTelemetry {
   gotCount: number
   turnsDescribed: number
-  keptLosingCount: number
+  /** Σ in-hand ms of this Player's confirmed Got it — Quickest Describer. */
+  sumGotMs: number
+  /** Confirmed Got it credited to this Player as Guesser (FFA only) — Sharpest Guesser. */
+  guessedCount: number
+  /** Σ in-hand ms of this Player's confirmed Got it as Guesser (FFA only) — Lightning Guesser. */
+  sumGuessedMs: number
+  /**
+   * Fumble tally — Butterfingers. Hard mode: penalties folded from the confirmed recap log (so recap
+   * corrections adjust it); Easy mode: discards counted live at discard time (no log row). A Game is
+   * one mode (frozen at roster lock), so the two sources never mix.
+   */
+  penaltyCount: number
+  /**
+   * Least Turn clock left (ms) at any confirmed Got it this Player described — Clutch (issue 85). 0
+   * means unset (no positive live capture); folded from confirmed got rows so a recap revert stops
+   * counting it. Mirrors Go `describerTelemetry.MinGotRemainingMs`.
+   */
+  minGotRemainingMs: number
 }
 
 /** Game-wide fun-stats accumulator, folded from the confirmed recap log (issues 79, 80). */

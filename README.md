@@ -62,7 +62,7 @@ Play format and Round 2 mode freeze when the roster locks. The 3-round structure
 Go backend, React/TypeScript frontend (Vite), embedded in one binary via `go:embed` — static
 assets and `/ws` in a single process. In-memory state only (no database); server-side timer
 for online games. Rejoin via token in `localStorage` with a short grace window. Games are
-reaped after 15 minutes pre-play or 5 minutes without progress during play.
+reaped after 1 hour pre-play or 1 hour without progress during play.
 
 Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md](./CONTEXT.md)`.
 

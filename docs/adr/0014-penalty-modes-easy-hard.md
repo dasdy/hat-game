@@ -2,6 +2,11 @@
 
 Amends **ADR 0009** (Penalty entries and Hat draw restrictions).
 
+> **Draw restrictions superseded by [ADR 0018](0018-penalty-restriction-turn-scoped.md):** where
+> this ADR says Hard "re-enters with draw restrictions" / "keyed by `RestrictedFromUnitID`", read
+> instead: Hard holds the Entry out of the **Hat** for the current **Turn** (Penalty hold) and
+> re-enters it **unrestricted** on **Turn** close. The −1 and the Easy/Hard split are unchanged.
+
 **Penalty** behavior is now a Host-configurable Game setting, `PenaltyMode`, chosen in
 Configuration and frozen when the roster locks like the other settings (issue 08, ADR 0008).
 There are two modes; **Easy** is the default.

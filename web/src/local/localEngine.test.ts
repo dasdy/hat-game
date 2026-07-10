@@ -19,6 +19,7 @@ import {
   toSnapshot,
   type LocalEngineState,
 } from './localEngine'
+import { buildGameStats } from './engine/telemetry'
 import { clearLocalGame, readLocalGame } from './localGameStorage'
 import { readResumableLocalGame } from './readResumableLocalGame'
 import type { PenaltyMode } from '../game/protocol'
@@ -918,10 +919,11 @@ describe('localEngine play', () => {
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
   })
 
-  it('enters recap when hat has only restricted entries for active unit, then rotates on confirm', () => {
-    let state = reachPlay(['restricted', 'drawable'])
+  it('draws a returned (formerly penalized) entry for the active unit instead of entering recap', () => {
+    // ADR 0018: a penalized Entry re-enters the Hat unrestricted, so the unit that penalized it can
+    // draw it again — hitting it as the last Hat Entry continues the Turn, no drawable-empty recap.
+    let state = reachPlay(['penalized', 'drawable'])
     const teamA = state.teams[0].id
-    const teamB = state.teams[1].id
     const describer = state.players[0].id
     const teamAIdx = state.teamOrder.indexOf(teamA)
     state = {
@@ -935,21 +937,16 @@ describe('localEngine play', () => {
       scoresAtTurnStart: { ...state.scores },
       roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
       turnLog: [],
-      hat: [{ id: 'r1', text: 'restricted', restrictedFromUnitId: teamA }],
+      hat: [{ id: 'p1', text: 'returned after penalty' }],
       currentEntry: { id: 'd1', text: 'drawable' },
       penaltyHold: [],
     }
 
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
-    // The remaining Entry is restricted from the active unit — drawable-empty → recap.
-    expect(state.inRecap).toBe(true)
-    expect(state.turnActive).toBe(false)
-    expect(state.currentEntry).toBeNull()
-
-    state = confirmRecap(state, BASE_NOW + 1000)
-    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
-    expect(state.hat).toHaveLength(1)
-    expect(state.penaltyHold).toHaveLength(0)
+    // p1 is drawable by the active (penalizing) unit — Turn continues.
+    expect(state.inRecap).toBe(false)
+    expect(state.turnActive).toBe(true)
+    expect(state.currentEntry?.id).toBe('p1')
   })
 
   it('ends turn after got it on last entry when penalty hold remains', () => {
@@ -1144,10 +1141,6 @@ describe('localEngine easy penalty mode', () => {
       state.hat.some((e) => e.id === discardedId) ||
       state.currentEntry?.id === discardedId
     expect(backInPlay).toBe(true)
-    // No restriction is ever stamped in Easy mode.
-    expect(state.hat.every((e) => e.restrictedFromUnitId === undefined)).toBe(
-      true,
-    )
   })
 
   it('redraws the same last Entry and continues the Turn on discard (no recap)', () => {
@@ -1412,9 +1405,8 @@ describe('localEngine turn recap', () => {
 
     state = apply(state, { type: 'confirmTurnRecap' })
     expect(state.scores[teamA]).toBe(0)
-    // The neutral Entry returns to the Hat unrestricted, so the Round continues (rotation advances).
+    // The neutral Entry returns to the Hat, so the Round continues (rotation advances).
     expect(state.hat).toHaveLength(1)
-    expect(state.hat[0]?.restrictedFromUnitId).toBeFalsy()
     expect(state.intermissionUntil).toBeNull()
     expect(state.round).toBe(1)
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
@@ -1446,11 +1438,8 @@ describe('localEngine turn recap', () => {
     expect(state.scores[teamA]).toBe(0)
     expect(state.penaltyHold).toHaveLength(0)
     expect(state.hat).toHaveLength(1)
-    expect(state.hat[0]?.restrictedFromUnitId).toBeFalsy()
-    // The lifted restriction does not survive on the sealed copy either.
-    expect(
-      state.sealedEntries.find((e) => e.id === entryId)?.restrictedFromUnitId,
-    ).toBeFalsy()
+    // Penalized Entries carry no draw restriction (ADR 0018); the Entry simply returns to the Hat.
+    expect(state.hat.some((e) => e.id === entryId)).toBe(true)
   })
 
   it('reverses Describer and Guesser credit on an FFA Got it→neutral', () => {
@@ -2029,9 +2018,6 @@ describe('developer mode (issue 78)', () => {
     state = apply(state, { type: 'devJumpToRound' }, DEV_NOW)
 
     expect(state.penaltyHold).toHaveLength(0)
-    expect(
-      state.sealedEntries.every((entry) => !entry.restrictedFromUnitId),
-    ).toBe(true)
     expect(state.hat).toHaveLength(3)
   })
 
@@ -2134,7 +2120,7 @@ describe('localEngine fun-stats telemetry (issues 79, 80)', () => {
     expect(state.telemetry.entries.only.guessCount).toBe(1)
     expect(state.telemetry.describers[describer]).toMatchObject({
       gotCount: 1,
-      keptLosingCount: 0,
+      sumGotMs: 61000,
     })
   })
 
@@ -2151,6 +2137,141 @@ describe('localEngine fun-stats telemetry (issues 79, 80)', () => {
       guessCount: 0,
       drawCount: 1,
     })
+  })
+
+  it('counts Easy discards live in the Describer Butterfingers tally', () => {
+    let state = startedTurn(reachPlay(['космодром', 'бутерброд'])) // Easy default
+    const describer = state.describerId
+    // Two discards: the Entry returns to the Hat and is redrawable, each fumble counting once.
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 2000)
+    expect(state.telemetry.describers[describer].penaltyCount).toBe(2)
+  })
+
+  it('folds a Hard penalty into Butterfingers and drops one reverted to Got it', () => {
+    let state = startedTurn(reachPlay(['космодром', 'бутерброд'], 'hard'))
+    const describer = state.describerId
+    const penalizedId = state.currentEntry?.id ?? ''
+    state = apply(state, { type: 'penalty' }, BASE_NOW + 900)
+    const timeout = (state.deadline ?? BASE_NOW) + 1000
+    state = expireTurns(state, timeout).state
+    // Confirm as-is: the Hard penalty folds into the fumble tally.
+    const folded = apply(state, { type: 'confirmTurnRecap' }, timeout)
+    expect(folded.telemetry.describers[describer].penaltyCount).toBe(1)
+
+    // Reverting the penalty to Got it before confirm drops the fumble (folds from the CONFIRMED log).
+    const reverted = apply(
+      apply(
+        state,
+        {
+          type: 'reviseTurnOutcome',
+          payload: { revisions: [{ entryId: penalizedId, outcome: 'got' }] },
+        },
+        timeout,
+      ),
+      { type: 'confirmTurnRecap' },
+      timeout,
+    )
+    expect(reverted.telemetry.describers[describer].penaltyCount).toBe(0)
+  })
+
+  it('builds the new player awards (Word Machine, Lightning Guesser, Butterfingers)', () => {
+    const base = reachPlay(['a', 'b'])
+    const [p0, p1] = base.players
+    // p0: most words (3) + fastest guesser (avg 500ms); p1: most fumbles (3).
+    const state: LocalEngineState = {
+      ...base,
+      telemetry: {
+        entries: {},
+        describers: {
+          [p0.id]: {
+            gotCount: 3,
+            turnsDescribed: 1,
+            sumGotMs: 3000,
+            guessedCount: 2,
+            sumGuessedMs: 1000,
+            penaltyCount: 0,
+          },
+          [p1.id]: {
+            gotCount: 1,
+            turnsDescribed: 2,
+            sumGotMs: 5000,
+            guessedCount: 1,
+            sumGuessedMs: 4000,
+            penaltyCount: 3,
+          },
+        },
+      },
+    }
+    const callouts = buildGameStats(state)?.callouts ?? []
+    const byCode = Object.fromEntries(callouts.map((c) => [c.code, c]))
+    expect(byCode.wordMachine.subjects[0]).toMatchObject({
+      kind: 'player',
+      playerId: p0.id,
+    })
+    expect(byCode.wordMachine.value).toBe(3)
+    expect(byCode.lightningGuesser.subjects[0]).toMatchObject({
+      playerId: p0.id,
+    })
+    expect(byCode.lightningGuesser.value).toBe(500)
+    expect(byCode.butterfingers.subjects[0]).toMatchObject({
+      playerId: p1.id,
+    })
+    expect(byCode.butterfingers.value).toBe(3)
+  })
+
+  it('builds Clutch (min remaining) and Tough Cookie (most attempts)', () => {
+    const base = reachPlay(['a', 'b', 'c'])
+    const [p0, p1] = base.players
+    const entry = (drawCount: number) => ({
+      sumGuessMs: 0,
+      guessCount: 0,
+      drawCount,
+      fastestGuessMs: null,
+      slowestGuessMs: null,
+      unguessedEnd: 0,
+    })
+    const describer = (gotCount: number, minGotRemainingMs: number) => ({
+      gotCount,
+      turnsDescribed: 1,
+      sumGotMs: 0,
+      guessedCount: 0,
+      sumGuessedMs: 0,
+      penaltyCount: 0,
+      minGotRemainingMs,
+    })
+    const state: LocalEngineState = {
+      ...base,
+      telemetry: {
+        entries: { a: entry(3), b: entry(5), c: entry(4) },
+        describers: {
+          [p0.id]: describer(3, 500), // clutchest buzzer-beater
+          [p1.id]: describer(2, 4000),
+        },
+      },
+    }
+    const callouts = buildGameStats(state)?.callouts ?? []
+    const byCode = Object.fromEntries(callouts.map((c) => [c.code, c]))
+    expect(byCode.clutch.subjects[0]).toMatchObject({ playerId: p0.id })
+    expect(byCode.clutch.value).toBe(500)
+    expect(byCode.toughCookie.subjects[0]).toMatchObject({
+      kind: 'entry',
+      text: 'b',
+    })
+    expect(byCode.toughCookie.value).toBe(5)
+  })
+
+  it('captures the least remaining clock at a live Got it for Clutch', () => {
+    let state = startedTurn(reachPlay(['космодром', 'бутерброд']))
+    const describer = state.describerId
+    const deadline = state.deadline ?? 0
+    // Looser got first (more time left), then the tighter one empties the Hat into recap.
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 500)
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 3000)
+    const confirmed = apply(state, { type: 'confirmTurnRecap' }, BASE_NOW + 3000)
+    expect(confirmed.telemetry.describers[describer].minGotRemainingMs).toBe(
+      deadline - (BASE_NOW + 3000),
+    )
   })
 
   it('surfaces stats on the Finished snapshot', () => {

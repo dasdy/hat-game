@@ -62,10 +62,13 @@ func TestEasyDiscardReturnsEntryToHatImmediately(t *testing.T) {
 	}
 }
 
-func TestEasyDiscardNoRestriction(t *testing.T) {
+// TestEasyDiscardNoPenaltyHold: an Easy discard never parks the Entry in the Penalty hold — it
+// returns to the Hat immediately (no −1, no hold). Draw restrictions no longer exist in either mode
+// (ADR 0018), so the only Easy-specific state to assert is the empty hold.
+func TestEasyDiscardNoPenaltyHold(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -73,18 +76,11 @@ func TestEasyDiscardNoRestriction(t *testing.T) {
 		t.Fatalf("Penalty: %v", err)
 	}
 	stored := reg.Get(gameID)
-	for _, e := range stored.Hat {
-		if e.RestrictedFromUnitID != "" {
-			t.Fatalf("Hat Entry %q carries restriction %q after Easy discard", e.ID, e.RestrictedFromUnitID)
-		}
+	if len(stored.PenaltyHold) != 0 {
+		t.Fatalf("PenaltyHold = %d after Easy discard, want 0", len(stored.PenaltyHold))
 	}
-	if stored.CurrentEntry != nil && stored.CurrentEntry.RestrictedFromUnitID != "" {
-		t.Fatalf("in-hand Entry carries restriction after Easy discard")
-	}
-	for _, e := range stored.SealedEntries {
-		if e.RestrictedFromUnitID != "" {
-			t.Fatalf("Sealed Entry %q carries restriction after Easy discard", e.ID)
-		}
+	if stored.Scores[teamA] != 0 {
+		t.Fatalf("score after Easy discard = %d, want 0", stored.Scores[teamA])
 	}
 }
 

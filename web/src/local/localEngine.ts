@@ -11,7 +11,7 @@
 //   engine/lifecycle.ts    — createLocalGame + roster scaffolding
 //   engine/persistence.ts  — localStorage round-trip
 //   engine/rotation.ts     — turn rotation + describer selection
-//   engine/hat.ts          — hat pool + draw restrictions
+//   engine/hat.ts          — hat pool draw + penalty-hold merge
 //   engine/scoring.ts      — score credit + point values
 //   engine/view.ts         — snapshot / wire projections
 //   engine/flow.ts         — stage/turn/round transitions + clock hooks

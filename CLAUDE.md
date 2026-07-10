@@ -50,8 +50,10 @@ transport-only.
 - **Penalty mode** (ADR 0014, amends 0009): Host setting frozen at roster lock. **Easy**
   (default) — Describer's **Discard** deducts 0 and returns the Entry to the Hat immediately,
   redrawable this Turn; no hold, no restriction, no recap row (only a discard tally). **Hard** —
-  ADR 0009: −1 Score, Entry to **Penalty hold** until Turn closes, then re-enters Hat with draw
-  restrictions. Both modes in both engines; Penalty is not a recap outcome in Easy.
+  −1 Score, Entry to **Penalty hold** until Turn closes, then re-enters the Hat **unrestricted**
+  (ADR 0018 supersedes ADR 0009's cross-Turn `RestrictedFromUnitID`): the hold is turn-scoped, so
+  the penalizing unit can redraw the Entry next Turn and nothing persists across Rounds or the
+  sealed pool. Both modes in both engines; Penalty is not a recap outcome in Easy.
 - **Turn recap** (ADR 0010, both engines): **Turn** ends into recap; Describer confirms or
   edits outcomes before rotation advances. Live Got it / **Penalty** during play are
   provisional until recap confirm. Backstop differs: online auto-confirms on a server recap
@@ -71,7 +73,7 @@ transport-only.
   for the resume splash. A Round that ends by **timeout** (last in-hand Entry credited in recap) has
   no leftover and takes the old intermission → **next** unit, full clock. Final Round empty → Game
   finishes. Hard-mode held Entries aren't in the Hat, so a penalizing unit can't empty it early.
-- **Held turns:** no describer → turn waits; 5-min no-progress reaper is the backstop.
+- **Held turns:** no describer → turn waits; 1-hour no-progress reaper is the backstop.
 - **Honor-system rules** (ADR 0003) — app shows Round rule; server does not enforce speech,
   gesture, or canvas content. Rounds: Alias → Charades _or drawing_ (Host setting) →
   one-word Alias.
@@ -82,7 +84,7 @@ transport-only.
 
 ## Lifecycle
 
-Pre-play: reach Play within **15 min** or reaped. During Play: **5 min** no-progress clock
+Pre-play: reach Play within **1 hour** or reaped. During Play: **1 hour** no-progress clock
 (resets on turn/round progress); reaping emits `gameEnded`. Online: rejoin token in
 `localStorage`, ~30s disconnect grace before host transfer.
 

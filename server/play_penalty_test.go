@@ -111,8 +111,10 @@ func TestPenaltyHoldMergesOnTurnEnd(t *testing.T) {
 	}
 }
 
-//nolint:cyclop // one scenario walks penalty, rotation, and draw restriction together
-func TestTeamsPenaltyRestrictionBlocksPenalizingTeam(t *testing.T) {
+// TestPenalizedEntryRedrawableByPenalizingUnit asserts the ADR 0018 turn-scoped rule: a penalized
+// Entry re-enters the Hat unrestricted on Turn close, so the unit that penalized it can draw it
+// again on a later Turn (no cross-Turn restriction). Mirrored by the FFA case below.
+func TestPenalizedEntryRedrawableByPenalizingUnit(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
 	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
@@ -124,89 +126,71 @@ func TestTeamsPenaltyRestrictionBlocksPenalizingTeam(t *testing.T) {
 		t.Fatalf("StartTurn: %v", err)
 	}
 	stored := reg.Get(gameID)
-	restrictedID := stored.CurrentEntry.ID
+	penalizedID := stored.CurrentEntry.ID
 	if _, err := reg.Penalty(gameID, describerA); err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
 	if _, err := reg.GotIt(gameID, describerA, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
+	// Team A's Turn ends; the penalized Entry merges back into the Hat unrestricted.
 	expireAndConfirmTurn(t, reg, gameID, now.Add(defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if stored.activeTeamID() != teamB {
 		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
 	}
+	if !hatHasEntryID(stored, penalizedID) {
+		t.Fatalf("penalized Entry %q not returned to the Hat", penalizedID)
+	}
+	// Team B times out without touching the Hat's draw order via GotIt; the penalized Entry stays.
 	describerB := stored.DescriberID
 	if _, err := reg.StartTurn(gameID, describerB); err != nil {
 		t.Fatalf("StartTurn team B: %v", err)
 	}
-	stored = reg.Get(gameID)
-	if stored.CurrentEntry == nil || stored.CurrentEntry.ID != restrictedID {
-		t.Fatalf("team B did not draw restricted Entry %q", restrictedID)
-	}
 	expireAndConfirmTurn(t, reg, gameID, now.Add(2*defaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if stored.activeTeamID() != teamA {
-		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamA)
+		t.Fatalf("active team = %q, want %q (rotation back to penalizer)", stored.activeTeamID(), teamA)
 	}
+	// The penalizing team is active again and CAN draw an Entry — nothing is restricted from it.
 	describerA = stored.DescriberID
 	if _, err := reg.StartTurn(gameID, describerA); err != nil {
 		t.Fatalf("StartTurn team A: %v", err)
 	}
 	stored = reg.Get(gameID)
-	if stored.CurrentEntry != nil {
-		t.Fatalf("team A drew Entry %q but should be blocked by restriction", stored.CurrentEntry.ID)
+	if stored.CurrentEntry == nil {
+		t.Fatal("team A drew nothing, but a penalized Entry must be redrawable by the penalizing unit")
 	}
-	if !hatHasEntryID(stored, restrictedID) {
-		t.Fatalf("restricted Entry left the Hat while team A could not draw it")
-	}
-	_ = teamA
 }
 
-//nolint:cyclop // one scenario walks penalty, rotation, and draw restriction together
-func TestFFAPenaltyRestrictionBlocksPenalizerDescriber(t *testing.T) {
+// TestPenalizingUnitDrawsReturnedEntryDirectly is the focused regression for the reported bug: a
+// penalized Entry back in the Hat is drawable by the unit that penalized it, so hitting the last
+// Entry does not spuriously enter a drawable-empty recap. Directly seeds the Hat (like the deleted
+// restricted-only test) but now asserts the Turn continues.
+func TestPenalizingUnitDrawsReturnedEntryDirectly(t *testing.T) {
 	t.Parallel()
-	reg := withShuffle(reverseShuffle)
-	gameID, players := reachFFAPlay(t, reg, []string{"Mara", "Theo"}, "first", "second")
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "seed")
 	useHardPenalty(t, reg, gameID)
-	penalizer := players[0].Player.ID
-	other := players[1].Player.ID
-	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg.now = func() time.Time { return now }
-	if _, err := reg.StartTurn(gameID, penalizer); err != nil {
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
 	stored := reg.Get(gameID)
-	restrictedID := stored.CurrentEntry.ID
-	if _, err := reg.Penalty(gameID, penalizer); err != nil {
-		t.Fatalf("Penalty: %v", err)
-	}
-	if _, err := reg.GotIt(gameID, penalizer, other); err != nil {
+	// A drawable Entry in hand and, in the Hat, only an Entry the active unit itself penalized
+	// earlier (returned unrestricted, ADR 0018). Got it must draw it, not enter recap.
+	stored.CurrentEntry = &hatEntry{ID: "d1", Text: "drawable"}
+	stored.Hat = []hatEntry{{ID: "p1", Text: "was penalized by this unit"}}
+	res, err := reg.GotIt(gameID, describer, "")
+	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	expireAndConfirmTurn(t, reg, gameID, now.Add(defaultTurnDuration+time.Second))
-	stored = reg.Get(gameID)
-	if stored.DescriberID != other {
-		t.Fatalf("Describer = %q, want %q", stored.DescriberID, other)
-	}
-	if _, err := reg.StartTurn(gameID, other); err != nil {
-		t.Fatalf("StartTurn other: %v", err)
+	if res.Boundary != gotItContinue {
+		t.Fatalf("boundary = %v, want continue (penalized Entry drawable by penalizing unit)", res.Boundary)
 	}
 	stored = reg.Get(gameID)
-	if stored.CurrentEntry == nil || stored.CurrentEntry.ID != restrictedID {
-		t.Fatalf("other Player did not draw restricted Entry %q", restrictedID)
-	}
-	expireAndConfirmTurn(t, reg, gameID, now.Add(2*defaultTurnDuration+time.Second))
-	stored = reg.Get(gameID)
-	if stored.DescriberID != penalizer {
-		t.Fatalf("Describer = %q, want penalizer %q", stored.DescriberID, penalizer)
-	}
-	if _, err := reg.StartTurn(gameID, penalizer); err != nil {
-		t.Fatalf("StartTurn penalizer: %v", err)
-	}
-	stored = reg.Get(gameID)
-	if stored.CurrentEntry != nil {
-		t.Fatalf("penalizer drew Entry but should be restricted from %q", restrictedID)
+	if stored.CurrentEntry == nil || stored.CurrentEntry.ID != "p1" {
+		t.Fatalf("in-hand Entry = %v, want p1 drawn from the Hat", stored.CurrentEntry)
 	}
 }
 
@@ -257,60 +241,59 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 // holds an Entry restricted from the active unit (ADR 0009): the opposing unit can still draw it,
 // so the Turn rotates instead of ending the Round. The provisional pending boundary must already
 // say continue (not roundEnded) so recap does not mislabel it. Mirrors the Local engine
-// (localEngine.test.ts "enters recap when hat has only restricted entries…, then rotates").
+// (localEngine.test.ts "empties the hat and ends the round even after a penalty").
 //
-//nolint:cyclop // walks the drawable-empty boundary through recap and confirm
-func TestRestrictedOnlyHatRotatesNotRoundEnd(t *testing.T) {
+//nolint:cyclop // walks the empty-Hat boundary through recap and confirm
+func TestHatEmptyEndsRoundAfterPenalty(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	gameID, _, teamA, teamB := reachPlay(t, reg, "drawable", "restricted")
+	gameID, players, _, _ := reachPlay(t, reg, "drawable", "returned")
 	useHardPenalty(t, reg, gameID)
-	stored := reg.Get(gameID)
-	describer := stored.DescriberID
+	describer := players[0].Player.ID
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	// Craft the boundary: a drawable Entry in hand, and the only Hat Entry restricted from the
-	// active unit so drawEntry finds nothing to draw next.
-	stored = reg.Get(gameID)
-	activeUnit := stored.activeTeamID()
-	opposingUnit := teamB
-	if activeUnit == teamB {
-		opposingUnit = teamA
-	}
+	// A drawable Entry in hand and, in the Hat, only an Entry this unit penalized earlier — returned
+	// unrestricted (ADR 0018). Got it draws it (Turn continues), and getting it too empties the Hat,
+	// ending the Round: no spurious drawable-empty rotation.
+	stored := reg.Get(gameID)
 	stored.CurrentEntry = &hatEntry{ID: "d1", Text: "drawable"}
-	stored.Hat = []hatEntry{{ID: "r1", Text: "restricted", RestrictedFromUnitID: activeUnit}}
+	stored.Hat = []hatEntry{{ID: "p1", Text: "returned after penalty"}}
 
 	res, err := reg.GotIt(gameID, describer, "")
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != gotItEnterRecap {
-		t.Fatalf("boundary = %v, want recap (Hat drawable-empty)", res.Boundary)
+	if res.Boundary != gotItContinue {
+		t.Fatalf("boundary = %v, want continue (penalized Entry drawable by this unit)", res.Boundary)
 	}
-	if res.PendingBoundary != gotItContinue {
-		t.Fatalf("pending boundary = %v, want continue (Entry still drawable by opposing unit)", res.PendingBoundary)
-	}
-	if stored.RecapPendingBoundary != gotItContinue {
-		t.Fatalf("stored pending = %v, want continue", stored.RecapPendingBoundary)
+	stored = reg.Get(gameID)
+	if stored.CurrentEntry == nil || stored.CurrentEntry.ID != "p1" {
+		t.Fatalf("in-hand Entry = %v, want p1", stored.CurrentEntry)
 	}
 
+	// Getting the last Entry now empties the Hat — the Round must advance, not rotate within it.
+	// Emptying via Got it while the clock runs carries leftover time into the next Round (ADR 0016).
+	res, err = reg.GotIt(gameID, describer, "")
+	if err != nil {
+		t.Fatalf("GotIt (last): %v", err)
+	}
+	if res.Boundary != gotItEnterRecap {
+		t.Fatalf("boundary = %v, want recap (Hat empty)", res.Boundary)
+	}
+	if res.PendingBoundary != gotItRoundEnded {
+		t.Fatalf("pending boundary = %v, want roundEnded (Hat genuinely empty)", res.PendingBoundary)
+	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != gotItContinue {
-		t.Fatalf("confirm boundary = %v, want continue (rotate, Round not over)", confirmed.Boundary)
+	if confirmed.Boundary != gotItRoundCarry {
+		t.Fatalf("confirm boundary = %v, want roundCarry (Round advanced)", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
-	if stored.Round != 1 || !stored.IntermissionUntil.IsZero() {
-		t.Fatalf("Round ended early: round=%d intermission=%v", stored.Round, stored.IntermissionUntil)
-	}
-	if stored.activeTeamID() != opposingUnit {
-		t.Fatalf("active unit = %q, want rotation to opposing unit %q", stored.activeTeamID(), opposingUnit)
-	}
-	if len(stored.Hat) != 1 {
-		t.Fatalf("Hat = %d after confirm, want 1 (restricted Entry still in play)", len(stored.Hat))
+	if stored.Round != 2 {
+		t.Fatalf("Round = %d after confirm, want 2 (Round advanced, not a spurious rotation)", stored.Round)
 	}
 }
 

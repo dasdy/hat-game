@@ -42,9 +42,9 @@ export function finishState(state: LocalEngineState): LocalEngineState {
 export type EntryBoundary = 'continue' | 'enterRecap'
 
 /**
- * Classify the pending boundary when the active unit can no longer draw: rotate
- * to the next unit within the Round (`turnEnded` — entries remain, held or
- * restricted), open a scoreboard intermission (`roundEnded`), or finish the Game
+ * Classify the pending boundary when the Hat can no longer be drawn from: rotate
+ * to the next unit within the Round (`turnEnded` — entries remain, held in the
+ * Penalty hold), open a scoreboard intermission (`roundEnded`), or finish the Game
  * (`finished`). The Penalty hold has not merged yet, so held Entries count as
  * remaining. Confirm re-evaluates once the hold merges (revisions may reopen it).
  */
@@ -94,9 +94,6 @@ export function startNextRound(state: LocalEngineState): LocalEngineState {
     hat: shuffle([...next.sealedEntries]).map((entry) => ({
       id: randomId(),
       text: entry.text,
-      ...(entry.restrictedFromUnitId
-        ? { restrictedFromUnitId: entry.restrictedFromUnitId }
-        : {}),
     })),
     intermissionUntil: null,
   }

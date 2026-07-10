@@ -124,7 +124,7 @@ describe('FinishedView', () => {
       stats: {
         callouts: [
           {
-            code: 'keptLosing',
+            code: 'sharpestGuesser',
             subjects: [
               { kind: 'player', playerId: 'p1' },
               { kind: 'player', playerId: 'p2' },
@@ -138,6 +138,40 @@ describe('FinishedView', () => {
     render(<FinishedView view={view} onLeave={vi.fn()} />)
 
     expect(screen.getByText('Mara & Theo')).toBeInTheDocument()
+  })
+
+  it('renders the new player awards (Word Machine, Lightning Guesser, Butterfingers)', () => {
+    const view = finishedStageView({
+      players,
+      stats: {
+        callouts: [
+          {
+            code: 'wordMachine',
+            subjects: [{ kind: 'player', playerId: 'p1' }],
+            value: 12,
+            valueFormat: 'count',
+          },
+          {
+            code: 'lightningGuesser',
+            subjects: [{ kind: 'player', playerId: 'p2' }],
+            value: 1500,
+            valueFormat: 'durationMs',
+          },
+          {
+            code: 'butterfingers',
+            subjects: [{ kind: 'player', playerId: 'p1' }],
+            value: 4,
+            valueFormat: 'count',
+          },
+        ],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    expect(screen.getByText('Word machine')).toBeInTheDocument()
+    expect(screen.getByText('Lightning guesser')).toBeInTheDocument()
+    expect(screen.getByText('Butterfingers')).toBeInTheDocument()
+    expect(screen.getByText('1.5s')).toBeInTheDocument()
   })
 
   it('renders no stats section when there are no callouts', () => {

@@ -47,7 +47,7 @@ mid-**Turn**).
 configurable with other Game timing) that auto-confirms with the current log. **Local play**
 has no such per-recap timeout: the client owns the clock (ADR 0006), so recap carries no
 deadline (`recapDeadline` is `null` locally) and waits for the **Describer**'s confirm; the
-existing client no-progress reaper (`lastProgressAt`, ~5 min) is the only backstop. Otherwise
+existing client no-progress reaper (`lastProgressAt`, ~1 hour) is the only backstop. Otherwise
 the Local recap mirrors online — same outcome model, score recompute, **Penalty hold** merge,
 **Hat** reshuffle, and rotation on confirm.
 
