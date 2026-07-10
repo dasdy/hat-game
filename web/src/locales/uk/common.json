@@ -93,6 +93,7 @@
       "penaltyMode": "Штрафи",
       "penaltyModeEasy": "Легкий",
       "penaltyModeHard": "Жорсткий",
+      "penaltyModeHint": "Легкий: скинути слово нічого не коштує — воно одразу повертається до Капелюха. Жорсткий: скидання коштує −1, а слово утримується до кінця Ходу.",
       "playFormat": "Формат гри",
       "playFormatTeams": "Команди",
       "playFormatFreeForAll": "Кожен за себе",

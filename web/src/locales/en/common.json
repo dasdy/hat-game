@@ -96,6 +96,7 @@
       "penaltyMode": "Penalties",
       "penaltyModeEasy": "Easy",
       "penaltyModeHard": "Hard",
+      "penaltyModeHint": "Easy: discarding a word costs nothing — it returns to the Hat right away. Hard: discarding costs −1 and the word is held until the Turn ends.",
       "hintFFA": "Everyone plays for themselves · need 2+ players",
       "confirmFormatToFFA": "Switching to Free-for-all clears all team assignments.",
       "confirmFormatConfirm": "Switch",

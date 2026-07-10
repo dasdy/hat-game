@@ -53,6 +53,9 @@ export default function PenaltyModeControl({
           )
         })}
       </div>
+      <p className="mt-1.5 max-w-xs text-xs font-medium opacity-60">
+        {t('flow.lobby.penaltyModeHint')}
+      </p>
     </div>
   )
 }
