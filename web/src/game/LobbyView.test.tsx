@@ -283,7 +283,7 @@ describe('LobbyView', () => {
 
     // The bench caption is present and Jonas (now un-teamed) sits there.
     expect(screen.getByText(/🎒 Bench/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Jonas/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Jonas' })).toBeInTheDocument()
   })
 
   it('assigns a player to the team it is dropped on', () => {
@@ -295,7 +295,7 @@ describe('LobbyView', () => {
       }),
     })
 
-    const chip = screen.getByRole('button', { name: /Jonas/ })
+    const chip = screen.getByRole('button', { name: 'Jonas' })
     fireEvent.dragStart(chip, {
       dataTransfer: { setData: vi.fn(), effectAllowed: '' },
     })
