@@ -5,7 +5,10 @@ import type { RosterPlayer } from './protocol'
 
 export interface UseLobbySelectionOptions {
   view: GameView
-  actions: Pick<GameActions, 'pickTeam' | 'assignTeam' | 'renamePlayer'>
+  actions: Pick<
+    GameActions,
+    'pickTeam' | 'assignTeam' | 'renamePlayer' | 'removePlayer'
+  >
   hostControls: boolean
   isFFA: boolean
 }
@@ -19,6 +22,8 @@ export interface UseLobbySelectionResult {
   assignToTeam: (teamId: string) => void
   moveToTeam: (playerId: string, teamId: string) => void
   renamePlayer: (playerId: string, name: string) => void
+  canKickPlayer: (player: RosterPlayer) => boolean
+  kickPlayer: (playerId: string) => void
   isPlayerPicked: (playerId: string) => boolean
   canPickChip: (player: RosterPlayer) => boolean
   pickedPlayerName: string
@@ -27,6 +32,7 @@ export interface UseLobbySelectionResult {
   draggingId: string | null
   beginDrag: (playerId: string) => void
   endDrag: () => void
+  hostControls: boolean
 }
 
 export function useLobbySelection({
@@ -143,6 +149,14 @@ export function useLobbySelection({
     )
   }
 
+  function canKickPlayer(player: RosterPlayer): boolean {
+    return hostControls && !player.isHost && player.id !== view.youId
+  }
+
+  function kickPlayer(playerId: string): void {
+    actions.removePlayer(playerId)
+  }
+
   return {
     picked,
     pickedPlayer: pickedPlayer ?? null,
@@ -152,6 +166,8 @@ export function useLobbySelection({
     assignToTeam,
     moveToTeam,
     renamePlayer: actions.renamePlayer,
+    canKickPlayer,
+    kickPlayer,
     isPlayerPicked,
     canPickChip,
     pickedPlayerName,
@@ -162,5 +178,6 @@ export function useLobbySelection({
     draggingId,
     beginDrag,
     endDrag,
+    hostControls,
   }
 }

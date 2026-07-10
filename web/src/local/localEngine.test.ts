@@ -1707,6 +1707,20 @@ describe('localEngine unhappy paths', () => {
     )
   })
 
+  it('lets the host remove a guest from the lobby', () => {
+    let state = createLocalGame('Host')
+    state = apply(state, { type: 'addPlayer', payload: { nickname: 'Guest' } })
+    const guest = state.players.find((player) => player.id !== state.hostId)
+    if (!guest) {
+      throw new Error('expected guest')
+    }
+    state = apply(state, {
+      type: 'removePlayer',
+      payload: { playerId: guest.id },
+    })
+    expect(state.players.some((player) => player.id === guest.id)).toBe(false)
+  })
+
   it('rejects out-of-bounds lobby settings', () => {
     const state = createLocalGame('Host')
     for (const entriesPerPlayer of [

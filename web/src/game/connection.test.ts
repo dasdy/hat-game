@@ -22,17 +22,19 @@ function connect() {
   const states: GameView[] = []
   const errors: string[] = []
   const onSuperseded = vi.fn()
+  const onKicked = vi.fn()
   const connection = new GameConnection('game-1', 'Mara', {
     onState: (view) => states.push(view),
     onError: (code) => errors.push(code),
     onEnded: vi.fn(),
     onClosed: vi.fn(),
     onSuperseded,
+    onKicked,
     onCanvas: vi.fn(),
   })
   connection.connect()
   const socket = FakeWebSocket.instances[0]
-  return { connection, socket, states, errors, onSuperseded }
+  return { connection, socket, states, errors, onSuperseded, onKicked }
 }
 
 describe('GameConnection', () => {
@@ -110,6 +112,28 @@ describe('GameConnection', () => {
       // Taking over reconnects this tab, which reclaims the seat (superseding the other tab).
       connection.connect()
       expect(FakeWebSocket.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops without reconnecting when kicked from the lobby', () => {
+    vi.useFakeTimers()
+    try {
+      const { socket, onKicked } = connect()
+      socket.open()
+      localStorage.setItem(
+        'hat.rejoin.game-1',
+        JSON.stringify({ tokens: { p1: 'tok' } }),
+      )
+
+      socket.receive({ seq: 0, type: 'error', payload: { code: 'KICKED' } })
+      expect(onKicked).toHaveBeenCalledTimes(1)
+      expect(localStorage.getItem('hat.rejoin.game-1')).toBeNull()
+
+      socket.close()
+      vi.advanceTimersByTime(60000)
+      expect(FakeWebSocket.instances).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }
@@ -408,6 +432,7 @@ describe('GameConnection', () => {
         onEnded,
         onClosed: vi.fn(),
         onSuperseded: vi.fn(),
+        onKicked: vi.fn(),
         onCanvas: vi.fn(),
       })
       connection.connect()
@@ -443,6 +468,7 @@ describe('GameConnection', () => {
         onEnded,
         onClosed: vi.fn(),
         onSuperseded: vi.fn(),
+        onKicked: vi.fn(),
         onCanvas: vi.fn(),
       })
       connection.connect()

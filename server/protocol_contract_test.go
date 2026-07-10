@@ -142,6 +142,7 @@ func TestWireErrorCodesCoverKnownEmissions(t *testing.T) {
 		t.Fatalf("scan wire error codes: %v", err)
 	}
 	mustHave := []string{
+		"KICKED",
 		"NOT_HOST",
 		"RATE_LIMITED",
 		"SUPERSEDED",

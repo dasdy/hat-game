@@ -25,6 +25,8 @@ export default function PlayerChip({
     canPickChip,
     pickPlayer,
     renamePlayer,
+    canKickPlayer,
+    kickPlayer,
     beginDrag,
     endDrag,
   } = useLobbySelectionContext()
@@ -167,6 +169,19 @@ export default function PlayerChip({
           className="cursor-pointer text-sm opacity-55 hover:opacity-90"
         >
           ✎
+        </button>
+      )}
+      {canKickPlayer(player) && (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            kickPlayer(player.id)
+          }}
+          aria-label={t('flow.lobby.kickPlayerAria', { name: player.nickname })}
+          className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-[#ffe8e8] text-lg font-bold text-[#c0392b]"
+        >
+          ×
         </button>
       )}
     </div>

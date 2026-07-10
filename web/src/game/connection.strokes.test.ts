@@ -21,6 +21,7 @@ function connect() {
     onEnded: vi.fn(),
     onClosed: vi.fn(),
     onSuperseded: vi.fn(),
+    onKicked: vi.fn(),
     onCanvas: (canvas) => canvases.push(canvas),
   })
   connection.connect()
@@ -185,6 +186,7 @@ describe('GameConnection drawing canvas', () => {
       onEnded: vi.fn(),
       onClosed: vi.fn(),
       onSuperseded: vi.fn(),
+      onKicked: vi.fn(),
       onCanvas: (canvas) => canvases.push(canvas),
       onStrokeTraffic: (snapshot) => traffic.push(snapshot),
     })
@@ -238,6 +240,7 @@ describe('GameConnection drawing canvas', () => {
       onEnded: vi.fn(),
       onClosed: vi.fn(),
       onSuperseded: vi.fn(),
+      onKicked: vi.fn(),
       onCanvas: vi.fn(),
     })
     connection.connect()

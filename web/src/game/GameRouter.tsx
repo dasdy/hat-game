@@ -131,6 +131,22 @@ export default function GameRouter({
     )
   }
 
+  if (status === 'kicked') {
+    return (
+      <Centered>
+        <p role="alert" className="text-xl font-bold">
+          {t('flow.lobby.kickedTitle')}
+        </p>
+        <p className="text-base font-medium opacity-60">
+          {t('flow.lobby.kickedBody')}
+        </p>
+        <ChunkyButton variant="yellow" className="py-3" onClick={onLeave}>
+          {t('flow.lobby.leave')}
+        </ChunkyButton>
+      </Centered>
+    )
+  }
+
   if (view?.stage === 'submission') {
     return (
       <GameStageShell

@@ -25,6 +25,7 @@ export type GameStatus =
   | 'ended'
   | 'closed'
   | 'superseded'
+  | 'kicked'
 
 const emptyCanvas: CanvasView = { strokes: [], liveStroke: null, clearNonce: 0 }
 const COMMAND_BLOCKED_MS = 3000
@@ -150,6 +151,9 @@ export function useGame(
       },
       onSuperseded: () => {
         setStatus('superseded')
+      },
+      onKicked: () => {
+        setStatus('kicked')
       },
       onCanvas: setCanvas,
       onStrokeTraffic: setStrokeTraffic,

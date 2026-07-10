@@ -451,7 +451,40 @@ func TestRemovePlayerRejectsHost(t *testing.T) {
 	}
 }
 
-func TestRemovePlayerRejectsRemoteSeat(t *testing.T) {
+func TestHostKicksRemotePlayer(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(testHandler(registry, hub))
+	defer srv.Close()
+
+	game := mustCreate(t, registry)
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
+	expect(t, host, eventPlayerJoined)
+
+	remote, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: remoteID})
+	env := expect(t, remote, eventError)
+	if code := asString(t, payloadMap(t, env)["code"]); code != "KICKED" {
+		t.Fatalf("error code = %q, want KICKED", code)
+	}
+	drainAll(t, eventPlayerRemoved, host)
+
+	if registry.Get(game.ID).playerByID(remoteID) != nil {
+		t.Fatal("remote player should be gone from roster")
+	}
+	if registry.Get(game.ID).playerByID(hostID) == nil {
+		t.Fatal("host should remain")
+	}
+	if registry.Get(game.ID).playerByID(theoID) == nil {
+		t.Fatal("on-device guest should remain")
+	}
+}
+
+func TestNonHostCannotKickRemotePlayer(t *testing.T) {
 	t.Parallel()
 	registry := withClock(time.Unix(1_700_000_000, 0))
 	hub := NewHub()
@@ -460,20 +493,79 @@ func TestRemovePlayerRejectsRemoteSeat(t *testing.T) {
 
 	game := mustCreate(t, registry)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
-	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
-	expect(t, host, eventWelcome)
-	expect(t, host, eventPlayerJoined)
-
 	_, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+	guest, _ := joinPlayer(t, srv, game.ID, "Jonas", host)
 
-	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: remoteID})
-	env := readEnvelope(t, host)
+	sendCommand(t, guest, "removePlayer", removePlayerCmd{PlayerID: remoteID})
+	env := readEnvelope(t, guest)
 	if env.Type != eventError {
 		t.Fatalf("message type = %q, want error", env.Type)
 	}
 	if code := asString(t, payloadMap(t, env)["code"]); code != errCodeNotYourSeat {
 		t.Fatalf("error code = %q, want %q", code, errCodeNotYourSeat)
 	}
+}
+
+func TestHostKicksOfflinePlayer(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(testHandler(registry, hub))
+	defer srv.Close()
+
+	game := mustCreate(t, registry)
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	remote, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+	_ = remote.Close()
+	waitDisconnected(t, registry, game.ID, remoteID)
+	expect(t, host, eventPlayerDisconnected)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: remoteID})
+	expect(t, host, eventPlayerRemoved)
+
+	if registry.Get(game.ID).playerByID(remoteID) != nil {
+		t.Fatal("offline player should be gone from roster")
+	}
+	if registry.Get(game.ID).playerByID(hostID) == nil {
+		t.Fatal("host should remain")
+	}
+}
+
+func TestHostKickPartialSharedDeviceKeepsConnection(t *testing.T) {
+	t.Parallel()
+	registry := withClock(time.Unix(1_700_000_000, 0))
+	hub := NewHub()
+	srv := httptest.NewServer(testHandler(registry, hub))
+	defer srv.Close()
+
+	game := mustCreate(t, registry)
+	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
+	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
+	expect(t, host, eventWelcome)
+	expect(t, host, eventPlayerJoined)
+
+	remote, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+	sendCommand(t, remote, "addPlayer", addPlayerCmd{Nickname: "Priya"})
+	priyaID := asString(t, payloadMap(t, expect(t, remote, eventWelcome))["playerId"])
+	expect(t, remote, eventPlayerJoined)
+	expect(t, host, eventPlayerJoined)
+
+	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: priyaID})
+	drainAll(t, eventPlayerRemoved, host, remote)
+
+	if registry.Get(game.ID).playerByID(priyaID) != nil {
+		t.Fatal("priya should be gone from roster")
+	}
+	if registry.Get(game.ID).playerByID(remoteID) == nil {
+		t.Fatal("remote host seat should remain")
+	}
+	if registry.Get(game.ID).playerByID(hostID) == nil {
+		t.Fatal("lobby host should remain")
+	}
+
+	// Remote connection still holds its own seat — no KICKED terminal.
+	sendCommand(t, remote, "pickTeam", teamIDCmd{TeamID: registry.Get(game.ID).Teams[0].ID})
+	expect(t, remote, eventPlayerTeamChanged)
 }
 
 func TestRemovePlayerRejectedAfterLock(t *testing.T) {
