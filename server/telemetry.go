@@ -23,11 +23,11 @@ type entryTelemetry struct {
 	// always 0 in a fully-played Game (a Round ends only when the Hat empties, i.e. all Entries were
 	// guessed); recorded literally per the AC and not surfaced as a widget.
 	UnguessedEnd int
-	// DrawingStrokes is the most strokes this Entry's FINAL Round-2 drawing ever had (Masterpiece,
-	// issue 85). Captured as a snapshot of len(g.Strokes) at each word boundary, keeping the max, so
-	// a word redrawn across Turns keeps its best drawing; 0 outside Drawing mode. Online-only — the
-	// Local engine has no drawing telemetry, so this has no TS mirror.
-	DrawingStrokes int
+	// DrawingPoints is the most sampled points this Entry's FINAL Round-2 drawing ever had
+	// (Masterpiece, issue 85). Captured as committedBufferPointCount() at each word boundary,
+	// keeping the max, so a word redrawn across Turns keeps its best drawing; 0 outside Drawing
+	// mode. Online-only — the Local engine has no drawing telemetry, so this has no TS mirror.
+	DrawingPoints int
 }
 
 // describerTelemetry aggregates one Player's per-Player awards across the Game. Despite the name it
@@ -44,10 +44,10 @@ type describerTelemetry struct {
 	// no log row, so Registry.Penalty increments it live at discard time. A Game is one mode (frozen at
 	// roster lock), so the two sources never mix.
 	PenaltyCount int
-	// BestDrawingStrokes is the most strokes in any single FINAL Round-2 drawing this Player made
-	// (Picasso, issue 85). Captured live at the word boundary from len(g.Strokes), keeping the max; 0
-	// outside Drawing mode. Online-only (the Local engine has no drawing telemetry).
-	BestDrawingStrokes int
+	// BestDrawingPoints is the most sampled points in any single FINAL Round-2 drawing this Player
+	// made (Picasso, issue 85). Captured at the word boundary from committedBufferPointCount(),
+	// keeping the max; 0 outside Drawing mode. Online-only (the Local engine has no drawing telemetry).
+	BestDrawingPoints int
 	// MinGotRemainingMs is the least clock time left (server-owned, ADR 0002) at any confirmed Got it
 	// this Player described — the clutchest buzzer-beater (Clutch, issue 85). 0 means "unset" (no
 	// positive live capture); folded from confirmed got rows so a recap revert stops counting it.
@@ -87,25 +87,28 @@ func (g *Game) describerStat(playerID string) *describerTelemetry {
 	return stat
 }
 
-// captureDrawingStrokes records the current in-hand Entry's FINAL drawing size (Picasso +
-// Masterpiece, issue 85) as the max stroke count seen for that word and its Describer. Called at
-// each word boundary just BEFORE clearStrokes wipes the per-Entry buffer (drawEntry, Turn end), so
-// it snapshots the finished picture; erased/undone strokes never reach here. A no-op outside a live
-// Round-2 Drawing Turn or when nothing was drawn, so Charades Games never accumulate. Online-only;
-// the caller holds the registry lock.
-func (g *Game) captureDrawingStrokes() {
+// captureDrawingPoints records the current in-hand Entry's FINAL drawing complexity (Picasso +
+// Masterpiece, issue 85) as the max committed point count seen for that word and its Describer.
+// Called at each word boundary just BEFORE clearStrokes wipes the per-Entry buffer (drawEntry, Turn
+// end), so it snapshots the finished picture; erased/undone strokes never reach here. A no-op outside
+// a live Round-2 Drawing Turn or when nothing was drawn, so Charades Games never accumulate.
+// Online-only; the caller holds the registry lock.
+func (g *Game) captureDrawingPoints() {
 	if g.Round != drawingRound || g.Round2Mode != Round2ModeDrawing {
 		return
 	}
-	if g.CurrentEntry == nil || len(g.Strokes) == 0 {
+	if g.CurrentEntry == nil {
 		return
 	}
-	n := len(g.Strokes)
+	pointCount := g.committedBufferPointCount()
+	if pointCount == 0 {
+		return
+	}
 	entry := g.entryStat(g.CurrentEntry.Text)
-	entry.DrawingStrokes = max(entry.DrawingStrokes, n)
+	entry.DrawingPoints = max(entry.DrawingPoints, pointCount)
 	if g.DescriberID != "" {
-		d := g.describerStat(g.DescriberID)
-		d.BestDrawingStrokes = max(d.BestDrawingStrokes, n)
+		descStat := g.describerStat(g.DescriberID)
+		descStat.BestDrawingPoints = max(descStat.BestDrawingPoints, pointCount)
 	}
 }
 
@@ -136,14 +139,15 @@ func (g *Game) foldTurnTelemetry() {
 				entry.SlowestMs = row.InHandMs
 			}
 			if describer != "" {
-				d := g.describerStat(describer)
-				d.GotCount++
-				d.SumGotMs += row.InHandMs
+				descStat := g.describerStat(describer)
+				descStat.GotCount++
+				descStat.SumGotMs += row.InHandMs
 				// Clutch (issue 85): least clock left at a confirmed Got it. Only live gots carry a
 				// positive RemainingMs; a recap-credited missed→got row has 0 and is skipped, so Clutch
 				// never rewards a buzzer that never rang.
-				if row.RemainingMs > 0 && (d.MinGotRemainingMs == 0 || row.RemainingMs < d.MinGotRemainingMs) {
-					d.MinGotRemainingMs = row.RemainingMs
+				if row.RemainingMs > 0 &&
+					(descStat.MinGotRemainingMs == 0 || row.RemainingMs < descStat.MinGotRemainingMs) {
+					descStat.MinGotRemainingMs = row.RemainingMs
 				}
 			}
 			// Free-for-all credits a specific Guesser (empty in Teams); folds into Sharpest Guesser
@@ -494,8 +498,6 @@ func (g *Game) butterfingersCallout() *statCalloutWire {
 // clutchCallout awards the Player who landed a word with the least clock left — the coolest under
 // pressure (issue 85). Co-winners share the top (min) remaining; the value is that remaining in ms.
 // Omitted when nobody has a positive live capture (e.g. a Charades-heavy or degenerate Game).
-//
-//nolint:cyclop // two passes (find the min remaining, then collect ties) like quickestDescriberCallout
 func (g *Game) clutchCallout() *statCalloutWire {
 	var best int64
 	found := false
@@ -528,20 +530,20 @@ func (g *Game) clutchCallout() *statCalloutWire {
 	}
 }
 
-// picassoCallout awards the Player whose single most thorough Round-2 drawing had the most strokes
-// (issue 85). Online-only; omitted outside Drawing mode (every BestDrawingStrokes is 0). Co-winners
-// share the top count.
+// picassoCallout awards the Player whose single most detailed Round-2 drawing had the most sampled
+// points (issue 85). Online-only; omitted outside Drawing mode (every BestDrawingPoints is 0).
+// Co-winners share the top count.
 func (g *Game) picassoCallout() *statCalloutWire {
 	best := 0
 	for _, stat := range g.DescriberStats {
-		best = max(best, stat.BestDrawingStrokes)
+		best = max(best, stat.BestDrawingPoints)
 	}
 	if best == 0 {
 		return nil
 	}
 	subjects := make([]statSubjectWire, 0, 1)
 	for _, player := range g.Players {
-		if stat := g.DescriberStats[player.ID]; stat != nil && stat.BestDrawingStrokes == best {
+		if stat := g.DescriberStats[player.ID]; stat != nil && stat.BestDrawingPoints == best {
 			subjects = append(subjects, playerSubject(player.ID))
 		}
 	}
@@ -694,21 +696,21 @@ func (g *Game) toughCookieCallout() *statCalloutWire {
 	}
 }
 
-// masterpieceCallout picks the Entry whose final Round-2 drawing had the most strokes (issue 85).
-// Online-only; omitted outside Drawing mode (every DrawingStrokes is 0). Co-winners share the top
-// count.
+// masterpieceCallout picks the Entry whose final Round-2 drawing had the most sampled points (issue
+// 85). Online-only; omitted outside Drawing mode (every DrawingPoints is 0). Co-winners share the
+// top count.
 func (g *Game) masterpieceCallout() *statCalloutWire {
 	texts := g.sortedEntryTexts()
 	best := 0
 	for _, text := range texts {
-		best = max(best, g.EntryStats[text].DrawingStrokes)
+		best = max(best, g.EntryStats[text].DrawingPoints)
 	}
 	if best == 0 {
 		return nil
 	}
 	subjects := make([]statSubjectWire, 0, 1)
 	for _, text := range texts {
-		if g.EntryStats[text].DrawingStrokes == best {
+		if g.EntryStats[text].DrawingPoints == best {
 			subjects = append(subjects, entrySubject(text))
 		}
 	}

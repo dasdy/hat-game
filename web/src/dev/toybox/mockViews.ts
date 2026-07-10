@@ -275,7 +275,7 @@ export const finishedView: GameView = baseView({
       {
         code: 'picasso',
         subjects: [{ kind: 'player', playerId: 'p4' }],
-        value: 27,
+        value: 342,
         valueFormat: 'count',
       },
       {
@@ -305,7 +305,7 @@ export const finishedView: GameView = baseView({
       {
         code: 'masterpiece',
         subjects: [{ kind: 'entry', text: 'Schrödinger' }],
-        value: 27,
+        value: 342,
         valueFormat: 'count',
       },
     ],

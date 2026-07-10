@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 )
+
+const testWordButerbrod = "бутерброд"
 
 // telemetryClock builds a Registry with an identity Hat shuffle (so Entries draw in submission
 // order) and a mutable clock, so a test can advance time between a draw and its outcome and thus
@@ -15,6 +18,21 @@ func telemetryClock(base time.Time) (*Registry, *time.Time) {
 	reg := withShuffle(func(_ int, _ func(i, j int)) {}) // identity: keep sealed order
 	reg.now = func() time.Time { return clock }
 	return reg, &clock
+}
+
+// strokesWithPointCounts builds committed strokes whose total point count equals the sum of counts.
+func strokesWithPointCounts(counts ...int) []strokeWire {
+	strokes := make([]strokeWire, len(counts))
+	for strokeIdx, pointCount := range counts {
+		points := make([]strokePoint, pointCount)
+		for pointIdx := range points {
+			points[pointIdx] = strokePoint{X: float64(pointIdx) * 0.01, Y: 0.5}
+		}
+		strokes[strokeIdx] = strokeWire{
+			ID: fmt.Sprintf("s%d", strokeIdx), Color: "#000000", Width: 5, Points: points,
+		}
+	}
+	return strokes
 }
 
 // TestFoldTurnTelemetryRecordsGuessIntervals plays one Turn that guesses two Entries with the clock
@@ -231,7 +249,7 @@ func TestButterfingersEasyDiscardCountedLive(t *testing.T) {
 // TestBuildGameStatsCoWinnersAndExtremes seeds telemetry directly and checks buildGameStats picks
 // co-winner Describers on a tie, the per-Player awards, and the right Entry extremes.
 //
-//nolint:cyclop // one scenario asserts every callout plus co-winner ties in a single build
+//nolint:cyclop,funlen // one scenario asserts every callout plus co-winner ties in a single build
 func TestBuildGameStatsCoWinnersAndExtremes(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -241,8 +259,12 @@ func TestBuildGameStatsCoWinnersAndExtremes(t *testing.T) {
 
 	// player[0] & player[1] tie on Got/Turn ratio (2/1 each) => Best Describer co-winners.
 	// player[0] is quickest (avg 1000ms), player[1] is sharpest guesser (3), player[2] worked most (3 Turns).
-	game.DescriberStats[players[0].Player.ID] = &describerTelemetry{GotCount: 2, TurnsDescribed: 1, SumGotMs: 2000, GuessedCount: 1}
-	game.DescriberStats[players[1].Player.ID] = &describerTelemetry{GotCount: 2, TurnsDescribed: 1, SumGotMs: 8000, GuessedCount: 3}
+	game.DescriberStats[players[0].Player.ID] = &describerTelemetry{
+		GotCount: 2, TurnsDescribed: 1, SumGotMs: 2000, GuessedCount: 1,
+	}
+	game.DescriberStats[players[1].Player.ID] = &describerTelemetry{
+		GotCount: 2, TurnsDescribed: 1, SumGotMs: 8000, GuessedCount: 3,
+	}
 	game.DescriberStats[players[2].Player.ID] = &describerTelemetry{GotCount: 1, TurnsDescribed: 3, SumGotMs: 5000}
 
 	// Entry extremes: космодром fastest, бутерброд slowest & hardest average.
@@ -290,12 +312,12 @@ func TestBuildGameStatsCoWinnersAndExtremes(t *testing.T) {
 		t.Fatalf("fastestGuess = %+v, want космодром/500", fastest)
 	}
 	slowest := byCode[statSlowestGuess]
-	if slowest.Subjects[0].Text != "бутерброд" || *slowest.Value != 22000 {
-		t.Fatalf("slowestGuess = %+v, want бутерброд/22000", slowest)
+	if slowest.Subjects[0].Text != testWordButerbrod || *slowest.Value != 22000 {
+		t.Fatalf("slowestGuess = %+v, want %s/22000", slowest, testWordButerbrod)
 	}
 	hardest := byCode[statHardestWord]
-	if hardest.Subjects[0].Text != "бутерброд" || *hardest.Value != 20000 {
-		t.Fatalf("hardestWord = %+v, want бутерброд/20000 (avg)", hardest)
+	if hardest.Subjects[0].Text != testWordButerbrod || *hardest.Value != 20000 {
+		t.Fatalf("hardestWord = %+v, want %s/20000 (avg)", hardest, testWordButerbrod)
 	}
 }
 
@@ -396,7 +418,7 @@ func TestTurnLogWireHidesInHandMs(t *testing.T) {
 
 // TestBuildGameStatsClutchToughCookieDrawing seeds telemetry directly and checks the four new
 // awards: Clutch (min remaining, co-winners on a tie), Tough Cookie (max DrawCount), Picasso (max
-// single-drawing strokes), and Masterpiece (word with the most drawing strokes).
+// single-drawing point count), and Masterpiece (word with the most drawing points).
 //
 //nolint:cyclop // one scenario asserts all four new callouts (subjects, co-winners, values) at once
 func TestBuildGameStatsClutchToughCookieDrawing(t *testing.T) {
@@ -407,15 +429,25 @@ func TestBuildGameStatsClutchToughCookieDrawing(t *testing.T) {
 	game.ensureTelemetry()
 
 	// player[0] & player[1] tie on the min remaining (500ms) => Clutch co-winners. player[2] is the
-	// lone Picasso (24 strokes); player[0] drew fewer (18).
-	game.DescriberStats[players[0].Player.ID] = &describerTelemetry{GotCount: 3, MinGotRemainingMs: 500, BestDrawingStrokes: 18}
+	// lone Picasso (342 points); player[0] drew fewer (218).
+	game.DescriberStats[players[0].Player.ID] = &describerTelemetry{
+		GotCount: 3, MinGotRemainingMs: 500, BestDrawingPoints: 218,
+	}
 	game.DescriberStats[players[1].Player.ID] = &describerTelemetry{GotCount: 2, MinGotRemainingMs: 500}
-	game.DescriberStats[players[2].Player.ID] = &describerTelemetry{GotCount: 1, MinGotRemainingMs: 4000, BestDrawingStrokes: 24}
+	game.DescriberStats[players[2].Player.ID] = &describerTelemetry{
+		GotCount: 1, MinGotRemainingMs: 4000, BestDrawingPoints: 342,
+	}
 
-	// бутерброд drawn most (Tough Cookie, 5); космодром has the biggest final drawing (Masterpiece, 24).
-	game.EntryStats["космодром"] = &entryTelemetry{GuessCount: 1, SumGuessMs: 500, FastestMs: 500, SlowestMs: 500, DrawCount: 3, DrawingStrokes: 24}
-	game.EntryStats["бутерброд"] = &entryTelemetry{GuessCount: 2, SumGuessMs: 40000, FastestMs: 18000, SlowestMs: 22000, DrawCount: 5, DrawingStrokes: 11}
-	game.EntryStats["парасолька"] = &entryTelemetry{GuessCount: 1, SumGuessMs: 3000, FastestMs: 3000, SlowestMs: 3000, DrawCount: 4, DrawingStrokes: 18}
+	// бутерброд drawn most (Tough Cookie, 5); космодром has the most detailed drawing (Masterpiece, 342).
+	game.EntryStats["космодром"] = &entryTelemetry{
+		GuessCount: 1, SumGuessMs: 500, FastestMs: 500, SlowestMs: 500, DrawCount: 3, DrawingPoints: 342,
+	}
+	game.EntryStats["бутерброд"] = &entryTelemetry{
+		GuessCount: 2, SumGuessMs: 40000, FastestMs: 18000, SlowestMs: 22000, DrawCount: 5, DrawingPoints: 87,
+	}
+	game.EntryStats["парасолька"] = &entryTelemetry{
+		GuessCount: 1, SumGuessMs: 3000, FastestMs: 3000, SlowestMs: 3000, DrawCount: 4, DrawingPoints: 218,
+	}
 
 	stats := game.buildGameStats()
 	if stats == nil {
@@ -436,22 +468,22 @@ func TestBuildGameStatsClutchToughCookieDrawing(t *testing.T) {
 	}
 	picasso := byCode[statPicasso]
 	if len(picasso.Subjects) != 1 || picasso.Subjects[0].PlayerID != players[2].Player.ID ||
-		picasso.Value == nil || *picasso.Value != 24 {
-		t.Fatalf("picasso = %+v, want player[2]/24", picasso)
+		picasso.Value == nil || *picasso.Value != 342 {
+		t.Fatalf("picasso = %+v, want player[2]/342", picasso)
 	}
 	masterpiece := byCode[statMasterpiece]
 	if len(masterpiece.Subjects) != 1 || masterpiece.Subjects[0].Text != "космодром" ||
-		masterpiece.Value == nil || *masterpiece.Value != 24 {
-		t.Fatalf("masterpiece = %+v, want космодром/24", masterpiece)
+		masterpiece.Value == nil || *masterpiece.Value != 342 {
+		t.Fatalf("masterpiece = %+v, want космодром/342", masterpiece)
 	}
 }
 
-// TestDrawingStrokeCaptureSemantics checks captureDrawingStrokes keeps the FINAL-snapshot max, and
-// is a no-op outside Drawing mode or with an empty canvas.
-func TestDrawingStrokeCaptureSemantics(t *testing.T) {
+// TestDrawingPointCaptureSemantics checks captureDrawingPoints keeps the FINAL-snapshot max, and is
+// a no-op outside Drawing mode or with an empty canvas.
+func TestDrawingPointCaptureSemantics(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "космодром", "бутерброд") //nolint:dogsled // ids read below
+	gameID, players, _, _ := reachPlay(t, reg, "космодром", "бутерброд")
 	game := reg.Get(gameID)
 	game.ensureTelemetry()
 	describer := players[0].Player.ID
@@ -460,58 +492,58 @@ func TestDrawingStrokeCaptureSemantics(t *testing.T) {
 	game.Round2Mode = Round2ModeDrawing
 
 	game.CurrentEntry = &hatEntry{Text: "космодром"}
-	game.Strokes = make([]strokeWire, 4)
-	game.captureDrawingStrokes()
-	game.Strokes = make([]strokeWire, 2) // fewer strokes (erase + redraw) must not lower the max
-	game.captureDrawingStrokes()
-	game.Strokes = make([]strokeWire, 7) // a bigger final drawing raises it
-	game.captureDrawingStrokes()
-	if got := game.EntryStats["космодром"].DrawingStrokes; got != 7 {
-		t.Fatalf("космодром DrawingStrokes = %d, want 7 (max snapshot)", got)
+	game.Strokes = strokesWithPointCounts(3, 3, 2, 2) // 10 points
+	game.captureDrawingPoints()
+	game.Strokes = strokesWithPointCounts(2, 2) // fewer points (erase + redraw) must not lower the max
+	game.captureDrawingPoints()
+	game.Strokes = strokesWithPointCounts(20, 5) // a more detailed final drawing raises it
+	game.captureDrawingPoints()
+	if got := game.EntryStats["космодром"].DrawingPoints; got != 25 {
+		t.Fatalf("космодром DrawingPoints = %d, want 25 (max snapshot)", got)
 	}
-	if got := game.DescriberStats[describer].BestDrawingStrokes; got != 7 {
-		t.Fatalf("describer BestDrawingStrokes = %d, want 7", got)
+	if got := game.DescriberStats[describer].BestDrawingPoints; got != 25 {
+		t.Fatalf("describer BestDrawingPoints = %d, want 25", got)
 	}
 
 	// Charades never accumulates.
 	game.Round2Mode = Round2ModeCharades
 	game.CurrentEntry = &hatEntry{Text: "бутерброд"}
-	game.Strokes = make([]strokeWire, 9)
-	game.captureDrawingStrokes()
-	if stat := game.EntryStats["бутерброд"]; stat != nil && stat.DrawingStrokes != 0 {
-		t.Fatalf("бутерброд DrawingStrokes = %d in Charades, want 0", stat.DrawingStrokes)
+	game.Strokes = strokesWithPointCounts(9)
+	game.captureDrawingPoints()
+	if stat := game.EntryStats["бутерброд"]; stat != nil && stat.DrawingPoints != 0 {
+		t.Fatalf("бутерброд DrawingPoints = %d in Charades, want 0", stat.DrawingPoints)
 	}
 
 	// Empty canvas is a no-op.
 	game.Round2Mode = Round2ModeDrawing
 	game.CurrentEntry = &hatEntry{Text: "космодром"}
 	game.Strokes = nil
-	game.captureDrawingStrokes()
-	if got := game.EntryStats["космодром"].DrawingStrokes; got != 7 {
-		t.Fatalf("космодром DrawingStrokes = %d after empty capture, want 7 unchanged", got)
+	game.captureDrawingPoints()
+	if got := game.EntryStats["космодром"].DrawingPoints; got != 25 {
+		t.Fatalf("космодром DrawingPoints = %d after empty capture, want 25 unchanged", got)
 	}
 }
 
-// TestDrawingStrokesCapturedAtWordBoundary proves the capture is wired into drawEntry: the outgoing
-// Entry's final stroke count is recorded just before the buffer is cleared for the next word.
-func TestDrawingStrokesCapturedAtWordBoundary(t *testing.T) {
+// TestDrawingPointsCapturedAtWordBoundary proves the capture is wired into drawEntry: the outgoing
+// Entry's final point count is recorded just before the buffer is cleared for the next word.
+func TestDrawingPointsCapturedAtWordBoundary(t *testing.T) {
 	t.Parallel()
 	base := time.Date(2026, 7, 6, 12, 0, 0, 0, time.UTC)
 	reg, _ := telemetryClock(base)
-	gameID, players, _, _ := reachPlay(t, reg, "космодром", "бутерброд") //nolint:dogsled // ids read below
+	gameID, players, _, _ := reachPlay(t, reg, "космодром", "бутерброд")
 	game := reg.Get(gameID)
 	game.ensureTelemetry()
 	game.DescriberID = players[0].Player.ID
 	game.Round = drawingRound
 	game.Round2Mode = Round2ModeDrawing
 	game.CurrentEntry = &hatEntry{Text: "космодром"}
-	game.Strokes = make([]strokeWire, 5) // the finished drawing for the in-hand word
+	game.Strokes = strokesWithPointCounts(3, 3, 3, 3, 3) // 15 points for the in-hand word
 	game.Hat = []hatEntry{{Text: "бутерброд"}}
 
 	game.drawEntry(reg.now()) // moves to the next word — must snapshot before clearing
 
-	if got := game.EntryStats["космодром"].DrawingStrokes; got != 5 {
-		t.Fatalf("космодром DrawingStrokes = %d after boundary, want 5", got)
+	if got := game.EntryStats["космодром"].DrawingPoints; got != 15 {
+		t.Fatalf("космодром DrawingPoints = %d after boundary, want 15", got)
 	}
 	if len(game.Strokes) != 0 {
 		t.Fatalf("Strokes = %d after drawEntry, want 0 (buffer cleared)", len(game.Strokes))

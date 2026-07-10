@@ -105,15 +105,17 @@ export function foldTurnTelemetry(state: LocalEngineState): GameTelemetry {
         // Clutch (issue 85): least clock left at a confirmed Got it. Only live gots carry a positive
         // remainingMs; a recap-credited missed→got row has none and is skipped.
         const remaining = row.remainingMs ?? 0
-        if (remaining > 0 && (d.minGotRemainingMs === 0 || remaining < d.minGotRemainingMs)) {
+        if (
+          remaining > 0 &&
+          (d.minGotRemainingMs === 0 || remaining < d.minGotRemainingMs)
+        ) {
           d.minGotRemainingMs = remaining
         }
       }
       // Free-for-all credits a specific Guesser (empty in Teams); folds into Sharpest Guesser
       // (count) and Lightning Guesser (average time).
       if (row.guesserId) {
-        const g =
-          next.describers[row.guesserId] ?? emptyDescriberTelemetry()
+        const g = next.describers[row.guesserId] ?? emptyDescriberTelemetry()
         next.describers[row.guesserId] = g
         g.guessedCount++
         g.sumGuessedMs += ms
@@ -353,7 +355,12 @@ function wordMachineCallout(state: LocalEngineState): StatCallout | null {
   if (subjects.length === 0) {
     return null
   }
-  return { code: STAT_WORD_MACHINE, subjects, value: best, valueFormat: 'count' }
+  return {
+    code: STAT_WORD_MACHINE,
+    subjects,
+    value: best,
+    valueFormat: 'count',
+  }
 }
 
 /**
@@ -364,7 +371,9 @@ function wordMachineCallout(state: LocalEngineState): StatCallout | null {
 function lightningGuesserCallout(state: LocalEngineState): StatCallout | null {
   const avg = (id: string): number | null => {
     const stat = state.telemetry.describers[id]
-    return stat.guessedCount === 0 ? null : stat.sumGuessedMs / stat.guessedCount
+    return stat.guessedCount === 0
+      ? null
+      : stat.sumGuessedMs / stat.guessedCount
   }
   let best: number | null = null
   for (const id of Object.keys(state.telemetry.describers)) {
@@ -435,7 +444,10 @@ function butterfingersCallout(state: LocalEngineState): StatCallout | null {
 function clutchCallout(state: LocalEngineState): StatCallout | null {
   let best: number | null = null
   for (const stat of Object.values(state.telemetry.describers)) {
-    if (stat.minGotRemainingMs > 0 && (best == null || stat.minGotRemainingMs < best)) {
+    if (
+      stat.minGotRemainingMs > 0 &&
+      (best == null || stat.minGotRemainingMs < best)
+    ) {
       best = stat.minGotRemainingMs
     }
   }
@@ -473,7 +485,12 @@ function toughCookieCallout(state: LocalEngineState): StatCallout | null {
   const subjects = texts
     .filter((text) => state.telemetry.entries[text].drawCount === best)
     .map((text) => entrySubject(text))
-  return { code: STAT_TOUGH_COOKIE, subjects, value: best, valueFormat: 'count' }
+  return {
+    code: STAT_TOUGH_COOKIE,
+    subjects,
+    value: best,
+    valueFormat: 'count',
+  }
 }
 
 function extremumGuessCallout(

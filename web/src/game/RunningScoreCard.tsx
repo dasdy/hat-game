@@ -38,7 +38,8 @@ export default function RunningScoreCard({
   // tie for first) every score matches, so emphasizing the first-listed row would
   // just make the rows look mismatched — keep them uniform instead.
   const hasLeader =
-    ranked[0]?.score > 0 && (ranked.length < 2 || ranked[0].score > ranked[1].score)
+    ranked[0]?.score > 0 &&
+    (ranked.length < 2 || ranked[0].score > ranked[1].score)
 
   return (
     <div

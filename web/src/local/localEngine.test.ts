@@ -2191,6 +2191,7 @@ describe('localEngine fun-stats telemetry (issues 79, 80)', () => {
             guessedCount: 2,
             sumGuessedMs: 1000,
             penaltyCount: 0,
+            minGotRemainingMs: 0,
           },
           [p1.id]: {
             gotCount: 1,
@@ -2199,6 +2200,7 @@ describe('localEngine fun-stats telemetry (issues 79, 80)', () => {
             guessedCount: 1,
             sumGuessedMs: 4000,
             penaltyCount: 3,
+            minGotRemainingMs: 0,
           },
         },
       },
@@ -2268,7 +2270,11 @@ describe('localEngine fun-stats telemetry (issues 79, 80)', () => {
     // Looser got first (more time left), then the tighter one empties the Hat into recap.
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 500)
     state = apply(state, { type: 'gotIt' }, BASE_NOW + 3000)
-    const confirmed = apply(state, { type: 'confirmTurnRecap' }, BASE_NOW + 3000)
+    const confirmed = apply(
+      state,
+      { type: 'confirmTurnRecap' },
+      BASE_NOW + 3000,
+    )
     expect(confirmed.telemetry.describers[describer].minGotRemainingMs).toBe(
       deadline - (BASE_NOW + 3000),
     )

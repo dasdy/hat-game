@@ -144,6 +144,9 @@ function demoTelemetry(state: LocalEngineState): GameTelemetry {
         turnsDescribed: 3,
         sumGotMs: 45000,
         guessedCount: 6,
+        sumGuessedMs: 0,
+        penaltyCount: 0,
+        minGotRemainingMs: 0,
       }
     } else if (i === 1) {
       // Most Turns described → hardest worker; clutchest buzzer-beater (700ms left).
@@ -152,6 +155,8 @@ function demoTelemetry(state: LocalEngineState): GameTelemetry {
         turnsDescribed: 4,
         sumGotMs: 21000,
         guessedCount: 2,
+        sumGuessedMs: 0,
+        penaltyCount: 0,
         minGotRemainingMs: 700,
       }
     } else {
@@ -161,6 +166,9 @@ function demoTelemetry(state: LocalEngineState): GameTelemetry {
         turnsDescribed: 3,
         sumGotMs: 40000,
         guessedCount: 4,
+        sumGuessedMs: 0,
+        penaltyCount: 0,
+        minGotRemainingMs: 0,
       }
     }
   })

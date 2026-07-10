@@ -22,9 +22,9 @@ func (r *Registry) mergePenaltyHold(game *Game) {
 // Entries are held in PenaltyHold (outside the Hat) for the current Turn and carry no draw
 // restriction on re-entry (ADR 0018), so any Entry in the Hat is drawable.
 func (g *Game) drawEntry(now time.Time) {
-	// Snapshot the outgoing Entry's final drawing (Picasso + Masterpiece, issue 85) before the buffer
-	// is wiped — this is the "next Entry" boundary after a Got it / Penalty / discard / empty Hat.
-	g.captureDrawingStrokes()
+	// Snapshot the outgoing Entry's final drawing point count (Picasso + Masterpiece, issue 85) before
+	// the buffer is wiped — this is the "next Entry" boundary after a Got it / Penalty / discard / empty Hat.
+	g.captureDrawingPoints()
 	// A fresh Entry starts on a blank canvas; clearing here covers Start (first draw), Got it (next
 	// Entry), and the empty-Hat clear in one place — the buffer lifecycle rides the Entry's.
 	g.clearStrokes()
