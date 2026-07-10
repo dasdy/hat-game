@@ -24,6 +24,7 @@
   "turnNotActive": "the turn hasn't started yet",
   "hatEmpty": "the Hat is empty — this round is done",
   "superseded": "this game is open in another tab",
+  "kicked": "you were removed from the lobby",
   "settingsBounds": "that setting is out of range",
   "notTeamsFormat": "that action only works in teams mode",
   "rosterLocked": "the roster is locked — you can't change it now",

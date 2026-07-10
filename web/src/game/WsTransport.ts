@@ -36,6 +36,9 @@ export class WsTransport implements GameTransport {
       onSuperseded: () => {
         handlers.onSuperseded?.()
       },
+      onKicked: () => {
+        handlers.onKicked?.()
+      },
       onCanvas: (canvas: CanvasView) => {
         handlers.onCanvas?.(canvas)
       },

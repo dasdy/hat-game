@@ -30,6 +30,7 @@ const errorKeys: Record<string, string> = {
   TURN_NOT_ACTIVE: 'errors:turnNotActive',
   HAT_EMPTY: 'errors:hatEmpty',
   SUPERSEDED: 'errors:superseded',
+  KICKED: 'errors:kicked',
   SETTINGS_BOUNDS: 'errors:settingsBounds',
   NOT_TEAMS_FORMAT: 'errors:notTeamsFormat',
   ROSTER_LOCKED: 'errors:rosterLocked',

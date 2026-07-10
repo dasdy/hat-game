@@ -7,6 +7,7 @@ const actions = {
   pickTeam: vi.fn(),
   assignTeam: vi.fn(),
   renamePlayer: vi.fn(),
+  removePlayer: vi.fn(),
 }
 
 function readyView(overrides: Partial<GameView> = {}): GameView {
