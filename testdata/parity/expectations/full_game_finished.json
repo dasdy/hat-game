@@ -1,0 +1,104 @@
+{
+  "stage": "finished",
+  "round": 3,
+  "phase": "",
+  "describer": "",
+  "carryRemainingMs": 0,
+  "scores": {
+    "Team 1": 6,
+    "Team 2": 0
+  },
+  "roundScores": [
+    {
+      "Team 1": 2,
+      "Team 2": 0
+    },
+    {
+      "Team 1": 2,
+      "Team 2": 0
+    },
+    {
+      "Team 1": 2,
+      "Team 2": 0
+    }
+  ],
+  "hat": [],
+  "penaltyHold": [],
+  "turnLog": [],
+  "callouts": [
+    {
+      "code": "bestDescriber",
+      "subjects": [
+        "Host"
+      ],
+      "value": 6,
+      "valueFormat": "count"
+    },
+    {
+      "code": "quickestDescriber",
+      "subjects": [
+        "Host"
+      ],
+      "value": 3166.6666666666665,
+      "valueFormat": "durationMs"
+    },
+    {
+      "code": "hardestWorker",
+      "subjects": [
+        "Host"
+      ],
+      "value": 3,
+      "valueFormat": "count"
+    },
+    {
+      "code": "wordMachine",
+      "subjects": [
+        "Host"
+      ],
+      "value": 6,
+      "valueFormat": "count"
+    },
+    {
+      "code": "clutch",
+      "subjects": [
+        "Host"
+      ],
+      "value": 41000,
+      "valueFormat": "durationMs"
+    },
+    {
+      "code": "fastestGuess",
+      "subjects": [
+        "Alpha",
+        "Bravo"
+      ],
+      "value": 2000,
+      "valueFormat": "durationMs"
+    },
+    {
+      "code": "slowestGuess",
+      "subjects": [
+        "Bravo"
+      ],
+      "value": 5000,
+      "valueFormat": "durationMs"
+    },
+    {
+      "code": "hardestWord",
+      "subjects": [
+        "Bravo"
+      ],
+      "value": 3333.3333333333335,
+      "valueFormat": "durationMs"
+    },
+    {
+      "code": "toughCookie",
+      "subjects": [
+        "Alpha",
+        "Bravo"
+      ],
+      "value": 3,
+      "valueFormat": "count"
+    }
+  ]
+}

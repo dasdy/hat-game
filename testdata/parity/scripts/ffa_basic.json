@@ -1,0 +1,20 @@
+{
+  "description": "Free-for-all: a Got it credits the Guesser +1 and the Describer +2 (ADR 0008); Host describes, Theo guesses one, then the Turn times out and rotation moves to Theo.",
+  "playFormat": "freeForAll",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Theo", "Iris"],
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt", "guesser": "Theo" },
+    { "at": 61001, "do": "timeout" },
+    { "do": "confirmRecap" }
+  ]
+}

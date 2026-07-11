@@ -1,0 +1,23 @@
+{
+  "description": "Hard penalty re-entry (ADR 0018): after the penalized Alpha is held for the Turn, confirming recap re-enters it into the Hat unrestricted (the hold is turn-scoped). Same setup as penalty_hard_hold but confirmed through Turn close.",
+  "playFormat": "teams",
+  "penaltyMode": "hard",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" },
+    { "by": "Host", "text": "Delta" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 2000, "do": "penalty" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    { "do": "confirmRecap" }
+  ]
+}

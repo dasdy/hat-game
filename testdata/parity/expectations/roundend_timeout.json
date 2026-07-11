@@ -1,0 +1,27 @@
+{
+  "stage": "play",
+  "round": 2,
+  "phase": "awaitingStart",
+  "describer": "Cy",
+  "carryRemainingMs": 0,
+  "scores": {
+    "Team 1": 2,
+    "Team 2": 0
+  },
+  "roundScores": [
+    {
+      "Team 1": 2,
+      "Team 2": 0
+    },
+    {
+      "Team 1": 0,
+      "Team 2": 0
+    }
+  ],
+  "hat": [
+    "Alpha",
+    "Bravo"
+  ],
+  "penaltyHold": [],
+  "turnLog": []
+}

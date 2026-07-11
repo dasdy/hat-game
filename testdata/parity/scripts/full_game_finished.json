@@ -1,0 +1,30 @@
+{
+  "description": "Full game to Finished: Host carries the same two entries through all three Rounds via mid-Turn hatEmpty carry-over, emptying the final Round to finish the Game. Exercises end-to-end scoring and the Finished-screen stat callouts (charades, so no drawing-only callouts).",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 5000, "do": "gotIt" },
+    { "do": "confirmRecap" },
+
+    { "at": 6000, "do": "startTurn" },
+    { "at": 9000, "do": "gotIt" },
+    { "at": 12000, "do": "gotIt" },
+    { "do": "confirmRecap" },
+
+    { "at": 13000, "do": "startTurn" },
+    { "at": 17000, "do": "gotIt" },
+    { "at": 22000, "do": "gotIt" },
+    { "do": "confirmRecap" }
+  ]
+}

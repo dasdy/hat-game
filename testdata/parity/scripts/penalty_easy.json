@@ -1,0 +1,23 @@
+{
+  "description": "Easy penalty (ADR 0014): the Describer discards the in-hand entry — 0 deduction, it returns to the Hat immediately and is redrawable this Turn, no recap row. Alpha is discarded, Bravo guessed, Charlie times out.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" },
+    { "by": "Host", "text": "Delta" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 2000, "do": "penalty" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    { "do": "confirmRecap" }
+  ]
+}

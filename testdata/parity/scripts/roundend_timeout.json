@@ -1,0 +1,22 @@
+{
+  "description": "Timeout Round end (ADR 0016): the last in-hand entry is credited in recap (not emptied mid-clock), so the Round ends with no leftover and takes the intermission path. After the intermission lapses the NEXT unit describes on a full clock — contrast with carryover_hatempty.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    { "do": "revise", "rows": [ { "entry": "Bravo", "outcome": "got" } ] },
+    { "do": "confirmRecap" },
+    { "at": 120000, "do": "advanceIntermission" }
+  ]
+}

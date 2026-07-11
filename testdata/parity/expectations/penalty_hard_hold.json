@@ -1,0 +1,37 @@
+{
+  "stage": "play",
+  "round": 1,
+  "phase": "recap",
+  "describer": "Host",
+  "carryRemainingMs": 0,
+  "scores": {
+    "Team 1": 0,
+    "Team 2": 0
+  },
+  "roundScores": [
+    {
+      "Team 1": 0,
+      "Team 2": 0
+    }
+  ],
+  "hat": [
+    "Delta"
+  ],
+  "penaltyHold": [
+    "Alpha"
+  ],
+  "turnLog": [
+    {
+      "entry": "Alpha",
+      "outcome": "penalty"
+    },
+    {
+      "entry": "Bravo",
+      "outcome": "got"
+    },
+    {
+      "entry": "Charlie",
+      "outcome": "missed"
+    }
+  ]
+}

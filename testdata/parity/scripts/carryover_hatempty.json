@@ -1,0 +1,20 @@
+{
+  "description": "hatEmpty carry-over (ADR 0016): the active unit empties the Hat mid-Turn while the clock still runs on a non-final Round. Confirm bumps the Round, refills the Hat, keeps the SAME Describer awaiting Start, and carries the leftover time forward.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 5000, "do": "gotIt" },
+    { "do": "confirmRecap" }
+  ]
+}

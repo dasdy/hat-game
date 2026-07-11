@@ -1,0 +1,28 @@
+{
+  "description": "Recap revision (ADR 0010, issue 68): the Describer flips outcomes in both directions before confirm — Alpha got->neutral (un-credited, returns to Hat) and the final in-hand Bravo missed->got. Confirm recomputes scores from the settled log; the neutral Alpha returns to the Hat, the credited Bravo stays out.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    {
+      "do": "revise",
+      "rows": [
+        { "entry": "Alpha", "outcome": "neutral" },
+        { "entry": "Bravo", "outcome": "got" }
+      ]
+    },
+    { "do": "confirmRecap" }
+  ]
+}

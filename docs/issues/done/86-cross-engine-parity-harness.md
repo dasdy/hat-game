@@ -27,28 +27,43 @@ logic-heavy areas like penalty holds, recap recompute, and carry-over — would 
 
 ## Acceptance criteria
 
-- [ ] Golden gameplay scripts live in `testdata/` (extending the existing shared-fixture
+- [x] Golden gameplay scripts live in `testdata/` (extending the existing shared-fixture
       convention): each script fixes players/teams/format/settings, submitted entries, a pinned
       rotation permutation (rotation shuffle is an injectable seam per ADR
       [0015](../adr/0015-seedable-rotation-order-shuffle.md); local engine equivalent), and an
       ordered command sequence (start turn, got-it, penalty, timeout, recap revise/confirm,
       next round).
-- [ ] A Go test replays each script through the online engine and records/asserts the expected
+- [x] A Go test replays each script through the online engine and records/asserts the expected
       outcome: per-unit scores, turn log, hat contents (including penalty hold), round/turn
       pointers, carry-over, and game stats/callouts.
-- [ ] A Vitest test replays the same scripts through the local engine and asserts the *same*
+- [x] A Vitest test replays the same scripts through the local engine and asserts the *same*
       expected outcome (one expectation file per script, consumed by both suites — divergence
       fails whichever side drifted).
-- [ ] Scripts cover at minimum: Teams + FFA scoring; Easy and Hard penalty (including Hard hold
+- [x] Scripts cover at minimum: Teams + FFA scoring; Easy and Hard penalty (including Hard hold
       re-entry after turn close, ADR [0018](../adr/0018-penalty-restriction-turn-scoped.md));
       recap revision flipping missed↔got-it including the final in-hand entry
       ([68](done/68-final-entry-grace-on-turn-end.md)); `hatEmpty` carry-over vs timeout round
       end (ADR 0016); a full game to Finished with stat callouts compared.
-- [ ] Documented in the fixture README (or file headers) how to regenerate/extend scripts, and
+- [x] Documented in the fixture README (or file headers) how to regenerate/extend scripts, and
       the online-only concerns intentionally out of scope (rejoin, host transfer, server reapers,
       recap deadline — per ADR 0006).
-- [ ] `make test` runs both sides; a deliberate scoring change now requires touching one shared
+- [x] `make test` runs both sides; a deliberate scoring change now requires touching one shared
       expectation instead of two independent test suites.
+
+## Resolution
+
+Landed as `testdata/parity/` (10 golden scripts + one expectation each), replayed by
+`server/parity_test.go` (online engine, also the expectation authority via
+`HAT_PARITY_UPDATE=1`) and `web/src/local/parity.test.ts` (local engine). Both suites normalize
+to logical identifiers (units by Team name / nickname, entries by text) and assert one shared
+expectation: stage, round, phase, describer, carry-over, per-unit scores + round subtotals, Hat
+and Penalty-hold contents, recap turn log, and Finished-screen callouts. Determinism uses the
+existing seams only (identity Hat shuffle + injected rotation permutation + `now`); the TS Hat
+shuffle is pinned test-only via a `vi.mock` of `engine/util.shuffle`, so no engine code changed.
+Coverage: Teams + FFA scoring, Easy + Hard penalty (hold in recap and re-entry after close),
+recap revision both directions incl. the final in-hand entry, `hatEmpty` carry-over vs timeout
+Round end, a full game to Finished with callouts, and a reverse rotation permutation. All 10
+scripts agree across both engines. See `testdata/parity/README.md`.
 
 ## Blocked by
 
