@@ -949,6 +949,50 @@ describe('localEngine play', () => {
     expect(state.currentEntry?.id).toBe('p1')
   })
 
+  it('empties the hat and ends the round even after a penalty', () => {
+    // ADR 0018: a penalized Entry back in the Hat is drawable by the penalizing unit, so getting
+    // the last Entry ends the Round normally — no spurious drawable-empty rotation. Mirrors Go
+    // TestHatEmptyEndsRoundAfterPenalty.
+    let state = reachPlay(['drawable', 'returned'], 'hard')
+    const teamA = state.teams[0].id
+    const describer = state.players[0].id
+    const teamAIdx = state.teamOrder.indexOf(teamA)
+    state = {
+      ...state,
+      activeTeamIdx: teamAIdx,
+      turnActive: true,
+      describerId: describer,
+      activePlayerId: describer,
+      deadline: BASE_NOW + state.turnDurationSec * 1000,
+      turnScore: 0,
+      scoresAtTurnStart: { ...state.scores },
+      roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
+      turnLog: [],
+      hat: [{ id: 'p1', text: 'returned after penalty' }],
+      currentEntry: { id: 'd1', text: 'drawable' },
+      penaltyHold: [],
+    }
+
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
+    expect(state.inRecap).toBe(false)
+    expect(state.turnActive).toBe(true)
+    expect(state.currentEntry?.id).toBe('p1')
+
+    state = apply(state, { type: 'gotIt' }, BASE_NOW + 2000)
+    expect(state.inRecap).toBe(true)
+    expect(state.recapReason).toBe('hatEmpty')
+    expect(state.recapPendingBoundary).toBe('roundEnded')
+
+    state = confirmRecap(state, BASE_NOW + 2000)
+    expect(state.inRecap).toBe(false)
+    expect(state.round).toBe(2)
+    expect(state.intermissionUntil).toBeNull()
+    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamA)
+    expect(state.describerId).toBe(describer)
+    expect(state.scores[teamA]).toBe(2)
+    expect(state.carryRemainingMs).toBe(state.turnDurationSec * 1000 - 2000)
+  })
+
   it('ends turn after got it on last entry when penalty hold remains', () => {
     let state = reachPlay(['first', 'second'], 'hard')
     const teamA = state.teams[0].id
