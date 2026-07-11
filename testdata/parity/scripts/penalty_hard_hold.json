@@ -1,0 +1,22 @@
+{
+  "description": "Hard penalty (ADR 0014/0018): the Describer penalizes Alpha — -1 Score and Alpha moves to the Penalty hold (outside the Hat) for the rest of the Turn. Script stops in recap so the hold is observable before Turn close.",
+  "playFormat": "teams",
+  "penaltyMode": "hard",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" },
+    { "by": "Host", "text": "Delta" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 2000, "do": "penalty" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" }
+  ]
+}

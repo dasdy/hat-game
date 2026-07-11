@@ -1,0 +1,23 @@
+{
+  "description": "Rotation shuffle parity (ADR 0015): a reverse permutation is injected at Play start, so both the unit order and each Team's Describer order flip. Team 2 describes first (its reversed member Dee), proving both engines apply the injected permutation identically.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" },
+    { "by": "Host", "text": "Delta" }
+  ],
+  "rotationPermutation": "reverse",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 8000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    { "do": "confirmRecap" }
+  ]
+}

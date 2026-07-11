@@ -1,0 +1,25 @@
+{
+  "stage": "play",
+  "round": 1,
+  "phase": "awaitingStart",
+  "describer": "Theo",
+  "carryRemainingMs": 0,
+  "scores": {
+    "Host": 2,
+    "Iris": 0,
+    "Theo": 1
+  },
+  "roundScores": [
+    {
+      "Host": 2,
+      "Iris": 0,
+      "Theo": 1
+    }
+  ],
+  "hat": [
+    "Bravo",
+    "Charlie"
+  ],
+  "penaltyHold": [],
+  "turnLog": []
+}

@@ -1,0 +1,23 @@
+{
+  "description": "Teams: Team 1 guesses two entries then times out with a third in hand; the missed in-hand entry returns to the Hat on confirm, rotation advances to Team 2.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationSec": 60,
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" },
+    { "by": "Host", "text": "Charlie" },
+    { "by": "Host", "text": "Delta" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 8000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    { "do": "confirmRecap" }
+  ]
+}
