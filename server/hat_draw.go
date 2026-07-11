@@ -24,7 +24,11 @@ func (r *Registry) mergePenaltyHold(game *Game) {
 func (g *Game) drawEntry(now time.Time) {
 	// Snapshot the outgoing Entry's final drawing point count (Picasso + Masterpiece, issue 85) before
 	// the buffer is wiped — this is the "next Entry" boundary after a Got it / Penalty / discard / empty Hat.
-	g.captureDrawingPoints()
+	if g.CurrentEntry != nil {
+		g.telemetry.captureDrawingPoints(
+			g.Round, g.Round2Mode, g.CurrentEntry.Text, g.DescriberID, g.committedBufferPointCount(),
+		)
+	}
 	// A fresh Entry starts on a blank canvas; clearing here covers Start (first draw), Got it (next
 	// Entry), and the empty-Hat clear in one place — the buffer lifecycle rides the Entry's.
 	g.clearStrokes()
