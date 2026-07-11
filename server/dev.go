@@ -83,7 +83,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (devFinishResult, error) {
 		return devFinishResult{
 			Scores:     game.scoresWire(),
 			Scoreboard: game.scoreboardWire(),
-			Stats:      game.buildGameStats(),
+			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}, nil
 	})
 }
@@ -97,7 +97,7 @@ func (r *Registry) DevDemoFinished(gameID string) (devFinishResult, error) {
 		if game.Stage != StagePlay {
 			return devFinishResult{}, commandError{Code: "WRONG_STAGE"}
 		}
-		game.seedDemoTelemetry()
+		game.telemetry.seedDemo(game.Players, game.TeamOrder, game.Scores)
 		from := game.Stage
 		game.finish(r.now())
 		logStageChange(gameID, from, StageFinished)
@@ -105,54 +105,9 @@ func (r *Registry) DevDemoFinished(gameID string) (devFinishResult, error) {
 		return devFinishResult{
 			Scores:     game.scoresWire(),
 			Scoreboard: game.scoreboardWire(),
-			Stats:      game.buildGameStats(),
+			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}, nil
 	})
-}
-
-// seedDemoTelemetry fills the telemetry maps and Scores with representative fake data for the dev
-// stats preview (DevDemoFinished). Fake entry words are obviously invented; awards key on real
-// roster Player IDs when available.
-//
-//nolint:mnd // hand-picked fixture values for the dev-only stats preview, not domain constants
-func (g *Game) seedDemoTelemetry() {
-	// DrawCount spread drives Tough Cookie (бутерброд, 5); DrawingPoints drives Masterpiece
-	// (космодром, 342) — the online-only drawing awards (issue 85).
-	g.EntryStats = map[string]*entryTelemetry{
-		"космодром":  {SumGuessMs: 2400, GuessCount: 3, DrawCount: 3, FastestMs: 700, SlowestMs: 1100, DrawingPoints: 342},
-		"бутерброд":  {SumGuessMs: 34000, GuessCount: 2, DrawCount: 5, FastestMs: 12000, SlowestMs: 22000, DrawingPoints: 87},
-		"парасолька": {SumGuessMs: 9000, GuessCount: 3, DrawCount: 4, FastestMs: 2000, SlowestMs: 4500, DrawingPoints: 218},
-	}
-	g.DescriberStats = map[string]*describerTelemetry{}
-	for idx, player := range g.Players {
-		switch idx {
-		case 0:
-			// Best describer (9 got) and sharpest guesser, but not the quickest.
-			g.DescriberStats[player.ID] = &describerTelemetry{
-				GotCount: 9, TurnsDescribed: 3, SumGotMs: 45000,
-				GuessedCount: 6, BestDrawingPoints: 218,
-			}
-		case 1:
-			// Most Turns described → hardest worker; clutchest buzzer-beater (700ms left).
-			g.DescriberStats[player.ID] = &describerTelemetry{
-				GotCount: 3, TurnsDescribed: 4, SumGotMs: 21000,
-				GuessedCount: 2, MinGotRemainingMs: 700,
-			}
-		default:
-			// Lowest avg in-hand time (8000ms/got) → quickest describer; Picasso (342 points).
-			g.DescriberStats[player.ID] = &describerTelemetry{
-				GotCount: 5, TurnsDescribed: 3, SumGotMs: 40000, GuessedCount: 4,
-				BestDrawingPoints: 342, MinGotRemainingMs: 3000,
-			}
-		}
-		if idx >= 2 {
-			break
-		}
-	}
-	// Give the scoreboard some spread so the winner reads clearly.
-	for idx, unitID := range g.TeamOrder {
-		g.Scores[unitID] = max(12-idx*3, 1)
-	}
 }
 
 // devFilledEntry is one generated Entry produced by DevFillEntries, shaped like a normal

@@ -39,7 +39,11 @@ func (g *Game) enterRecapPhase(now time.Time, reason string, pending gotItBounda
 	g.Deadline = time.Time{}
 	// Snapshot the word still in hand at Turn end (Picasso + Masterpiece point count, issue 85) before
 	// the buffer is wiped and CurrentEntry cleared — captures a timed-out drawing that no later drawEntry sees.
-	g.captureDrawingPoints()
+	if g.CurrentEntry != nil {
+		g.telemetry.captureDrawingPoints(
+			g.Round, g.Round2Mode, g.CurrentEntry.Text, g.DescriberID, g.committedBufferPointCount(),
+		)
+	}
 	g.CurrentEntry = nil
 	g.clearStrokes()
 	g.RecapReason = reason

@@ -311,13 +311,9 @@ type Game struct {
 	// DrawnAt is when the current in-hand Entry was drawn (server clock, ADR 0002), used to measure
 	// its in-hand interval at the outcome. Zero between draws. Transient — not on the wire.
 	DrawnAt time.Time
-	// EntryStats aggregates per-Entry guessing telemetry, keyed by Entry TEXT (stable across Round
-	// refills, which remint IDs; secrecy-safe server-side, ADR 0002). Folded from the confirmed Turn
-	// log at recap confirm, so it reflects confirmed outcomes, not live provisional ones (ADR 0010).
-	EntryStats map[string]*entryTelemetry
-	// DescriberStats aggregates per-Player Describer awards, keyed by the Player who described the
-	// Turn (format-agnostic, ADR 0008). Folded at recap confirm.
-	DescriberStats map[string]*describerTelemetry
+	// telemetry holds fun-stats accumulators (issues 79, 80); rule-engine code interacts through
+	// hook methods only — see telemetry.go.
+	telemetry gameTelemetry
 }
 
 // entryDraft is an author-private Entry before the Hat is sealed.

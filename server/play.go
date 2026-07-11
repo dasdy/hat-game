@@ -58,8 +58,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		game.ActiveTeamIdx = 0
 		game.IntermissionUntil = time.Time{}
 		// Fresh fun-stats telemetry for the new Game (issues 79, 80).
-		game.EntryStats = make(map[string]*entryTelemetry)
-		game.DescriberStats = make(map[string]*describerTelemetry)
+		game.telemetry.reset()
 		game.DrawnAt = time.Time{}
 		game.readyNextDescriber()
 		r.recordProgressLocked(game)
@@ -384,7 +383,7 @@ func (r *Registry) Penalty(gameID, playerID string) (gotItResult, error) {
 			// Easy discards leave no recap row, so the Butterfingers fumble tally is credited to the
 			// current Describer live here (Hard-mode Penalties fold from the log instead, telemetry.go).
 			if game.DescriberID != "" {
-				game.describerStat(game.DescriberID).PenaltyCount++
+				game.telemetry.creditDiscard(game.DescriberID)
 			}
 			r.recordProgressLocked(game)
 			return r.resolveEntryOutcome(game, now)

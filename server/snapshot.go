@@ -159,7 +159,7 @@ func (g *Game) statsForSnapshot() *gameStatsWire {
 	if g.Stage != StageFinished {
 		return nil
 	}
-	return g.buildGameStats()
+	return g.telemetry.buildGameStats(g.Players, g.SealedEntries)
 }
 
 func (g *Game) entriesPerPlayerForSnapshot() int {

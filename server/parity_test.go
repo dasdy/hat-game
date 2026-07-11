@@ -413,7 +413,7 @@ func (rig *parityRig) normalize(t *testing.T) parityOutcome {
 	if game.Stage == StageFinished {
 		out.Phase = ""
 		out.Describer = ""
-		out.Callouts = rig.normalizeCallouts(game.buildGameStats())
+		out.Callouts = rig.normalizeCallouts(game.telemetry.buildGameStats(game.Players, game.SealedEntries))
 	}
 	return out
 }
