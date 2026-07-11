@@ -15,10 +15,6 @@ UI samples from the production views (mock game state via the dev-only
 
 *Online configuration: pick teams, play format, Round 2 mode, entries per player, and turn length.*
 
-![Local lobby — roster on one device](12-local-lobby.png)
-
-*Local configuration: the host adds every player nickname and assigns teams from one screen.*
-
 ![Submission — write entries](04-submission.png)
 
 *Each player authors secret entries; progress updates live.*
@@ -27,7 +23,7 @@ UI samples from the production views (mock game state via the dev-only
 
 *Pass the phone — tap when you're holding it to activate as that player.*
 
-![Play handoff](13-play-handoff.png)
+![Play handoff](12-play-handoff.png)
 
 *Before each turn the describer takes the phone and taps **Start turn**.*
 
@@ -58,4 +54,4 @@ make e2e-setup    # once — installs Chromium for Playwright
 make screenshots  # writes PNGs into this directory
 ```
 
-Gallery routes: `/screenshots/splash`, `/screenshots/local-lobby`, `/screenshots/play-describer`, etc. (see `web/screenshots/manifest.json`).
+Gallery routes: `/screenshots/splash`, `/screenshots/lobby`, `/screenshots/play-describer`, etc. (see `web/screenshots/manifest.json`).

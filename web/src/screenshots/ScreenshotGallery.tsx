@@ -88,18 +88,6 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
           onLeave={noopCallback}
         />
       )
-    case 'local-lobby':
-      return (
-        <LobbyView
-          mode="local"
-          joinCode=""
-          link=""
-          status={lobbyStatus}
-          view={lobbyView}
-          actions={noopActions}
-          onLeave={noopCallback}
-        />
-      )
     case 'submission':
       return (
         <SubmissionView

@@ -327,12 +327,6 @@ export const finishedView: GameView = baseView({
         valueFormat: 'count',
       },
       {
-        code: 'fastestGuess',
-        subjects: [{ kind: 'entry', text: 'космодром' }],
-        value: 700,
-        valueFormat: 'durationMs',
-      },
-      {
         code: 'slowestGuess',
         subjects: [{ kind: 'entry', text: 'бутерброд' }],
         value: 22000,
@@ -348,12 +342,6 @@ export const finishedView: GameView = baseView({
         code: 'toughCookie',
         subjects: [{ kind: 'entry', text: 'бутерброд' }],
         value: 5,
-        valueFormat: 'count',
-      },
-      {
-        code: 'masterpiece',
-        subjects: [{ kind: 'entry', text: 'космодром' }],
-        value: 342,
         valueFormat: 'count',
       },
     ],
@@ -377,13 +365,15 @@ export type ScreenshotId =
   | 'handoff'
   | 'finished'
   | 'splash-resume'
-  | 'local-lobby'
   | 'play-handoff'
   | 'play-info'
 
 export interface ScreenshotManifestEntry {
   id: ScreenshotId
   filename: string
+  /** Optional capture viewport height (px). Bump above the 800 default for tall screens that
+   * otherwise clip in the fixed-height gallery container (e.g. the Lobby). */
+  height?: number
 }
 
 /** Ordered manifest shared by the gallery and Playwright capture script. */

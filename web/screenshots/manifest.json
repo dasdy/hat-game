@@ -1,16 +1,15 @@
 [
   { "id": "splash", "filename": "01-splash.png" },
   { "id": "nickname", "filename": "02-nickname.png" },
-  { "id": "lobby", "filename": "03-lobby.png" },
+  { "id": "lobby", "filename": "03-lobby.png", "height": 1000 },
   { "id": "submission", "filename": "04-submission.png" },
   { "id": "play-describer", "filename": "05-play-describer.png" },
   { "id": "play-guesser", "filename": "06-play-guesser.png" },
   { "id": "play-drawing", "filename": "07-play-drawing.png" },
   { "id": "intermission", "filename": "08-intermission.png" },
   { "id": "handoff", "filename": "09-handoff.png" },
-  { "id": "finished", "filename": "10-finished.png" },
+  { "id": "finished", "filename": "10-finished.png", "height": 950 },
   { "id": "splash-resume", "filename": "11-splash-resume.png" },
-  { "id": "local-lobby", "filename": "12-local-lobby.png" },
-  { "id": "play-handoff", "filename": "13-play-handoff.png" },
-  { "id": "play-info", "filename": "14-play-info.png" }
+  { "id": "play-handoff", "filename": "12-play-handoff.png" },
+  { "id": "play-info", "filename": "13-play-info.png" }
 ]
