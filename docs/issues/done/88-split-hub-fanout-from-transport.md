@@ -25,22 +25,22 @@ hub does not reach into private Game fields."
 
 ## Acceptance criteria
 
-- [ ] Fan-out/broadcast methods (`GameEnded`, `TurnRecap`, `RecapConfirmed`, `RoundStarted`,
+- [x] Fan-out/broadcast methods (`GameEnded`, `TurnRecap`, `RecapConfirmed`, `RoundStarted`,
       `GotItScored`, `PenaltyScored`, `fanOutScoredEntry`, and kin) move out of `hub.go` into a
       broadcaster component (own file/type) that composes the transport rather than being it;
       the transport side exposes a small send surface (per-game connections + enqueue).
-- [ ] `Hub`'s remaining responsibility is connection lifecycle: register/unregister, pumps, seat
+- [x] `Hub`'s remaining responsibility is connection lifecycle: register/unregister, pumps, seat
       claim/eviction, supersession, rate limiting hooks — no method on it needs knowledge of
       Stage/Round/Turn semantics.
-- [ ] Recipient scoping stays in `scoping.go` and is called by the broadcaster, preserving the
+- [x] Recipient scoping stays in `scoping.go` and is called by the broadcaster, preserving the
       Secret Entry invariant (Describer-only text; ADR
       [0002](../adr/0002-event-log-state-sync.md), 0012) — verified by existing scoping tests.
-- [ ] Drawing stroke relay stays outside the sequenced event log (ADR
+- [x] Drawing stroke relay stays outside the sequenced event log (ADR
       [0005](../adr/0005-drawing-round-canvas-sync.md)); its handlers keep working unchanged.
-- [ ] Broadcaster logic gets direct tests that don't require a live websocket (a fake send
+- [x] Broadcaster logic gets direct tests that don't require a live websocket (a fake send
       surface is enough); `hub.RoundStarted` / `hub.PenaltyScored` — 0% covered today — are
       covered in the process (see [95](95-unit-test-architecture.md)).
-- [ ] No wire or behavior change; `go test ./server/ -race` and the e2e `@smoke` suite pass.
+- [x] No wire or behavior change; `go test ./server/ -race` and the e2e `@smoke` suite pass.
 
 ## Blocked by
 

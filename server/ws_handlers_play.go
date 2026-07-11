@@ -130,7 +130,7 @@ func (h *Hub) handleStartNextRound(registry *Registry, gameID string, conn *wsCo
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.RoundStarted(roundTransition{GameID: gameID, Payload: payload})
+	h.events.RoundStarted(roundTransition{GameID: gameID, Payload: payload})
 }
 
 func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
@@ -183,7 +183,7 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 	if !ok {
 		return
 	}
-	h.GotItScored(gameID, playerID, result, scope)
+	h.events.GotItScored(gameID, playerID, result, scope)
 }
 
 // handlePenalty marks the in-hand Entry as a Penalty. While the Turn continues it fans out
@@ -218,7 +218,7 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 	if !ok {
 		return
 	}
-	h.PenaltyScored(gameID, playerID, result, scope)
+	h.events.PenaltyScored(gameID, playerID, result, scope)
 }
 
 func (h *Hub) handleConfirmTurnRecap(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
@@ -230,7 +230,7 @@ func (h *Hub) handleConfirmTurnRecap(registry *Registry, gameID string, conn *ws
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.RecapConfirmed(recapConfirmTransition{
+	h.events.RecapConfirmed(recapConfirmTransition{
 		GameID:  gameID,
 		Result:  result,
 		Payload: recapConfirmPayload(result),

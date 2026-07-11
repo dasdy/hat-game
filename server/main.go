@@ -71,16 +71,16 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 	hub.devEnabled = os.Getenv("HAT_DEV_MODE") != ""
 	security := NewSecurity(LoadSecurityConfig())
 	reaper := NewReaper(registry)
-	reaper.OnReap(hub.GameEnded)
-	reaper.OnHostChanged(hub.HostChanged)
+	reaper.OnReap(hub.events.GameEnded)
+	reaper.OnHostChanged(hub.events.HostChanged)
 	go reaper.Run(ctx)
 
 	// The server owns the Turn clock (ADR 0002): a Turn whose deadline lapses ends on its own,
 	// returning the in-hand Entry to the Hat and passing the Turn to the next Team.
 	turnClock := NewTurnClock(registry)
-	turnClock.OnTurnEnded(hub.TurnRecap)
-	turnClock.OnRecapConfirmed(hub.RecapConfirmed)
-	turnClock.OnRoundStarted(hub.RoundStarted)
+	turnClock.OnTurnEnded(hub.events.TurnRecap)
+	turnClock.OnRecapConfirmed(hub.events.RecapConfirmed)
+	turnClock.OnRoundStarted(hub.events.RoundStarted)
 	go turnClock.Run(ctx)
 
 	server := &http.Server{
