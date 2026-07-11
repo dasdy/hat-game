@@ -77,8 +77,9 @@ func (c *wsConn) closeLocked() {
 	}
 }
 
-// Hub tracks live connections grouped by Game and owns each Game's monotonic sequence
-// counter. It is the fan-out point for server→client events and is safe for concurrent use.
+// Hub tracks live WebSocket connections grouped by Game and owns each Game's monotonic sequence
+// counter. Domain game-event fan-out lives on Broadcaster (issue 88); Hub exposes the transport
+// send surface (broadcast, scopedBroadcast, closeGameConnections) and connection lifecycle.
 type Hub struct {
 	mu    sync.Mutex
 	conns map[string]map[*wsConn]struct{}
@@ -92,164 +93,19 @@ type Hub struct {
 	// from HAT_DEV_MODE. When false, dev command types are treated as unknown (see handleCommand),
 	// so a production server never honors them.
 	devEnabled bool
+	// events fans domain game events out through this Hub as transport.
+	events *Broadcaster
 }
 
-// NewHub returns an empty Hub.
+// NewHub returns an empty Hub wired to a Broadcaster that sends through it.
 func NewHub() *Hub {
-	return &Hub{
+	hub := &Hub{
 		conns:     make(map[string]map[*wsConn]struct{}),
 		seq:       make(map[string]uint64),
 		seatOwner: make(map[string]*wsConn),
 	}
-}
-
-// GameEnded tells every client watching g that the Game is gone, then closes their
-// connections. It is wired to Reaper.OnReap so reaping a Game pushes the terminal event.
-func (h *Hub) GameEnded(game Game) {
-	h.broadcast(game.ID, eventGameEnded, nil)
-	h.mu.Lock()
-	set := h.conns[game.ID]
-	conns := make([]*wsConn, 0, len(set))
-	for conn := range set {
-		conns = append(conns, conn)
-	}
-	h.mu.Unlock()
-	for _, conn := range conns {
-		conn.close()
-	}
-}
-
-// HostChanged broadcasts a finalized Host hand-off (the grace window lapsed) to everyone
-// watching the Game. It is wired to Reaper.OnHostChanged.
-func (h *Hub) HostChanged(change hostChange) {
-	h.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
-}
-
-// TurnRecap broadcasts a Turn entering recap to everyone watching the Game. The log with Entry
-// text reaches the Describer alone (ADR 0010). Wired to ExpireTurns and GotIt/Penalty boundaries.
-func (h *Hub) TurnRecap(transition recapTransition) {
-	scope := transition.Scope
-	if scope.describerID == "" {
-		scope = gameScope{stage: StagePlay, describerID: transition.DescriberID}
-	}
-	// scopeEventPayload is the single authoritative gate: it strips the recap `log` for every
-	// non-Describer recipient (ADR 0002/0010), so this fan-out carries the payload unchanged.
-	h.scopedBroadcast(transition.GameID, eventTurnRecap, &scope, func(RecipientView) any {
-		return transition.Payload
-	})
-}
-
-// RecapConfirmed broadcasts the outcome of a confirmed (or timed-out) Turn recap.
-func (h *Hub) RecapConfirmed(transition recapConfirmTransition) {
-	result := transition.Result
-	switch result.Boundary {
-	case gotItFinished:
-		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-		h.broadcast(transition.GameID, eventStageChanged, map[string]any{
-			"stage":      StageFinished.String(),
-			"scores":     result.Scores,
-			"scoreboard": result.Scoreboard,
-		})
-	case gotItRoundEnded:
-		// Carry the intermission fields on the confirm event itself (recapConfirmPayload includes
-		// round/roundScores/intermissionDeadline) so clients land on the scoreboard directly and
-		// never flash the next Describer's awaitingStart handoff between the two events.
-		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-		h.broadcast(transition.GameID, eventRoundEnded, map[string]any{
-			"round":                result.Round,
-			"scores":               result.Scores,
-			"roundScores":          result.RoundScores,
-			"intermissionDeadline": result.IntermissionDeadline,
-		})
-	case gotItRoundCarry, gotItContinue, gotItEnterRecap, gotItTurnEnded:
-		fallthrough
-	default:
-		// gotItRoundCarry lands here too: the single turnRecapConfirmed carries the new Round, its
-		// zeroed subtotal, and the same unit's awaitingStart Turn (carryRemainingMs), so clients move
-		// straight to the resume splash with no intermission and no rotation (issue 75, ADR 0016).
-		h.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-	}
-}
-
-// RoundStarted broadcasts the next Round the server clock auto-advanced (the intermission lapsed)
-// to everyone watching the Game. The payload is Entry-free (the opening Turn awaits Start), so it
-// fans out unscoped. It is wired to the turn clock (main.go).
-func (h *Hub) RoundStarted(transition roundTransition) {
-	h.broadcast(transition.GameID, eventRoundStarted, transition.Payload)
-}
-
-// GotItScored fans out the outcome of a scored Entry to every client watching the Game.
-func (h *Hub) GotItScored(gameID, describerID string, result gotItResult, scope gameScope) {
-	h.fanOutScoredEntry(gameID, describerID, eventEntryGuessed, result, scope)
-}
-
-// PenaltyScored fans out the outcome of a penalized Entry to every client watching the Game.
-func (h *Hub) PenaltyScored(gameID, describerID string, result gotItResult, scope gameScope) {
-	h.fanOutScoredEntry(gameID, describerID, eventEntryPenalized, result, scope)
-}
-
-func (h *Hub) fanOutScoredEntry(gameID, describerID, continueEvent string, result gotItResult, scope gameScope) {
-	switch result.Boundary {
-	case gotItEnterRecap:
-		if scope.describerID == "" {
-			scope = gameScope{stage: StagePlay, describerID: describerID}
-		}
-		h.TurnRecap(recapTransition{
-			GameID:      gameID,
-			DescriberID: describerID,
-			Scope:       scope,
-			Payload:     gotItRecapPayload(result),
-		})
-	case gotItFinished:
-		h.broadcast(gameID, eventStageChanged, map[string]any{
-			"stage":      StageFinished.String(),
-			"scores":     result.Scores,
-			"scoreboard": result.Scoreboard,
-		})
-	case gotItTurnEnded:
-		h.broadcast(gameID, eventTurnEnded, map[string]any{
-			"reason":  turnEndHatExhausted,
-			"scores":  result.Scores,
-			"hatSize": result.HatSize,
-			"turn":    result.Turn,
-		})
-	case gotItRoundEnded:
-		h.broadcast(gameID, eventRoundEnded, map[string]any{
-			"round":                result.Round,
-			"scores":               result.Scores,
-			"roundScores":          result.RoundScores,
-			"intermissionDeadline": result.IntermissionDeadline,
-		})
-	case gotItContinue:
-		if scope.describerID == "" {
-			scope = gameScope{stage: StagePlay, describerID: describerID}
-		}
-		h.scopedBroadcast(gameID, continueEvent, &scope, func(view RecipientView) any {
-			return turnEventPayload(
-				result.Turn, result.HatSize, result.Scores, result.TurnScore,
-				result.NextEntry, result.GuessedText, view,
-			)
-		})
-	case gotItRoundCarry:
-		// Unreachable here: a Round carry-over is a recap-confirm boundary (confirmTurnClose), never a
-		// live Got it / Penalty outcome — those enter recap (gotItEnterRecap) when the Hat empties.
-	}
-}
-
-func gotItRecapPayload(result gotItResult) map[string]any {
-	payload := map[string]any{
-		"reason":         result.Reason,
-		"turn":           result.Turn,
-		"scores":         result.Scores,
-		"hatSize":        result.HatSize,
-		"turnScore":      result.TurnScore,
-		"wordsReturning": result.WordsReturning,
-		"recapDeadline":  result.RecapDeadline,
-	}
-	if len(result.Log) > 0 {
-		payload["log"] = result.Log
-	}
-	return payload
+	hub.events = NewBroadcaster(hub)
+	return hub
 }
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
@@ -310,6 +166,21 @@ func (h *Hub) unregister(gameID string, conn *wsConn) {
 		}
 	}
 	conn.close()
+}
+
+// closeGameConnections closes every connection watching gameID. Used by Broadcaster.GameEnded
+// after the terminal event is queued.
+func (h *Hub) closeGameConnections(gameID string) {
+	h.mu.Lock()
+	set := h.conns[gameID]
+	conns := make([]*wsConn, 0, len(set))
+	for conn := range set {
+		conns = append(conns, conn)
+	}
+	h.mu.Unlock()
+	for _, conn := range conns {
+		conn.close()
+	}
 }
 
 // broadcast stamps the next per-Game sequence number onto an event and queues it for every

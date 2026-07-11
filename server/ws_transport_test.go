@@ -220,7 +220,7 @@ func TestWSHostTransfersAfterGrace(t *testing.T) {
 	// A reaper sweep past the grace window, wired exactly as main.go does, finalizes the
 	// hand-off and pushes hostChanged to the remaining client.
 	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
-	reaper.OnHostChanged(hub.HostChanged)
+	reaper.OnHostChanged(hub.events.HostChanged)
 	reaper.sweep()
 	if changed := payloadMap(t, expect(t, guest, eventHostChanged)); changed["hostId"] != guestID {
 		t.Fatalf("hostChanged hostId = %v, want %v", changed["hostId"], guestID)
@@ -267,7 +267,7 @@ func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 
 	// Now a sweep past the grace window finds the Host connected again — no transfer.
 	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
-	reaper.OnHostChanged(hub.HostChanged)
+	reaper.OnHostChanged(hub.events.HostChanged)
 	reaper.sweep()
 	if registry.Get(game.ID).HostID != hostID {
 		t.Fatalf("host = %q after fast reconnect, want retained %q", registry.Get(game.ID).HostID, hostID)
@@ -443,7 +443,7 @@ func TestWSGameEndedPushedOnReap(t *testing.T) {
 	// Run a reaper sweep past the pre-play TTL with OnReap wired to the hub, exactly as
 	// main.go wires it. The connected client must receive the terminal event.
 	reaper := newReaperAt(registry, created.Add(preplayTTL+time.Second))
-	reaper.OnReap(hub.GameEnded)
+	reaper.OnReap(hub.events.GameEnded)
 	if n := reaper.sweep(); n != 1 {
 		t.Fatalf("reaped %d, want 1", n)
 	}
@@ -481,7 +481,7 @@ func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
 
 	progressAt := registry.Get(gameID).LastProgressAt
 	reaper := newReaperAt(registry, progressAt.Add(noProgressTTL+time.Second))
-	reaper.OnReap(hub.GameEnded)
+	reaper.OnReap(hub.events.GameEnded)
 	if n := reaper.sweep(); n != 1 {
 		t.Fatalf("reaped %d, want 1", n)
 	}

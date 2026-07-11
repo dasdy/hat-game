@@ -349,7 +349,7 @@ func TestWSTurnEndedOnClockSweep(t *testing.T) {
 	expect(t, conn, eventSnapshot)
 
 	clock := newTurnClockAt(registry, now.Add(defaultTurnDuration+time.Second))
-	clock.OnTurnEnded(hub.TurnRecap)
+	clock.OnTurnEnded(hub.events.TurnRecap)
 	clock.sweep()
 
 	recap := payloadMap(t, expect(t, conn, eventTurnRecap))

@@ -49,7 +49,7 @@ func wsTimeoutTurnEntryScoping(
 	t.Helper()
 	deadline := registry.Get(gameID).Deadline
 	clock := newTurnClockAt(registry, deadline.Add(time.Second))
-	clock.OnTurnEnded(hub.TurnRecap)
+	clock.OnTurnEnded(hub.events.TurnRecap)
 	clock.sweep()
 	assertWSTurnRecapEntryScoping(t, turn, describer, all)
 	sendCommand(t, describer, "confirmTurnRecap", struct{}{})
