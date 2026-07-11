@@ -145,9 +145,9 @@ func reachPlay(t *testing.T, reg *Registry, entries ...string) (string, []joinRe
 	return game.ID, players, teamA, teamB
 }
 
-// useHardPenalty opts a Game into Hard penalty mode (ADR 0009: −1, Penalty hold, draw
-// restrictions). Easy (frictionless discard, issue 69 / ADR 0014) is the default, so tests that
-// exercise the hold/restriction/deduction mechanics call this after reaching Play.
+// useHardPenalty opts a Game into Hard penalty mode (ADR 0009 / 0018: −1, Penalty hold until
+// Turn close). Easy (frictionless discard, issue 69 / ADR 0014) is the default, so tests that
+// exercise the hold/deduction mechanics call this after reaching Play.
 func useHardPenalty(t *testing.T, reg *Registry, gameID string) {
 	t.Helper()
 	game := reg.Get(gameID)

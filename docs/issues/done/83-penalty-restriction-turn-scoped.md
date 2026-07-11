@@ -17,7 +17,7 @@ A Penalty holds the Entry out of the **Hat** for the current **Turn** only. On *
 close it returns **unrestricted**, drawable by any unit — including the penalizing one — next
 **Turn**. The **Penalty hold** stays the entire mechanism; `RestrictedFromUnitID`, the draw
 filtering, and sealed-pool mirroring are removed. See
-[ADR 0018](../adr/0018-penalty-restriction-turn-scoped.md).
+[ADR 0018](../../adr/0018-penalty-restriction-turn-scoped.md).
 
 ## What to build (both engines — ADR 0006 parity)
 
@@ -43,15 +43,15 @@ filtering, and sealed-pool mirroring are removed. See
 
 ## Acceptance criteria
 
-- [ ] A hard-mode penalized Entry is held out of the **Hat** for the rest of the **Turn** (unchanged)
-- [ ] On **Turn** close the Entry re-enters the **Hat** with **no** draw restriction
-- [ ] The penalizing unit can draw that Entry on its **next Turn**
-- [ ] Other units can draw it on their nearest **Turn**
-- [ ] No restriction survives a **Round** boundary or a successful guess (nothing on the sealed pool)
-- [ ] Emptying the **Hat** ends the **Round** normally even after Penalties earlier in the Game
-- [ ] `RestrictedFromUnitID` / `restrictedFromUnitId` removed from both engines; draw-restriction
+- [x] A hard-mode penalized Entry is held out of the **Hat** for the rest of the **Turn** (unchanged)
+- [x] On **Turn** close the Entry re-enters the **Hat** with **no** draw restriction
+- [x] The penalizing unit can draw that Entry on its **next Turn**
+- [x] Other units can draw it on their nearest **Turn**
+- [x] No restriction survives a **Round** boundary or a successful guess (nothing on the sealed pool)
+- [x] Emptying the **Hat** ends the **Round** normally even after Penalties earlier in the Game
+- [x] `RestrictedFromUnitID` / `restrictedFromUnitId` removed from both engines; draw-restriction
       helpers deleted
-- [ ] Both engines updated with parity; superseded restriction tests replaced
+- [x] Both engines updated with parity; superseded restriction tests replaced
 
 ## Notes
 

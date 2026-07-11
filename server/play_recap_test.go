@@ -237,8 +237,8 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	}
 }
 
-//nolint:cyclop // walks restricted-only Hat through recap entry
-func TestRestrictedOnlyHatEntersRecapImmediately(t *testing.T) {
+//nolint:cyclop // walks Penalty-hold-only Hat through recap entry
+func TestPenaltyHoldOnlyHatEntersRecapImmediately(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
 	gameID, players, teamA, teamB := reachPlay(t, reg, "first", "second")
@@ -255,23 +255,23 @@ func TestRestrictedOnlyHatEntersRecapImmediately(t *testing.T) {
 		t.Fatalf("GotIt: %v", err)
 	}
 	if res.Boundary != gotItEnterRecap {
-		t.Fatalf("boundary = %v, want recap when only restricted Entries remain", res.Boundary)
+		t.Fatalf("boundary = %v, want recap when Hat is empty and Penalty hold remains", res.Boundary)
 	}
 	stored := reg.Get(gameID)
 	if stored.Phase != PhaseRecap {
-		t.Fatal("expected recap when Describer cannot draw any remaining Hat Entry")
+		t.Fatal("expected recap when Hat is empty and Penalty hold remains")
 	}
 	if stored.Phase == PhaseInProgress {
-		t.Fatal("Turn clock should stop when drawable Hat is exhausted")
+		t.Fatal("Turn clock should stop on recap entry")
 	}
 	if !stored.Deadline.IsZero() {
 		t.Fatal("Turn deadline should be cleared on recap entry")
 	}
 	if len(stored.Hat) != 0 {
-		t.Fatalf("Hat = %d before confirm, want 0 (restricted Entry in Penalty hold)", len(stored.Hat))
+		t.Fatalf("Hat = %d before confirm, want 0 (Entry in Penalty hold)", len(stored.Hat))
 	}
 	if len(stored.PenaltyHold) != 1 {
-		t.Fatalf("PenaltyHold = %d, want 1 restricted Entry held", len(stored.PenaltyHold))
+		t.Fatalf("PenaltyHold = %d, want 1 Entry held", len(stored.PenaltyHold))
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describerA)
 	if err != nil {
@@ -282,7 +282,7 @@ func TestRestrictedOnlyHatEntersRecapImmediately(t *testing.T) {
 	}
 	stored = reg.Get(gameID)
 	if len(stored.Hat) != 1 {
-		t.Fatalf("Hat = %d after confirm, want 1 restricted Entry merged back", len(stored.Hat))
+		t.Fatalf("Hat = %d after confirm, want 1 penalized Entry merged back", len(stored.Hat))
 	}
 	if reg.Get(gameID).activeTeamID() != teamB {
 		t.Fatalf("active team = %q, want %q", reg.Get(gameID).activeTeamID(), teamB)

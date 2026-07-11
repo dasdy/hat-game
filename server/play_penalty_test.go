@@ -113,7 +113,7 @@ func TestPenaltyHoldMergesOnTurnEnd(t *testing.T) {
 
 // TestPenalizedEntryRedrawableByPenalizingUnit asserts the ADR 0018 turn-scoped rule: a penalized
 // Entry re-enters the Hat unrestricted on Turn close, so the unit that penalized it can draw it
-// again on a later Turn (no cross-Turn restriction). Mirrored by the FFA case below.
+// again on a later Turn (no cross-Turn restriction).
 func TestPenalizedEntryRedrawableByPenalizingUnit(t *testing.T) {
 	t.Parallel()
 	reg := withShuffle(reverseShuffle)
@@ -237,11 +237,10 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	}
 }
 
-// TestRestrictedOnlyHatRotatesNotRoundEnd covers the drawable-empty boundary where the Hat still
-// holds an Entry restricted from the active unit (ADR 0009): the opposing unit can still draw it,
-// so the Turn rotates instead of ending the Round. The provisional pending boundary must already
-// say continue (not roundEnded) so recap does not mislabel it. Mirrors the Local engine
-// (localEngine.test.ts "empties the hat and ends the round even after a penalty").
+// TestHatEmptyEndsRoundAfterPenalty asserts that a penalized Entry returned unrestricted (ADR 0018)
+// is drawable by the penalizing unit, so emptying the Hat ends the Round normally — no spurious
+// drawable-empty rotation. Mirrors localEngine.test.ts "empties the hat and ends the round even
+// after a penalty".
 //
 //nolint:cyclop // walks the empty-Hat boundary through recap and confirm
 func TestHatEmptyEndsRoundAfterPenalty(t *testing.T) {
