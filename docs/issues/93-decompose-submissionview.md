@@ -26,18 +26,27 @@ that issue 48 pushed the leaves of into `game/play/`.
 
 ## Acceptance criteria
 
-- [ ] `SubmissionView.tsx` becomes a thin stage component delegating to focused children
+- [x] `SubmissionView.tsx` becomes a thin stage component delegating to focused children
       (suggested cut: entry draft form/list with edit flow, submission progress panel, handoff
       prompt, host start controls), mirroring the `LobbyView`/`game/play/` structure and naming.
-- [ ] All children consume `GameView` + `GameActions` only (both engines and the toybox reuse
+      Done: flat `Submission*` siblings — `SubmissionEntries`, `SubmissionProgress`,
+      `SubmissionHostControls` — plus the handoff early-return kept in the thin orchestrator
+      (already delegating to the shared `HandoffSplash`).
+- [x] All children consume `GameView` + `GameActions` only (both engines and the toybox reuse
       these views — `LocalGameRouter.tsx`, `dev/toybox/screens.tsx` — so no engine- or
-      transport-specific props may appear).
+      transport-specific props may appear). Children take `GameView` and/or narrow scalars + `on*`
+      callbacks wrapping `GameActions`, LobbyView-style; the `SubmissionViewProps` surface is
+      unchanged so both consumers keep working untouched.
 - [ ] `PlayViewBody`'s branching is reduced by extracting the remaining phase/role sections into
-      `game/play/` components alongside their siblings.
-- [ ] `SubmissionView.test.tsx` is split along the new component lines; behavior unchanged (same
-      testids/i18n keys), e2e `@smoke` and submission-touching specs pass unmodified.
-- [ ] Secret Entry text handling is unchanged: entry text stays scoped to the owning
-      seat/Describer exactly as today (ADR [0002](../adr/0002-event-log-state-sync.md)).
+      `game/play/` components alongside their siblings. **Deferred** — separate, larger chunk in a
+      different file (duplicated handoff logic + 8 branch arms); out of scope for this slice.
+- [x] `SubmissionView.test.tsx` is split along the new component lines; behavior unchanged (same
+      testids/i18n keys), e2e `@smoke` and submission-touching specs pass unmodified. Split into
+      `SubmissionEntries.test.tsx`, `SubmissionProgress.test.tsx`, `SubmissionHostControls.test.tsx`,
+      and a thin `SubmissionView.test.tsx` (header, composition, handoff).
+- [x] Secret Entry text handling is unchanged: entry text stays scoped to the owning
+      seat/Describer exactly as today (ADR [0002](../adr/0002-event-log-state-sync.md)). Entry text
+      still flows only through `view.myEntries`; no new props widen its scope.
 
 ## Blocked by
 
