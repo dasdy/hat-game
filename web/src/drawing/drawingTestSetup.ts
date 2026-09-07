@@ -17,8 +17,7 @@ export class ResizeObserverStub {
 
 let uuidCounter = 0
 let originalGetContext:
-  | typeof HTMLCanvasElement.prototype.getContext
-  | undefined
+  typeof HTMLCanvasElement.prototype.getContext | undefined
 
 export function mockHtmlCanvasGetContext(): void {
   originalGetContext = HTMLCanvasElement.prototype.getContext.bind(

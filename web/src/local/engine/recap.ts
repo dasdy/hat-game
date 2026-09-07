@@ -269,8 +269,7 @@ export function returnMissedEntriesToHat(state: LocalEngineState): {
 }
 
 export type ReviseResult =
-  | { ok: true; turnLog: TurnLogEntry[] }
-  | { ok: false; code: string }
+  { ok: true; turnLog: TurnLogEntry[] } | { ok: false; code: string }
 
 /** Apply Describer revisions to the log rows, validating each (mirrors Go ReviseTurnOutcome). */
 export function applyRevisions(
