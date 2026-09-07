@@ -258,20 +258,62 @@
       "statsHeading": "Fun stats",
       "statSeconds": "{{seconds}}s",
       "stats": {
-        "bestDescriber": { "label": "Best describer" },
-        "quickestDescriber": { "label": "Quickest describer" },
-        "sharpestGuesser": { "label": "Sharpest guesser" },
-        "hardestWorker": { "label": "Hardest worker" },
-        "wordMachine": { "label": "Word machine" },
-        "lightningGuesser": { "label": "Lightning guesser" },
-        "butterfingers": { "label": "Butterfingers" },
-        "clutch": { "label": "Clutch" },
-        "picasso": { "label": "Picasso" },
-        "fastestGuess": { "label": "Fastest guess" },
-        "slowestGuess": { "label": "Slowest guess" },
-        "hardestWord": { "label": "Hardest word" },
-        "toughCookie": { "label": "Tough cookie" },
-        "masterpiece": { "label": "Masterpiece" }
+        "bestDescriber": {
+          "label": "Best describer",
+          "blurb": "Most words landed per turn described."
+        },
+        "quickestDescriber": {
+          "label": "Quickest describer",
+          "blurb": "Lowest average time for the words landed on their turns."
+        },
+        "sharpestGuesser": {
+          "label": "Sharpest guesser",
+          "blurb": "Called out the most correct guesses (free-for-all only)."
+        },
+        "hardestWorker": {
+          "label": "Hardest worker",
+          "blurb": "Described on the most turns."
+        },
+        "wordMachine": {
+          "label": "Word machine",
+          "blurb": "Most words landed as describer over the whole game."
+        },
+        "lightningGuesser": {
+          "label": "Lightning guesser",
+          "blurb": "Lowest average time to call out a word (free-for-all only)."
+        },
+        "butterfingers": {
+          "label": "Butterfingers",
+          "blurb": "Most penalties and discards."
+        },
+        "clutch": {
+          "label": "Clutch",
+          "blurb": "Landed a word with the least time left on the clock."
+        },
+        "picasso": {
+          "label": "Picasso",
+          "blurb": "Drew the single most detailed picture of the game."
+        },
+        "fastestGuess": {
+          "label": "Fastest guess",
+          "blurb": "The word guessed quickest in one trip out of the hat."
+        },
+        "slowestGuess": {
+          "label": "Slowest guess",
+          "blurb": "The word that took the longest single trip out of the hat."
+        },
+        "hardestWord": {
+          "label": "Hardest word",
+          "blurb": "Highest average time to guess across the rounds it was drawn in."
+        },
+        "toughCookie": {
+          "label": "Tough cookie",
+          "blurb": "Came out of the hat more times than any other word."
+        },
+        "masterpiece": {
+          "label": "Masterpiece",
+          "blurb": "The word with the most detailed drawing of the game."
+        }
       }
     }
   },

@@ -8,6 +8,10 @@ import { selectCallouts } from './selectCallouts'
  * the payload — never editing this layout. Player subjects resolve to nicknames (awards key on the
  * describing Player, so this works in both Teams and Free-for-all, ADR 0008); Entry subjects show
  * the revealed word (public only at Finished, ADR 0002).
+ *
+ * Each card carries a one-line `blurb` explaining what the award actually measures, so the playful
+ * label isn't the only clue. A new `code` therefore needs BOTH `flow.finished.stats.<code>.label`
+ * and `.blurb` in every locale.
  */
 
 /** Icons per stat code. Emojis aren't translatable, so they live here, not in the locale files. */
@@ -86,6 +90,9 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
               {value && (
                 <div className="text-sm font-semibold opacity-70">{value}</div>
               )}
+              <div className="border-ink/15 mt-auto w-full border-t pt-1.5 text-[11px] leading-snug text-balance opacity-55">
+                {t(`flow.finished.stats.${callout.code}.blurb`)}
+              </div>
             </div>
           )
         })}

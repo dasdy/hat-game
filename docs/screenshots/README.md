@@ -45,7 +45,7 @@ UI samples from the production views (mock game state via the dev-only
 
 ![Final scoreboard](10-finished.png)
 
-*Per-round subtotals and the winner.*
+*Per-round subtotals, the winner, and the fun-stat awards — each card says what it measures.*
 
 ## Regenerate
 

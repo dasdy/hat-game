@@ -51,3 +51,4 @@ server/static/
 /.agents/skills
 /.claude/skills
 /skills-lock.json
+.DS_Store

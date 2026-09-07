@@ -174,6 +174,54 @@ describe('FinishedView', () => {
     expect(screen.getByText('1.5s')).toBeInTheDocument()
   })
 
+  it('explains every award with a blurb under the label, in both locales', async () => {
+    // Every stat code the engines can emit needs `.label` AND `.blurb` in en and uk — the card
+    // renders the blurb unconditionally, so a missing key would surface as a raw i18n path.
+    const codes = [
+      'bestDescriber',
+      'quickestDescriber',
+      'sharpestGuesser',
+      'hardestWorker',
+      'wordMachine',
+      'lightningGuesser',
+      'butterfingers',
+      'clutch',
+      'picasso',
+      'fastestGuess',
+      'slowestGuess',
+      'hardestWord',
+      'toughCookie',
+      'masterpiece',
+    ]
+    for (const locale of ['en', 'uk'] as const) {
+      await i18n.changeLanguage(locale)
+      for (const code of codes) {
+        const blurb = i18n.t(`flow.finished.stats.${code}.blurb`)
+        expect(blurb).not.toBe(`flow.finished.stats.${code}.blurb`)
+      }
+    }
+    await i18n.changeLanguage('en')
+
+    const view = finishedStageView({
+      players,
+      stats: {
+        callouts: [
+          {
+            code: 'clutch',
+            subjects: [{ kind: 'player', playerId: 'p1' }],
+            value: 700,
+            valueFormat: 'durationMs',
+          },
+        ],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    expect(
+      screen.getByText('Landed a word with the least time left on the clock.'),
+    ).toBeInTheDocument()
+  })
+
   it('renders no stats section when there are no callouts', () => {
     render(<FinishedView view={finishedStageView({})} onLeave={vi.fn()} />)
 
