@@ -204,8 +204,7 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 	logPenaltyReceived(gameID, playerID, hatSize, hasEntry)
 	result, err := registry.Penalty(gameID, playerID)
 	if err != nil {
-		var cmdErr commandError
-		if errors.As(err, &cmdErr) {
+		if cmdErr, ok := errors.AsType[commandError](err); ok {
 			h.sendError(gameID, conn, cmdErr.Code, "penalty")
 			return
 		}

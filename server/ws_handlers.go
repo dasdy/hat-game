@@ -131,8 +131,7 @@ func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
 	if err == nil {
 		return true
 	}
-	var cmdErr commandError
-	if errors.As(err, &cmdErr) {
+	if cmdErr, ok := errors.AsType[commandError](err); ok {
 		h.sendError(gameID, conn, cmdErr.Code)
 		return false
 	}

@@ -74,7 +74,21 @@ Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md]
 
 ## Development
 
-Prerequisites: Go 1.24+, Node 26+ (see `.nvmrc`), Make. Optional: [pre-commit](https://pre-commit.com/).
+Prerequisites: Make, plus the Go / Node / golangci-lint versions pinned in `mise.toml`
+(currently Go 1.26.8, Node 26.8.1, golangci-lint 2.13.2). Optional:
+[pre-commit](https://pre-commit.com/).
+
+The simplest way to get exactly those versions — the same ones CI installs — is
+[mise](https://mise.jdx.dev/):
+
+```bash
+mise trust && mise install   # once per clone
+```
+
+Installing them by hand works too, but keep the versions in step with `mise.toml`: a Go
+toolchain newer than the pinned golangci-lint makes `make check` crash inside the linter's
+type checker (it cannot parse stdlib sources from a release it predates) while `go build`
+and `go test` stay perfectly green. Bump both together, in `mise.toml`, and CI follows.
 
 ```bash
 make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173

@@ -17,8 +17,7 @@ func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, p
 	}
 	h.mu.Unlock()
 	if err != nil {
-		var cmdErr commandError
-		if errors.As(err, &cmdErr) {
+		if cmdErr, ok := errors.AsType[commandError](err); ok {
 			h.sendError(gameID, conn, cmdErr.Code)
 			return
 		}

@@ -23,6 +23,11 @@ transport-only.
 
 `make dev` (Vite HMR + Go), `make test` (Vitest + `go test`), `make e2e` (`@smoke`).
 
+Toolchain is pinned in `mise.toml` (Go, Node, golangci-lint) and CI installs from that same
+file. Run under `mise` — an ambient Go newer than the pinned golangci-lint makes `make check`
+panic inside the linter's type checker while `go build`/`go test` stay green. Bump the pins
+together; `Dockerfile` and `.pre-commit-config.yaml` carry their own copies of the same versions.
+
 ## Invariants — do not break
 
 - **Secret Entry text** — Describer snapshot/events only; never broadcast, never in logs

@@ -105,29 +105,10 @@ func logPenaltyReceived(gameID, playerID string, hatSize int, hasEntry bool) {
 func logPenaltyApplied(gameID, playerID string, boundary gotItBoundary, hatSize, penaltyHoldSize int) {
 	withGame(gameID).Info("penalty applied",
 		"player_id", playerID,
-		"boundary", penaltyBoundaryString(boundary),
+		"boundary", boundary.String(),
 		"hat_size", hatSize,
 		"penalty_hold_size", penaltyHoldSize,
 	)
-}
-
-func penaltyBoundaryString(b gotItBoundary) string {
-	switch b {
-	case gotItContinue:
-		return "continue"
-	case gotItTurnEnded:
-		return "turn_ended"
-	case gotItRoundEnded:
-		return "round_ended"
-	case gotItRoundCarry:
-		return "round_carry"
-	case gotItFinished:
-		return "finished"
-	case gotItEnterRecap:
-		return "enter_recap"
-	default:
-		return "unknown"
-	}
 }
 
 func logCommandRejected(gameID, playerID, command, errorCode string) {

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26-alpine AS web
+FROM node:26.8.1-alpine AS web
 
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
@@ -8,7 +8,7 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM golang:1.24-alpine AS build
+FROM golang:1.26.8-alpine AS build
 
 WORKDIR /app
 COPY go.mod go.sum ./

@@ -187,10 +187,7 @@ func (g *Game) consumeStrokePoints(pointCount int, now time.Time) int {
 		return 0
 	}
 	g.refillStrokeTokens(now)
-	granted := int(g.strokePointTokens)
-	if granted > pointCount {
-		granted = pointCount
-	}
+	granted := min(int(g.strokePointTokens), pointCount)
 	g.strokePointTokens -= float64(granted)
 	return granted
 }

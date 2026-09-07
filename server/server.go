@@ -143,8 +143,7 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		params, err := parseCreateGameRequest(request)
 		if err != nil {
-			var cmdErr commandError
-			if errors.As(err, &cmdErr) {
+			if cmdErr, ok := errors.AsType[commandError](err); ok {
 				logger.Warn("create game rejected", "error_code", cmdErr.Code)
 				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
 				return
@@ -155,8 +154,7 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 		}
 		game, err := registry.Create(params)
 		if err != nil {
-			var cmdErr commandError
-			if errors.As(err, &cmdErr) {
+			if cmdErr, ok := errors.AsType[commandError](err); ok {
 				// The admission cap (issue 82) is capacity exhaustion, not a bad request: answer 503
 				// so it is distinct from the per-IP RATE_LIMITED 429. Other command errors (e.g.
 				// out-of-bounds timing overrides) stay 400.

@@ -31,14 +31,14 @@ func TestClientIPTrustProxy(t *testing.T) {
 	t.Parallel()
 	sec := NewSecurity(SecurityConfig{TrustProxy: true})
 
-	req := httptest.NewRequest(http.MethodGet, "/api/games?code=ZZZZZZ", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/games?code=ZZZZZZ", nil)
 	req.RemoteAddr = testRemoteAddr
 	req.Header.Set("X-Forwarded-For", "10.0.0.1, 198.51.100.2")
 	if got := sec.ClientIP(req); got != "198.51.100.2" {
 		t.Fatalf("ClientIP = %q, want rightmost forwarded hop", got)
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/api/games?code=ZZZZZZ", nil)
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/games?code=ZZZZZZ", nil)
 	req.RemoteAddr = testRemoteAddr
 	req.Header.Set("Cf-Connecting-Ip", "192.0.2.9")
 	if got := sec.ClientIP(req); got != "192.0.2.9" {
@@ -49,7 +49,7 @@ func TestClientIPTrustProxy(t *testing.T) {
 func TestAllowOrigin(t *testing.T) {
 	t.Parallel()
 	permissive := NewSecurity(SecurityConfig{})
-	req := httptest.NewRequest(http.MethodGet, "/ws", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ws", nil)
 	req.Header.Set("Origin", "https://evil.example")
 	if !permissive.AllowOrigin(req) {
 		t.Fatal("empty AllowedOrigins should allow any origin")
@@ -72,7 +72,7 @@ func TestCreateGameRateLimit(t *testing.T) {
 	handler := testHandler(registry, NewHub())
 
 	for range createBurst {
-		req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 		req.RemoteAddr = "203.0.113.9:1234"
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -81,7 +81,7 @@ func TestCreateGameRateLimit(t *testing.T) {
 		}
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 	req.RemoteAddr = "203.0.113.9:1234"
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -105,7 +105,7 @@ func TestResolveCodeJoinFailureBackoff(t *testing.T) {
 	code := "ZZZZZZ"
 
 	for range joinFailureThreshold {
-		req := httptest.NewRequest(http.MethodGet, "/api/games?code="+code, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/games?code="+code, nil)
 		req.RemoteAddr = clientAddr
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -114,7 +114,7 @@ func TestResolveCodeJoinFailureBackoff(t *testing.T) {
 		}
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/games?code="+code, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/games?code="+code, nil)
 	req.RemoteAddr = clientAddr
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -164,7 +164,7 @@ func TestWSOriginRejected(t *testing.T) {
 	sec := NewSecurity(SecurityConfig{AllowedOrigins: []string{"https://hat.example.com"}})
 	handler := newServer(registry, NewHub(), sec)
 
-	req := httptest.NewRequest(http.MethodGet, "/ws?game="+game.ID, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ws?game="+game.ID, nil)
 	req.Header.Set("Connection", "Upgrade")
 	req.Header.Set("Upgrade", "websocket")
 	req.Header.Set("Sec-WebSocket-Version", "13")

@@ -15,20 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v6
+      # mise.toml pins Go, Node and golangci-lint. It is the only place those
+      # versions live, so a runner and a laptop resolve the same toolchain — a Go
+      # release newer than the pinned golangci-lint breaks its type checker long
+      # before it breaks the build, and that must not depend on where you run.
+      - uses: jdx/mise-action@v4
         with:
-          go-version: 1.24
+          cache: true
 
-      - uses: actions/setup-node@v6
+      - uses: actions/cache@v4
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.1.6
-          install-only: true
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
 
       - run: make deps
 

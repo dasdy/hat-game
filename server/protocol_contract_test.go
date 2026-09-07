@@ -259,7 +259,7 @@ func lobbyProtocolFixture() protocolFixtureFile {
 			},
 		),
 		Commands: mustRawCommands(
-			commandSample{"updateSettings", updateSettingsCmd{TurnDurationSec: ptr(90)}},
+			commandSample{"updateSettings", updateSettingsCmd{TurnDurationSec: new(90)}},
 		),
 	}
 }
@@ -504,10 +504,6 @@ func finishedProtocolFixture() protocolFixtureFile {
 			commandSample{"requestSnapshot", struct{}{}},
 		),
 	}
-}
-
-func ptr[T any](value T) *T {
-	return &value
 }
 
 func mustRawMessages(envs ...envelope) []json.RawMessage {

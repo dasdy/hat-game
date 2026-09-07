@@ -270,8 +270,6 @@ func entrySubject(text string) statSubjectWire {
 	return statSubjectWire{Kind: "entry", Text: text}
 }
 
-func floatPtr(v float64) *float64 { return &v }
-
 // bestDescriberCallout ranks Players by Entries guessed while describing, normalized per Turn
 // described so it is not merely "described most often" — co-winners share the top ratio. The
 // displayed value is the raw Got count.
@@ -315,7 +313,7 @@ func (t *gameTelemetry) bestDescriberCallout(players []*Player) *statCalloutWire
 	return &statCalloutWire{
 		Code:        statBestDescriber,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(topGot)),
+		Value:       new(float64(topGot)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -357,7 +355,7 @@ func (t *gameTelemetry) quickestDescriberCallout(players []*Player) *statCallout
 	return &statCalloutWire{
 		Code:        statQuickestDescriber,
 		Subjects:    subjects,
-		Value:       floatPtr(best),
+		Value:       new(best),
 		ValueFormat: statFormatDurationMs,
 	}
 }
@@ -384,7 +382,7 @@ func (t *gameTelemetry) sharpestGuesserCallout(players []*Player) *statCalloutWi
 	return &statCalloutWire{
 		Code:        statSharpestGuesser,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -410,7 +408,7 @@ func (t *gameTelemetry) hardestWorkerCallout(players []*Player) *statCalloutWire
 	return &statCalloutWire{
 		Code:        statHardestWorker,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -438,7 +436,7 @@ func (t *gameTelemetry) wordMachineCallout(players []*Player) *statCalloutWire {
 	return &statCalloutWire{
 		Code:        statWordMachine,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -481,7 +479,7 @@ func (t *gameTelemetry) lightningGuesserCallout(players []*Player) *statCalloutW
 	return &statCalloutWire{
 		Code:        statLightningGuesser,
 		Subjects:    subjects,
-		Value:       floatPtr(best),
+		Value:       new(best),
 		ValueFormat: statFormatDurationMs,
 	}
 }
@@ -509,7 +507,7 @@ func (t *gameTelemetry) butterfingersCallout(players []*Player) *statCalloutWire
 	return &statCalloutWire{
 		Code:        statButterfingers,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -544,7 +542,7 @@ func (t *gameTelemetry) clutchCallout(players []*Player) *statCalloutWire {
 	return &statCalloutWire{
 		Code:        statClutch,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatDurationMs,
 	}
 }
@@ -572,7 +570,7 @@ func (t *gameTelemetry) picassoCallout(players []*Player) *statCalloutWire {
 	return &statCalloutWire{
 		Code:        statPicasso,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -646,7 +644,7 @@ func (t *gameTelemetry) extremumGuessCallout(sealedEntries []hatEntry, code stri
 	return &statCalloutWire{
 		Code:        code,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatDurationMs,
 	}
 }
@@ -684,7 +682,7 @@ func (t *gameTelemetry) hardestWordCallout(sealedEntries []hatEntry) *statCallou
 	return &statCalloutWire{
 		Code:        statHardestWord,
 		Subjects:    subjects,
-		Value:       floatPtr(best),
+		Value:       new(best),
 		ValueFormat: statFormatDurationMs,
 	}
 }
@@ -710,7 +708,7 @@ func (t *gameTelemetry) toughCookieCallout(sealedEntries []hatEntry) *statCallou
 	return &statCalloutWire{
 		Code:        statToughCookie,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }
@@ -736,7 +734,7 @@ func (t *gameTelemetry) masterpieceCallout(sealedEntries []hatEntry) *statCallou
 	return &statCalloutWire{
 		Code:        statMasterpiece,
 		Subjects:    subjects,
-		Value:       floatPtr(float64(best)),
+		Value:       new(float64(best)),
 		ValueFormat: statFormatCount,
 	}
 }

@@ -29,8 +29,7 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 	}
 	h.mu.Unlock()
 	if err != nil {
-		var cmdErr commandError
-		if errors.As(err, &cmdErr) {
+		if cmdErr, ok := errors.AsType[commandError](err); ok {
 			h.sendError(gameID, conn, cmdErr.Code, "join")
 			return
 		}
@@ -206,8 +205,7 @@ type reclaimBatch struct {
 }
 
 func reclaimErrorCode(err error) string {
-	var cmdErr commandError
-	if errors.As(err, &cmdErr) {
+	if cmdErr, ok := errors.AsType[commandError](err); ok {
 		return cmdErr.Code
 	}
 	return "INVALID_TOKEN"

@@ -221,6 +221,27 @@ const (
 	gotItRoundCarry
 )
 
+// String names the boundary for logs and test diagnostics. Snake-case names, not the raw
+// iota, so a boundary reads the same in a slog line as in a failure message.
+func (b gotItBoundary) String() string {
+	switch b {
+	case gotItContinue:
+		return "continue"
+	case gotItTurnEnded:
+		return "turn_ended"
+	case gotItRoundEnded:
+		return "round_ended"
+	case gotItRoundCarry:
+		return "round_carry"
+	case gotItFinished:
+		return "finished"
+	case gotItEnterRecap:
+		return "enter_recap"
+	default:
+		return "unknown"
+	}
+}
+
 // gotItResult carries the outcome of a scored Entry. Boundary says whether the Turn continues,
 // the Round ended (intermission), or the Game finished; the remaining fields are populated to
 // match. While the Turn continues only NextEntry/Turn/HatSize/Scores are meaningful.

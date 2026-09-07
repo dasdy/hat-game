@@ -19,7 +19,7 @@ func newTestServer() http.Handler {
 
 func TestHealthEndpoint(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/health", nil)
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
 
@@ -38,7 +38,7 @@ func TestHealthEndpoint(t *testing.T) {
 
 func TestIndexServed(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
 
@@ -55,7 +55,7 @@ func TestCreateGameEndpoint(t *testing.T) {
 	registry := NewRegistry()
 	handler := testHandler(registry, NewHub())
 
-	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -82,7 +82,8 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 	registry := NewRegistry()
 	handler := testHandler(registry, NewHub())
 
-	req := httptest.NewRequest(
+	req := httptest.NewRequestWithContext(
+		t.Context(),
 		http.MethodPost,
 		"/api/games",
 		strings.NewReader(`{"turnDurationSec":3,"intermissionDurationSec":2}`),
@@ -110,7 +111,9 @@ func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	t.Parallel()
 	handler := testHandler(NewRegistry(), NewHub())
 
-	req := httptest.NewRequest(http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationSec":0}`))
+	req := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationSec":0}`),
+	)
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -133,7 +136,9 @@ func TestResolveCodeEndpoint(t *testing.T) {
 	game := mustCreate(t, registry)
 
 	// A known code (lowercased here to confirm case-insensitive lookup) resolves to its id.
-	req := httptest.NewRequest(http.MethodGet, "/api/games?code="+strings.ToLower(game.JoinCode), nil)
+	req := httptest.NewRequestWithContext(
+		t.Context(), http.MethodGet, "/api/games?code="+strings.ToLower(game.JoinCode), nil,
+	)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -148,7 +153,7 @@ func TestResolveCodeEndpoint(t *testing.T) {
 	}
 
 	// An unknown code is a 404 with a stable error code.
-	req = httptest.NewRequest(http.MethodGet, "/api/games?code=ZZZZZ", nil)
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/games?code=ZZZZZ", nil)
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -164,7 +169,7 @@ func TestResolveCodeEndpoint(t *testing.T) {
 
 func TestShareLinkHonorsForwardedProto(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 	req.Host = "hat.example.com"
 	req.Header.Set("X-Forwarded-Proto", "https")
 	got := shareLink(req, "HATX7")
@@ -176,7 +181,7 @@ func TestShareLinkHonorsForwardedProto(t *testing.T) {
 
 func TestShareLinkUsesHTTPSWhenTLS(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodPost, "/api/games", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 	req.Host = "hat.example.com"
 	req.TLS = &tls.ConnectionState{} //nolint:exhaustruct // only Scheme matters here
 	got := shareLink(req, "HATX7")
@@ -188,7 +193,7 @@ func TestShareLinkUsesHTTPSWhenTLS(t *testing.T) {
 
 func TestSPAFallback(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodGet, "/some/client/route", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/some/client/route", nil)
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
 
@@ -205,7 +210,7 @@ func TestEntryPointsRevalidate(t *testing.T) {
 	// index.html and the service worker keep stable names, so they must never be
 	// cached without revalidation, or browsers can pin an old build.
 	for _, path := range []string{"/", "/index.html", "/sw.js", "/registerSW.js"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
 		newTestServer().ServeHTTP(rec, req)
 
@@ -231,7 +236,7 @@ func TestHashedAssetsAreImmutable(t *testing.T) {
 		t.Fatal("no built assets to test; run the web build first")
 	}
 	path := "/assets/" + entries[0].Name()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
 
@@ -245,7 +250,7 @@ func TestHashedAssetsAreImmutable(t *testing.T) {
 
 func TestETagServes304(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequest(http.MethodGet, "/index.html", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/index.html", nil)
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
 	etag := rec.Header().Get("ETag")
@@ -253,7 +258,7 @@ func TestETagServes304(t *testing.T) {
 		t.Fatal("index.html served without ETag")
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/index.html", nil)
+	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/index.html", nil)
 	req.Header.Set("If-None-Match", etag)
 	rec = httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
@@ -269,7 +274,7 @@ func TestClientErrorEndpoint(t *testing.T) {
 
 	handler := newTestServer()
 	body := `{"message":"test failure","gameId":"g1"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/client-error", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/client-error", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -284,7 +289,9 @@ func TestClientErrorEndpoint(t *testing.T) {
 func TestClientErrorEndpointRejectsOversizedBody(t *testing.T) {
 	t.Parallel()
 	body := strings.Repeat("x", maxClientErrorBody+1)
-	req := httptest.NewRequest(http.MethodPost, "/api/client-error", strings.NewReader(`{"message":"`+body+`"}`))
+	req := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/api/client-error", strings.NewReader(`{"message":"`+body+`"}`),
+	)
 	rec := httptest.NewRecorder()
 	newTestServer().ServeHTTP(rec, req)
 

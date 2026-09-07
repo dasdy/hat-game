@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// intPtr / strPtr build the optional fields of updateSettingsCmd inline.
-func intPtr(n int) *int       { return &n }
-func strPtr(s string) *string { return &s }
-
 // TestWSUpdateSettingsBroadcastsDelta exercises the happy path of the updateSettings handler:
 // a Host changes every knob and both clients receive the settingsChanged delta with the new
 // values (handler decode → domain → broadcast).
@@ -23,10 +19,10 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
 	sendCommand(t, host, "updateSettings", updateSettingsCmd{
-		EntriesPerPlayer: intPtr(4),
-		TurnDurationSec:  intPtr(45),
-		Round2Mode:       strPtr(round2ModeDrawing),
-		PenaltyMode:      strPtr(penaltyModeHard),
+		EntriesPerPlayer: new(4),
+		TurnDurationSec:  new(45),
+		Round2Mode:       new(round2ModeDrawing),
+		PenaltyMode:      new(penaltyModeHard),
 	})
 	settings := payloadMap(t, expect(t, host, eventSettingsChanged))
 	if settings["entriesPerPlayer"] != float64(4) {
@@ -60,7 +56,7 @@ func TestWSUpdateSettingsRejectedForNonHost(t *testing.T) {
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
-	sendCommand(t, guest, "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(4)})
+	sendCommand(t, guest, "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)})
 	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != codeNotHost {
 		t.Fatalf("error code = %v, want %s", payload["code"], codeNotHost)
 	}
@@ -88,7 +84,7 @@ func TestWSUpdateSettingsRejectedOutsideConfiguration(t *testing.T) {
 	sendCommand(t, host, "lockRoster", struct{}{})
 	drainAll(t, eventStageChanged, host, guest)
 
-	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(4)})
+	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)})
 	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != "WRONG_STAGE" {
 		t.Fatalf("error code = %v, want WRONG_STAGE", payload["code"])
 	}
@@ -110,12 +106,12 @@ func TestWSUpdateSettingsRejectsMalformedCommand(t *testing.T) {
 		t.Fatalf("empty body error code = %v, want BAD_COMMAND", payload["code"])
 	}
 
-	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(maxEntriesPerPlayer + 1)})
+	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(maxEntriesPerPlayer + 1)})
 	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != settingsBoundsCode {
 		t.Fatalf("out-of-bounds error code = %v, want %q", payload["code"], settingsBoundsCode)
 	}
 
-	sendCommand(t, host, "updateSettings", updateSettingsCmd{PenaltyMode: strPtr("nonsense")})
+	sendCommand(t, host, "updateSettings", updateSettingsCmd{PenaltyMode: new("nonsense")})
 	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != settingsBoundsCode {
 		t.Fatalf("invalid penaltyMode error code = %v, want %q", payload["code"], settingsBoundsCode)
 	}

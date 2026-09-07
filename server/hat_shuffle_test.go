@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -65,12 +66,9 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 }
 
 func hatTexts(entries []hatEntry) string {
-	if len(entries) == 0 {
-		return ""
+	texts := make([]string, len(entries))
+	for i, entry := range entries {
+		texts[i] = entry.Text
 	}
-	out := entries[0].Text
-	for _, entry := range entries[1:] {
-		out += "," + entry.Text
-	}
-	return out
+	return strings.Join(texts, ",")
 }

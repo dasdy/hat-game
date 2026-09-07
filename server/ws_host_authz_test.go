@@ -39,7 +39,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		{"renameTeam", "renameTeam", renameTeamCmd{TeamID: teamA, Name: "Renamed"}},
 		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll}},
 		{"lockRoster", "lockRoster", struct{}{}},
-		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(4)}},
+		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)}},
 	}
 	for _, tc := range cases {
 		sendCommand(t, guest, tc.cmdType, tc.payload)
@@ -121,7 +121,7 @@ func TestWSCommandsRejectedBeforeJoin(t *testing.T) {
 		{"pickTeam", "pickTeam", teamIDCmd{TeamID: "t1"}},
 		{"submitEntry", "submitEntry", submitEntryCmd{Text: "x"}},
 		{"startTurn", "startTurn", struct{}{}},
-		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: intPtr(4)}},
+		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)}},
 	}
 	for _, tc := range cases {
 		sendCommand(t, stranger, tc.cmdType, tc.payload)

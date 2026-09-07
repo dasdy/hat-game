@@ -9,16 +9,29 @@ linters:
   disable:
     # Conflicts with //go:embed package-level vars (server/static)
     - gochecknoglobals
-    # Forces every struct field at construction — too noisy for HTTP/JSON DTOs
+    # Forces every struct field at construction — too noisy for HTTP/JSON DTOs.
+    # Both names: `default: all` still enables the deprecated original alongside v5.
     - exhaustruct
+    - exhaustruct_v5
     # Whitespace/formatting opinion — gofmt/goimports already enforce style
     - wsl
+    - wsl_v5
     - nlreturn
     # Duplicate-code detection — noisy in table-driven tests
     - dupl
     # Flags TODO/FIXME comments; we use TODO(issue NN) markers as deliberate
     # forward-references to planned slices (see CLAUDE.md issue-driven workflow)
     - godox
+    # Bans `if err := f(); err != nil` — the idiom this codebase uses throughout;
+    # hoisting every err into the enclosing scope widens it for no benefit
+    - noinlineerr
+    # The repeated literals it finds are the wire contract itself: JSON field names
+    # in event payloads and ADR 0004 error codes. Naming them indirects the one
+    # surface that should read exactly as it goes over /ws.
+    - goconst
+    # Superseded by gomodguard_v2, which `default: all` already enables; keeping the
+    # deprecated original on only produces a deprecation warning on every run.
+    - gomodguard
   settings:
     depguard:
       rules:

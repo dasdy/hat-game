@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/gorilla/websocket"
@@ -26,7 +27,7 @@ func LoadSecurityConfig() SecurityConfig {
 		TrustProxy: strings.EqualFold(os.Getenv("HAT_TRUST_PROXY"), "true"),
 	}
 	if raw := strings.TrimSpace(os.Getenv("HAT_ALLOWED_ORIGINS")); raw != "" {
-		for _, part := range strings.Split(raw, ",") {
+		for part := range strings.SplitSeq(raw, ",") {
 			if origin := strings.TrimSpace(part); origin != "" {
 				cfg.AllowedOrigins = append(cfg.AllowedOrigins, origin)
 			}
@@ -80,8 +81,8 @@ func (s *Security) ClientIP(request *http.Request) string {
 // values from the client are ignored.
 func rightmostForwardedIP(forwarded string) string {
 	parts := strings.Split(forwarded, ",")
-	for i := len(parts) - 1; i >= 0; i-- {
-		if ip := strings.TrimSpace(parts[i]); ip != "" {
+	for _, part := range slices.Backward(parts) {
+		if ip := strings.TrimSpace(part); ip != "" {
 			return ip
 		}
 	}
@@ -98,12 +99,7 @@ func (s *Security) AllowOrigin(request *http.Request) bool {
 		// Same-origin navigations may omit Origin; allow when no policy is violated.
 		return true
 	}
-	for _, allowed := range s.Config.AllowedOrigins {
-		if origin == allowed {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.Config.AllowedOrigins, origin)
 }
 
 // WriteRateLimited responds with HTTP 429 and the stable RATE_LIMITED code (ADR 0004).

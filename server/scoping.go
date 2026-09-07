@@ -4,6 +4,8 @@ package main
 // (shared-device Host authority). Gameplay issues 05 and 10 build on these helpers rather
 // than scoping by conn.playerID alone.
 
+import "maps"
+
 // PlayerPerspective is how a recipient experiences the current Turn or Submission flow.
 // Issue 05 uses Describer vs guesser/watcher; issue 04 uses Author for private Entries.
 type PlayerPerspective string
@@ -163,9 +165,7 @@ func scopeEventPayload(payload any, scope *gameScope, view RecipientView) any {
 		return payload
 	}
 	scoped := make(map[string]any, len(object))
-	for key, value := range object {
-		scoped[key] = value
-	}
+	maps.Copy(scoped, object)
 	if view.RecipientPlayerID != "" {
 		if authorID, ok := scoped["playerId"].(string); ok && authorID != view.RecipientPlayerID {
 			delete(scoped, "entry")
