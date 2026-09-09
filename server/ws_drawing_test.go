@@ -79,14 +79,14 @@ func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	defer srv.Close()
 	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
 
-	point := strokePoint{X: 0.25, Y: 0.5}
+	point := strokePointWire{X: 0.25, Y: 0.5}
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeStarted))
 		assertRelayedStrokeStarted(t, got, 0.25, 0.5)
 	}
 
-	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "s1", Points: []strokePoint{{X: 0.3, Y: 0.6}}})
+	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "s1", Points: []strokePointWire{{X: 0.3, Y: 0.6}}})
 	drainAll(t, eventStrokePoints, watchers...)
 	sendCommand(t, describer, "strokeEnd", strokeEndCmd{ID: "s1"})
 	drainAll(t, eventStrokeEnded, watchers...)
@@ -111,6 +111,44 @@ func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	if !ok || len(strokes) != 1 {
 		t.Fatalf("late snapshot strokes = %v, want 1", snap["strokes"])
 	}
+	assertStrokeWireShape(t, strokes[0])
+}
+
+// assertStrokeWireShape pins the JSON shape of a projected canvas stroke. The Game stores strokes
+// as the domain canvasStroke and strokesToWire projects them (issue 89); before that split the
+// buffer was the JSON DTO itself, so field casing could not drift. It can now, and the golden
+// protocol fixtures cover no drawing state, so the shape is asserted here.
+func assertStrokeWireShape(t *testing.T, raw any) {
+	t.Helper()
+	stroke, isObject := raw.(map[string]any)
+	if !isObject {
+		t.Fatalf("stroke = %v, want an object", raw)
+	}
+	for _, key := range []string{"id", "color", "width", "points"} {
+		if _, present := stroke[key]; !present {
+			t.Errorf("stroke missing %q: %v", key, stroke)
+		}
+	}
+	points, ok := stroke["points"].([]any)
+	if !ok || len(points) == 0 {
+		t.Fatalf("stroke points = %v, want a non-empty array", stroke["points"])
+	}
+	assertStrokePointWireShape(t, points[0])
+}
+
+// assertStrokePointWireShape pins the drawing sample's JSON keys, which strokePointsToWire now
+// produces from the untagged domain strokePoint.
+func assertStrokePointWireShape(t *testing.T, raw any) {
+	t.Helper()
+	point, ok := raw.(map[string]any)
+	if !ok {
+		t.Fatalf("point = %v, want an object", raw)
+	}
+	for _, key := range []string{"x", "y"} {
+		if _, present := point[key]; !present {
+			t.Errorf("point missing %q: %v", key, point)
+		}
+	}
 }
 
 func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
@@ -123,7 +161,7 @@ func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
 		t.Fatalf("FFA drawing wants 2 non-Describers, got %d", len(watchers))
 	}
 
-	point := strokePoint{X: 0.25, Y: 0.5}
+	point := strokePointWire{X: 0.25, Y: 0.5}
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeStarted))
@@ -141,8 +179,8 @@ func TestDrawingStrokeFromNonDescriberDropped(t *testing.T) {
 
 	// A non-Describer's stroke must not relay. We prove it by sending a valid Describer stroke right
 	// after: the watcher's first strokeStarted must be the Describer's, not the dropped one.
-	badStart := strokeStartCmd{ID: "bad", Color: "#000", Width: 5, Point: strokePoint{X: 0.1, Y: 0.1}}
-	goodStart := strokeStartCmd{ID: "good", Color: "#000", Width: 5, Point: strokePoint{X: 0.2, Y: 0.2}}
+	badStart := strokeStartCmd{ID: "bad", Color: "#000", Width: 5, Point: strokePointWire{X: 0.1, Y: 0.1}}
+	goodStart := strokeStartCmd{ID: "good", Color: "#000", Width: 5, Point: strokePointWire{X: 0.2, Y: 0.2}}
 	sendCommand(t, watcher, "strokeStart", badStart)
 	sendCommand(t, describer, "strokeStart", goodStart)
 
@@ -160,14 +198,14 @@ func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
 	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
 
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{
-		ID: "s1", Color: "#ff5a5f", Width: 5, Point: strokePoint{X: 0.1, Y: 0.1},
+		ID: "s1", Color: "#ff5a5f", Width: 5, Point: strokePointWire{X: 0.1, Y: 0.1},
 	})
 	drainAll(t, eventStrokeStarted, watchers...)
 	sendCommand(t, describer, "strokeEnd", strokeEndCmd{ID: "s1"})
 	drainAll(t, eventStrokeEnded, watchers...)
 
 	sendCommand(t, describer, "strokeFill", strokeFillCmd{
-		ID: "fill-1", Color: "#3d8bff", Point: strokePoint{X: 0.5, Y: 0.5},
+		ID: "fill-1", Color: "#3d8bff", Point: strokePointWire{X: 0.5, Y: 0.5},
 	})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeFilled))
@@ -202,7 +240,7 @@ func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
 
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{
-		ID: "flood", Color: "#000", Width: 5, Point: strokePoint{X: 0, Y: 0},
+		ID: "flood", Color: "#000", Width: 5, Point: strokePointWire{X: 0, Y: 0},
 	})
 	drainAll(t, eventStrokeStarted, watchers...)
 
@@ -211,9 +249,9 @@ func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	registry.games[gameID].strokePointLastRefill = time.Now()
 	registry.mu.Unlock()
 
-	flood := make([]strokePoint, 300)
+	flood := make([]strokePointWire, 300)
 	for i := range flood {
-		flood[i] = strokePoint{X: float64(i) / 300, Y: 0.5}
+		flood[i] = strokePointWire{X: float64(i) / 300, Y: 0.5}
 	}
 	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "flood", Points: flood})
 
@@ -225,6 +263,7 @@ func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	if len(points) > 10 {
 		t.Fatalf("relayed %d points for flooded batch, want heavy coalescing", len(points))
 	}
+	assertStrokePointWireShape(t, points[0])
 	if _, leaked := got["entry"]; leaked {
 		t.Fatalf("strokePoints relay carried Entry text")
 	}

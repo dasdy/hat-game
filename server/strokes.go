@@ -38,20 +38,26 @@ const (
 )
 
 // strokePoint is one sample of a stroke in canvas-normalized [0,1] coordinates, so a stroke
-// replays correctly on canvases of any pixel size.
+// replays correctly on canvases of any pixel size. It is the domain sample; strokePointWire
+// (wire.go) is its JSON shape.
 type strokePoint struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
+	X float64
+	Y float64
 }
 
-// strokeWire is one canvas stroke: a stable id, tool, pen color and width, and the sampled path.
-// Tool defaults to "pen" when empty (issue 11 snapshots omit it).
-type strokeWire struct {
-	ID     string        `json:"id"`
-	Tool   string        `json:"tool,omitempty"`
-	Color  string        `json:"color"`
-	Width  float64       `json:"width"`
-	Points []strokePoint `json:"points"`
+// canvasStroke is one stroke in the per-Entry drawing buffer: a stable id, tool, pen color and
+// width, and the sampled path. Tool defaults to "pen" when empty (issue 11 snapshots omit it).
+//
+// This is domain state, not a DTO: the Game owns the live canvas (ADR 0005) and strokeWire
+// (wire.go) is the JSON projection of it. They were one JSON-tagged struct until issue 89 --
+// the Game literally stored its canvas as the wire payload -- so the mapping is deliberately
+// explicit even though the field names still line up.
+type canvasStroke struct {
+	ID     string
+	Tool   string
+	Color  string
+	Width  float64
+	Points []strokePoint
 }
 
 func strokeToolOrPen(tool string) string {
@@ -146,8 +152,8 @@ func (g *Game) clearStrokes() {
 // canvasStrokes returns the completed strokes plus the in-progress one (if any), so a reconnect
 // snapshot rebuilds the canvas exactly as the live clients see it. The caller must hold the
 // registry lock.
-func (g *Game) canvasStrokes() []strokeWire {
-	out := make([]strokeWire, 0, len(g.Strokes)+1)
+func (g *Game) canvasStrokes() []canvasStroke {
+	out := make([]canvasStroke, 0, len(g.Strokes)+1)
 	out = append(out, g.Strokes...)
 	if g.LiveStroke != nil {
 		out = append(out, *g.LiveStroke)
@@ -276,13 +282,13 @@ func (g *Game) appendStrokePoints(points []strokePoint, now time.Time) []strokeP
 
 // StrokeStart opens a new stroke in the canvas buffer. It returns false (no relay) when the sender
 // is not the active Drawing Describer.
-func (r *Registry) StrokeStart(gameID, playerID string, stroke strokeWire) bool {
+func (r *Registry) StrokeStart(gameID, playerID string, incoming canvasStroke) bool {
 	accepted, _ := drawingMutate(r, gameID, playerID, func(game *Game) (bool, bool) {
 		if game.bufferAtCap() {
 			return false, false
 		}
-		stroke.Tool = strokeToolOrPen(stroke.Tool)
-		next := stroke
+		incoming.Tool = strokeToolOrPen(incoming.Tool)
+		next := incoming
 		game.LiveStroke = &next
 		return true, true
 	})
@@ -320,13 +326,13 @@ func (r *Registry) StrokeEnd(gameID, playerID, strokeID string) bool {
 
 // StrokeFill commits an atomic fill stroke directly to the buffer. It returns false when the
 // sender is not the active Drawing Describer or a stroke is still in progress.
-func (r *Registry) StrokeFill(gameID, playerID string, stroke strokeWire) bool {
+func (r *Registry) StrokeFill(gameID, playerID string, incoming canvasStroke) bool {
 	accepted, _ := drawingMutate(r, gameID, playerID, func(game *Game) (bool, bool) {
 		if game.LiveStroke != nil || game.bufferAtCap() {
 			return false, false
 		}
-		stroke.Tool = "fill"
-		game.Strokes = append(game.Strokes, stroke)
+		incoming.Tool = "fill"
+		game.Strokes = append(game.Strokes, incoming)
 		return true, true
 	})
 	return accepted

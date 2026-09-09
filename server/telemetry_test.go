@@ -22,14 +22,14 @@ func telemetryClock(base time.Time) (*Registry, *time.Time) {
 }
 
 // strokesWithPointCounts builds committed strokes whose total point count equals the sum of counts.
-func strokesWithPointCounts(counts ...int) []strokeWire {
-	strokes := make([]strokeWire, len(counts))
+func strokesWithPointCounts(counts ...int) []canvasStroke {
+	strokes := make([]canvasStroke, len(counts))
 	for strokeIdx, pointCount := range counts {
 		points := make([]strokePoint, pointCount)
 		for pointIdx := range points {
 			points[pointIdx] = strokePoint{X: float64(pointIdx) * 0.01, Y: 0.5}
 		}
-		strokes[strokeIdx] = strokeWire{
+		strokes[strokeIdx] = canvasStroke{
 			ID: fmt.Sprintf("s%d", strokeIdx), Color: "#000000", Width: 5, Points: points,
 		}
 	}

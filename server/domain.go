@@ -270,8 +270,8 @@ type Game struct {
 	// 0005). Strokes holds the Describer's completed strokes for the in-hand Entry; LiveStroke is
 	// the one being drawn. They are relayed live (not sequenced) and replayed from the snapshot on
 	// reconnect, and are wiped whenever the in-hand Entry leaves play (Got it, timeout, Turn end).
-	Strokes    []strokeWire
-	LiveStroke *strokeWire
+	Strokes    []canvasStroke
+	LiveStroke *canvasStroke
 	// strokePointTokens and strokePointLastRefill implement the issue 12 flood-protection bucket.
 	strokePointTokens     float64
 	strokePointLastRefill time.Time
