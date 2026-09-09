@@ -5,7 +5,11 @@ import "sort"
 // serverEventTypes returns the server→client event vocabulary parsed from protocol.go.
 // Regenerate testdata/protocol_vocab.json after adding an event* constant.
 func serverEventTypes() []string {
-	events, err := parseProtocolGoServerEvents(protocolGoPath)
+	path, err := locateProtocolSource(serverSourceRoot)
+	if err != nil {
+		panic("serverEventTypes: " + err.Error())
+	}
+	events, err := parseProtocolGoServerEvents(path)
 	if err != nil {
 		panic("serverEventTypes: " + err.Error())
 	}
@@ -27,7 +31,7 @@ func clientCommandTypes() []string {
 // discovered by scanning non-test server sources. Client-only codes (HEALTH_CHECK_FAILED,
 // CREATE_FAILED) live in translateApiError.ts but are not issued by the server.
 func wireErrorCodes() []string {
-	codes, err := scanEmittedWireErrorCodes(".")
+	codes, err := scanEmittedWireErrorCodes(serverSourceRoot)
 	if err != nil {
 		panic("wireErrorCodes: " + err.Error())
 	}

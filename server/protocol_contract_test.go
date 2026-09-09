@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -105,9 +106,13 @@ func TestProtocolVocabManifestInSync(t *testing.T) {
 
 func TestServerEventTypesDerivedFromProtocolGo(t *testing.T) {
 	t.Parallel()
-	parsed, err := parseProtocolGoServerEvents(protocolGoPath)
+	path, err := locateProtocolSource(serverSourceRoot)
 	if err != nil {
-		t.Fatalf("parse protocol.go: %v", err)
+		t.Fatalf("locate protocol source: %v", err)
+	}
+	parsed, err := parseProtocolGoServerEvents(path)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
 	}
 	if len(parsed) < 2 {
 		t.Fatalf("parsed events = %v, want at least snapshot and welcome", parsed)
@@ -137,7 +142,7 @@ func TestErrorCodesManifestInSync(t *testing.T) {
 
 func TestWireErrorCodesCoverKnownEmissions(t *testing.T) {
 	t.Parallel()
-	codes, err := scanEmittedWireErrorCodes(".")
+	codes, err := scanEmittedWireErrorCodes(serverSourceRoot)
 	if err != nil {
 		t.Fatalf("scan wire error codes: %v", err)
 	}
@@ -671,5 +676,93 @@ func TestProtocolFixtureStages(t *testing.T) {
 		if len(fixture.Commands) == 0 {
 			t.Fatalf("%s has no commands", testCase.path)
 		}
+	}
+}
+
+// TestScanEmittedWireErrorCodesWalksSubpackages pins the property the ADR 0013 package split
+// (issue 89) depends on: the scan must reach emission sites in sub-packages, not just the flat
+// directory. A non-recursive scan fails open here -- it would simply report fewer codes, quietly
+// shrinking the ADR 0004 manifest instead of failing -- so the recursion needs its own guard.
+func TestScanEmittedWireErrorCodesWalksSubpackages(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeGoSource(t, filepath.Join(root, "flat.go"), `package main
+
+func flat() error { return commandError{Code: "FLAT_CODE"} }
+`)
+	writeGoSource(t, filepath.Join(root, "domain", "rules.go"), `package domain
+
+func nested() error { return commandError{Code: "NESTED_CODE"} }
+`)
+	// Skipped locations: a _test.go file, and the directories the walk prunes.
+	writeGoSource(t, filepath.Join(root, "domain", "rules_test.go"), `package domain
+
+func fromTest() error { return commandError{Code: "TEST_ONLY_CODE"} }
+`)
+	writeGoSource(t, filepath.Join(root, "testdata", "fixture.go"), `package fixture
+
+func fromFixture() error { return commandError{Code: "FIXTURE_CODE"} }
+`)
+
+	codes, err := scanEmittedWireErrorCodes(root)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	seen := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		seen[code] = true
+	}
+	for _, want := range []string{"FLAT_CODE", "NESTED_CODE"} {
+		if !seen[want] {
+			t.Errorf("scanned codes missing %q; got %v", want, codes)
+		}
+	}
+	for _, skipped := range []string{"TEST_ONLY_CODE", "FIXTURE_CODE"} {
+		if seen[skipped] {
+			t.Errorf("scanned codes must not include %q; got %v", skipped, codes)
+		}
+	}
+}
+
+// TestLocateProtocolSourceRequiresOneHome pins the "one home per direction" invariant: the event
+// vocabulary must be declared in exactly one non-test source, wherever that file lives.
+func TestLocateProtocolSourceRequiresOneHome(t *testing.T) {
+	t.Parallel()
+	t.Run("finds a moved protocol source", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		writeGoSource(t, filepath.Join(root, "hub", "protocol.go"), `package hub
+
+const (
+	eventSnapshot = "snapshot"
+)
+`)
+		path, err := locateProtocolSource(root)
+		if err != nil {
+			t.Fatalf("locate: %v", err)
+		}
+		if want := filepath.Join(root, "hub", "protocol.go"); path != want {
+			t.Fatalf("path = %q, want %q", path, want)
+		}
+	})
+
+	t.Run("rejects a split vocabulary", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		writeGoSource(t, filepath.Join(root, "a.go"), "package a\n\nconst (\n\teventSnapshot = \"snapshot\"\n)\n")
+		writeGoSource(t, filepath.Join(root, "b.go"), "package a\n\nconst (\n\teventWelcome = \"welcome\"\n)\n")
+		if _, err := locateProtocolSource(root); !errors.Is(err, errMultipleProtocolSources) {
+			t.Fatalf("err = %v, want errMultipleProtocolSources", err)
+		}
+	})
+}
+
+func writeGoSource(t *testing.T, path, source string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatalf("mkdir %s: %v", filepath.Dir(path), err)
+	}
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		t.Fatalf("write %s: %v", path, err)
 	}
 }
