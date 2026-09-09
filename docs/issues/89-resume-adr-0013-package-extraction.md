@@ -13,15 +13,18 @@ turn/recap paths stabilize" — [39](done/39-play-state-refactor.md) is long don
 
 ## Problem
 
-The server is still one flat `package main`: 38 non-test files, ~8.2k lines, plus ~11.8k lines
-of tests. Consequences measured today:
+The server is still one flat `package main`. By Go's own file classification
+(`go list -f '{{.GoFiles}}' ./server`): 40 compiled files totalling 8,980 lines, of which 38
+files / 8,477 lines are production and 47 further `_test.go` files hold 11,954 lines.
+Consequences measured today:
 
 - No compiler-enforced boundary: `Game` internals are assigned directly from 21 files; any file
   can reach any field, so encapsulation exists only by diligence.
 - Wire/domain mixing: the domain object builds its own wire views (`turnWire`, `scoreboardWire`,
-  `settingsWire` in `config.go:254`, …), and `strokeWire` (`strokes.go:49`) doubles as a *domain
-  field* (`Game.Strokes []strokeWire`, `server/domain.go:273`) — the JSON DTO is the canvas
-  state.
+  `settingsWire` in `config.go:254`, …). `strokeWire` also doubled as a *domain field*
+  (`Game.Strokes []strokeWire`) — the JSON DTO was the canvas state — and
+  `Registry.ReviseTurnOutcome` took the inbound `turnLogRevisionCmd`. Both are fixed; see
+  Preparation below. The remaining wire views are still built by the domain object.
 - Targeted testing and review stay slow, which is the original ADR motivation.
 
 ## Acceptance criteria
@@ -78,6 +81,16 @@ than typed outbound DTOs.
   the moves.
 
 ## Notes
+
+- **`game_test_helpers.go` and `ws_test_helpers.go` ship in the production binary.** They hold
+  only test fixtures and import `testing` / `net/http/httptest`, but they do not end in
+  `_test.go`, so Go compiles them into `package main` and the shipped binary links `testing`
+  (`go tool nm bin/hat | grep testing.` is non-empty). Phase 1/3 has to place them anyway --
+  ADR 0013 suggests `internal/testutil` -- so fix the suffix at the same time. Note the
+  interaction with the ADR 0004 scan: `game_test_helpers.go` declares
+  `notDescriberCode = "NOT_DESCRIBER"`, which the error-code scanner currently picks up, so
+  confirm `testdata/error_codes.json` is unchanged after the rename (the code is also emitted
+  from `registry_mutate.go`, so it should be).
 
 - Keep phases mechanical: `gopls` rename/move, no logic edits mixed in. The lock-discipline work
   ([90](90-explicit-lock-contracts.md)) can ride along with phase 1 since that's where

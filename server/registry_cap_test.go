@@ -10,10 +10,10 @@ import (
 // steady-state bound the reaper's lifetime TTLs cannot provide.
 func TestRegistryCreateRejectsAtCap(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
-	reg.maxGames = 2
+	const maxGames = 2
+	reg := NewRegistry(WithMaxGames(maxGames))
 
-	for i := range reg.maxGames {
+	for i := range maxGames {
 		if _, err := reg.Create(); err != nil {
 			t.Fatalf("Create #%d below cap = %v, want success", i+1, err)
 		}
@@ -24,8 +24,8 @@ func TestRegistryCreateRejectsAtCap(t *testing.T) {
 	if !errors.As(err, &cmdErr) || cmdErr.Code != registryFullCode {
 		t.Fatalf("Create at cap = %v, want %s", err, registryFullCode)
 	}
-	if reg.Len() != reg.maxGames {
-		t.Fatalf("Len after rejected Create = %d, want %d (no partial insert)", reg.Len(), reg.maxGames)
+	if reg.Len() != maxGames {
+		t.Fatalf("Len after rejected Create = %d, want %d (no partial insert)", reg.Len(), maxGames)
 	}
 }
 
@@ -33,8 +33,7 @@ func TestRegistryCreateRejectsAtCap(t *testing.T) {
 // admission slot: a create that was rejected at the cap succeeds once a Game is deleted.
 func TestRegistryReapingFreesCapacity(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
-	reg.maxGames = 1
+	reg := NewRegistry(WithMaxGames(1))
 
 	first, err := reg.Create()
 	if err != nil {
@@ -54,8 +53,7 @@ func TestRegistryReapingFreesCapacity(t *testing.T) {
 // modeling (HAT_MAX_GAMES=0) can create freely.
 func TestRegistryCapDisabled(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
-	reg.maxGames = 0
+	reg := NewRegistry(WithMaxGames(0))
 
 	for i := range 50 {
 		if _, err := reg.Create(); err != nil {

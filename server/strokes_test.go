@@ -568,12 +568,6 @@ func TestStrokeFillUndoSnapshotExcludesEntry(t *testing.T) {
 	if snap.Turn != nil && snap.Turn.Entry != nil {
 		t.Fatalf("snapshot leaked Entry text after fill/undo")
 	}
-	for _, s := range snap.Strokes {
-		if s.ID == "" {
-			continue
-		}
-		// strokeWire carries no entry field; this is a compile-time shape check at runtime.
-	}
 }
 
 // TestStrokeWireMappingPreservesJSONShape pins the nil/empty distinction across the domain-to-wire

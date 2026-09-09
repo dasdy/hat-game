@@ -288,8 +288,8 @@ func (r *Registry) clearRecap(game *Game) {
 
 // turnRevision is one Describer edit to a Turn recap row (ADR 0010). It is the domain input to
 // applyRevision; turnLogRevisionCmd (protocol.go) is its inbound JSON shape, mapped at the hub
-// boundary. They were the same struct until issue 89, which made a wire command the parameter
-// type of a domain method.
+// boundary. They were one struct until issue 89 split them; sharing it meant a wire command was
+// the parameter type of a domain method.
 type turnRevision struct {
 	EntryID   string
 	Outcome   string
