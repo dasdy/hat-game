@@ -95,10 +95,7 @@ func TestWSDisconnectHoldsSeat(t *testing.T) {
 	if gone := payloadMap(t, expect(t, host, eventPlayerDisconnected)); gone["playerId"] != guestID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], guestID)
 	}
-	stored := registry.Get(game.ID)
-	if p := stored.playerByID(guestID); p == nil || p.Connected {
-		t.Fatalf("guest seat = %+v, want a held disconnected seat", p)
-	}
+	assertSeatConnected(t, registry, game.ID, guestID, false)
 }
 
 func TestWSReconnectRestoresSeat(t *testing.T) {
@@ -369,9 +366,7 @@ func TestWSOversizedFrameClosesConnectionWithoutPanic(t *testing.T) {
 	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
 	}
-	if p := registry.Get(game.ID).playerByID(victimID); p == nil || p.Connected {
-		t.Fatalf("victim seat = %+v, want a held disconnected seat", p)
-	}
+	assertSeatConnected(t, registry, game.ID, victimID, false)
 
 	// The process is healthy: the watcher still works and a fresh client still gets a snapshot.
 	probe := dialGame(t, srv, game.ID)
@@ -415,9 +410,7 @@ func TestWSHandlerPanicTearsDownOneSocket(t *testing.T) {
 	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
 	}
-	if p := registry.Get(game.ID).playerByID(victimID); p == nil || p.Connected {
-		t.Fatalf("victim seat = %+v, want a held disconnected seat", p)
-	}
+	assertSeatConnected(t, registry, game.ID, victimID, false)
 
 	// Other connections and the process keep running.
 	probe := dialGame(t, srv, game.ID)

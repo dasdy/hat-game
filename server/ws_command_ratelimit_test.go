@@ -73,9 +73,7 @@ func TestWSCommandFloodClosesConnectionWithoutLeak(t *testing.T) {
 	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
 	}
-	if p := registry.Get(game.ID).playerByID(victimID); p == nil || p.Connected {
-		t.Fatalf("victim seat = %+v, want a held disconnected seat", p)
-	}
+	assertSeatConnected(t, registry, game.ID, victimID, false)
 
 	// The process is healthy: a fresh client still gets a snapshot.
 	probe := dialGame(t, srv, game.ID)
@@ -107,7 +105,5 @@ func TestWSStrokeCommandsExemptFromRateLimit(t *testing.T) {
 	floodCommands(t, conn, "strokeStart", 20*(int(commandBurst)+commandStrikeLimit))
 
 	// A round-trip after the flood proves the socket is still alive: the seat is still connected.
-	if p := registry.Get(game.ID).playerByID(playerID); p == nil || !p.Connected {
-		t.Fatalf("seat = %+v, want a live connected seat after a stroke flood", p)
-	}
+	assertSeatConnected(t, registry, game.ID, playerID, true)
 }
