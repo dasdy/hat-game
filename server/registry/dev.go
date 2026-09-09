@@ -85,7 +85,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
 		return DevFinishResult{
 			Scores:     game.scoresCopy(),
 			Scoreboard: scoreboardWire(game),
-			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
+			Stats:      gameStatsWire(game.telemetry.buildGameStats(game.Players, game.SealedEntries)),
 		}, nil
 	})
 }
@@ -107,7 +107,7 @@ func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
 		return DevFinishResult{
 			Scores:     game.scoresCopy(),
 			Scoreboard: scoreboardWire(game),
-			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
+			Stats:      gameStatsWire(game.telemetry.buildGameStats(game.Players, game.SealedEntries)),
 		}, nil
 	})
 }

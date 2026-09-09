@@ -285,7 +285,7 @@ func statsForSnapshot(game *Game) *GameStatsWire {
 	if game.Stage != StageFinished {
 		return nil
 	}
-	return game.telemetry.buildGameStats(game.Players, game.SealedEntries)
+	return gameStatsWire(game.telemetry.buildGameStats(game.Players, game.SealedEntries))
 }
 
 func entriesPerPlayerForSnapshot(game *Game) int {
@@ -298,4 +298,28 @@ func submissionProgressForSnapshot(game *Game) *SubmissionProgressWire {
 	}
 	progress := submissionProgressWire(game)
 	return &progress
+}
+
+// gameStatsWire projects the telemetry subsystem's awards result onto the wire (issues 79, 80).
+// The domain and wire structs carry the same fields, so each element converts directly (Go ignores
+// struct tags when converting) and adding a field to one without the other stops compiling here --
+// the same arrangement StrokePointsToWire uses for the drawing samples.
+func gameStatsWire(stats *gameStats) *GameStatsWire {
+	if stats == nil {
+		return nil
+	}
+	callouts := make([]statCalloutWire, len(stats.Callouts))
+	for i, callout := range stats.Callouts {
+		subjects := make([]statSubjectWire, len(callout.Subjects))
+		for j, subject := range callout.Subjects {
+			subjects[j] = statSubjectWire(subject)
+		}
+		callouts[i] = statCalloutWire{
+			Code:        callout.Code,
+			Subjects:    subjects,
+			Value:       callout.Value,
+			ValueFormat: callout.ValueFormat,
+		}
+	}
+	return &GameStatsWire{Callouts: callouts}
 }

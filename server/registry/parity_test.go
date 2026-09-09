@@ -459,7 +459,7 @@ func parityHatTexts(entries []HatEntry) []string {
 	return out
 }
 
-func (rig *parityRig) normalizeCallouts(stats *GameStatsWire) []parityCallout {
+func (rig *parityRig) normalizeCallouts(stats *gameStats) []parityCallout {
 	if stats == nil {
 		return nil
 	}

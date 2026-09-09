@@ -90,7 +90,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 			Boundary:   GotItFinished,
 			Scores:     game.scoresCopy(),
 			Scoreboard: scoreboardWire(game),
-			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
+			Stats:      gameStatsWire(game.telemetry.buildGameStats(game.Players, game.SealedEntries)),
 		}
 	case GotItRoundEnded:
 		game.telemetry.captureUnguessedAtRoundEnd(game.Hat, game.PenaltyHold)

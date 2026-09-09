@@ -36,12 +36,12 @@ func strokesWithPointCounts(counts ...int) []CanvasStroke {
 	return strokes
 }
 
-func buildStatsForGame(game *Game) *GameStatsWire {
+func buildStatsForGame(game *Game) *gameStats {
 	return game.telemetry.buildGameStats(game.Players, game.SealedEntries)
 }
 
-func calloutsByCode(stats *GameStatsWire) map[string]statCalloutWire {
-	byCode := map[string]statCalloutWire{}
+func calloutsByCode(stats *gameStats) map[string]statCallout {
+	byCode := map[string]statCallout{}
 	if stats == nil {
 		return byCode
 	}
