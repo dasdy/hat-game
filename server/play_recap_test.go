@@ -36,7 +36,7 @@ func TestRecapReviseGotToPenaltyRecomputesScore(t *testing.T) {
 	if reg.Get(gameID).Phase != PhaseRecap {
 		t.Fatal("expected recap after last GotIt")
 	}
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: reg.Get(gameID).TurnLog[0].EntryID, Outcome: turnOutcomePenalty},
 	})
 	if err != nil {
@@ -63,11 +63,11 @@ func TestFFARecapReviseGuesser(t *testing.T) {
 		t.Fatalf("GotIt: %v", err)
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
-	_, err := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
+	_, err := reg.ReviseTurnOutcome(gameID, mara, []turnRevision{
 		{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: mara},
 	})
 	assertCommandError(t, err, invalidCreditCode)
-	if _, reviseErr := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
+	if _, reviseErr := reg.ReviseTurnOutcome(gameID, mara, []turnRevision{
 		{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: theo},
 	}); reviseErr != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", reviseErr)
@@ -204,9 +204,9 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	if stored.RecapPendingBoundary != gotItRoundEnded {
 		t.Fatalf("pending boundary = %v, want roundEnded", stored.RecapPendingBoundary)
 	}
-	revisions := make([]turnLogRevisionCmd, 0, len(stored.TurnLog))
+	revisions := make([]turnRevision, 0, len(stored.TurnLog))
 	for _, row := range stored.TurnLog {
-		revisions = append(revisions, turnLogRevisionCmd{
+		revisions = append(revisions, turnRevision{
 			EntryID: row.EntryID,
 			Outcome: turnOutcomePenalty,
 		})
@@ -399,7 +399,7 @@ func TestReviseTurnOutcomeRejectsInvalidOutcome(t *testing.T) {
 	reachRecap(t, reg, gameID, describer)
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
 
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: entryID, Outcome: "bogus"},
 	})
 	assertCommandError(t, err, "INVALID_OUTCOME")
@@ -413,7 +413,7 @@ func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
 	describer := players[0].Player.ID
 	reachRecap(t, reg, gameID, describer)
 
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: "no-such-entry", Outcome: turnOutcomePenalty},
 	})
 	assertCommandError(t, err, "ENTRY_NOT_FOUND")
@@ -440,7 +440,7 @@ func TestRecapReviseMissedToGotCreditsFinalEntry(t *testing.T) {
 	}
 	missedID := stored.TurnLog[0].EntryID
 
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: missedID, Outcome: turnOutcomeGot},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome missed→got: %v", err)
@@ -481,7 +481,7 @@ func TestRecapMissedToGotOnLastEntryEndsRound(t *testing.T) {
 	reg.ExpireTurns(now.Add(defaultTurnDuration + time.Second))
 	stored := reg.Get(gameID)
 	missedID := stored.TurnLog[0].EntryID
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: missedID, Outcome: turnOutcomeGot},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome missed→got: %v", err)
@@ -513,7 +513,7 @@ func TestRecapReviseGotToNeutralReversesAwardAndReturnsToHat(t *testing.T) {
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
 
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: entryID, Outcome: turnOutcomeNeutral},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
@@ -548,7 +548,7 @@ func TestRecapRevisePenaltyToNeutralReversesDeductionUnrestricted(t *testing.T) 
 		t.Fatalf("Penalty: %v", err)
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: entryID, Outcome: turnOutcomeNeutral},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
@@ -588,7 +588,7 @@ func TestFFARecapReviseGotToNeutralReversesGuesserCredit(t *testing.T) {
 	}
 	entryID := stored.TurnLog[0].EntryID
 
-	if _, err := reg.ReviseTurnOutcome(gameID, mara, []turnLogRevisionCmd{
+	if _, err := reg.ReviseTurnOutcome(gameID, mara, []turnRevision{
 		{EntryID: entryID, Outcome: turnOutcomeNeutral},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)

@@ -129,8 +129,8 @@ func TestTelemetryFoldsConfirmedOutcomeNotLive(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: firstID, Outcome: turnOutcomeNeutral}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: firstID, Outcome: turnOutcomeNeutral}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
@@ -164,8 +164,8 @@ func TestTelemetryMissedToGotCorrection(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: entryID, Outcome: turnOutcomeGot}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: entryID, Outcome: turnOutcomeGot}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
@@ -240,8 +240,8 @@ func TestButterfingersHardPenaltyRevertedNotCounted(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: penalizedID, Outcome: turnOutcomeGot}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: penalizedID, Outcome: turnOutcomeGot}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
@@ -595,8 +595,8 @@ func TestClutchExcludesRevertedGot(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt second: %v", err)
 	}
-	rev := turnLogRevisionCmd{EntryID: tightID, Outcome: turnOutcomeNeutral}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: tightID, Outcome: turnOutcomeNeutral}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)

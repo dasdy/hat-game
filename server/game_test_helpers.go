@@ -215,8 +215,8 @@ func reachRoundIntermission(t *testing.T, reg *Registry, gameID, guesserID strin
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: guesserID}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: guesserID}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	return confirmRecapOK(t, reg, gameID, describer)

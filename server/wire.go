@@ -227,3 +227,16 @@ func strokesToWire(strokes []canvasStroke) []strokeWire {
 	}
 	return out
 }
+
+// turnRevisionsFromWire maps inbound recap edits to their domain form, so the recap rules never
+// take a JSON command struct as a parameter (issue 89).
+func turnRevisionsFromWire(revisions []turnLogRevisionCmd) []turnRevision {
+	if revisions == nil {
+		return nil
+	}
+	out := make([]turnRevision, len(revisions))
+	for i, rev := range revisions {
+		out[i] = turnRevision(rev)
+	}
+	return out
+}

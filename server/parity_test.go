@@ -358,9 +358,9 @@ func (rig *parityRig) runRecapCommand(t *testing.T, describer string, cmd parity
 	t.Helper()
 	switch cmd.Do {
 	case "revise":
-		revs := make([]turnLogRevisionCmd, 0, len(cmd.Rows))
+		revs := make([]turnRevision, 0, len(cmd.Rows))
 		for _, row := range cmd.Rows {
-			revs = append(revs, turnLogRevisionCmd{
+			revs = append(revs, turnRevision{
 				EntryID:   rig.turnLogEntryID(t, row.Entry),
 				Outcome:   row.Outcome,
 				GuesserID: rig.nickToID[row.Guesser],

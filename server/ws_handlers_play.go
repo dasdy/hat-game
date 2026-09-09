@@ -245,7 +245,7 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 		return
 	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.ReviseTurnOutcome(gameID, playerID, body.Revisions)
+	result, err := registry.ReviseTurnOutcome(gameID, playerID, turnRevisionsFromWire(body.Revisions))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}

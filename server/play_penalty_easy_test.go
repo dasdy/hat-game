@@ -145,7 +145,7 @@ func TestEasyRecapRejectsPenaltyRevision(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatalf("expected a recap row to revise")
 	}
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{
 		{EntryID: got[0].EntryID, Outcome: turnOutcomePenalty},
 	})
 	assertCommandError(t, err, "INVALID_OUTCOME")
