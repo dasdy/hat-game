@@ -1,8 +1,9 @@
 package main
 
-// Recipient scoping for ADR 0002 (per-recipient snapshots and events) and ADR 0007
-// (shared-device Host authority). Gameplay issues 05 and 10 build on these helpers rather
-// than scoping by conn.playerID alone.
+// Recipient scoping for ADR 0002 (per-recipient snapshots and events). Nothing here takes a
+// connection: scoping decides what a *recipient* may see, and the hub supplies who that
+// recipient is (conn_scoping.go), which is what lets this half sit below the transport.
+// ADR 0007's shared-device Host authority is the connection-side half, in conn_scoping.go.
 
 import "maps"
 
@@ -19,27 +20,8 @@ const (
 
 // RecipientView is the server-side view of one connection's current recipient for scoping.
 type RecipientView struct {
-	Conn              *wsConn
 	RecipientPlayerID string
 	Perspective       PlayerPerspective
-}
-
-// mayExecuteHostCommand reports whether this client may send Host commands (ADR 0007).
-// The Host seat may act through any Active Player on the device when the Host is seated here.
-func mayExecuteHostCommand(conn *wsConn, hostID string) bool {
-	if hostID == "" || conn == nil {
-		return false
-	}
-	return conn.hasSeatedPlayer(hostID)
-}
-
-// mayExecuteAsPlayer reports whether the Active Player on this connection may send a
-// non-Host command as playerID.
-func mayExecuteAsPlayer(conn *wsConn, playerID string) bool {
-	if playerID == "" || conn == nil {
-		return false
-	}
-	return conn.recipientPlayerID() == playerID
 }
 
 // gameScope is an immutable snapshot of the Game fields event scoping needs, captured under the
@@ -75,19 +57,6 @@ func scopeFromGame(game *Game) gameScope {
 		}
 	}
 	return scope
-}
-
-// recipientView builds the scoping context for one connection watching a Game.
-func recipientView(conn *wsConn, scope *gameScope) RecipientView {
-	recipientID := ""
-	if conn != nil {
-		recipientID = conn.recipientPlayerID()
-	}
-	return RecipientView{
-		Conn:              conn,
-		RecipientPlayerID: recipientID,
-		Perspective:       perspectiveFor(scope, recipientID),
-	}
 }
 
 // perspectiveFor classifies how recipientPlayerID relates to the current Game state.
