@@ -181,10 +181,11 @@ func replayParityScript(t *testing.T, script parityScript) parityOutcome {
 		teams:      script.PlayFormat != "freeForAll",
 	}
 	rig.now = parityBase
-	reg := NewRegistry()
-	reg.now = func() time.Time { return rig.now }
-	reg.shuffle = func(int, func(i, j int)) {} // identity Hat order = submission order
-	reg.orderShuffle = rotationPermutation(t, script.RotationPermutation)
+	reg := NewRegistry(
+		WithClock(func() time.Time { return rig.now }),
+		WithShuffle(func(int, func(i, j int)) {}), // identity Hat order = submission order
+		WithOrderShuffle(rotationPermutation(t, script.RotationPermutation)),
+	)
 	rig.reg = reg
 
 	rig.setup(t, script)
