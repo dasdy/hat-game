@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"testing"
@@ -572,5 +573,56 @@ func TestStrokeFillUndoSnapshotExcludesEntry(t *testing.T) {
 			continue
 		}
 		// strokeWire carries no entry field; this is a compile-time shape check at runtime.
+	}
+}
+
+// TestStrokeWireMappingPreservesJSONShape pins the nil/empty distinction across the domain-to-wire
+// mapping added in issue 89. Before the split the Game stored strokeWire directly, so the buffer
+// and the payload could not disagree; now a mapping sits between them and a nil that became an
+// empty slice (or the reverse) would silently change `null` to `[]` on the wire.
+func TestStrokeWireMappingPreservesJSONShape(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		points []strokePoint
+		want   string
+	}{
+		{name: "nil stays null", points: nil, want: `null`},
+		{name: "empty stays empty array", points: []strokePoint{}, want: `[]`},
+		{name: "values keep lowercase keys", points: []strokePoint{{X: 0.25, Y: 0.5}}, want: `[{"x":0.25,"y":0.5}]`},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			encoded, err := json.Marshal(strokePointsToWire(testCase.points))
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if string(encoded) != testCase.want {
+				t.Fatalf("points JSON = %s, want %s", encoded, testCase.want)
+			}
+		})
+	}
+}
+
+// TestStrokesToWireRoundTripsThroughJSON pins the whole projected stroke, including that an empty
+// Tool is omitted (issue 11 snapshots omit it) and that a nil buffer marshals to null.
+func TestStrokesToWireRoundTripsThroughJSON(t *testing.T) {
+	t.Parallel()
+	if encoded, err := json.Marshal(strokesToWire(nil)); err != nil || string(encoded) != "null" {
+		t.Fatalf("nil buffer JSON = %s (err %v), want null", encoded, err)
+	}
+	buffer := []canvasStroke{
+		{ID: "s1", Color: "#1a1a2e", Width: 5, Points: []strokePoint{{X: 0.1, Y: 0.2}}},
+		{ID: "s2", Tool: "eraser", Color: "#000000", Width: 10, Points: []strokePoint{{X: 0.3, Y: 0.4}}},
+	}
+	encoded, err := json.Marshal(strokesToWire(buffer))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	want := `[{"id":"s1","color":"#1a1a2e","width":5,"points":[{"x":0.1,"y":0.2}]},` +
+		`{"id":"s2","tool":"eraser","color":"#000000","width":10,"points":[{"x":0.3,"y":0.4}]}]`
+	if string(encoded) != want {
+		t.Fatalf("strokes JSON =\n%s\nwant\n%s", encoded, want)
 	}
 }
