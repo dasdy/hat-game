@@ -76,7 +76,7 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 		game.HostID = player.ID
 	}
 	return JoinResult{
-		Player: game.rosterView(player),
+		Player: rosterView(game, player),
 		Token:  player.RejoinToken,
 		HostID: game.HostID,
 	}, nil
@@ -88,7 +88,7 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 func (r *Registry) reclaimLocked(game *Game, player *Player) JoinResult {
 	player.reconnect()
 	return JoinResult{
-		Player:      game.rosterView(player),
+		Player:      rosterView(game, player),
 		Token:       player.RejoinToken,
 		HostID:      game.HostID,
 		Reconnected: true,

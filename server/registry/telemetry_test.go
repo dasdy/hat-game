@@ -413,7 +413,7 @@ func TestStatsForSnapshotOnlyAtFinished(t *testing.T) {
 	reg := NewRegistry()
 	gameID, _, _, _ := reachPlay(t, reg, testWordKosmodrom) //nolint:dogsled // only the game id is needed here
 	game := reg.Get(gameID)
-	if game.statsForSnapshot() != nil {
+	if statsForSnapshot(game) != nil {
 		t.Fatal("statsForSnapshot non-nil during Play, want nil before Finished")
 	}
 }
@@ -427,7 +427,7 @@ func TestTurnLogWireHidesInHandMs(t *testing.T) {
 			{EntryID: "e1", Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 1234567, RemainingMs: 7654321},
 		},
 	}
-	blob, err := json.Marshal(game.turnLogWire())
+	blob, err := json.Marshal(turnLogWire(game))
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}

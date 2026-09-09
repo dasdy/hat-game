@@ -84,7 +84,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
 		r.recordProgressLocked(game)
 		return DevFinishResult{
 			Scores:     game.scoresWire(),
-			Scoreboard: game.scoreboardWire(),
+			Scoreboard: scoreboardWire(game),
 			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}, nil
 	})
@@ -106,7 +106,7 @@ func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
 		r.recordProgressLocked(game)
 		return DevFinishResult{
 			Scores:     game.scoresWire(),
-			Scoreboard: game.scoreboardWire(),
+			Scoreboard: scoreboardWire(game),
 			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}, nil
 	})

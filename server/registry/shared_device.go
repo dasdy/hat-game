@@ -31,7 +31,7 @@ func (r *Registry) AddPlayer(gameID, nickname string) (JoinResult, error) {
 		player := &Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
 		game.Players = append(game.Players, player)
 		return JoinResult{
-			Player: game.rosterView(player),
+			Player: rosterView(game, player),
 			Token:  player.RejoinToken,
 			HostID: game.HostID,
 		}, nil
@@ -90,7 +90,7 @@ func (r *Registry) ReclaimByToken(gameID, rejoinToken string) (JoinResult, error
 		}
 		player.reconnect()
 		return JoinResult{
-			Player:      game.rosterView(player),
+			Player:      rosterView(game, player),
 			Token:       player.RejoinToken,
 			HostID:      game.HostID,
 			Reconnected: true,

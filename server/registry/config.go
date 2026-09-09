@@ -206,7 +206,7 @@ func (r *Registry) AddTeam(gameID, name string) (TeamWire, error) {
 		}
 		team := Team{ID: newTeamID(), Name: teamName}
 		game.Teams = append(game.Teams, team)
-		return game.teamWire(team), nil
+		return teamWire(team), nil
 	}, guardConfiguration, guardTeamsFormat)
 }
 
@@ -253,25 +253,6 @@ func validateLobbyTurnDuration(d time.Duration) error {
 	return nil
 }
 
-// SettingsWire is the lobby settings payload broadcast on change and frozen at roster lock.
-type SettingsWire struct {
-	EntriesPerPlayer int    `json:"entriesPerPlayer"`
-	TurnDurationSec  int    `json:"turnDurationSec"`
-	PlayFormat       string `json:"playFormat"`
-	Round2Mode       string `json:"round2Mode"`
-	PenaltyMode      string `json:"penaltyMode"`
-}
-
-func (g *Game) settingsWire() SettingsWire {
-	return SettingsWire{
-		EntriesPerPlayer: g.EntriesPerPlayer,
-		TurnDurationSec:  int(g.TurnDuration.Seconds()),
-		PlayFormat:       g.PlayFormat.String(),
-		Round2Mode:       g.Round2Mode.String(),
-		PenaltyMode:      g.PenaltyMode.String(),
-	}
-}
-
 // setPlayFormatResult carries the updated settings and any Players whose Team assignment was
 // cleared when switching to Free-for-all (for playerTeamChanged fan-out).
 type setPlayFormatResult struct {
@@ -287,7 +268,7 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 			return setPlayFormatResult{}, err
 		}
 		if next == game.PlayFormat {
-			return setPlayFormatResult{Settings: game.settingsWire()}, nil
+			return setPlayFormatResult{Settings: settingsWire(game)}, nil
 		}
 		// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
 		// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
@@ -298,7 +279,7 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 		}
 		game.PlayFormat = next
 		return setPlayFormatResult{
-			Settings: game.settingsWire(),
+			Settings: settingsWire(game),
 			Cleared:  cleared,
 		}, nil
 	}, guardConfiguration)
@@ -343,7 +324,7 @@ func (r *Registry) UpdateSettings(
 			}
 			game.PenaltyMode = mode
 		}
-		return game.settingsWire(), nil
+		return settingsWire(game), nil
 	}, guardConfiguration)
 }
 

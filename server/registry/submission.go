@@ -101,34 +101,3 @@ func (r *Registry) RemoveEntry(gameID, playerID, entryID string) (removeEntryRes
 		}, nil
 	}, guardSubmission)
 }
-
-func (g *Game) submissionProgressWire() SubmissionProgressWire {
-	players := make([]SubmissionPlayerWire, 0, len(g.Players))
-	doneCount := 0
-	for _, player := range g.Players {
-		count := len(g.Submissions[player.ID])
-		done := count >= g.EntriesPerPlayer
-		if done {
-			doneCount++
-		}
-		players = append(players, SubmissionPlayerWire{
-			PlayerID: player.ID,
-			Count:    count,
-			Done:     done,
-		})
-	}
-	return SubmissionProgressWire{
-		DoneCount:    doneCount,
-		TotalPlayers: len(g.Players),
-		Players:      players,
-	}
-}
-
-func (g *Game) myEntriesWire(playerID string) []EntryWire {
-	drafts := g.Submissions[playerID]
-	out := make([]EntryWire, 0, len(drafts))
-	for _, draft := range drafts {
-		out = append(out, EntryWire(draft))
-	}
-	return out
-}

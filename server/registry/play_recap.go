@@ -42,47 +42,6 @@ type ConfirmRecapResult struct {
 	Stats *GameStatsWire
 }
 
-func (g *Game) turnWire() TurnWire {
-	view := TurnWire{
-		TeamID:      g.activeTeamID(),
-		DescriberID: g.DescriberID,
-		Phase:       g.Phase.String(),
-	}
-	switch g.Phase {
-	case PhaseRecap:
-		if !g.RecapDeadline.IsZero() {
-			view.RecapDeadline = g.RecapDeadline.UnixMilli()
-		}
-	case PhaseInProgress:
-		view.Deadline = g.Deadline.UnixMilli()
-	case PhaseAwaitingStart:
-		// A pending Round carry-over surfaces the leftover time so the awaitingStart splash can
-		// tell players the resumed Turn will run only that long (issue 75, ADR 0016).
-		if g.CarryRemaining > 0 {
-			view.CarryRemainingMs = g.CarryRemaining.Milliseconds()
-		}
-	}
-	return view
-}
-
-func (g *Game) snapshotTurnRecapSummary() *TurnRecapSummaryWire {
-	if !g.inRecap() {
-		return nil
-	}
-	return &TurnRecapSummaryWire{
-		Reason:         g.RecapReason,
-		TurnScore:      g.turnScoreFromLog(),
-		WordsReturning: g.wordsReturningFromLog(),
-	}
-}
-
-func (g *Game) recapDeadlineForSnapshot() int64 {
-	if !g.inRecap() || g.RecapDeadline.IsZero() {
-		return 0
-	}
-	return g.RecapDeadline.UnixMilli()
-}
-
 // The inHandMs argument is the interval the Entry spent in hand for this draw (fun-stats telemetry,
 // issues 79, 80); it rides the log row so the confirm-time fold reads it against the confirmed
 // outcome. It never reaches the wire (turnLogWire maps fields explicitly).
@@ -165,21 +124,6 @@ func (g *Game) wordsReturningFromLog() int {
 		}
 	}
 	return count
-}
-
-// turnLogWire maps each recap row to its wire view, field by field, so the server-internal
-// InHandMs telemetry (issues 79, 80) never reaches the wire (ADR 0002).
-func (g *Game) turnLogWire() []TurnLogEntryWire {
-	out := make([]TurnLogEntryWire, 0, len(g.TurnLog))
-	for _, row := range g.TurnLog {
-		out = append(out, TurnLogEntryWire{
-			EntryID:   row.EntryID,
-			Text:      row.Text,
-			Outcome:   row.Outcome,
-			GuesserID: row.GuesserID,
-		})
-	}
-	return out
 }
 
 func (g *Game) findSealedEntry(entryID string) HatEntry {
@@ -355,11 +299,11 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []TurnRe
 			Reason:         game.RecapReason,
 			Scores:         game.scoresWire(),
 			HatSize:        len(game.Hat),
-			Turn:           game.turnWire(),
+			Turn:           turnWire(game),
 			TurnScore:      game.turnScoreFromLog(),
 			WordsReturning: game.wordsReturningFromLog(),
 			RecapDeadline:  game.RecapDeadline.UnixMilli(),
-			Log:            game.turnLogWire(),
+			Log:            turnLogWire(game),
 		}, nil
 	}, guardDescriberRecap(playerID))
 }
@@ -460,7 +404,7 @@ func RecapConfirmPayload(result ConfirmRecapResult) map[string]any {
 func buildTurnRecapPayload(game *Game, includeLogText bool) map[string]any {
 	payload := map[string]any{
 		"reason":         game.RecapReason,
-		"turn":           game.turnWire(),
+		"turn":           turnWire(game),
 		"scores":         game.scoresWire(),
 		"hatSize":        len(game.Hat),
 		"turnScore":      game.turnScoreFromLog(),
@@ -468,7 +412,7 @@ func buildTurnRecapPayload(game *Game, includeLogText bool) map[string]any {
 		"recapDeadline":  game.RecapDeadline.UnixMilli(),
 	}
 	if includeLogText {
-		payload["log"] = game.turnLogWire()
+		payload["log"] = turnLogWire(game)
 	}
 	return payload
 }

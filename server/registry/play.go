@@ -66,7 +66,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			HatSize: len(game.Hat),
 			Round:   game.Round,
 			Scores:  game.scoresWire(),
-			Turn:    game.turnWire(),
+			Turn:    turnWire(game),
 		}, nil
 	}, guardSubmission)
 }
@@ -211,7 +211,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 		return startTurnResult{
 			Entry:   entry,
 			HatSize: len(game.Hat),
-			Turn:    game.turnWire(),
+			Turn:    turnWire(game),
 		}, nil
 	}, guardDescriberTurn(playerID))
 }
@@ -325,7 +325,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, 
 			PenaltyHoldSize: len(game.PenaltyHold),
 			TurnScore:       game.turnScoreFromLog(),
 			NextEntry:       &EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-			Turn:            game.turnWire(),
+			Turn:            turnWire(game),
 		}, nil
 	}
 	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap
@@ -357,7 +357,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, 
 		WordsReturning:  recap.WordsReturning,
 		RecapDeadline:   recap.RecapDeadline,
 		PendingBoundary: pending,
-		Log:             game.turnLogWire(),
+		Log:             turnLogWire(game),
 	}, nil
 }
 
@@ -471,29 +471,6 @@ func (g *Game) finish(now time.Time) {
 	g.clearStrokes()
 }
 
-// ScoreboardWire builds the final tally: cumulative Scores, per-Round subtotals, and the winning
-// Team IDs (the Teams sharing the highest cumulative Score — more than one on a tie).
-func (g *Game) scoreboardWire() *ScoreboardWire {
-	best := 0
-	for _, score := range g.Scores {
-		if score > best {
-			best = score
-		}
-	}
-	winners := make([]string, 0, 1)
-	// Iterate TeamOrder (not the map) so winners come out in a stable, roster-aligned order.
-	for _, teamID := range g.TeamOrder {
-		if g.Scores[teamID] == best {
-			winners = append(winners, teamID)
-		}
-	}
-	return &ScoreboardWire{
-		Cumulative: g.scoresWire(),
-		PerRound:   g.roundScoresWire(),
-		Winners:    winners,
-	}
-}
-
 // RoundTransition is a Round the server clock auto-advanced when its intermission lapsed, ready
 // for the hub to broadcast as a roundStarted event. Payload is the Entry-free event body (the
 // opening Turn of the new Round is awaiting Start, so no Entry is in play).
@@ -514,7 +491,7 @@ func roundStartedPayload(game *Game) map[string]any {
 		"round":   game.Round,
 		"hatSize": len(game.Hat),
 		"scores":  game.scoresWire(),
-		"turn":    game.turnWire(),
+		"turn":    turnWire(game),
 	}
 }
 

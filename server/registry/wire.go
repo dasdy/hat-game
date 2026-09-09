@@ -77,6 +77,15 @@ type GameStatsWire struct {
 	Callouts []statCalloutWire `json:"callouts"`
 }
 
+// SettingsWire is the lobby settings payload broadcast on change and frozen at roster lock.
+type SettingsWire struct {
+	EntriesPerPlayer int    `json:"entriesPerPlayer"`
+	TurnDurationSec  int    `json:"turnDurationSec"`
+	PlayFormat       string `json:"playFormat"`
+	Round2Mode       string `json:"round2Mode"`
+	PenaltyMode      string `json:"penaltyMode"`
+}
+
 // RosterPlayer is the JSON view of a Player sent to clients. The secret RejoinToken is never
 // part of the roster — it is relayed once, privately, in the welcome ack (see ws_handlers.go).
 type RosterPlayer struct {
@@ -142,29 +151,6 @@ type TurnRecapSummaryWire struct {
 	TurnScore      int                `json:"turnScore"`
 	WordsReturning int                `json:"wordsReturning"`
 	Log            []TurnLogEntryWire `json:"log,omitempty"` // Describer-only; scoped in snapshot
-}
-
-// rosterView builds the wire view of a Player against a Game's current Host.
-func (g *Game) rosterView(player *Player) RosterPlayer {
-	return RosterPlayer{
-		ID:        player.ID,
-		Nickname:  player.Nickname,
-		TeamID:    player.TeamID,
-		IsHost:    g.HostID == player.ID,
-		Connected: player.Connected,
-	}
-}
-
-func (g *Game) teamWire(t Team) TeamWire {
-	return TeamWire(t)
-}
-
-func (g *Game) teamsWire() []TeamWire {
-	out := make([]TeamWire, 0, len(g.Teams))
-	for _, team := range g.Teams {
-		out = append(out, g.teamWire(team))
-	}
-	return out
 }
 
 // StrokePointWire is one drawing sample on the wire, in canvas-normalized [0,1] coordinates.

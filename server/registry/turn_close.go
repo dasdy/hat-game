@@ -18,7 +18,7 @@ func (r *Registry) closeTurnIntoRecap(
 		Reason:         reason,
 		Scores:         game.scoresWire(),
 		HatSize:        len(game.Hat),
-		Turn:           game.turnWire(),
+		Turn:           turnWire(game),
 		TurnScore:      game.turnScoreFromLog(),
 		WordsReturning: game.wordsReturningFromLog(),
 		RecapDeadline:  game.RecapDeadline.UnixMilli(),
@@ -89,7 +89,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 		return ConfirmRecapResult{
 			Boundary:   GotItFinished,
 			Scores:     game.scoresWire(),
-			Scoreboard: game.scoreboardWire(),
+			Scoreboard: scoreboardWire(game),
 			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}
 	case GotItRoundEnded:
@@ -100,7 +100,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 			Boundary:             GotItRoundEnded,
 			Scores:               game.scoresWire(),
 			HatSize:              len(game.Hat),
-			Turn:                 game.turnWire(),
+			Turn:                 turnWire(game),
 			Round:                game.Round,
 			RoundScores:          game.roundScoresWire(),
 			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
@@ -113,7 +113,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 			Boundary: GotItContinue,
 			Scores:   game.scoresWire(),
 			HatSize:  len(game.Hat),
-			Turn:     game.turnWire(),
+			Turn:     turnWire(game),
 		}
 	}
 }
@@ -134,7 +134,7 @@ func (r *Registry) confirmRoundCarry(game *Game) ConfirmRecapResult {
 		Boundary:    GotItRoundCarry,
 		Scores:      game.scoresWire(),
 		HatSize:     len(game.Hat),
-		Turn:        game.turnWire(),
+		Turn:        turnWire(game),
 		Round:       game.Round,
 		RoundScores: game.roundScoresWire(),
 	}
