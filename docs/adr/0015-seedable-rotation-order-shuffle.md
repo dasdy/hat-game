@@ -37,7 +37,7 @@ engines a matching mechanism, with values differing by seed:
 ## Consequences
 
 - Go: a new `Registry.orderShuffle` seam (`server/registry.go`, wired in `server/main.go`);
-  `StartPlay` shuffles `TeamOrder` and builds the frozen `Game.MemberOrder` (`server/play.go`,
+  `StartPlay` shuffles `TeamOrder` and builds the frozen `Game.MemberOrder` (`server/registry/play.go`,
   `server/domain.go`); `readyNextDescriber` reads `MemberOrder`. Tests in
   `server/play_rotation_test.go`.
 - TS: a new `LocalEngineState.memberOrder` (`web/src/local/engine/types.ts`), reset in

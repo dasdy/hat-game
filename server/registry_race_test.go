@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
@@ -17,23 +18,23 @@ import (
 //
 //nolint:paralleltest // owns live WebSocket pumps and a shared httptest server
 func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
-	registry := NewRegistry()
+	reg := registry.NewRegistry()
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	gameID, conns, all := reachPlayWS(t, srv, registry)
+	gameID, conns, all := reachPlayWS(t, srv, reg)
 	t.Cleanup(func() {
 		for _, conn := range all {
 			_ = conn.Close()
 		}
 	})
-	describerID := configureDrawingRound(t, registry, gameID)
+	describerID := configureDrawingRound(t, reg, gameID)
 	describer := conns[describerID]
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{
-		ID: "race", Color: "#000", Width: 2, Point: strokePointWire{X: 0.1, Y: 0.1},
+		ID: "race", Color: "#000", Width: 2, Point: registry.StrokePointWire{X: 0.1, Y: 0.1},
 	})
 
 	workers := len(all)
@@ -46,15 +47,15 @@ func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 			for j := range 50 {
 				switch (worker + j) % 6 {
 				case 0:
-					_, _ = registry.HostID(gameID)
+					_, _ = reg.HostID(gameID)
 				case 1:
-					_, _, _ = registry.HostAndPlayer(gameID, describerID)
+					_, _, _ = reg.HostAndPlayer(gameID, describerID)
 				case 2:
-					_, _ = registry.HandoffSafe(gameID)
+					_, _ = reg.HandoffSafe(gameID)
 				case 3:
-					_, _ = registry.ScopedSnapshot(gameID, describerID)
+					_, _ = reg.ScopedSnapshot(gameID, describerID)
 				case 4:
-					_ = registry.StrokePoints(gameID, describerID, "race", []strokePoint{{X: 0.1, Y: 0.2}})
+					_ = reg.StrokePoints(gameID, describerID, "race", []registry.StrokePoint{{X: 0.1, Y: 0.2}})
 				default:
 					_ = writeCommand(conn, "requestSnapshot", struct{}{})
 				}
@@ -64,18 +65,16 @@ func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 	waitGroup.Wait()
 }
 
-func configureDrawingRound(t *testing.T, registry *Registry, gameID string) string {
+func configureDrawingRound(t *testing.T, reg *registry.Registry, gameID string) string {
 	t.Helper()
-	registry.mu.Lock()
-	game, ok := registry.games[gameID]
-	if !ok {
-		registry.mu.Unlock()
+	var describerID string
+	if !reg.EditUnderLock(gameID, func(game *registry.Game) {
+		game.Round2Mode = registry.Round2ModeDrawing
+		game.Round = registry.DrawingRound
+		describerID = game.DescriberID
+	}) {
 		t.Fatal("game missing")
 	}
-	game.Round2Mode = Round2ModeDrawing
-	game.Round = drawingRound
-	describerID := game.DescriberID
-	registry.mu.Unlock()
 	return describerID
 }
 

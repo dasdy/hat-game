@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 //go:embed static/*
@@ -20,13 +21,13 @@ var staticFS embed.FS
 // indexHTML is the SPA entry point; unmatched routes fall back to it.
 const indexHTML = "index.html"
 
-func newServer(registry *Registry, hub *Hub, sec *Security) http.Handler {
+func newServer(reg *registry.Registry, hub *Hub, sec *Security) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
-	mux.HandleFunc("POST /api/games", handleCreateGame(registry))
-	mux.HandleFunc("GET /api/games", handleResolveCode(registry, sec))
+	mux.HandleFunc("POST /api/games", handleCreateGame(reg))
+	mux.HandleFunc("GET /api/games", handleResolveCode(reg, sec))
 	mux.HandleFunc("POST /api/client-error", handleClientError())
-	mux.HandleFunc("GET /ws", hub.handleWS(registry, sec))
+	mux.HandleFunc("GET /ws", hub.handleWS(reg, sec))
 
 	static, err := fs.Sub(staticFS, "static")
 	if err != nil {
@@ -140,11 +141,11 @@ type createGameRequest struct {
 	IntermissionDurationSec *int `json:"intermissionDurationSec"`
 }
 
-func handleCreateGame(registry *Registry) http.HandlerFunc {
+func handleCreateGame(reg *registry.Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		params, err := parseCreateGameRequest(request)
 		if err != nil {
-			if code, ok := ErrorCode(err); ok {
+			if code, ok := registry.ErrorCode(err); ok {
 				logging.Current().Warn("create game rejected", "error_code", code)
 				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": code})
 				return
@@ -153,14 +154,14 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
 			return
 		}
-		game, err := registry.Create(params)
+		game, err := reg.Create(params)
 		if err != nil {
-			if code, ok := ErrorCode(err); ok {
+			if code, ok := registry.ErrorCode(err); ok {
 				// The admission cap (issue 82) is capacity exhaustion, not a bad request: answer 503
 				// so it is distinct from the per-IP RATE_LIMITED 429. Other command errors (e.g.
 				// out-of-bounds timing overrides) stay 400.
 				status := http.StatusBadRequest
-				if code == registryFullCode {
+				if code == registry.RegistryFullCode {
 					status = http.StatusServiceUnavailable
 				}
 				logging.Current().Warn("create game rejected", "error_code", code)
@@ -180,29 +181,33 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 	}
 }
 
-func parseCreateGameRequest(request *http.Request) (GameParams, error) {
+func parseCreateGameRequest(request *http.Request) (registry.GameParams, error) {
 	if request.Body == nil {
-		return GameParams{}, nil
+		return registry.GameParams{}, nil
 	}
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
-		return GameParams{}, fmt.Errorf("read create body: %w", err)
+		return registry.GameParams{}, fmt.Errorf("read create body: %w", err)
 	}
 	if len(body) == 0 {
-		return GameParams{}, nil
+		return registry.GameParams{}, nil
 	}
 	var req createGameRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		return GameParams{}, fmt.Errorf("parse create body: %w", err)
+		return registry.GameParams{}, fmt.Errorf("parse create body: %w", err)
 	}
-	return gameParamsFromSeconds(req.TurnDurationSec, req.IntermissionDurationSec)
+	params, paramsErr := registry.GameParamsFromSeconds(req.TurnDurationSec, req.IntermissionDurationSec)
+	if paramsErr != nil {
+		return registry.GameParams{}, fmt.Errorf("create params: %w", paramsErr)
+	}
+	return params, nil
 }
 
 // handleResolveCode maps a human-entered join code (?code=) to its Game id so a second client
 // can open /ws?game=<id>. It also returns the canonical share link so the link format lives
 // only here, never re-derived on the client. An unknown code returns 404 with a stable error
 // code the client translates (ADR 0004).
-func handleResolveCode(registry *Registry, sec *Security) http.HandlerFunc {
+func handleResolveCode(reg *registry.Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		code := request.URL.Query().Get("code")
 		normalized := strings.ToUpper(strings.TrimSpace(code))
@@ -211,7 +216,7 @@ func handleResolveCode(registry *Registry, sec *Security) http.HandlerFunc {
 			sec.WriteRateLimited(writer)
 			return
 		}
-		gameID, ok := registry.GetByJoinCode(code)
+		gameID, ok := reg.GetByJoinCode(code)
 		if !ok {
 			sec.JoinFailures.RecordFailure(clientIP, normalized)
 			logging.Current().Warn("resolve code rejected", "error_code", "GAME_NOT_FOUND")

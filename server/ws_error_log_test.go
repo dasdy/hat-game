@@ -4,16 +4,18 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 //nolint:paralleltest // captures the package logger; parallel runs race on the global and lose log lines
 func TestWSCommandRejectionsAreLogged(t *testing.T) {
-	registry := NewRegistry()
+	reg := registry.NewRegistry()
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
@@ -33,11 +35,11 @@ func TestWSCommandRejectionsAreLogged(t *testing.T) {
 		{
 			name: "WRONG_STAGE",
 			run: func() {
-				stageGame := mustCreate(t, registry)
-				players := joinPlayers(t, registry, stageGame.ID, "Ava", "Ben", "Cara", "Dan")
-				teamA, teamB := registry.Get(stageGame.ID).Teams[0].ID, registry.Get(stageGame.ID).Teams[1].ID
-				assignAllToTeams(t, registry, stageGame.ID, teamA, teamB, players)
-				lockRosterOK(t, registry, stageGame.ID)
+				stageGame := mustCreate(t, reg)
+				players := joinPlayers(t, reg, stageGame.ID, "Ava", "Ben", "Cara", "Dan")
+				teamA, teamB := reg.Get(stageGame.ID).Teams[0].ID, reg.Get(stageGame.ID).Teams[1].ID
+				assignAllToTeams(t, reg, stageGame.ID, teamA, teamB, players)
+				lockRosterOK(t, reg, stageGame.ID)
 				conn := dialGame(t, srv, stageGame.ID)
 				expect(t, conn, eventSnapshot)
 				sendCommand(t, conn, "join", joinCmd{Nickname: "Late"})

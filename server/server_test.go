@@ -9,12 +9,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 // newTestServer builds the HTTP handler with its own registry and hub for tests that only
 // need the static/JSON routes.
 func newTestServer() http.Handler {
-	return testHandler(NewRegistry(), NewHub())
+	return testHandler(registry.NewRegistry(), NewHub())
 }
 
 func TestHealthEndpoint(t *testing.T) {
@@ -52,8 +54,8 @@ func TestIndexServed(t *testing.T) {
 
 func TestCreateGameEndpoint(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	handler := testHandler(registry, NewHub())
+	reg := registry.NewRegistry()
+	handler := testHandler(reg, NewHub())
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 	rec := httptest.NewRecorder()
@@ -72,15 +74,15 @@ func TestCreateGameEndpoint(t *testing.T) {
 	if !strings.Contains(body["link"], body["joinCode"]) {
 		t.Fatalf("share link %q does not embed join code %q", body["link"], body["joinCode"])
 	}
-	if registry.Len() != 1 {
-		t.Fatalf("registry has %d games, want 1", registry.Len())
+	if reg.Len() != 1 {
+		t.Fatalf("registry has %d games, want 1", reg.Len())
 	}
 }
 
 func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	handler := testHandler(registry, NewHub())
+	reg := registry.NewRegistry()
+	handler := testHandler(reg, NewHub())
 
 	req := httptest.NewRequestWithContext(
 		t.Context(),
@@ -98,7 +100,7 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	game := registry.Get(body["id"])
+	game := reg.Get(body["id"])
 	if game.TurnDuration != 3*time.Second {
 		t.Fatalf("TurnDuration = %v, want 3s", game.TurnDuration)
 	}
@@ -109,7 +111,7 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 
 func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	t.Parallel()
-	handler := testHandler(NewRegistry(), NewHub())
+	handler := testHandler(registry.NewRegistry(), NewHub())
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationSec":0}`),
@@ -124,16 +126,16 @@ func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if body["code"] != settingsBoundsCode {
-		t.Fatalf("error code = %q, want %s", body["code"], settingsBoundsCode)
+	if body["code"] != registry.SettingsBoundsCode {
+		t.Fatalf("error code = %q, want %s", body["code"], registry.SettingsBoundsCode)
 	}
 }
 
 func TestResolveCodeEndpoint(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	handler := testHandler(registry, NewHub())
-	game := mustCreate(t, registry)
+	reg := registry.NewRegistry()
+	handler := testHandler(reg, NewHub())
+	game := mustCreate(t, reg)
 
 	// A known code (lowercased here to confirm case-insensitive lookup) resolves to its id.
 	req := httptest.NewRequestWithContext(

@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
@@ -16,38 +17,38 @@ import (
 // rotation shuffle to the identity (ADR 0015), so a deal is the shared fixture's
 // 4-players-across-2-teams split: Mara and Ada on Team 1, Theo and Boyd on Team 2.
 type teamsLobby struct {
-	registry *Registry
-	gameID   string
-	host     *websocket.Conn
-	guest    *websocket.Conn
+	reg    *registry.Registry
+	gameID string
+	host   *websocket.Conn
+	guest  *websocket.Conn
 	// all is every connection in the lobby, host first — the recipients of any broadcast.
 	all []*websocket.Conn
 }
 
 func newTeamsLobby(t *testing.T) teamsLobby {
 	t.Helper()
-	registry := withOrderShuffle(identityOrderShuffle)
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := withOrderShuffle(identityOrderShuffle)
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	theo, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 	ada, _ := joinPlayer(t, srv, game.ID, "Ada", host, theo)
 	boyd, _ := joinPlayer(t, srv, game.ID, "Boyd", host, theo, ada)
 	return teamsLobby{
-		registry: registry,
-		gameID:   game.ID,
-		host:     host,
-		guest:    theo,
-		all:      []*websocket.Conn{host, theo, ada, boyd},
+		reg:    reg,
+		gameID: game.ID,
+		host:   host,
+		guest:  theo,
+		all:    []*websocket.Conn{host, theo, ada, boyd},
 	}
 }
 
 // seating reports the Team name each Player sits on, keyed by nickname.
 func (l teamsLobby) seating(t *testing.T) map[string]string {
 	t.Helper()
-	return teamOf(t, l.registry, l.gameID)
+	return teamOf(t, l.reg, l.gameID)
 }
 
 // drainTeamChanges reads one playerTeamChanged per seat off every connection, clearing the
@@ -60,9 +61,9 @@ func (l teamsLobby) drainTeamChanges(t *testing.T) {
 }
 
 // teamOf reports the Team name each Player sits on, keyed by nickname.
-func teamOf(t *testing.T, registry *Registry, gameID string) map[string]string {
+func teamOf(t *testing.T, reg *registry.Registry, gameID string) map[string]string {
 	t.Helper()
-	game := registry.Get(gameID)
+	game := reg.Get(gameID)
 	names := make(map[string]string, len(game.Teams))
 	for _, team := range game.Teams {
 		names[team.ID] = team.Name
@@ -177,13 +178,13 @@ func TestWSAssignmentCommandsRejectedInFreeForAll(t *testing.T) {
 	t.Parallel()
 	lobby := newTeamsLobby(t)
 
-	sendCommand(t, lobby.host, "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll})
+	sendCommand(t, lobby.host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
 	drainAll(t, eventSettingsChanged, lobby.all...)
 
 	for _, cmdType := range []string{"shuffleAssignments", "resetAssignments"} {
 		sendCommand(t, lobby.host, cmdType, struct{}{})
-		if payload := payloadMap(t, expect(t, lobby.host, eventError)); payload["code"] != notTeamsFormatCode {
-			t.Fatalf("%s error code = %v, want %s", cmdType, payload["code"], notTeamsFormatCode)
+		if payload := payloadMap(t, expect(t, lobby.host, eventError)); payload["code"] != registry.NotTeamsFormatCode {
+			t.Fatalf("%s error code = %v, want %s", cmdType, payload["code"], registry.NotTeamsFormatCode)
 		}
 	}
 }

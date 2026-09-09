@@ -1,5 +1,7 @@
 package main
 
+import "github.com/dasdy/hat-game/server/registry"
+
 // Connection-side half of recipient scoping. These are the only scoping helpers that take a
 // *wsConn, so they stay with the transport when the domain half moves out (ADR 0013).
 
@@ -22,13 +24,13 @@ func mayExecuteAsPlayer(conn *wsConn, playerID string) bool {
 }
 
 // recipientView builds the scoping context for one connection watching a Game.
-func recipientView(conn *wsConn, scope *gameScope) RecipientView {
+func recipientView(conn *wsConn, scope *registry.GameScope) registry.RecipientView {
 	recipientID := ""
 	if conn != nil {
 		recipientID = conn.recipientPlayerID()
 	}
-	return RecipientView{
+	return registry.RecipientView{
 		RecipientPlayerID: recipientID,
-		Perspective:       perspectiveFor(scope, recipientID),
+		Perspective:       registry.PerspectiveFor(scope, recipientID),
 	}
 }

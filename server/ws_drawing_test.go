@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
@@ -12,13 +13,13 @@ import (
 // the Describer's connection plus the watchers. The Round-2 advance is forced on the registry (the
 // round loop is covered elsewhere); the Turn is started over the wire so the canvas is live.
 func startDrawingTurn(
-	t *testing.T, srv *httptest.Server, registry *Registry,
+	t *testing.T, srv *httptest.Server, reg *registry.Registry,
 ) (string, *websocket.Conn, []*websocket.Conn) {
 	t.Helper()
-	gameID, conns, all := reachPlayWS(t, srv, registry)
-	game := registry.Get(gameID)
-	game.Round2Mode = Round2ModeDrawing
-	game.Round = drawingRound
+	gameID, conns, all := reachPlayWS(t, srv, reg)
+	game := reg.Get(gameID)
+	game.Round2Mode = registry.Round2ModeDrawing
+	game.Round = registry.DrawingRound
 	describer := conns[game.DescriberID]
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
@@ -33,13 +34,13 @@ func startDrawingTurn(
 
 // startFFADrawingTurn drives a three-player Free-for-all Game into a live Round 2 Drawing Turn.
 func startFFADrawingTurn(
-	t *testing.T, srv *httptest.Server, registry *Registry,
+	t *testing.T, srv *httptest.Server, reg *registry.Registry,
 ) (string, *websocket.Conn, []*websocket.Conn) {
 	t.Helper()
-	gameID, conns, all := reachFFAPlayWS(t, srv, registry)
-	stored := registry.Get(gameID)
-	stored.Round2Mode = Round2ModeDrawing
-	stored.Round = drawingRound
+	gameID, conns, all := reachFFAPlayWS(t, srv, reg)
+	stored := reg.Get(gameID)
+	stored.Round2Mode = registry.Round2ModeDrawing
+	stored.Round = registry.DrawingRound
 	describer := conns[stored.DescriberID]
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
@@ -74,19 +75,21 @@ func assertRelayedStrokeStarted(t *testing.T, got map[string]any, wantX, wantY f
 
 func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	defer srv.Close()
-	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
+	gameID, describer, watchers := startDrawingTurn(t, srv, reg)
 
-	point := strokePointWire{X: 0.25, Y: 0.5}
+	point := registry.StrokePointWire{X: 0.25, Y: 0.5}
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeStarted))
 		assertRelayedStrokeStarted(t, got, 0.25, 0.5)
 	}
 
-	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "s1", Points: []strokePointWire{{X: 0.3, Y: 0.6}}})
+	sendCommand(t, describer, "strokePoints", strokePointsCmd{
+		ID: "s1", Points: []registry.StrokePointWire{{X: 0.3, Y: 0.6}},
+	})
 	drainAll(t, eventStrokePoints, watchers...)
 	sendCommand(t, describer, "strokeEnd", strokeEndCmd{ID: "s1"})
 	drainAll(t, eventStrokeEnded, watchers...)
@@ -100,7 +103,7 @@ func TestDrawingStrokeRelayFanOut(t *testing.T) {
 	}
 
 	// The completed stroke is buffered for the in-hand Entry.
-	if got := registry.Get(gameID).Strokes; len(got) != 1 {
+	if got := reg.Get(gameID).Strokes; len(got) != 1 {
 		t.Fatalf("buffer = %d strokes, want 1", len(got))
 	}
 
@@ -153,15 +156,15 @@ func assertStrokePointWireShape(t *testing.T, raw any) {
 
 func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	defer srv.Close()
-	_, describer, watchers := startFFADrawingTurn(t, srv, registry)
+	_, describer, watchers := startFFADrawingTurn(t, srv, reg)
 	if len(watchers) != 2 {
 		t.Fatalf("FFA drawing wants 2 non-Describers, got %d", len(watchers))
 	}
 
-	point := strokePointWire{X: 0.25, Y: 0.5}
+	point := registry.StrokePointWire{X: 0.25, Y: 0.5}
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeStarted))
@@ -171,16 +174,16 @@ func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
 
 func TestDrawingStrokeFromNonDescriberDropped(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	defer srv.Close()
-	_, describer, watchers := startDrawingTurn(t, srv, registry)
+	_, describer, watchers := startDrawingTurn(t, srv, reg)
 	watcher := watchers[0]
 
 	// A non-Describer's stroke must not relay. We prove it by sending a valid Describer stroke right
 	// after: the watcher's first strokeStarted must be the Describer's, not the dropped one.
-	badStart := strokeStartCmd{ID: "bad", Color: "#000", Width: 5, Point: strokePointWire{X: 0.1, Y: 0.1}}
-	goodStart := strokeStartCmd{ID: "good", Color: "#000", Width: 5, Point: strokePointWire{X: 0.2, Y: 0.2}}
+	badStart := strokeStartCmd{ID: "bad", Color: "#000", Width: 5, Point: registry.StrokePointWire{X: 0.1, Y: 0.1}}
+	goodStart := strokeStartCmd{ID: "good", Color: "#000", Width: 5, Point: registry.StrokePointWire{X: 0.2, Y: 0.2}}
 	sendCommand(t, watcher, "strokeStart", badStart)
 	sendCommand(t, describer, "strokeStart", goodStart)
 
@@ -192,20 +195,20 @@ func TestDrawingStrokeFromNonDescriberDropped(t *testing.T) {
 
 func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	defer srv.Close()
-	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
+	gameID, describer, watchers := startDrawingTurn(t, srv, reg)
 
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{
-		ID: "s1", Color: "#ff5a5f", Width: 5, Point: strokePointWire{X: 0.1, Y: 0.1},
+		ID: "s1", Color: "#ff5a5f", Width: 5, Point: registry.StrokePointWire{X: 0.1, Y: 0.1},
 	})
 	drainAll(t, eventStrokeStarted, watchers...)
 	sendCommand(t, describer, "strokeEnd", strokeEndCmd{ID: "s1"})
 	drainAll(t, eventStrokeEnded, watchers...)
 
 	sendCommand(t, describer, "strokeFill", strokeFillCmd{
-		ID: "fill-1", Color: "#3d8bff", Point: strokePointWire{X: 0.5, Y: 0.5},
+		ID: "fill-1", Color: "#3d8bff", Point: registry.StrokePointWire{X: 0.5, Y: 0.5},
 	})
 	for _, w := range watchers {
 		got := payloadMap(t, expect(t, w, eventStrokeFilled))
@@ -227,31 +230,31 @@ func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
 			t.Fatalf("strokeUndo relay carried Entry text")
 		}
 	}
-	if len(registry.Get(gameID).Strokes) != 1 {
-		t.Fatalf("buffer after undo = %d strokes, want 1", len(registry.Get(gameID).Strokes))
+	if len(reg.Get(gameID).Strokes) != 1 {
+		t.Fatalf("buffer after undo = %d strokes, want 1", len(reg.Get(gameID).Strokes))
 	}
 }
 
 func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	defer srv.Close()
-	gameID, describer, watchers := startDrawingTurn(t, srv, registry)
+	gameID, describer, watchers := startDrawingTurn(t, srv, reg)
 
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{
-		ID: "flood", Color: "#000", Width: 5, Point: strokePointWire{X: 0, Y: 0},
+		ID: "flood", Color: "#000", Width: 5, Point: registry.StrokePointWire{X: 0, Y: 0},
 	})
 	drainAll(t, eventStrokeStarted, watchers...)
 
-	registry.mu.Lock()
-	registry.games[gameID].strokePointTokens = 0
-	registry.games[gameID].strokePointLastRefill = time.Now()
-	registry.mu.Unlock()
+	reg.EditUnderLock(gameID, func(game *registry.Game) {
+		game.StrokePointTokens = 0
+		game.StrokePointLastRefill = time.Now()
+	})
 
-	flood := make([]strokePointWire, 300)
+	flood := make([]registry.StrokePointWire, 300)
 	for i := range flood {
-		flood[i] = strokePointWire{X: float64(i) / 300, Y: 0.5}
+		flood[i] = registry.StrokePointWire{X: float64(i) / 300, Y: 0.5}
 	}
 	sendCommand(t, describer, "strokePoints", strokePointsCmd{ID: "flood", Points: flood})
 

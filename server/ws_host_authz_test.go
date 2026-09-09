@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
@@ -14,15 +15,15 @@ import (
 // sequentially (no t.Run), since the assertions read replies off that single socket in order.
 func TestWSHostCommandsRejectNonHost(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 
-	stored := registry.Get(game.ID)
+	stored := reg.Get(game.ID)
 	teamA := stored.Teams[0].ID
 	wantTeamCount := len(stored.Teams)
 	wantTeamName := stored.Teams[0].Name
@@ -37,7 +38,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		{"addTeam", "addTeam", addTeamCmd{Name: "Hackers"}},
 		{"removeTeam", "removeTeam", removeTeamCmd{TeamID: teamA}},
 		{"renameTeam", "renameTeam", renameTeamCmd{TeamID: teamA, Name: "Renamed"}},
-		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: playFormatFreeForAll}},
+		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()}},
 		{"lockRoster", "lockRoster", struct{}{}},
 		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)}},
 	}
@@ -48,8 +49,8 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		}
 	}
 
-	after := registry.Get(game.ID)
-	if after.Stage != StageConfiguration {
+	after := reg.Get(game.ID)
+	if after.Stage != registry.StageConfiguration {
 		t.Fatalf("Stage = %v, want Configuration (no host command applied)", after.Stage)
 	}
 	if len(after.Teams) != wantTeamCount {
@@ -64,7 +65,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 	if after.EntriesPerPlayer != wantEntries {
 		t.Fatalf("EntriesPerPlayer = %d, want unchanged %d", after.EntriesPerPlayer, wantEntries)
 	}
-	if seat := after.playerByID(guestID); seat == nil || seat.TeamID != "" {
+	if seat := after.PlayerByID(guestID); seat == nil || seat.TeamID != "" {
 		t.Fatalf("guest TeamID = %v, want unassigned", seat)
 	}
 }
@@ -73,13 +74,13 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 // the permission gate: a bad target id is mapped from the domain commandError to its wire code.
 func TestWSHostCommandsMapDomainErrors(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
-	teamA := registry.Get(game.ID).Teams[0].ID
+	teamA := reg.Get(game.ID).Teams[0].ID
 
 	cases := []struct {
 		name     string
@@ -105,11 +106,11 @@ func TestWSHostCommandsMapDomainErrors(t *testing.T) {
 // a connection that completed the snapshot handshake but never joined cannot drive the Game.
 func TestWSCommandsRejectedBeforeJoin(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	stranger := dialGame(t, srv, game.ID)
 	expect(t, stranger, eventSnapshot)
 
@@ -136,12 +137,12 @@ func TestWSCommandsRejectedBeforeJoin(t *testing.T) {
 // the domain answers with NOT_DESCRIBER.
 func TestWSPlayerTurnCommandsRejectNonDescriber(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	gameID, conns, _ := reachPlayWS(t, srv, registry)
-	describerID := registry.Get(gameID).DescriberID
+	gameID, conns, _ := reachPlayWS(t, srv, reg)
+	describerID := reg.Get(gameID).DescriberID
 	var bystander *websocket.Conn
 	for id, conn := range conns {
 		if id != describerID {

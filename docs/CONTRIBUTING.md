@@ -10,8 +10,8 @@ TypeScript contract (`web/src/game/protocol.ts`). A field or message type change
 
 When adding or changing a **server event** or **client command**:
 
-1. **Go wire types** — structs in `server/wire.go` and any command payload structs in
-   `server/protocol.go`.
+1. **Go wire types** — outbound structs in `server/registry/wire.go` and inbound command
+   payload structs in `server/protocol.go` (they stay with the handlers that unmarshal them).
 2. **Go vocabulary** — add an `event*` constant in `server/protocol.go` or register the
    command in `commandHandlers` (`server/ws_handlers.go`). Event names are parsed from
    `protocol.go`; error codes are scanned from emission sites — no hand-maintained list.
@@ -40,5 +40,5 @@ When adding or changing a **server event** or **client command**:
 Lobby numeric bounds are generated separately (issue 24):
 
 ```bash
-go test ./server -run TestLobbyBoundsTSInSync -update
+go test ./server/registry -run TestLobbyBoundsTSInSync -update
 ```

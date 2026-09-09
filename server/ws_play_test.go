@@ -5,16 +5,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
 func TestWSSnapshotIncludesTeams(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	conn := dialGame(t, srv, game.ID)
 	payload := payloadMap(t, expect(t, conn, eventSnapshot))
 	teams, isArray := payload["teams"].([]any)
@@ -28,11 +29,11 @@ func TestWSSnapshotIncludesTeams(t *testing.T) {
 
 func TestWSPickTeamBroadcast(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
@@ -56,11 +57,11 @@ func TestWSPickTeamBroadcast(t *testing.T) {
 
 func TestWSTeamRenameAddRemove(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
@@ -91,11 +92,11 @@ func TestWSTeamRenameAddRemove(t *testing.T) {
 
 func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
 	sendCommand(t, host, "join", joinCmd{Nickname: "Mara"})
@@ -120,13 +121,13 @@ func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 
 	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: irisID, TeamID: game.Teams[1].ID})
 	expect(t, guest, eventPlayerTeamChanged)
-	if registry.Get(game.ID).playerByID(irisID).TeamID != game.Teams[1].ID {
+	if reg.Get(game.ID).PlayerByID(irisID).TeamID != game.Teams[1].ID {
 		t.Fatalf("Iris should be seated on guest's team")
 	}
 
 	sendCommand(t, guest, "assignTeam", assignTeamCmd{PlayerID: guestID, TeamID: game.Teams[0].ID})
 	expect(t, guest, eventPlayerTeamChanged)
-	if registry.Get(game.ID).playerByID(guestID).TeamID != game.Teams[0].ID {
+	if reg.Get(game.ID).PlayerByID(guestID).TeamID != game.Teams[0].ID {
 		t.Fatalf("guest should pick their own team via assignTeam on a seated seat")
 	}
 	_ = hostID
@@ -134,17 +135,17 @@ func TestWSAssignTeamRequiresHostOrSeatedPlayer(t *testing.T) {
 
 func TestWSLockRosterAdvancesStage(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 	_, thirdID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
 	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest)
 
-	stored := registry.Get(game.ID)
+	stored := reg.Get(game.ID)
 	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
 	for _, assign := range []assignTeamCmd{
 		{PlayerID: hostID, TeamID: teamA},
@@ -159,30 +160,30 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 
 	sendCommand(t, host, "lockRoster", struct{}{})
 	changed := payloadMap(t, expect(t, host, eventStageChanged))
-	if changed["stage"] != StageSubmission.String() {
-		t.Fatalf("stageChanged = %v, want %s", changed, StageSubmission)
+	if changed["stage"] != registry.StageSubmission.String() {
+		t.Fatalf("stageChanged = %v, want %s", changed, registry.StageSubmission)
 	}
 	// The Entry quota rides the stage delta so clients never flash a 0-entry writer view while
 	// they wait for the follow-up snapshot.
-	if quota, ok := changed["entriesPerPlayer"].(float64); !ok || int(quota) != defaultEntriesPerPlayer {
-		t.Fatalf("stageChanged entriesPerPlayer = %v, want %d", changed["entriesPerPlayer"], defaultEntriesPerPlayer)
+	if quota, ok := changed["entriesPerPlayer"].(float64); !ok || int(quota) != registry.DefaultEntriesPerPlayer {
+		t.Fatalf("stageChanged entriesPerPlayer = %v, want %d", changed["entriesPerPlayer"], registry.DefaultEntriesPerPlayer)
 	}
 	expect(t, guest, eventStageChanged)
 }
 
 func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
 	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest, other)
 
-	stored := registry.Get(game.ID)
+	stored := reg.Get(game.ID)
 	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
 	// hostID + guestID describe-team A so the Describer (host) and a guesser (guest) share a Team;
 	// otherID/fourthID watch from Team B.
@@ -237,16 +238,16 @@ func TestWSTurnStartedScopesEntryToDescriber(t *testing.T) {
 // reachSubmissionWS joins four players over WS, assigns them to two teams, locks the roster into
 // Submission, and returns the host plus two observing sockets (fourth is left disconnected).
 func reachSubmissionWS(
-	t *testing.T, srv *httptest.Server, registry *Registry,
+	t *testing.T, srv *httptest.Server, reg *registry.Registry,
 ) (*websocket.Conn, *websocket.Conn, *websocket.Conn) {
 	t.Helper()
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 	other, otherID := joinPlayer(t, srv, game.ID, "Iris", host, guest)
 	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host, guest, other)
 
-	stored := registry.Get(game.ID)
+	stored := reg.Get(game.ID)
 	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
 	for _, assign := range []assignTeamCmd{
 		{PlayerID: hostID, TeamID: teamA},
@@ -269,11 +270,11 @@ func reachSubmissionWS(
 
 func TestWSEditAndRemoveEntryScopeAndFanOut(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	host, guest, other := reachSubmissionWS(t, srv, registry)
+	host, guest, other := reachSubmissionWS(t, srv, reg)
 
 	// The host authors an Entry; the id it returns is the handle for edit/remove.
 	sendCommand(t, host, "submitEntry", submitEntryCmd{Text: "typo word"})
@@ -318,7 +319,7 @@ func TestWSEditAndRemoveEntryScopeAndFanOut(t *testing.T) {
 
 func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
 	t.Helper()
-	if finished["stage"] != StageFinished.String() {
+	if finished["stage"] != registry.StageFinished.String() {
 		t.Fatalf("final stageChanged stage = %v, want finished", finished["stage"])
 	}
 	board := asObject(t, finished["scoreboard"])
@@ -327,34 +328,34 @@ func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
 		t.Fatalf("scoreboard winners = %v, want at least one", board["winners"])
 	}
 	perRound, ok := board["perRound"].([]any)
-	if !ok || len(perRound) != totalRounds {
-		t.Fatalf("scoreboard perRound = %v, want %d Rounds", board["perRound"], totalRounds)
+	if !ok || len(perRound) != registry.TotalRounds {
+		t.Fatalf("scoreboard perRound = %v, want %d Rounds", board["perRound"], registry.TotalRounds)
 	}
 }
 
 func TestWSTurnEndedOnClockSweep(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(now)
+	reg := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	gameID, players, _, _ := reachPlay(t, registry, "Marie Curie")
-	if _, err := registry.StartTurn(gameID, players[0].Player.ID); err != nil {
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
 
 	conn := dialGame(t, srv, gameID)
 	expect(t, conn, eventSnapshot)
 
-	clock := newTurnClockAt(registry, now.Add(defaultTurnDuration+time.Second))
+	clock := newTurnClockAt(reg, now.Add(registry.DefaultTurnDuration+time.Second))
 	clock.OnTurnEnded(hub.events.TurnRecap)
 	clock.sweep()
 
 	recap := payloadMap(t, expect(t, conn, eventTurnRecap))
-	if recap["reason"] != recapReasonTimeout {
-		t.Fatalf("turnRecap reason = %v, want %q", recap["reason"], recapReasonTimeout)
+	if recap["reason"] != registry.RecapReasonTimeout {
+		t.Fatalf("turnRecap reason = %v, want %q", recap["reason"], registry.RecapReasonTimeout)
 	}
 	turn := asObject(t, recap["turn"])
 	if _, leaked := turn["entry"]; leaked {
@@ -368,41 +369,41 @@ func TestWSTurnEndedOnClockSweep(t *testing.T) {
 func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(now)
+	reg := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	gameID, conns, all := reachPlayWS(t, srv, registry)
+	gameID, conns, all := reachPlayWS(t, srv, reg)
 
 	// Each Round is emptied mid-Turn, so the same Describer carries their leftover time into the
 	// next Round with no intermission (issue 75, ADR 0016): Rounds 1–2 carry over, Round 3 finishes.
 	for round := 1; round <= 2; round++ {
-		confirmed := wsGuessActiveTurn(t, registry, gameID, conns, all)
+		confirmed := wsGuessActiveTurn(t, reg, gameID, conns, all)
 		assertWSRoundCarry(t, round+1, confirmed)
 	}
 
 	// Round 3: the final Entry ends the Game with no trailing intermission.
-	wsGuessActiveTurn(t, registry, gameID, conns, all)
+	wsGuessActiveTurn(t, reg, gameID, conns, all)
 	assertWSFinishedScoreboard(t, drainAll(t, eventStageChanged, all...))
 }
 
 func TestWSRoundCarryOverContinuesSameDescriber(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(now)
+	reg := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	gameID, conns, all := reachPlayWS(t, srv, registry)
-	describerID := registry.Get(gameID).DescriberID
+	gameID, conns, all := reachPlayWS(t, srv, reg)
+	describerID := reg.Get(gameID).DescriberID
 
 	// Emptying the Hat mid-Turn carries over: the same Describer keeps the Turn into Round 2 with
 	// leftover time, no intermission (issue 75, ADR 0016).
-	confirmed := wsGuessActiveTurn(t, registry, gameID, conns, all)
+	confirmed := wsGuessActiveTurn(t, reg, gameID, conns, all)
 	assertWSRoundCarry(t, 2, confirmed)
-	if registry.Get(gameID).DescriberID != describerID {
+	if reg.Get(gameID).DescriberID != describerID {
 		t.Fatalf("carry-over changed the Describer over the wire")
 	}
 
@@ -437,12 +438,12 @@ func TestWSRoundCarryOverContinuesSameDescriber(t *testing.T) {
 // handlePenalty, handleConfirmTurnRecap, and handleReviseTurnOutcome (issue 55).
 func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	gameID, conns, all := reachPlayWS(t, srv, registry)
-	describerID := registry.Get(gameID).DescriberID
+	gameID, conns, all := reachPlayWS(t, srv, reg)
+	describerID := reg.Get(gameID).DescriberID
 	describer := conns[describerID]
 	var guest *websocket.Conn
 	for id, conn := range conns {
@@ -478,7 +479,7 @@ func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
 	}
 
 	// No rejection mutated the live Turn.
-	if stored := registry.Get(gameID); stored.Phase != PhaseInProgress {
+	if stored := reg.Get(gameID); stored.Phase != registry.PhaseInProgress {
 		t.Fatalf("Turn phase = %v, want still in progress after rejected commands", stored.Phase)
 	}
 }

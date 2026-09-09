@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
@@ -113,10 +114,10 @@ func NewHub() *Hub {
 
 // handleWS upgrades a request and attaches it to an existing Game named by the ?game=<id>
 // query parameter. The client receives a scoped snapshot immediately, then the live stream.
-func (h *Hub) handleWS(registry *Registry, sec *Security) http.HandlerFunc {
+func (h *Hub) handleWS(reg *registry.Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
-		if !registry.Exists(gameID) {
+		if !reg.Exists(gameID) {
 			logging.Current().Warn("ws connect rejected", "game_id", gameID, "reason", "unknown_game")
 			http.Error(writer, "unknown game", http.StatusNotFound)
 			return
@@ -136,14 +137,14 @@ func (h *Hub) handleWS(registry *Registry, sec *Security) http.HandlerFunc {
 		// than lost. sendSnapshot then reads the roster and the sequence cursor under a single
 		// hub-lock hold, so the snapshot's roster and seq can never disagree — a client joining
 		// mid-stream gets a consistent baseline and folds subsequent events without a false gap.
-		if !h.sendSnapshot(registry, gameID, conn) {
+		if !h.sendSnapshot(reg, gameID, conn) {
 			h.unregister(gameID, conn)
 			_ = socket.Close()
 			return
 		}
 
 		go h.writePump(conn)
-		go h.readPump(registry, gameID, conn)
+		go h.readPump(reg, gameID, conn)
 	}
 }
 
@@ -190,14 +191,16 @@ func (h *Hub) closeGameConnections(gameID string) {
 // connection watching that Game with identical payloads. Prefer scopedBroadcast when secret
 // state requires per-recipient views (ADR 0002).
 func (h *Hub) broadcast(gameID, eventType string, payload any) {
-	h.scopedBroadcast(gameID, eventType, nil, func(RecipientView) any { return payload })
+	h.scopedBroadcast(gameID, eventType, nil, func(registry.RecipientView) any { return payload })
 }
 
 // scopedBroadcast builds a per-connection payload from each recipient's Active Player and
 // perspective before fan-out (ADR 0002). Pass a scope (captured under the registry lock via
 // Registry.ScopeOf) when scoping depends on turn/submission state; nil is safe for roster-only
 // events. The scope is an immutable copy so this fan-out never reads the live Game.
-func (h *Hub) scopedBroadcast(gameID, eventType string, scope *gameScope, build func(RecipientView) any) {
+func (h *Hub) scopedBroadcast(
+	gameID, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
+) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	set := h.conns[gameID]
@@ -210,7 +213,7 @@ func (h *Hub) scopedBroadcast(gameID, eventType string, scope *gameScope, build 
 		view := recipientView(conn, scope)
 		payload := build(view)
 		if scope != nil {
-			payload = scopeEventPayload(payload, scope, view)
+			payload = registry.ScopeEventPayload(payload, scope, view)
 		}
 		conn.enqueue(envelope{Seq: seq, Type: eventType, Payload: payload})
 	}
@@ -314,10 +317,10 @@ func (c *wsConn) enqueue(msg envelope) {
 // interleave between them: the stamped seq always reflects the captured roster. (A roster that
 // races slightly ahead of the seq is reconciled by the client's per-id fold; a roster behind
 // the seq would silently drop a player, so the two must be captured together.)
-func (h *Hub) sendSnapshot(registry *Registry, gameID string, conn *wsConn) bool {
+func (h *Hub) sendSnapshot(reg *registry.Registry, gameID string, conn *wsConn) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	scoped, ok := registry.ScopedSnapshot(gameID, conn.recipientPlayerID())
+	scoped, ok := reg.ScopedSnapshot(gameID, conn.recipientPlayerID())
 	if !ok {
 		return false
 	}
@@ -337,7 +340,7 @@ func (h *Hub) sendDirect(gameID string, conn *wsConn, eventType string, payload 
 // readPump reads inbound commands until the peer goes away, dispatching each one. On exit it
 // releases the connection's seat — holding it disconnected rather than removing it — and then
 // unregisters the connection (ADR 0002: a dropped seat survives and is reclaimed by its token).
-func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
+func (h *Hub) readPump(reg *registry.Registry, gameID string, conn *wsConn) {
 	defer func() {
 		// Recover here, before teardown, so a panic in any command handler degrades exactly
 		// this one socket instead of crashing the whole process and every live game (ADR 0001).
@@ -346,7 +349,7 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 			logging.WithGame(gameID).Error("readPump panic recovered", "panic", r, "stack", string(debug.Stack()))
 		}
 		if len(conn.seatedPlayers()) > 0 {
-			h.releaseSeat(registry, gameID, conn)
+			h.releaseSeat(reg, gameID, conn)
 		}
 		h.unregister(gameID, conn)
 	}()
@@ -371,7 +374,7 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 		if !dispatch {
 			continue
 		}
-		h.handleCommand(registry, gameID, conn, data)
+		h.handleCommand(reg, gameID, conn, data)
 	}
 }
 
@@ -416,7 +419,7 @@ func (h *Hub) admitCommand(gameID string, conn *wsConn, data []byte) (bool, bool
 // reclaim (handleJoin claims ownership and reconnects the seat under the same lock): a seat is
 // only marked disconnected when this connection is still its owner. Lock order is hub→registry,
 // matching sendSnapshot; broadcasts run after the lock to avoid re-entering it.
-func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
+func (h *Hub) releaseSeat(reg *registry.Registry, gameID string, conn *wsConn) {
 	h.mu.Lock()
 	var dropped []string
 	for _, playerID := range conn.seatedPlayers() {
@@ -424,7 +427,7 @@ func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
 			continue
 		}
 		delete(h.seatOwner, playerID)
-		if registry.Disconnect(gameID, playerID) {
+		if reg.Disconnect(gameID, playerID) {
 			dropped = append(dropped, playerID)
 		}
 	}

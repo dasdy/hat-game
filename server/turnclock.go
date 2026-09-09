@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 // turnClockInterval is how often the turn clock sweeps for lapsed Turn deadlines. It is far
@@ -19,41 +20,41 @@ const turnClockInterval = time.Second
 // clock and tick interval are injectable so tests drive both deterministically without sleeping,
 // mirroring Reaper.
 type TurnClock struct {
-	registry *Registry
+	reg      *registry.Registry
 	now      func() time.Time
 	interval time.Duration
 	// onTurnEnded, if set, is called for each Turn a sweep expires into recap.
-	onTurnEnded func(recapTransition)
+	onTurnEnded func(registry.RecapTransition)
 	// onRecapConfirmed, if set, is called for each recap auto-confirmed on deadline lapse.
-	onRecapConfirmed func(recapConfirmTransition)
+	onRecapConfirmed func(registry.RecapConfirmTransition)
 	// onRoundStarted, if set, is called for each Round a sweep auto-advances when its scoreboard
 	// intermission lapses. It is the hook the hub uses to broadcast roundStarted (issue 06).
-	onRoundStarted func(roundTransition)
+	onRoundStarted func(registry.RoundTransition)
 }
 
 // NewTurnClock returns a TurnClock for the given Registry using the wall clock and the default
 // sweep interval.
-func NewTurnClock(registry *Registry) *TurnClock {
+func NewTurnClock(reg *registry.Registry) *TurnClock {
 	return &TurnClock{
-		registry: registry,
+		reg:      reg,
 		now:      time.Now,
 		interval: turnClockInterval,
 	}
 }
 
 // OnTurnEnded registers a callback invoked for each Turn a sweep expires into recap.
-func (tc *TurnClock) OnTurnEnded(fn func(recapTransition)) {
+func (tc *TurnClock) OnTurnEnded(fn func(registry.RecapTransition)) {
 	tc.onTurnEnded = fn
 }
 
 // OnRecapConfirmed registers a callback invoked for each recap auto-confirmed on deadline lapse.
-func (tc *TurnClock) OnRecapConfirmed(fn func(recapConfirmTransition)) {
+func (tc *TurnClock) OnRecapConfirmed(fn func(registry.RecapConfirmTransition)) {
 	tc.onRecapConfirmed = fn
 }
 
 // OnRoundStarted registers a callback invoked for each Round a sweep auto-advances. Passing nil
 // clears it. The clock stays unaware of the transport; the hub wires RoundStarted here.
-func (tc *TurnClock) OnRoundStarted(fn func(roundTransition)) {
+func (tc *TurnClock) OnRoundStarted(fn func(registry.RoundTransition)) {
 	tc.onRoundStarted = fn
 }
 
@@ -76,18 +77,18 @@ func (tc *TurnClock) Run(ctx context.Context) {
 // matching callback (if set) for each transition.
 func (tc *TurnClock) sweep() {
 	now := tc.now()
-	for _, transition := range tc.registry.ExpireTurns(now) {
+	for _, transition := range tc.reg.ExpireTurns(now) {
 		logging.TurnExpired(transition.GameID, 0, transition.DescriberID)
 		if tc.onTurnEnded != nil {
 			tc.onTurnEnded(transition)
 		}
 	}
-	for _, transition := range tc.registry.ExpireRecaps(now) {
+	for _, transition := range tc.reg.ExpireRecaps(now) {
 		if tc.onRecapConfirmed != nil {
 			tc.onRecapConfirmed(transition)
 		}
 	}
-	for _, transition := range tc.registry.AdvanceIntermissions(now) {
+	for _, transition := range tc.reg.AdvanceIntermissions(now) {
 		round, _ := transition.Payload["round"].(int)
 		logging.RoundAutoStarted(transition.GameID, round)
 		if tc.onRoundStarted != nil {

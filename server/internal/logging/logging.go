@@ -16,7 +16,10 @@ import (
 )
 
 var (
-	logger   *slog.Logger
+	// logger is usable before Init runs. Init reconfigures it from the environment at startup;
+	// the default keeps every other entry point -- notably test binaries that never call Init --
+	// from dereferencing a nil logger.
+	logger   = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	loggerMu sync.RWMutex
 )
 

@@ -38,8 +38,7 @@ and recap paths have stabilized.
 
 ## Status (2026-09-09, issue 89)
 
-Phase 0 landed with issue 51. Phases 1-3 have not run; issue 89 resumes them, and its
-preparation work has landed. Two corrections to the plan above, found by measuring the code:
+Phase 0 landed with issue 51; phase 1 landed with issue 89. Phases 2-3 have not run. Two corrections to the plan above, found by measuring the code:
 
 **The phases are not file moves.** Every candidate file is roughly half `func (g *Game)` and half
 `func (r *Registry)` -- `play.go` is 11 and 9, `config.go` 7 and 10, `play_recap.go` 16 and 4.
@@ -76,3 +75,30 @@ Preparation landed ahead of phase 1 (issue 89):
 - Each phase is a small PR. The wire JSON and error codes stay unchanged (ADR 0004).
 - Tests move with the package they exercise. Shared fixtures may live in `internal/testutil`.
 - Until phase 3 completes, some scoping helpers stay next to the hub they serve.
+
+## Phase 1 as built (issue 89)
+
+`server/registry` holds `Registry`, the guarded mutation helpers, and -- as the phase plan's own
+correction predicted -- `Game` and the outbound wire DTOs, which phase 2 splits back out.
+`server/` stays `package main` with the hub, HTTP, reaper, turn clock, and the inbound command
+vocabulary. Three things the plan did not anticipate:
+
+- **A third package.** `log.go` served both sides, and its event helpers took `Stage` and
+  `gotItBoundary`. Keeping it in `main` would have made registry import main; moving it into
+  registry would have put logging under the domain. It became `server/internal/logging`, whose
+  helpers take primitives so it can sit below both.
+- **`scoping.go` split rather than moved.** Half of it reads `*Game`, half takes `*wsConn`.
+  `RecipientView.Conn` turned out to be written and never read, so dropping that field left the
+  recipient half free of transport types; only `mayExecuteHostCommand`, `mayExecuteAsPlayer` and
+  `recipientView` stayed behind, in `conn_scoping.go`, for phase 3.
+- **`commandError` stays unexported.** Seven transport sites asserted on it to read `.Code`. The
+  ADR 0004 scanner matches the literal text `commandError{Code:`, so exporting the type would
+  have quietly shrunk `testdata/error_codes.json`. `registry.ErrorCode(err)` replaced the
+  assertions instead.
+
+Test fixtures could not be shared. The registry's tests are white-box (`package registry`), so
+an `internal/testutil` they imported would be an import cycle -- the ADR's suggested home only
+works for packages whose tests are black-box. Registry fixtures live in
+`registry/fixtures_test.go`; the transport keeps a smaller set in `server/fixtures_test.go`,
+written against the exported API. Both files now end in `_test.go`, so the shipped binary no
+longer links `testing`.

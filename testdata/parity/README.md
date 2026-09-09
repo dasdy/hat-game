@@ -1,7 +1,7 @@
 # Cross-engine parity fixtures (issue 86)
 
 Two rule engines implement the same game (ADR 0006): **Go** for Online games
-(`server/play.go`, `play_recap.go`, `turn_close.go`, `telemetry.go`) and **TypeScript** for
+(`server/registry/play.go`, `play_recap.go`, `turn_close.go`, `telemetry.go`) and **TypeScript** for
 Local games (`web/src/local/engine/`). The logic is mirrored by hand with "keep in sync"
 headers, but nothing used to assert the two engines actually *agree*. These fixtures do.
 
@@ -15,7 +15,7 @@ headers, but nothing used to assert the two engines actually *agree*. These fixt
 
 Both replay suites load the same two files:
 
-- Go: `server/parity_test.go` drives the online engine (`Registry`).
+- Go: `server/registry/parity_test.go` drives the online engine (`Registry`).
 - Vitest: `web/src/local/parity.test.ts` drives the local engine (`dispatch`).
 
 ## Determinism seams
@@ -103,10 +103,10 @@ use `round2Mode: "charades"` and never exercise them.
 
 1. Add a `scripts/<name>.json`.
 2. Regenerate the expectation from the online engine (treated as the authority):
-   `HAT_PARITY_UPDATE=1 go test ./server/ -run TestParity`
+   `HAT_PARITY_UPDATE=1 go test ./server/registry -run TestParity`
    This writes `expectations/<name>.json`. Review the diff for correctness before committing.
 3. Run both suites to confirm the local engine agrees:
-   `go test ./server/ -run TestParity && (cd web && npx vitest run parity)`.
+   `go test ./server/registry -run TestParity && (cd web && npx vitest run parity)`.
 4. A deliberate scoring change now means editing **one** expectation file, not two suites.
 
 ## Out of scope

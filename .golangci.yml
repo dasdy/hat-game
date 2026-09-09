@@ -51,6 +51,15 @@ linters:
       rules:
         - name: exported
           disabled: true # skip mandatory doc comments on every export (for now)
+  exclusions:
+    rules:
+      # The registry's tests are deliberately white-box: they drive unexported domain logic
+      # (hat draw order, telemetry folding, recap revisions) and the guarded mutation helpers,
+      # none of which the package exports. An external registry_test package could not reach
+      # them. Transport tests that only need the exported API live in package main.
+      - path: server/registry/.*_test\.go
+        linters:
+          - testpackage
 
 formatters:
   enable:
