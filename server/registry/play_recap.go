@@ -42,7 +42,7 @@ type ConfirmRecapResult struct {
 	Stats *GameStatsWire
 }
 
-func (g *Game) TurnWire() TurnWire {
+func (g *Game) turnWire() TurnWire {
 	view := TurnWire{
 		TeamID:      g.activeTeamID(),
 		DescriberID: g.DescriberID,
@@ -66,7 +66,7 @@ func (g *Game) TurnWire() TurnWire {
 }
 
 func (g *Game) snapshotTurnRecapSummary() *TurnRecapSummaryWire {
-	if !g.InRecap() {
+	if !g.inRecap() {
 		return nil
 	}
 	return &TurnRecapSummaryWire{
@@ -77,7 +77,7 @@ func (g *Game) snapshotTurnRecapSummary() *TurnRecapSummaryWire {
 }
 
 func (g *Game) recapDeadlineForSnapshot() int64 {
-	if !g.InRecap() || g.RecapDeadline.IsZero() {
+	if !g.inRecap() || g.RecapDeadline.IsZero() {
 		return 0
 	}
 	return g.RecapDeadline.UnixMilli()
@@ -338,7 +338,7 @@ func (g *Game) applyRevision(rev TurnRevision) error {
 // ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
 func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []TurnRevision) (recapResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (recapResult, error) {
-		if !game.InRecap() {
+		if !game.inRecap() {
 			return recapResult{}, commandError{Code: "NOT_IN_RECAP"}
 		}
 		for _, rev := range revisions {
@@ -354,7 +354,7 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []TurnRe
 			Reason:         game.RecapReason,
 			Scores:         game.scoresWire(),
 			HatSize:        len(game.Hat),
-			Turn:           game.TurnWire(),
+			Turn:           game.turnWire(),
 			TurnScore:      game.turnScoreFromLog(),
 			WordsReturning: game.wordsReturningFromLog(),
 			RecapDeadline:  game.RecapDeadline.UnixMilli(),
@@ -366,7 +366,7 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []TurnRe
 // ConfirmTurnRecap finalizes Turn recap: recompute scores, merge Penalty hold, advance rotation.
 func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (ConfirmRecapResult, error) {
-		if !game.InRecap() {
+		if !game.inRecap() {
 			return ConfirmRecapResult{}, commandError{Code: "NOT_IN_RECAP"}
 		}
 		now := r.now()
@@ -380,7 +380,7 @@ func guardDescriberRecap(playerID string) gameGuard {
 		if game.Stage != StagePlay {
 			return commandError{Code: "WRONG_STAGE"}
 		}
-		if !game.InRecap() {
+		if !game.inRecap() {
 			return commandError{Code: "NOT_IN_RECAP"}
 		}
 		if playerID == "" || playerID != game.DescriberID {
@@ -411,7 +411,7 @@ func (r *Registry) ExpireRecaps(now time.Time) []RecapConfirmTransition {
 	defer r.mu.Unlock()
 	transitions := make([]RecapConfirmTransition, 0)
 	for _, game := range r.games {
-		if game.Stage != StagePlay || !game.InRecap() || game.RecapDeadline.IsZero() || !now.After(game.RecapDeadline) {
+		if game.Stage != StagePlay || !game.inRecap() || game.RecapDeadline.IsZero() || !now.After(game.RecapDeadline) {
 			continue
 		}
 		gameID := game.ID
@@ -459,7 +459,7 @@ func RecapConfirmPayload(result ConfirmRecapResult) map[string]any {
 func buildTurnRecapPayload(game *Game, includeLogText bool) map[string]any {
 	payload := map[string]any{
 		"reason":         game.RecapReason,
-		"turn":           game.TurnWire(),
+		"turn":           game.turnWire(),
 		"scores":         game.scoresWire(),
 		"hatSize":        len(game.Hat),
 		"turnScore":      game.turnScoreFromLog(),

@@ -11,7 +11,7 @@ func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (SnapshotPay
 	if !exists {
 		return SnapshotPayload{}, false
 	}
-	return ScopeSnapshot(game.buildSnapshot(), game, recipientPlayerID), true
+	return scopeSnapshot(game.buildSnapshot(), game, recipientPlayerID), true
 }
 
 // ScopeOf captures the immutable scoping state an event fan-out needs, under the registry lock,
@@ -92,17 +92,17 @@ func (g *Game) turnForSnapshot() *TurnWire {
 	if g.Stage != StagePlay || !g.IntermissionUntil.IsZero() {
 		return nil
 	}
-	if !g.InTurnProgress() && !g.InRecap() && g.DescriberID == "" {
+	if !g.InTurnProgress() && !g.inRecap() && g.DescriberID == "" {
 		return nil
 	}
-	turn := g.TurnWire()
+	turn := g.turnWire()
 	return &turn
 }
 
 // turnScoreForSnapshot returns the running net Score of the in-progress Turn so a mid-Turn
 // reconnect shows the live turn HUD, or 0 otherwise (omitted from the wire when zero).
 func (g *Game) turnScoreForSnapshot() int {
-	if g.Stage != StagePlay || !g.InTurnProgress() || g.InRecap() {
+	if g.Stage != StagePlay || !g.InTurnProgress() || g.inRecap() {
 		return 0
 	}
 	return g.turnScoreFromLog()
@@ -114,7 +114,7 @@ func (g *Game) turnScoreForSnapshot() int {
 // Scoped like turnScoreForSnapshot: only during the in-progress Turn (cleared at Turn end and in
 // recap), so the event-fold and snapshot paths agree that the list belongs to the live Turn.
 func (g *Game) turnGuessedForSnapshot() []string {
-	if g.Stage != StagePlay || !g.InTurnProgress() || g.InRecap() {
+	if g.Stage != StagePlay || !g.InTurnProgress() || g.inRecap() {
 		return nil
 	}
 	out := make([]string, 0, len(g.TurnLog))
@@ -149,7 +149,7 @@ func (g *Game) scoreboardForSnapshot() *ScoreboardWire {
 	if g.Stage != StageFinished {
 		return nil
 	}
-	return g.ScoreboardWire()
+	return g.scoreboardWire()
 }
 
 // statsForSnapshot returns the fun-stats / awards payload once the Game is Finished, or nil
@@ -170,6 +170,6 @@ func (g *Game) submissionProgressForSnapshot() *SubmissionProgressWire {
 	if g.Stage != StageSubmission {
 		return nil
 	}
-	progress := g.SubmissionProgressWire()
+	progress := g.submissionProgressWire()
 	return &progress
 }

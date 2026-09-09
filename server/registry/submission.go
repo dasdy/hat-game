@@ -102,7 +102,7 @@ func (r *Registry) RemoveEntry(gameID, playerID, entryID string) (removeEntryRes
 	}, guardSubmission)
 }
 
-func (g *Game) SubmissionProgressWire() SubmissionProgressWire {
+func (g *Game) submissionProgressWire() SubmissionProgressWire {
 	players := make([]SubmissionPlayerWire, 0, len(g.Players))
 	doneCount := 0
 	for _, player := range g.Players {

@@ -11,7 +11,7 @@ func TestScopeSnapshotPassthrough(t *testing.T) {
 	t.Parallel()
 	base := SnapshotPayload{ID: "g1", JoinCode: "ABCDE", Stage: stageConfiguration}
 	game := &Game{ID: "g1"}
-	got := ScopeSnapshot(base, game, "p1")
+	got := scopeSnapshot(base, game, "p1")
 	if got.ID != base.ID || got.JoinCode != base.JoinCode || got.Stage != base.Stage {
 		t.Fatalf("ScopeSnapshot changed base: %+v vs %+v", got, base)
 	}
@@ -72,11 +72,11 @@ func TestScopeSnapshotSubmissionMyEntries(t *testing.T) {
 		},
 	}
 	base := SnapshotPayload{Stage: stageSubmission}
-	got := ScopeSnapshot(base, game, "author")
+	got := scopeSnapshot(base, game, "author")
 	if len(got.MyEntries) != 1 || got.MyEntries[0].Text != "secret" {
 		t.Fatalf("MyEntries = %+v, want author's draft", got.MyEntries)
 	}
-	other := ScopeSnapshot(base, game, "other")
+	other := scopeSnapshot(base, game, "other")
 	if len(other.MyEntries) != 0 {
 		t.Fatalf("other recipient MyEntries = %+v, want empty", other.MyEntries)
 	}
@@ -92,11 +92,11 @@ func TestScopeSnapshotPlayEntryForDescriberOnly(t *testing.T) {
 		CurrentEntry: &HatEntry{ID: "e1", Text: "secret"},
 	}
 	base := SnapshotPayload{Turn: &turn}
-	got := ScopeSnapshot(base, game, "d1")
+	got := scopeSnapshot(base, game, "d1")
 	if got.Turn == nil || got.Turn.Entry == nil || got.Turn.Entry.Text != "secret" {
 		t.Fatalf("describer snapshot = %+v, want Entry overlay", got.Turn)
 	}
-	guesser := ScopeSnapshot(base, game, "g1")
+	guesser := scopeSnapshot(base, game, "g1")
 	if guesser.Turn != nil && guesser.Turn.Entry != nil {
 		t.Fatalf("guesser snapshot leaked Entry: %+v", guesser.Turn)
 	}

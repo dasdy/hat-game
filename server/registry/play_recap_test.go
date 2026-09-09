@@ -98,7 +98,7 @@ func TestRecapTimeoutAutoConfirms(t *testing.T) {
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireRecaps = %d, want 1", len(transitions))
 	}
-	if reg.Get(gameID).InRecap() {
+	if reg.Get(gameID).inRecap() {
 		t.Fatal("recap still active after auto-confirm")
 	}
 	if reg.Get(gameID).activeTeamID() != teamB {

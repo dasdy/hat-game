@@ -58,7 +58,3 @@ func TestGotItRevealsGuessedTextPublicly(t *testing.T) {
 		t.Fatalf("after Penalty guesser TurnGuessed = %v, want unchanged len 1", gSnap.TurnGuessed)
 	}
 }
-
-// TestTurnEventPayloadGuessedTextPublic asserts the live entryGuessed fan-out splits the two
-// Entry-bearing fields correctly (issue 73, ADR 0002): guessedText (the already-revealed guessed
-// word) reaches every recipient, while the in-hand Entry overlay is attached only for the Describer.

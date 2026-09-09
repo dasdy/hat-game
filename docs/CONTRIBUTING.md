@@ -2,7 +2,7 @@
 
 ## Extending the wire protocol
 
-Online play mirrors the Go server (`server/protocol.go`, `server/wire.go`, handlers) and the
+Online play mirrors the Go server (`server/protocol.go`, `server/registry/wire.go`, handlers) and the
 TypeScript contract (`web/src/game/protocol.ts`). A field or message type change must land in
 **both** engines when the behavior applies to local play too (ADR 0006).
 

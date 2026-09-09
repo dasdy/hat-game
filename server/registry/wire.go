@@ -155,14 +155,14 @@ func (g *Game) rosterView(player *Player) RosterPlayer {
 	}
 }
 
-func (g *Game) TeamWire(t Team) TeamWire {
+func (g *Game) teamWire(t Team) TeamWire {
 	return TeamWire(t)
 }
 
 func (g *Game) teamsWire() []TeamWire {
 	out := make([]TeamWire, 0, len(g.Teams))
 	for _, team := range g.Teams {
-		out = append(out, g.TeamWire(team))
+		out = append(out, g.teamWire(team))
 	}
 	return out
 }

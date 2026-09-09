@@ -578,7 +578,7 @@ func TestFinishedScoreboardShowsCoWinnersOnTie(t *testing.T) {
 	stored := reg.Get(gameID)
 	stored.Scores[teamA] = 3
 	stored.Scores[teamB] = 3
-	sb := stored.ScoreboardWire()
+	sb := stored.scoreboardWire()
 	if len(sb.Winners) != 2 {
 		t.Fatalf("winners = %v, want both Teams (co-winners)", sb.Winners)
 	}

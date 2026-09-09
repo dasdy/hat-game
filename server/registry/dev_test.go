@@ -47,7 +47,7 @@ func TestDevSkipTurnEntersTimeoutRecap(t *testing.T) {
 	}
 
 	game := reg.Get(gameID)
-	if !game.InRecap() || game.RecapReason != RecapReasonTimeout {
+	if !game.inRecap() || game.RecapReason != RecapReasonTimeout {
 		t.Fatalf("phase = %v, reason = %q, want recap / timeout", game.Phase, game.RecapReason)
 	}
 	if len(game.TurnLog) != 1 || game.TurnLog[0].Outcome != turnOutcomeMissed {

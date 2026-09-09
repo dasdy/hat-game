@@ -69,7 +69,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			HatSize: len(game.Hat),
 			Round:   game.Round,
 			Scores:  game.scoresWire(),
-			Turn:    game.TurnWire(),
+			Turn:    game.turnWire(),
 		}, nil
 	}, guardSubmission)
 }
@@ -205,7 +205,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 		return startTurnResult{
 			Entry:   entry,
 			HatSize: len(game.Hat),
-			Turn:    game.TurnWire(),
+			Turn:    game.turnWire(),
 		}, nil
 	}, guardDescriberTurn(playerID))
 }
@@ -319,7 +319,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, 
 			PenaltyHoldSize: len(game.PenaltyHold),
 			TurnScore:       game.turnScoreFromLog(),
 			NextEntry:       &EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-			Turn:            game.TurnWire(),
+			Turn:            game.turnWire(),
 		}, nil
 	}
 	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap
@@ -434,7 +434,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 	transitions := make([]RecapTransition, 0)
 	for _, game := range r.games {
 		if game.Stage != StagePlay || !game.IntermissionUntil.IsZero() ||
-			game.InRecap() || !game.InTurnProgress() || !now.After(game.Deadline) {
+			game.inRecap() || !game.InTurnProgress() || !now.After(game.Deadline) {
 			continue
 		}
 		if game.CurrentEntry != nil {
@@ -467,7 +467,7 @@ func (g *Game) finish(now time.Time) {
 
 // ScoreboardWire builds the final tally: cumulative Scores, per-Round subtotals, and the winning
 // Team IDs (the Teams sharing the highest cumulative Score — more than one on a tie).
-func (g *Game) ScoreboardWire() *ScoreboardWire {
+func (g *Game) scoreboardWire() *ScoreboardWire {
 	best := 0
 	for _, score := range g.Scores {
 		if score > best {
@@ -508,7 +508,7 @@ func roundStartedPayload(game *Game) map[string]any {
 		"round":   game.Round,
 		"hatSize": len(game.Hat),
 		"scores":  game.scoresWire(),
-		"turn":    game.TurnWire(),
+		"turn":    game.turnWire(),
 	}
 }
 

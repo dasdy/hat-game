@@ -373,11 +373,21 @@ func (p TurnPhase) String() string {
 	}
 }
 
+// PlayerByID returns the Player with the given ID, or nil.
+func (g *Game) PlayerByID(id string) *Player {
+	for _, p := range g.Players {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
 // InTurnProgress reports whether the Turn clock is running and an Entry may be in hand.
 func (g *Game) InTurnProgress() bool { return g.Phase == PhaseInProgress }
 
-// InRecap reports whether the Turn is in the recap confirmation phase.
-func (g *Game) InRecap() bool { return g.Phase == PhaseRecap }
+// inRecap reports whether the Turn is in the recap confirmation phase.
+func (g *Game) inRecap() bool { return g.Phase == PhaseRecap }
 
 // TurnLogEntry is one row in the Turn recap log. Text is Describer-only on the wire (ADR 0002).
 type TurnLogEntry struct {
@@ -441,16 +451,6 @@ func ErrorCode(err error) (string, bool) {
 		return "", false
 	}
 	return cmdErr.Code, true
-}
-
-// PlayerByID returns the Player with the given ID, or nil.
-func (g *Game) PlayerByID(id string) *Player {
-	for _, p := range g.Players {
-		if p.ID == id {
-			return p
-		}
-	}
-	return nil
 }
 
 // teamByID returns the Team with the given ID, or nil.

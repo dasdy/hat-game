@@ -206,7 +206,7 @@ func (r *Registry) AddTeam(gameID, name string) (TeamWire, error) {
 		}
 		team := Team{ID: newTeamID(), Name: teamName}
 		game.Teams = append(game.Teams, team)
-		return game.TeamWire(team), nil
+		return game.teamWire(team), nil
 	}, guardConfiguration, guardTeamsFormat)
 }
 
@@ -262,7 +262,7 @@ type SettingsWire struct {
 	PenaltyMode      string `json:"penaltyMode"`
 }
 
-func (g *Game) SettingsWire() SettingsWire {
+func (g *Game) settingsWire() SettingsWire {
 	return SettingsWire{
 		EntriesPerPlayer: g.EntriesPerPlayer,
 		TurnDurationSec:  int(g.TurnDuration.Seconds()),
@@ -287,7 +287,7 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 			return setPlayFormatResult{}, err
 		}
 		if next == game.PlayFormat {
-			return setPlayFormatResult{Settings: game.SettingsWire()}, nil
+			return setPlayFormatResult{Settings: game.settingsWire()}, nil
 		}
 		// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
 		// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
@@ -298,7 +298,7 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 		}
 		game.PlayFormat = next
 		return setPlayFormatResult{
-			Settings: game.SettingsWire(),
+			Settings: game.settingsWire(),
 			Cleared:  cleared,
 		}, nil
 	}, guardConfiguration)
@@ -343,7 +343,7 @@ func (r *Registry) UpdateSettings(
 			}
 			game.PenaltyMode = mode
 		}
-		return game.SettingsWire(), nil
+		return game.settingsWire(), nil
 	}, guardConfiguration)
 }
 

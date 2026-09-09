@@ -113,7 +113,7 @@ func PerspectiveFor(scope *GameScope, recipientPlayerID string) PlayerPerspectiv
 // (Registry.ScopedSnapshot), never against a Game fetched and read outside that lock.
 //
 //nolint:cyclop // submission, play, recap, and describer-only entry branches share one entry point
-func ScopeSnapshot(base SnapshotPayload, game *Game, recipientPlayerID string) SnapshotPayload {
+func scopeSnapshot(base SnapshotPayload, game *Game, recipientPlayerID string) SnapshotPayload {
 	if game == nil || recipientPlayerID == "" {
 		return base
 	}
@@ -128,7 +128,7 @@ func ScopeSnapshot(base SnapshotPayload, game *Game, recipientPlayerID string) S
 			base.Turn = &turn
 		}
 		// Turn recap log: Entry text for the Describer only (ADR 0010).
-		if game.InRecap() && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
+		if game.inRecap() && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
 			summary := *base.TurnRecap
 			summary.Log = game.turnLogWire()
 			base.TurnRecap = &summary

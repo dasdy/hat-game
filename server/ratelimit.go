@@ -27,7 +27,7 @@ const (
 	//
 	// Stroke commands are EXEMPT: one stroke *message* batches many points (~30–60 msg/s during a
 	// drawing Round, roughly one per animation frame) and already has its own per-Game point bucket
-	// (server/strokes.go). A tight command cap must never touch the drawing Round, so the bucket
+	// (server/registry/strokes.go). A tight command cap must never touch the drawing Round, so the bucket
 	// below covers only non-stroke commands, which are genuinely low-rate (a few/sec — Got it,
 	// Penalty, Handoff, settings). 20/s with burst 40 gives real protection with wide headroom.
 	commandRatePerSec = 20.0

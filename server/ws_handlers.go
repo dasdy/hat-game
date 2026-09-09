@@ -48,7 +48,7 @@ var commandHandlers = map[string]commandHandler{
 
 // strokeCommands is the drawing command family exempt from the per-connection command rate limit
 // (issue 81): stroke messages are high-cadence during a drawing Round and already carry their own
-// per-Game point bucket (server/strokes.go). It is colocated with commandHandlers so the exemption
+// per-Game point bucket (server/registry/strokes.go). It is colocated with commandHandlers so the exemption
 // set stays in sync with the stroke handlers registered above.
 var strokeCommands = map[string]struct{}{
 	"strokeStart":  {},
