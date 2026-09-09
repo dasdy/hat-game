@@ -431,6 +431,20 @@ type Player struct {
 	DisconnectedAt time.Time
 }
 
+// disconnect marks a seat dropped and timestamps it, opening the grace window SweepGrace and
+// HandoffSafe measure from.
+func (p *Player) disconnect(now time.Time) {
+	p.Connected = false
+	p.DisconnectedAt = now
+}
+
+// reconnect marks a held seat live again and clears the grace timestamp. It does not touch the
+// Host title: a Host who returns after the window already lost it to SweepGrace.
+func (p *Player) reconnect() {
+	p.Connected = true
+	p.DisconnectedAt = time.Time{}
+}
+
 // commandError is a domain rejection carrying a stable, language-neutral wire code (ADR 0004).
 // The client maps the code to a localized message; the server never sends prose.
 type commandError struct {
@@ -451,6 +465,13 @@ func ErrorCode(err error) (string, bool) {
 		return "", false
 	}
 	return cmdErr.Code, true
+}
+
+// recordProgress bumps the no-progress clock the in-play reaper reads. Gameplay progress paths
+// call it on turn started, Entry guessed, turn ended, and round advanced so the reaper only fires
+// on a genuinely stalled Game.
+func (g *Game) recordProgress(now time.Time) {
+	g.LastProgressAt = now
 }
 
 // teamByID returns the Team with the given ID, or nil.

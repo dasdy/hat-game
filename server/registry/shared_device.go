@@ -1,9 +1,5 @@
 package registry
 
-import (
-	"time"
-)
-
 // handoffSafe reports whether the Game is at a neutral point where the Active Player may switch
 // on a shared device (issue 10). Mid-Turn and other in-flow states reject activatePlayer.
 func handoffSafe(game *Game) bool {
@@ -92,8 +88,7 @@ func (r *Registry) ReclaimByToken(gameID, rejoinToken string) (JoinResult, error
 		if player == nil {
 			return JoinResult{}, commandError{Code: "INVALID_TOKEN"}
 		}
-		player.Connected = true
-		player.DisconnectedAt = time.Time{}
+		player.reconnect()
 		return JoinResult{
 			Player:      game.rosterView(player),
 			Token:       player.RejoinToken,

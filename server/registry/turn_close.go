@@ -60,7 +60,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 	game.rebuildPenaltyHoldFromLog()
 	game.returnNeutralEntriesToHat()
 	game.returnMissedEntriesToHat()
-	r.clearRecap(game)
+	game.clearRecap()
 	game.mergePenaltyHold(r.shuffle)
 
 	// The pending boundary was predicted when recap opened, but recap edits change the Hat:

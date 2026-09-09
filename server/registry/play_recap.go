@@ -277,13 +277,14 @@ func (g *Game) rebuildPenaltyHoldFromLog() {
 	}
 }
 
-func (r *Registry) clearRecap(game *Game) {
-	game.RecapReason = ""
-	game.RecapPendingBoundary = GotItContinue
-	game.RecapDeadline = time.Time{}
-	game.TurnLog = nil
-	game.ScoresAtTurnStart = nil
-	game.RoundScoresAtTurnStart = nil
+// clearRecap wipes the recap bookkeeping on confirm. The caller must hold the registry lock.
+func (g *Game) clearRecap() {
+	g.RecapReason = ""
+	g.RecapPendingBoundary = GotItContinue
+	g.RecapDeadline = time.Time{}
+	g.TurnLog = nil
+	g.ScoresAtTurnStart = nil
+	g.RoundScoresAtTurnStart = nil
 }
 
 // TurnRevision is one Describer edit to a Turn recap row (ADR 0010). It is the domain input to

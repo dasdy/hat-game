@@ -86,8 +86,7 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 // left untouched — a Host who returns after the grace window already lost it to SweepGrace and
 // comes back an ordinary connected Player. The caller holds the registry lock.
 func (r *Registry) reclaimLocked(game *Game, player *Player) JoinResult {
-	player.Connected = true
-	player.DisconnectedAt = time.Time{}
+	player.reconnect()
 	return JoinResult{
 		Player:      game.rosterView(player),
 		Token:       player.RejoinToken,
@@ -112,8 +111,7 @@ func (r *Registry) Disconnect(gameID, playerID string) bool {
 	if player == nil || !player.Connected {
 		return false
 	}
-	player.Connected = false
-	player.DisconnectedAt = r.now()
+	player.disconnect(r.now())
 	return true
 }
 

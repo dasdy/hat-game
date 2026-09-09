@@ -287,5 +287,5 @@ func (r *Registry) Snapshot() []Game {
 // Gameplay progress paths call this on turn started, Entry guessed, turn ended, and round
 // advanced so the in-play reaper only fires on a genuinely stalled Game.
 func (r *Registry) recordProgressLocked(game *Game) {
-	game.LastProgressAt = r.now()
+	game.recordProgress(r.now())
 }

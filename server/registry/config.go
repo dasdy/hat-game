@@ -368,7 +368,7 @@ func (r *Registry) LockRoster(gameID string) (string, int, error) {
 		if game.Submissions == nil {
 			game.Submissions = make(map[string][]EntryDraft)
 		}
-		game.LastProgressAt = r.now()
+		game.recordProgress(r.now())
 		return result{stage: game.Stage.String(), quota: game.EntriesPerPlayer}, nil
 	}, guardConfiguration)
 	return out.stage, out.quota, err

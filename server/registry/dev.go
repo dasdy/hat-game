@@ -50,7 +50,7 @@ func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
 		// Penalized Entries carry no cross-Turn draw restriction (ADR 0018), so the sealed pool is
 		// already pristine.
 		game.PenaltyHold = nil
-		r.clearRecap(game)
+		game.clearRecap()
 		// startNextRound carries the rotation forward, ticks the Round, seeds its subtotal, and
 		// refills the Hat from the sealed pool — the same path a real boundary uses.
 		r.startNextRound(game)
