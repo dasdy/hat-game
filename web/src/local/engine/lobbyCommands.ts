@@ -25,7 +25,7 @@ import { handoffSafe } from './flow'
 import { err, guardConfiguration, guardSubmission, ok } from './guards'
 import { nextDefaultTeamName } from './lifecycle'
 import type { EngineResult, LocalEngineState, LocalPlayer } from './types'
-import { bumpSeq, randomId } from './util'
+import { bumpSeq, randomId, type ShuffleFn } from './util'
 import { engineToGameView } from './view'
 
 export function handleAddPlayer(
@@ -203,6 +203,125 @@ function assignTeamInternal(
     ],
     now,
   )
+}
+
+/** Where one Player landed after a bulk roster change (issue 96); an empty teamId is the Bench. */
+export interface TeamAssignment {
+  playerId: string
+  teamId: string
+}
+
+export interface DealResult {
+  players: LocalPlayer[]
+  changed: TeamAssignment[]
+}
+
+/**
+ * Re-rolls every Player onto a Team, round-robin: shuffle the Team list and the Player list
+ * through the injected seam (ADR 0015 — identity by default, so the core stays deterministic and
+ * tests pin a known permutation), then deal players[i] onto teams[i % teams.length]. Team sizes
+ * land at floor or ceil of |P|/|T| — a spread of at most one — and shuffling the Teams as well as
+ * the Players makes the |P| mod |T| oversized Teams uniformly random instead of always the ones
+ * earliest in roster order.
+ *
+ * The returned roster keeps its original order (the lobby renders it by join order); only
+ * `changed` reports the Players who actually moved, so a deal that reproduces a seat is silent.
+ * Startability is deliberately not checked: lobbyStartBlockReason owns that rule.
+ *
+ * Mirrors Game.dealAssignments in server/config.go; both are checked against the shared fixture
+ * testdata/team_deal_cases.json.
+ */
+export function dealAssignments(
+  players: LocalPlayer[],
+  teams: TeamWire[],
+  shuffle: ShuffleFn,
+): DealResult {
+  if (teams.length === 0) {
+    return { players, changed: [] }
+  }
+  const teamIds = shuffle(teams.map((team) => team.id))
+  const dealt = new Map<string, string>()
+  shuffle(players).forEach((player, index) => {
+    dealt.set(player.id, teamIds[index % teamIds.length])
+  })
+  const changed: TeamAssignment[] = []
+  const nextPlayers = players.map((player) => {
+    const teamId = dealt.get(player.id) ?? player.teamId
+    if (teamId === player.teamId) {
+      return player
+    }
+    changed.push({ playerId: player.id, teamId })
+    return { ...player, teamId }
+  })
+  return { players: nextPlayers, changed }
+}
+
+// teamAssignmentEvents stamps one playerTeamChanged per moved Player onto a single seq, matching
+// handleSetPlayFormat: the whole batch folds and persists atomically (ADR 0006).
+function teamAssignmentEvents(
+  seq: number,
+  changed: TeamAssignment[],
+): Envelope[] {
+  return changed.map((moved) => ({
+    seq,
+    type: 'playerTeamChanged',
+    payload: { playerId: moved.playerId, teamId: moved.teamId },
+  }))
+}
+
+/** Host-only bulk clear: every Player returns to the Bench (issue 96). */
+export function handleResetAssignments(
+  state: LocalEngineState,
+  now: number,
+): EngineResult {
+  const stageErr = guardConfiguration(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  if (state.playFormat !== 'teams') {
+    return err('NOT_TEAMS_FORMAT')
+  }
+  const changed: TeamAssignment[] = state.players
+    .filter((player) => player.teamId !== '')
+    .map((player) => ({ playerId: player.id, teamId: '' }))
+  if (changed.length === 0) {
+    return ok(state, [], now)
+  }
+  const seq = bumpSeq(state)
+  const next: LocalEngineState = {
+    ...state,
+    seq,
+    players: state.players.map((player) =>
+      player.teamId === '' ? player : { ...player, teamId: '' },
+    ),
+  }
+  return ok(next, teamAssignmentEvents(seq, changed), now)
+}
+
+/** Host-only bulk deal: re-rolls all Players — not just the Bench — onto Teams (issue 96). */
+export function handleShuffleAssignments(
+  state: LocalEngineState,
+  now: number,
+  shuffle: ShuffleFn,
+): EngineResult {
+  const stageErr = guardConfiguration(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  if (state.playFormat !== 'teams') {
+    return err('NOT_TEAMS_FORMAT')
+  }
+  const { players, changed } = dealAssignments(
+    state.players,
+    state.teams,
+    shuffle,
+  )
+  if (changed.length === 0) {
+    return ok(state, [], now)
+  }
+  const seq = bumpSeq(state)
+  const next: LocalEngineState = { ...state, seq, players }
+  return ok(next, teamAssignmentEvents(seq, changed), now)
 }
 
 export function handleRenameTeam(

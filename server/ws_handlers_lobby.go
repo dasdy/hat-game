@@ -172,8 +172,42 @@ func (h *Hub) handleSetPlayFormat(registry *Registry, gameID string, conn *wsCon
 		return
 	}
 	h.broadcast(gameID, eventSettingsChanged, result.Settings)
-	for _, playerID := range result.ClearedPlayerIDs {
-		h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": playerID, "teamId": ""})
+	h.broadcastTeamAssignments(gameID, result.Cleared)
+}
+
+// handleResetAssignments returns every Player to the Bench (issue 96). Host-only and, via the
+// domain guards, Configuration- and Teams-only. Like handleSetPlayFormat's Free-for-all clear it
+// fans out one playerTeamChanged per Player who actually moved, so no new event type is needed
+// and an already-empty roster broadcasts nothing.
+func (h *Hub) handleResetAssignments(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(registry, gameID, conn) {
+		return
+	}
+	changed, err := registry.ResetAssignments(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcastTeamAssignments(gameID, changed)
+}
+
+// handleShuffleAssignments re-rolls all Players onto Teams (issue 96), same gates and same
+// per-Player fan-out as handleResetAssignments.
+func (h *Hub) handleShuffleAssignments(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(registry, gameID, conn) {
+		return
+	}
+	changed, err := registry.ShuffleAssignments(gameID)
+	if !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.broadcastTeamAssignments(gameID, changed)
+}
+
+// broadcastTeamAssignments fans out one playerTeamChanged per moved Player, reusing the existing
+// event rather than adding a bulk one, so foldGameEvent and the snapshot are untouched.
+func (h *Hub) broadcastTeamAssignments(gameID string, changed []teamAssignment) {
+	for _, moved := range changed {
+		h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": moved.PlayerID, "teamId": moved.TeamID})
 	}
 }
 

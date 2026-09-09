@@ -163,6 +163,12 @@ export class LocalEngineTransport implements GameTransport {
       setPlayFormat: (playFormat: PlayFormat) => {
         this.send({ type: 'setPlayFormat', payload: { playFormat } })
       },
+      resetAssignments: () => {
+        this.send({ type: 'resetAssignments' })
+      },
+      shuffleAssignments: () => {
+        this.send({ type: 'shuffleAssignments' })
+      },
       lockRoster: () => {
         this.send({ type: 'lockRoster' })
       },

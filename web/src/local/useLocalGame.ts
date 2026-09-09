@@ -122,6 +122,16 @@ function bindLocalActions(transportRef: {
         actions.setPlayFormat(playFormat)
       })
     },
+    resetAssignments: () => {
+      send((actions) => {
+        actions.resetAssignments()
+      })
+    },
+    shuffleAssignments: () => {
+      send((actions) => {
+        actions.shuffleAssignments()
+      })
+    },
     lockRoster: () => {
       send((actions) => {
         actions.lockRoster()

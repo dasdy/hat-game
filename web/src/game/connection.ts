@@ -19,7 +19,9 @@ import {
   renameTeam,
   reviseTurnOutcome,
   sendCommand as dispatchCommand,
+  resetAssignments,
   setPlayFormat,
+  shuffleAssignments,
   startNextRound,
   startPlay,
   startTurn,
@@ -244,6 +246,14 @@ export class GameConnection {
 
   setPlayFormat(playFormat: PlayFormat): boolean {
     return setPlayFormat(this.commandCtx, playFormat)
+  }
+
+  resetAssignments(): boolean {
+    return resetAssignments(this.commandCtx)
+  }
+
+  shuffleAssignments(): boolean {
+    return shuffleAssignments(this.commandCtx)
   }
 
   lockRoster(): boolean {

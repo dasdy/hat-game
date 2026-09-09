@@ -153,11 +153,20 @@ export default function LobbyView({
           deviceCount={deviceCount}
           canAddGuest={canAddGuest}
           canManageSeats={canManageSeats}
+          hostControls={hostControls}
           onAddPlayer={(name) => {
             actions.addPlayer(name)
           }}
           onRemovePlayer={(playerId) => {
             actions.removePlayer(playerId)
+          }}
+          onResetAssignments={() => {
+            actions.resetAssignments()
+            selection.clearPicked()
+          }}
+          onShuffleAssignments={() => {
+            actions.shuffleAssignments()
+            selection.clearPicked()
           }}
         />
 

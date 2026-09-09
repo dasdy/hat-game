@@ -114,6 +114,18 @@ export function setPlayFormat(
   })
 }
 
+// resetAssignments and shuffleAssignments are the Host's bulk roster commands (issue 96). Both
+// are payloadless: they act on the whole roster, and the Configuration/Teams gates are read off
+// the Game. The server answers with one playerTeamChanged per moved Player, so nothing here needs
+// a new fold branch.
+export function resetAssignments(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'resetAssignments' })
+}
+
+export function shuffleAssignments(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'shuffleAssignments' })
+}
+
 export function lockRoster(ctx: ConnectionCommandContext): boolean {
   return ctx.send({ type: 'lockRoster' })
 }
@@ -306,6 +318,10 @@ export function sendCommand(
         ctx,
         (command.payload as SetPlayFormatPayload).playFormat,
       )
+    case 'resetAssignments':
+      return resetAssignments(ctx)
+    case 'shuffleAssignments':
+      return shuffleAssignments(ctx)
     case 'lockRoster':
       return lockRoster(ctx)
     case 'submitEntry':
