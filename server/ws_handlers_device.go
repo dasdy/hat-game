@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 )
 
 func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -17,8 +16,8 @@ func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, p
 	}
 	h.mu.Unlock()
 	if err != nil {
-		if cmdErr, ok := errors.AsType[commandError](err); ok {
-			h.sendError(gameID, conn, cmdErr.Code)
+		if code, ok := ErrorCode(err); ok {
+			h.sendError(gameID, conn, code)
 			return
 		}
 		h.sendError(gameID, conn, "COMMAND_FAILED")

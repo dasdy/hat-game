@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
@@ -206,8 +205,8 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 	logging.PenaltyReceived(gameID, playerID, hatSize, hasEntry)
 	result, err := registry.Penalty(gameID, playerID)
 	if err != nil {
-		if cmdErr, ok := errors.AsType[commandError](err); ok {
-			h.sendError(gameID, conn, cmdErr.Code, "penalty")
+		if code, ok := ErrorCode(err); ok {
+			h.sendError(gameID, conn, code, "penalty")
 			return
 		}
 		logging.Current().Error("unexpected command failure", "game_id", gameID, "command", "penalty", "err", err)

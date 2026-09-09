@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"time"
 )
@@ -427,6 +428,20 @@ type commandError struct {
 }
 
 func (e commandError) Error() string { return e.Code }
+
+// ErrorCode reports the stable wire code (ADR 0004) carried by err, if any.
+//
+// It exists so callers outside this file can read the code without asserting on commandError,
+// which deliberately stays unexported: the ADR 0004 scanner locates emission sites by matching
+// the literal text `commandError{Code:` (protocol_contract_scan.go), so exporting the type
+// would drop every renamed site out of testdata/error_codes.json.
+func ErrorCode(err error) (string, bool) {
+	cmdErr, ok := errors.AsType[commandError](err)
+	if !ok {
+		return "", false
+	}
+	return cmdErr.Code, true
+}
 
 // teamByID returns the Team with the given ID, or nil.
 func (g *Game) teamByID(id string) *Team {

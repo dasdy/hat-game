@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
 )
@@ -135,8 +134,8 @@ func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
 	if err == nil {
 		return true
 	}
-	if cmdErr, ok := errors.AsType[commandError](err); ok {
-		h.sendError(gameID, conn, cmdErr.Code)
+	if code, ok := ErrorCode(err); ok {
+		h.sendError(gameID, conn, code)
 		return false
 	}
 	logging.Current().Error("unexpected command failure", "game_id", gameID, "err", err)

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
 )
@@ -31,8 +30,8 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 	}
 	h.mu.Unlock()
 	if err != nil {
-		if cmdErr, ok := errors.AsType[commandError](err); ok {
-			h.sendError(gameID, conn, cmdErr.Code, "join")
+		if code, ok := ErrorCode(err); ok {
+			h.sendError(gameID, conn, code, "join")
 			return
 		}
 		h.sendError(gameID, conn, "JOIN_FAILED", "join")
@@ -241,8 +240,8 @@ type reclaimBatch struct {
 }
 
 func reclaimErrorCode(err error) string {
-	if cmdErr, ok := errors.AsType[commandError](err); ok {
-		return cmdErr.Code
+	if code, ok := ErrorCode(err); ok {
+		return code
 	}
 	return "INVALID_TOKEN"
 }

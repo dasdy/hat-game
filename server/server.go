@@ -5,7 +5,6 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -145,9 +144,9 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		params, err := parseCreateGameRequest(request)
 		if err != nil {
-			if cmdErr, ok := errors.AsType[commandError](err); ok {
-				logging.Current().Warn("create game rejected", "error_code", cmdErr.Code)
-				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
+			if code, ok := ErrorCode(err); ok {
+				logging.Current().Warn("create game rejected", "error_code", code)
+				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": code})
 				return
 			}
 			logging.Current().Error("create game failed", "err", err)
@@ -156,16 +155,16 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 		}
 		game, err := registry.Create(params)
 		if err != nil {
-			if cmdErr, ok := errors.AsType[commandError](err); ok {
+			if code, ok := ErrorCode(err); ok {
 				// The admission cap (issue 82) is capacity exhaustion, not a bad request: answer 503
 				// so it is distinct from the per-IP RATE_LIMITED 429. Other command errors (e.g.
 				// out-of-bounds timing overrides) stay 400.
 				status := http.StatusBadRequest
-				if cmdErr.Code == registryFullCode {
+				if code == registryFullCode {
 					status = http.StatusServiceUnavailable
 				}
-				logging.Current().Warn("create game rejected", "error_code", cmdErr.Code)
-				writeJSON(writer, status, map[string]string{"code": cmdErr.Code})
+				logging.Current().Warn("create game rejected", "error_code", code)
+				writeJSON(writer, status, map[string]string{"code": code})
 				return
 			}
 			logging.Current().Error("create game failed", "err", err)
