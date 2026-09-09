@@ -61,7 +61,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 	game.returnNeutralEntriesToHat()
 	game.returnMissedEntriesToHat()
 	r.clearRecap(game)
-	r.mergePenaltyHold(game)
+	game.mergePenaltyHold(r.shuffle)
 
 	// The pending boundary was predicted when recap opened, but recap edits change the Hat:
 	// neutral/missed Entries return and Penalties move to the hold (merged above), while a final
@@ -127,7 +127,7 @@ func (r *Registry) confirmRoundCarry(game *Game) ConfirmRecapResult {
 	game.telemetry.captureUnguessedAtRoundEnd(game.Hat, game.PenaltyHold)
 	game.Round++
 	game.RoundScores = append(game.RoundScores, game.zeroScores())
-	r.refillHatFromSealed(game)
+	game.refillHatFromSealed(r.shuffle)
 	game.IntermissionUntil = time.Time{}
 	game.armAwaitingStart() // keeps DescriberID and CarryRemaining; only clears the clock/entry
 	return ConfirmRecapResult{

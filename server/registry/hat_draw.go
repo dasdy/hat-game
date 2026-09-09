@@ -5,15 +5,17 @@ import (
 	"time"
 )
 
-// mergePenaltyHold moves held penalized Entries back into the Hat and reshuffles. The caller
-// must hold the registry lock.
-func (r *Registry) mergePenaltyHold(game *Game) {
-	if len(game.PenaltyHold) == 0 {
+// mergePenaltyHold moves held penalized Entries back into the Hat and reshuffles. The Hat order
+// is an injected seam (Registry.shuffle), so the shuffle arrives as a parameter rather than being
+// read off the store -- the same shape as dealAssignments and shuffledMemberOrder. The caller must
+// hold the registry lock.
+func (g *Game) mergePenaltyHold(shuffle func(n int, swap func(i, j int))) {
+	if len(g.PenaltyHold) == 0 {
 		return
 	}
-	game.Hat = append(game.Hat, game.PenaltyHold...)
-	game.PenaltyHold = nil
-	r.shuffleHat(game.Hat)
+	g.Hat = append(g.Hat, g.PenaltyHold...)
+	g.PenaltyHold = nil
+	shuffleEntries(g.Hat, shuffle)
 }
 
 // drawEntry pops the next Entry from the Hat into the Describer's hand, or clears the hand when the
@@ -56,18 +58,19 @@ func (g *Game) inHandMs(now time.Time) int64 {
 	return ms
 }
 
-// shuffleHat randomizes Entry draw order in place. The caller must hold the registry lock.
-func (r *Registry) shuffleHat(entries []HatEntry) {
+// shuffleEntries randomizes Entry draw order in place under the injected shuffle.
+func shuffleEntries(entries []HatEntry, shuffle func(n int, swap func(i, j int))) {
 	if len(entries) <= 1 {
 		return
 	}
-	r.shuffle(len(entries), func(i, j int) {
+	shuffle(len(entries), func(i, j int) {
 		entries[i], entries[j] = entries[j], entries[i]
 	})
 }
 
-// refillHatFromSealed replaces the Hat with a fresh shuffled copy of the sealed pool.
-func (r *Registry) refillHatFromSealed(game *Game) {
-	game.Hat = slices.Clone(game.SealedEntries)
-	r.shuffleHat(game.Hat)
+// refillHatFromSealed replaces the Hat with a fresh shuffled copy of the sealed pool. The caller
+// must hold the registry lock.
+func (g *Game) refillHatFromSealed(shuffle func(n int, swap func(i, j int))) {
+	g.Hat = slices.Clone(g.SealedEntries)
+	shuffleEntries(g.Hat, shuffle)
 }

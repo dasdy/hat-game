@@ -37,19 +37,16 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			}
 		}
 		game.SealedEntries = slices.Clone(hat)
-		r.shuffleHat(hat)
+		shuffleEntries(hat, r.shuffle)
 		game.Hat = hat
 		from := game.Stage
 		game.Stage = StagePlay
 		logging.StageChange(gameID, from.String(), StagePlay.String())
 		game.Round = 1
-		game.TeamOrder = game.rotationUnitIDs()
 		// Shuffle the rotation order once, frozen for the whole Game (issue 71, ADR 0015): the
 		// unit order plus, in Teams, each Team's Describer order. Keys below are unit IDs, so
 		// score/turn bookkeeping is order-independent; only the Turn sequence changes.
-		r.orderShuffle(len(game.TeamOrder), func(i, j int) {
-			game.TeamOrder[i], game.TeamOrder[j] = game.TeamOrder[j], game.TeamOrder[i]
-		})
+		game.TeamOrder = game.shuffledRotationOrder(r.orderShuffle)
 		game.MemberOrder = game.shuffledMemberOrder(r.orderShuffle)
 		game.Scores = make(map[string]int, len(game.TeamOrder))
 		for _, unitID := range game.TeamOrder {
@@ -90,6 +87,15 @@ func (g *Game) rotationUnitIDs() []string {
 		ids = append(ids, team.ID)
 	}
 	return ids
+}
+
+// shuffledRotationOrder is the round-robin order of rotation units, shuffled once at Play start
+// and then frozen for the Game (issue 71, ADR 0015). The shuffle is injected so the core stays
+// deterministic and tests can pin a known permutation.
+func (g *Game) shuffledRotationOrder(shuffle func(n int, swap func(i, j int))) []string {
+	order := g.rotationUnitIDs()
+	shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
+	return order
 }
 
 // shuffledMemberOrder freezes each Team's Describer rotation order for the whole Game (issue 71,
@@ -401,7 +407,7 @@ func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
 		if game.PenaltyMode == PenaltyModeEasy {
 			returned := *game.CurrentEntry
 			game.Hat = append(game.Hat, returned)
-			r.shuffleHat(game.Hat)
+			shuffleEntries(game.Hat, r.shuffle)
 			game.CurrentEntry = nil
 			// Easy discards leave no recap row, so the Butterfingers fumble tally is credited to the
 			// current Describer live here (Hard-mode Penalties fold from the log instead, telemetry.go).
@@ -549,10 +555,10 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []RoundTransition {
 // Hat from the sealed Entries in a fresh random order, ticks the Round, seeds its subtotal, and
 // clears the intermission. The caller must hold the registry lock.
 func (r *Registry) startNextRound(game *Game) {
-	r.mergePenaltyHold(game)
+	game.mergePenaltyHold(r.shuffle)
 	game.endTurn() // pointer carry: next Team up, its Describer armed awaiting Start
 	game.Round++
 	game.RoundScores = append(game.RoundScores, game.zeroScores())
-	r.refillHatFromSealed(game)
+	game.refillHatFromSealed(r.shuffle)
 	game.IntermissionUntil = time.Time{}
 }
