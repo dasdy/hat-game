@@ -25,10 +25,19 @@ and the hub locks, which [88](88-split-hub-fanout-from-transport.md) will start 
 
 ## Acceptance criteria
 
-- [ ] One convention, applied everywhere: every function/method that requires a lock already held
+- [x] One convention, applied everywhere: every function/method that requires a lock already held
       carries the `...Locked` suffix (matching existing hub style), and the 17 prose contracts
       are converted; a `grep -rn 'caller must hold' server/` afterwards should only hit the
-      convention's own doc comment, if anything.
+      convention's own doc comment, if anything. Landed with
+      [89](89-resume-adr-0013-package-extraction.md) phase-2 preparation, with one deviation: the
+      suffix went on the five `Registry` helpers that expect the lock
+      (`resolveEntryOutcomeLocked`, `startNextRoundLocked`, `closeTurnIntoRecapLocked`,
+      `confirmTurnCloseLocked`, `confirmRoundCarryLocked`), *not* on the ~99 `Game` methods. All
+      of those require the lock, so the suffix would repeat one fact ninety times -- and once ADR
+      [0013](../adr/0013-backend-package-boundaries.md) phase 2 moves `Game` into `domain`, it
+      would name a lock the package does not own. The contract is stated once on the `Game` type
+      instead. The remaining `caller must hold` hits are free functions, file headers, and the
+      hub's own explanations of *which* lock.
 - [x] The lock domains and their **ordering rule** are documented in one place (a header in
       `registry_mutate.go`), instead of being folklore. Landed with
       [89](89-resume-adr-0013-package-extraction.md). Note the rule is the reverse of this

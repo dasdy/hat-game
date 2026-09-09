@@ -38,7 +38,8 @@ and recap paths have stabilized.
 
 ## Status (2026-09-09, issue 89)
 
-Phase 0 landed with issue 51; phase 1 landed with issue 89. Phases 2-3 have not run. Two corrections to the plan above, found by measuring the code:
+Phase 0 landed with issue 51; phase 1 landed with issue 89, whose preparation is done. Phases 2-3
+have not run. Two corrections to the plan above, found by measuring the code:
 
 **The phases are not file moves.** Every candidate file is roughly half `func (g *Game)` and half
 `func (r *Registry)` -- `play.go` is 11 and 9, `config.go` 7 and 10, `play_recap.go` 16 and 4.
@@ -69,6 +70,32 @@ Preparation landed ahead of phase 1 (issue 89):
 - Lock domains and their acquisition order are documented in one place
   (`server/registry_mutate.go`), the ordering half of issue 90. The order is `Hub.mu` then
   `Registry.mu`, which the code observed but stated only from one side in each of two files.
+
+Preparation landed ahead of phase 2 (issue 89), on the same principle:
+
+- **The domain object no longer builds its own wire views.** This was the phase-2 blocker the
+  measurement above missed: counting a file's split by receiver (`func (g *Game)` vs
+  `func (r *Registry)`) tells you registry-shaped from shell-shaped code, but not domain-shaped
+  from wire-shaped. Twenty-three `*Game` methods were building JSON DTOs -- `buildSnapshot` and
+  its eleven `...ForSnapshot` helpers, `turnWire`, `settingsWire`, `scoreboardWire`, `rosterView`
+  and the rest. They are free functions taking a `*Game` now (`registry/wire_views.go`), so the
+  model is the input to a projection rather than its author.
+- The telemetry awards were the sharper case: fourteen callout builders returning wire types out
+  of computation that touches no `Game` at all. They return `statCallout`/`gameStats`, projected
+  by `gameStatsWire`.
+- The shuffle was the last seam pulling pure logic onto the `Registry` receiver, the way the clock
+  no longer does. `mergePenaltyHold`, `shuffleHat` and `refillHatFromSealed` take it as a
+  parameter; `StartPlay`'s inline rotation shuffle became `Game.shuffledRotationOrder`.
+- Issue 90's `...Locked` convention was applied, which settled a question phase 2 would have
+  forced anyway: the suffix is right for the five `Registry` helpers that expect the lock, and
+  wrong for the ninety-odd `Game` methods, which after phase 2 would be naming a lock in another
+  package. That contract is stated once on the `Game` type.
+
+**Wire DTOs stay in `registry`.** Phase 2 puts the mapping on the `registry` side of the cut, so
+`domain` needs no wire vocabulary and `registry` keeps the one dependency edge it must have
+anyway (its command results embed `TurnWire`, `ScoreboardWire`, `RosterPlayer`). The cost is that
+`Game`'s fields stay exported for the mappers to read; the ADR's "fields the other packages don't
+need become unexported" is deferred rather than dropped.
 
 ## Consequences
 
