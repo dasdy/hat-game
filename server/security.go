@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/gorilla/websocket"
 )
 
@@ -104,6 +105,6 @@ func (s *Security) AllowOrigin(request *http.Request) bool {
 
 // WriteRateLimited responds with HTTP 429 and the stable RATE_LIMITED code (ADR 0004).
 func (s *Security) WriteRateLimited(writer http.ResponseWriter) {
-	logger.Warn("request rate limited", "error_code", rateLimitedCode)
+	logging.Current().Warn("request rate limited", "error_code", rateLimitedCode)
 	writeJSON(writer, http.StatusTooManyRequests, map[string]string{"code": rateLimitedCode})
 }

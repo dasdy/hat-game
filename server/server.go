@@ -11,6 +11,8 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 //go:embed static/*
@@ -144,11 +146,11 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 		params, err := parseCreateGameRequest(request)
 		if err != nil {
 			if cmdErr, ok := errors.AsType[commandError](err); ok {
-				logger.Warn("create game rejected", "error_code", cmdErr.Code)
+				logging.Current().Warn("create game rejected", "error_code", cmdErr.Code)
 				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": cmdErr.Code})
 				return
 			}
-			logger.Error("create game failed", "err", err)
+			logging.Current().Error("create game failed", "err", err)
 			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
 			return
 		}
@@ -162,15 +164,15 @@ func handleCreateGame(registry *Registry) http.HandlerFunc {
 				if cmdErr.Code == registryFullCode {
 					status = http.StatusServiceUnavailable
 				}
-				logger.Warn("create game rejected", "error_code", cmdErr.Code)
+				logging.Current().Warn("create game rejected", "error_code", cmdErr.Code)
 				writeJSON(writer, status, map[string]string{"code": cmdErr.Code})
 				return
 			}
-			logger.Error("create game failed", "err", err)
+			logging.Current().Error("create game failed", "err", err)
 			writeJSON(writer, http.StatusBadRequest, map[string]string{"code": "BAD_REQUEST"})
 			return
 		}
-		withGame(game.ID).Info("game created", "join_code", game.JoinCode)
+		logging.WithGame(game.ID).Info("game created", "join_code", game.JoinCode)
 		writeJSON(writer, http.StatusOK, map[string]string{
 			"id":       game.ID,
 			"joinCode": game.JoinCode,
@@ -213,7 +215,7 @@ func handleResolveCode(registry *Registry, sec *Security) http.HandlerFunc {
 		gameID, ok := registry.GetByJoinCode(code)
 		if !ok {
 			sec.JoinFailures.RecordFailure(clientIP, normalized)
-			logger.Warn("resolve code rejected", "error_code", "GAME_NOT_FOUND")
+			logging.Current().Warn("resolve code rejected", "error_code", "GAME_NOT_FOUND")
 			writeJSON(writer, http.StatusNotFound, map[string]string{"code": "GAME_NOT_FOUND"})
 			return
 		}
@@ -243,7 +245,7 @@ func writeJSON(writer http.ResponseWriter, status int, body any) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(status)
 	if err := json.NewEncoder(writer).Encode(body); err != nil {
-		logger.Error("json encode failed", "err", err)
+		logging.Current().Error("json encode failed", "err", err)
 		http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 	}
 }
@@ -263,12 +265,12 @@ func handleClientError() http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		body, err := io.ReadAll(io.LimitReader(request.Body, maxClientErrorBody+1))
 		if err != nil {
-			logger.Error("client error read failed", "err", err)
+			logging.Current().Error("client error read failed", "err", err)
 			http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return
 		}
 		if len(body) > maxClientErrorBody {
-			logger.Warn("client error body too large", "size", len(body))
+			logging.Current().Warn("client error body too large", "size", len(body))
 			http.Error(writer, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 			return
 		}
@@ -278,7 +280,7 @@ func handleClientError() http.HandlerFunc {
 		}
 		var req clientErrorRequest
 		if err := json.Unmarshal(body, &req); err != nil {
-			logger.Warn("client error invalid json", "err", err)
+			logging.Current().Warn("client error invalid json", "err", err)
 			http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return
 		}
@@ -294,9 +296,9 @@ func handleClientError() http.HandlerFunc {
 			attrs = append(attrs, "url", *req.URL)
 		}
 		if req.GameID != nil && *req.GameID != "" {
-			withGame(*req.GameID).Error("client error", attrs...)
+			logging.WithGame(*req.GameID).Error("client error", attrs...)
 		} else {
-			logger.Error("client error", attrs...)
+			logging.Current().Error("client error", attrs...)
 		}
 		writer.WriteHeader(http.StatusNoContent)
 	}

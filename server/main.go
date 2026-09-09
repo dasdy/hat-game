@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 const (
@@ -22,9 +24,9 @@ const (
 )
 
 func main() {
-	initLogger()
+	logging.Init()
 	if err := run(); err != nil {
-		logger.Error("fatal", "err", err)
+		logging.Current().Error("fatal", "err", err)
 		os.Exit(1)
 	}
 }
@@ -61,7 +63,7 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
 			registryOpts = append(registryOpts, WithMaxGames(n))
 		} else {
-			logger.Warn("ignoring invalid HAT_MAX_GAMES", "value", raw, "default", DefaultMaxGames)
+			logging.Current().Warn("ignoring invalid HAT_MAX_GAMES", "value", raw, "default", DefaultMaxGames)
 		}
 	}
 	registry := NewRegistry(registryOpts...)
@@ -95,7 +97,7 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 
 	serverErr := make(chan error, 1)
 	go func() {
-		logger.Info("listening", "addr", addr)
+		logging.Current().Info("listening", "addr", addr)
 		serverErr <- server.ListenAndServe()
 	}()
 
@@ -108,7 +110,7 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 	case <-ctx.Done():
 		// Signal received: stop accepting connections and drain in flight requests. The
 		// reaper goroutine observes the same cancelled ctx and returns.
-		logger.Info("shutting down")
+		logging.Current().Info("shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {

@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 // handleJoin seats the connection's Player, privately relays its identity + rejoin token, and
@@ -36,7 +38,7 @@ func (h *Hub) handleJoin(registry *Registry, gameID string, conn *wsConn, payloa
 		h.sendError(gameID, conn, "JOIN_FAILED", "join")
 		return
 	}
-	withGame(gameID).Info("player joined",
+	logging.WithGame(gameID).Info("player joined",
 		"player_id", result.Player.ID,
 		"rejoin", result.Reconnected,
 	)

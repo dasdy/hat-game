@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 const (
@@ -359,7 +361,7 @@ func (r *Registry) LockRoster(gameID string) (string, int, error) {
 		}
 		from := game.Stage
 		game.Stage = StageSubmission
-		logStageChange(gameID, from, StageSubmission)
+		logging.StageChange(gameID, from.String(), StageSubmission.String())
 		if game.EntriesPerPlayer == 0 {
 			game.EntriesPerPlayer = defaultEntriesPerPlayer
 		}

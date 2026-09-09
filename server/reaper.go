@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 // These windows are load-bearing, not nice-to-have: memory is the only resource a
@@ -72,7 +74,7 @@ func (rp *Reaper) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			if reaped := rp.sweep(); reaped > 0 {
-				logReapSweep(reaped)
+				logging.ReapSweep(reaped)
 			}
 		}
 	}
@@ -87,7 +89,7 @@ func (rp *Reaper) sweep() int {
 	// Player rather than the game silently waiting out its TTL. This mutates live Games (unlike
 	// the reap pass below, which reads a snapshot) so it goes through the registry's lock.
 	for _, change := range rp.registry.SweepGrace(now) {
-		logHostTransfer(change.GameID, change.OldHostID, change.HostID)
+		logging.HostTransfer(change.GameID, change.OldHostID, change.HostID)
 		if rp.onHostChanged != nil {
 			rp.onHostChanged(change)
 		}
@@ -98,7 +100,7 @@ func (rp *Reaper) sweep() int {
 		if !ok {
 			continue
 		}
-		logGameReaped(game.ID, reason, game.Stage, age)
+		logging.GameReaped(game.ID, reason, game.Stage.String(), age)
 		rp.registry.Delete(game.ID)
 		// Finished games are silent cleanup — clients already saw the final board (issue 43).
 		if game.Stage != StageFinished && rp.onReap != nil {

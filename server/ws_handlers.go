@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 // commandHandler dispatches one inbound wire command after the envelope is parsed.
@@ -101,7 +103,7 @@ func (h *Hub) sendError(gameID string, conn *wsConn, code string, command ...str
 	if conn != nil {
 		playerID = conn.recipientPlayerID()
 	}
-	logCommandRejected(gameID, playerID, cmd, code)
+	logging.CommandRejected(gameID, playerID, cmd, code)
 	h.sendDirect(gameID, conn, eventError, map[string]string{"code": code})
 }
 
@@ -137,7 +139,7 @@ func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
 		h.sendError(gameID, conn, cmdErr.Code)
 		return false
 	}
-	logger.Error("unexpected command failure", "game_id", gameID, "err", err)
+	logging.Current().Error("unexpected command failure", "game_id", gameID, "err", err)
 	h.sendError(gameID, conn, "COMMAND_FAILED")
 	return false
 }

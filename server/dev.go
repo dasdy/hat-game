@@ -1,5 +1,7 @@
 package main
 
+import "github.com/dasdy/hat-game/server/internal/logging"
+
 // Developer-mode fast-forward commands (issue 78, ADR 0017). These compose the same domain
 // primitives the real clock uses so a dev shortcut is indistinguishable from the genuine
 // transition — no bespoke paths, no divergence from the timeout/round-boundary rules. They are
@@ -78,7 +80,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (devFinishResult, error) {
 		}
 		from := game.Stage
 		game.finish(r.now())
-		logStageChange(gameID, from, StageFinished)
+		logging.StageChange(gameID, from.String(), StageFinished.String())
 		r.recordProgressLocked(game)
 		return devFinishResult{
 			Scores:     game.scoresWire(),
@@ -100,7 +102,7 @@ func (r *Registry) DevDemoFinished(gameID string) (devFinishResult, error) {
 		game.telemetry.seedDemo(game.Players, game.TeamOrder, game.Scores)
 		from := game.Stage
 		game.finish(r.now())
-		logStageChange(gameID, from, StageFinished)
+		logging.StageChange(gameID, from.String(), StageFinished.String())
 		r.recordProgressLocked(game)
 		return devFinishResult{
 			Scores:     game.scoresWire(),

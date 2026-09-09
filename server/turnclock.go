@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 // turnClockInterval is how often the turn clock sweeps for lapsed Turn deadlines. It is far
@@ -75,7 +77,7 @@ func (tc *TurnClock) Run(ctx context.Context) {
 func (tc *TurnClock) sweep() {
 	now := tc.now()
 	for _, transition := range tc.registry.ExpireTurns(now) {
-		logTurnExpired(transition.GameID, 0, transition.DescriberID)
+		logging.TurnExpired(transition.GameID, 0, transition.DescriberID)
 		if tc.onTurnEnded != nil {
 			tc.onTurnEnded(transition)
 		}
@@ -87,7 +89,7 @@ func (tc *TurnClock) sweep() {
 	}
 	for _, transition := range tc.registry.AdvanceIntermissions(now) {
 		round, _ := transition.Payload["round"].(int)
-		logRoundAutoStarted(transition.GameID, round)
+		logging.RoundAutoStarted(transition.GameID, round)
 		if tc.onRoundStarted != nil {
 			tc.onRoundStarted(transition)
 		}

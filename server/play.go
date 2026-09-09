@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 const (
@@ -39,7 +41,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 		game.Hat = hat
 		from := game.Stage
 		game.Stage = StagePlay
-		logStageChange(gameID, from, StagePlay)
+		logging.StageChange(gameID, from.String(), StagePlay.String())
 		game.Round = 1
 		game.TeamOrder = game.rotationUnitIDs()
 		// Shuffle the rotation order once, frozen for the whole Game (issue 71, ADR 0015): the

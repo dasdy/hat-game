@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
 func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -201,18 +203,18 @@ func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ j
 		hatSize = peekHat
 		hasEntry = peekEntry
 	}
-	logPenaltyReceived(gameID, playerID, hatSize, hasEntry)
+	logging.PenaltyReceived(gameID, playerID, hatSize, hasEntry)
 	result, err := registry.Penalty(gameID, playerID)
 	if err != nil {
 		if cmdErr, ok := errors.AsType[commandError](err); ok {
 			h.sendError(gameID, conn, cmdErr.Code, "penalty")
 			return
 		}
-		logger.Error("unexpected command failure", "game_id", gameID, "command", "penalty", "err", err)
+		logging.Current().Error("unexpected command failure", "game_id", gameID, "command", "penalty", "err", err)
 		h.sendError(gameID, conn, "COMMAND_FAILED", "penalty")
 		return
 	}
-	logPenaltyApplied(gameID, playerID, result.Boundary, result.HatSize, result.PenaltyHoldSize)
+	logging.PenaltyApplied(gameID, playerID, result.Boundary.String(), result.HatSize, result.PenaltyHoldSize)
 	scope, ok := registry.ScopeOf(gameID)
 	if !ok {
 		return
@@ -334,7 +336,7 @@ func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	logStrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
+	logging.StrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
 	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, strokePointsFromWire(body.Points))
 	if len(relayPts) == 0 {
 		return

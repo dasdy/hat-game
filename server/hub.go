@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/gorilla/websocket"
 )
 
@@ -116,20 +117,20 @@ func (h *Hub) handleWS(registry *Registry, sec *Security) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		gameID := request.URL.Query().Get("game")
 		if !registry.Exists(gameID) {
-			logger.Warn("ws connect rejected", "game_id", gameID, "reason", "unknown_game")
+			logging.Current().Warn("ws connect rejected", "game_id", gameID, "reason", "unknown_game")
 			http.Error(writer, "unknown game", http.StatusNotFound)
 			return
 		}
 
 		socket, err := sec.wsUpgrader.Upgrade(writer, request, nil)
 		if err != nil {
-			withGame(gameID).Warn("ws upgrade failed", "err", err)
+			logging.WithGame(gameID).Warn("ws upgrade failed", "err", err)
 			return // Upgrade already wrote the error response.
 		}
 
 		conn := &wsConn{ws: socket, send: make(chan envelope, sendBuffer)}
 		h.register(gameID, conn)
-		withGame(gameID).Info("ws connected")
+		logging.WithGame(gameID).Info("ws connected")
 
 		// Register before snapshotting so a join landing right now is queued as a delta rather
 		// than lost. sendSnapshot then reads the roster and the sequence cursor under a single
@@ -342,7 +343,7 @@ func (h *Hub) readPump(registry *Registry, gameID string, conn *wsConn) {
 		// this one socket instead of crashing the whole process and every live game (ADR 0001).
 		// The recover falls through to the same seat-release/unregister path as a clean drop.
 		if r := recover(); r != nil {
-			withGame(gameID).Error("readPump panic recovered", "panic", r, "stack", string(debug.Stack()))
+			logging.WithGame(gameID).Error("readPump panic recovered", "panic", r, "stack", string(debug.Stack()))
 		}
 		if len(conn.seatedPlayers()) > 0 {
 			h.releaseSeat(registry, gameID, conn)
@@ -400,7 +401,7 @@ func (h *Hub) admitCommand(gameID string, conn *wsConn, data []byte) (bool, bool
 	conn.cmdStrikes++
 	if now.Sub(conn.cmdLastWarn) >= commandWarnInterval {
 		conn.cmdLastWarn = now
-		withGame(gameID).Warn("command rate limit exceeded",
+		logging.WithGame(gameID).Warn("command rate limit exceeded",
 			"player_id", conn.recipientPlayerID(), "strikes", conn.cmdStrikes)
 	}
 	if conn.cmdStrikes >= commandStrikeLimit {
@@ -429,7 +430,7 @@ func (h *Hub) releaseSeat(registry *Registry, gameID string, conn *wsConn) {
 	}
 	h.mu.Unlock()
 	for _, playerID := range dropped {
-		withGame(gameID).Info("ws disconnected", "player_id", playerID)
+		logging.WithGame(gameID).Info("ws disconnected", "player_id", playerID)
 		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": playerID})
 	}
 }
@@ -441,7 +442,7 @@ func (h *Hub) writePump(conn *wsConn) {
 	defer func() {
 		ticker.Stop()
 		if err := conn.ws.Close(); err != nil {
-			logger.Warn("ws close", "err", err)
+			logging.Current().Warn("ws close", "err", err)
 		}
 	}()
 	for {

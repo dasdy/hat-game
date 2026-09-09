@@ -1,6 +1,10 @@
 package main
 
-import "time"
+import (
+	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
+)
 
 // closeTurnIntoRecap is the single entry path for ending an in-progress Turn into recap
 // (timeout or drawable-empty Hat). Rotation does not advance until confirmTurnClose.
@@ -81,7 +85,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) co
 		game.telemetry.captureUnguessedAtRoundEnd(game.Hat, game.PenaltyHold)
 		from := game.Stage
 		game.finish(now)
-		logStageChange(gameID, from, StageFinished)
+		logging.StageChange(gameID, from.String(), StageFinished.String())
 		return confirmRecapResult{
 			Boundary:   gotItFinished,
 			Scores:     game.scoresWire(),
