@@ -125,6 +125,12 @@ type hostChange struct {
 	HostID    string
 }
 
+// GraceWindow is how long a disconnected seat is held before it affects the game: a dropped
+// Host keeps the role this long, so a quick refresh retains it, and only then is the role
+// handed to a connected Player. SweepGrace below applies it; the reaper only supplies the tick
+// that calls it, which is why the window lives here rather than with the reaper's TTLs.
+const GraceWindow = 30 * time.Second
+
 // SweepGrace hands off any Host whose grace window has lapsed to the earliest-joined connected
 // Player. A Host still within grace, or one with no connected successor to take the role, is
 // left in place. It returns one hostChange per Game whose Host actually moved.
@@ -137,7 +143,7 @@ func (r *Registry) SweepGrace(now time.Time) []hostChange {
 		if host == nil || host.Connected {
 			continue
 		}
-		if now.Sub(host.DisconnectedAt) <= graceWindow {
+		if now.Sub(host.DisconnectedAt) <= GraceWindow {
 			continue // still within grace — the Host may yet reconnect and keep the role
 		}
 		successor := game.firstConnectedPlayer()

@@ -188,7 +188,7 @@ func TestSweepGraceTransfersHostAfterWindow(t *testing.T) {
 	reg.Disconnect(game.ID, host.Player.ID)
 
 	// Within the grace window the Host is retained.
-	if changes := reg.SweepGrace(dropped.Add(graceWindow)); len(changes) != 0 {
+	if changes := reg.SweepGrace(dropped.Add(GraceWindow)); len(changes) != 0 {
 		t.Fatalf("host transferred within grace: %v", changes)
 	}
 	if reg.Get(game.ID).HostID != host.Player.ID {
@@ -196,7 +196,7 @@ func TestSweepGraceTransfersHostAfterWindow(t *testing.T) {
 	}
 
 	// Past the grace window the role hands off to the connected guest.
-	changes := reg.SweepGrace(dropped.Add(graceWindow + time.Second))
+	changes := reg.SweepGrace(dropped.Add(GraceWindow + time.Second))
 	if len(changes) != 1 || changes[0].GameID != game.ID || changes[0].HostID != guest.Player.ID {
 		t.Fatalf("grace sweep = %v, want host -> %q", changes, guest.Player.ID)
 	}
@@ -220,7 +220,7 @@ func TestSweepGraceKeepsHostWhenNoConnectedSuccessor(t *testing.T) {
 	reg.Disconnect(game.ID, guest.Player.ID)
 
 	// Both seats are held: with nobody connected to take over, the role stays put.
-	if changes := reg.SweepGrace(dropped.Add(graceWindow + time.Second)); len(changes) != 0 {
+	if changes := reg.SweepGrace(dropped.Add(GraceWindow + time.Second)); len(changes) != 0 {
 		t.Fatalf("host transferred with no connected successor: %v", changes)
 	}
 	if reg.Get(game.ID).HostID != host.Player.ID {
@@ -236,7 +236,7 @@ func TestJoinReclaimAfterTransferReturnsAsPlainPlayer(t *testing.T) {
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
-	reg.SweepGrace(dropped.Add(graceWindow + time.Second)) // guest is Host now
+	reg.SweepGrace(dropped.Add(GraceWindow + time.Second)) // guest is Host now
 
 	// The original Host returns after losing the role: reclaim restores the seat but not the title.
 	again, err := reg.Join(game.ID, "Mara", host.Token, "")

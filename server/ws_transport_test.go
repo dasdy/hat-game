@@ -216,7 +216,7 @@ func TestWSHostTransfersAfterGrace(t *testing.T) {
 
 	// A reaper sweep past the grace window, wired exactly as main.go does, finalizes the
 	// hand-off and pushes hostChanged to the remaining client.
-	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
+	reaper := newReaperAt(registry, dropped.Add(GraceWindow+time.Second))
 	reaper.OnHostChanged(hub.events.HostChanged)
 	reaper.sweep()
 	if changed := payloadMap(t, expect(t, guest, eventHostChanged)); changed["hostId"] != guestID {
@@ -263,7 +263,7 @@ func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 	expect(t, guest, eventPlayerJoined) // host's return, observed by guest
 
 	// Now a sweep past the grace window finds the Host connected again — no transfer.
-	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
+	reaper := newReaperAt(registry, dropped.Add(GraceWindow+time.Second))
 	reaper.OnHostChanged(hub.events.HostChanged)
 	reaper.sweep()
 	if registry.Get(game.ID).HostID != hostID {

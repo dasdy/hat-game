@@ -308,7 +308,7 @@ func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
 	reg.Disconnect(game.ID, host.Player.ID)
 
 	var changes []hostChange
-	rp := newReaperAt(reg, dropped.Add(graceWindow+time.Second))
+	rp := newReaperAt(reg, dropped.Add(GraceWindow+time.Second))
 	rp.OnHostChanged(func(change hostChange) { changes = append(changes, change) })
 
 	if n := rp.sweep(); n != 0 {

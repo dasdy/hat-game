@@ -19,10 +19,6 @@ const (
 	// finishedTTL is how long a Finished Game may remain in the registry before silent
 	// server-side cleanup (issue 43). Clients already saw the final board; no gameEnded push.
 	finishedTTL = 30 * time.Minute
-	// graceWindow is how long a disconnected seat is held before it affects the game: a
-	// dropped Host keeps the role this long, so a quick refresh retains it, and only then is
-	// the role handed to a connected Player. Finalized on the reaper's sweep (SweepGrace).
-	graceWindow = 30 * time.Second
 	// defaultReapInterval is how often the reaper sweeps the registry.
 	defaultReapInterval = 30 * time.Second
 )
