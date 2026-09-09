@@ -172,6 +172,109 @@ describe('LobbyView', () => {
     expect(mockActions.setPlayFormat).toHaveBeenCalledWith('freeForAll')
   })
 
+  // Bulk roster controls (issue 96). The deal itself lives in the engines; these pin the Host-only
+  // gating, the confirm asymmetry, and that a landed command drops a held tap-to-move selection.
+  it('shows bulk roster controls to the host in Teams only', () => {
+    renderLobby()
+    expect(
+      screen.getByRole('button', { name: 'Shuffle players' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Everyone to the Bench' }),
+    ).toBeInTheDocument()
+
+    cleanup()
+    renderLobby({
+      view: lobbyReadyView({
+        playFormat: 'freeForAll',
+        players: lobbyReadyView().players.map((player) => ({
+          ...player,
+          teamId: '',
+        })),
+      }),
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Shuffle players' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('hides bulk roster controls from non-hosts', () => {
+    renderLobby({ view: lobbyReadyView({ youId: 'p2' }) })
+
+    expect(
+      screen.queryByRole('button', { name: 'Shuffle players' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Everyone to the Bench' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shuffles without confirmation', () => {
+    renderLobby()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle players' }))
+    expect(mockActions.shuffleAssignments).toHaveBeenCalledTimes(1)
+
+    // Re-pressable until the teams look fun: no prompt in the way.
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle players' }))
+    expect(mockActions.shuffleAssignments).toHaveBeenCalledTimes(2)
+  })
+
+  it('confirms before sending everyone back to the bench', () => {
+    renderLobby()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Everyone to the Bench' }),
+    )
+    expect(mockActions.resetAssignments).not.toHaveBeenCalled()
+    expect(screen.getByText(/back to the Bench\?/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear teams' }))
+    expect(mockActions.resetAssignments).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels the bench reset without sending the command', () => {
+    renderLobby()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Everyone to the Bench' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(mockActions.resetAssignments).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Everyone to the Bench' }),
+    ).toBeInTheDocument()
+  })
+
+  it('disables the bench reset when nobody has a team', () => {
+    renderLobby({
+      view: lobbyReadyView({
+        players: lobbyReadyView().players.map((player) => ({
+          ...player,
+          teamId: '',
+        })),
+      }),
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'Everyone to the Bench' }),
+    ).toBeDisabled()
+    // Shuffle stays live — the Bench is exactly the roster it exists to deal out.
+    expect(
+      screen.getByRole('button', { name: 'Shuffle players' }),
+    ).not.toBeDisabled()
+  })
+
+  it('drops a held tap-to-move selection when a shuffle lands', () => {
+    renderLobby()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Theo' }))
+    expect(screen.getByText(/Moving Theo/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shuffle players' }))
+    expect(screen.queryByText(/Moving Theo/)).not.toBeInTheDocument()
+  })
+
   it('enables lock and start in FFA with two players', () => {
     renderLobby({
       view: lobbyReadyView({

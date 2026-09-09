@@ -482,6 +482,8 @@ export type ClientCommandType =
   | 'removeTeam'
   | 'updateSettings'
   | 'setPlayFormat'
+  | 'resetAssignments'
+  | 'shuffleAssignments'
   | 'lockRoster'
   | 'submitEntry'
   | 'editEntry'

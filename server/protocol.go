@@ -158,6 +158,12 @@ type setPlayFormatCmd struct {
 	PlayFormat string `json:"playFormat"`
 }
 
+// resetAssignmentsCmd and shuffleAssignmentsCmd carry no fields (issue 96): both act on the whole
+// roster, and the Teams-only / Configuration-only gates are read off the Game, not the payload.
+type resetAssignmentsCmd struct{}
+
+type shuffleAssignmentsCmd struct{}
+
 // gotItCmd carries the credited Guesser for a Free-for-all "Got it" (issue 17). It is empty in
 // Teams, where the active Team scores with no individual attribution.
 type gotItCmd struct {

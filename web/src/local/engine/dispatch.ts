@@ -20,7 +20,9 @@ import {
   handleRemoveTeam,
   handleRenamePlayer,
   handleRenameTeam,
+  handleResetAssignments,
   handleSetPlayFormat,
+  handleShuffleAssignments,
   handleSubmitEntry,
   handleEditEntry,
   handleRemoveEntry,
@@ -49,9 +51,10 @@ export function dispatch(
   state: LocalEngineState,
   command: Command,
   now = Date.now(),
-  // shuffle randomizes the Turn-rotation order once at startPlay (issue 71, ADR 0015). It defaults
-  // to identity so the engine core is deterministic (Team 1 / Player 1 first) and existing tests
-  // keep a stable order; the transport injects the real shuffle for live games.
+  // shuffle randomizes the Turn-rotation order once at startPlay (issue 71, ADR 0015) and the
+  // Team/Player lists in shuffleAssignments (issue 96). It defaults to identity so the engine core
+  // is deterministic (Team 1 / Player 1 first) and existing tests keep a stable order; the
+  // transport injects the real shuffle for live games.
   shuffle: ShuffleFn = (items) => items,
 ): EngineResult {
   switch (command.type) {
@@ -103,6 +106,10 @@ export function dispatch(
         command.payload as { playFormat: PlayFormat },
         now,
       )
+    case 'resetAssignments':
+      return handleResetAssignments(state, now)
+    case 'shuffleAssignments':
+      return handleShuffleAssignments(state, now, shuffle)
     case 'lockRoster':
       return handleLockRoster(state, now)
     case 'submitEntry':

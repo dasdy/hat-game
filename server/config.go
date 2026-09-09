@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -272,8 +273,8 @@ func (g *Game) settingsWire() settingsWire {
 // setPlayFormatResult carries the updated settings and any Players whose Team assignment was
 // cleared when switching to Free-for-all (for playerTeamChanged fan-out).
 type setPlayFormatResult struct {
-	Settings         settingsWire
-	ClearedPlayerIDs []string
+	Settings settingsWire
+	Cleared  []teamAssignment
 }
 
 // SetPlayFormat changes the Play format during Configuration (issue 16, ADR 0008).
@@ -289,19 +290,14 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 		// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
 		// the Teams themselves survive (RemoveTeam keeps the roster at >= minTeams), so switching back
 		// to Teams just needs everyone to pick again — there is nothing to rebuild here.
-		var cleared []string
+		var cleared []teamAssignment
 		if next == PlayFormatFreeForAll {
-			for _, player := range game.Players {
-				if player.TeamID != "" {
-					player.TeamID = ""
-					cleared = append(cleared, player.ID)
-				}
-			}
+			cleared = game.clearAssignments()
 		}
 		game.PlayFormat = next
 		return setPlayFormatResult{
-			Settings:         game.settingsWire(),
-			ClearedPlayerIDs: cleared,
+			Settings: game.settingsWire(),
+			Cleared:  cleared,
 		}, nil
 	}, guardConfiguration)
 }
@@ -374,4 +370,90 @@ func (r *Registry) LockRoster(gameID string) (string, int, error) {
 		return result{stage: game.Stage.String(), quota: game.EntriesPerPlayer}, nil
 	}, guardConfiguration)
 	return out.stage, out.quota, err
+}
+
+// teamAssignment is where one Player landed after a bulk roster change (issue 96). The Team
+// travels out of the domain call with the Player because the caller broadcasts after releasing
+// the registry lock and must not read Game fields back through the live pointer (registry.go).
+// An empty TeamID means the Bench.
+type teamAssignment struct {
+	PlayerID string
+	TeamID   string
+}
+
+// dealAssignments re-rolls every Player onto a Team, round-robin. It shuffles the Team list and
+// the Player list through the injected seam (ADR 0015 — identity by default, so the core stays
+// deterministic and tests pin a known permutation), then deals players[i] to teams[i%len(teams)].
+// Team sizes therefore land at floor(|P|/|T|) or ceil(|P|/|T|) — a spread of at most one — and
+// shuffling the Teams as well as the Players makes the |P| mod |T| oversized Teams uniformly
+// random instead of always the ones earliest in roster order.
+//
+// Returns the Players whose Team actually changed, so the caller fans out one playerTeamChanged
+// per real move and a re-deal that happens to reproduce a seat is silent.
+// Startability is deliberately not checked here: canLockRoster owns that rule and already
+// surfaces it on the blocked Start button.
+func (g *Game) dealAssignments(shuffle func(n int, swap func(i, j int))) []teamAssignment {
+	if len(g.Teams) == 0 {
+		return nil
+	}
+	teamIDs := make([]string, len(g.Teams))
+	for i, team := range g.Teams {
+		teamIDs[i] = team.ID
+	}
+	shuffle(len(teamIDs), func(i, j int) {
+		teamIDs[i], teamIDs[j] = teamIDs[j], teamIDs[i]
+	})
+	// Clone the slice, not the Players: the deal reorders who is dealt when, while still writing
+	// TeamID through the live *Player pointers the roster holds.
+	players := slices.Clone(g.Players)
+	shuffle(len(players), func(i, j int) {
+		players[i], players[j] = players[j], players[i]
+	})
+	dealt := make(map[string]string, len(players))
+	for i, player := range players {
+		dealt[player.ID] = teamIDs[i%len(teamIDs)]
+	}
+	// Report in roster order, not deal order, so both engines emit the same event sequence for the
+	// same deal. The events are independent per Player, so order is cosmetic — but matching keeps
+	// the cross-engine fixture honest.
+	var changed []teamAssignment
+	for _, player := range g.Players {
+		teamID := dealt[player.ID]
+		if player.TeamID == teamID {
+			continue
+		}
+		player.TeamID = teamID
+		changed = append(changed, teamAssignment{PlayerID: player.ID, TeamID: teamID})
+	}
+	return changed
+}
+
+// clearAssignments returns every Player to the Bench, reporting the Players that actually moved.
+func (g *Game) clearAssignments() []teamAssignment {
+	var changed []teamAssignment
+	for _, player := range g.Players {
+		if player.TeamID == "" {
+			continue
+		}
+		player.TeamID = ""
+		changed = append(changed, teamAssignment{PlayerID: player.ID})
+	}
+	return changed
+}
+
+// ResetAssignments clears every Team assignment during Configuration (issue 96), returning the
+// Players who moved so the caller can fan out one playerTeamChanged each.
+func (r *Registry) ResetAssignments(gameID string) ([]teamAssignment, error) {
+	return mutateLocked(r, gameID, func(game *Game) ([]teamAssignment, error) {
+		return game.clearAssignments(), nil
+	}, guardConfiguration, guardTeamsFormat)
+}
+
+// ShuffleAssignments re-rolls all Players onto Teams during Configuration (issue 96), returning
+// the Players who moved. It re-rolls everyone, not just the Bench: filling only the gaps cannot
+// repair a pre-existing imbalance.
+func (r *Registry) ShuffleAssignments(gameID string) ([]teamAssignment, error) {
+	return mutateLocked(r, gameID, func(game *Game) ([]teamAssignment, error) {
+		return game.dealAssignments(r.orderShuffle), nil
+	}, guardConfiguration, guardTeamsFormat)
 }

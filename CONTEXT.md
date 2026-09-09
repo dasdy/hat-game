@@ -176,8 +176,18 @@ _Avoid_: game mode, ruleset
 **Team**:
 A named group of at least two Players that takes turns and accumulates a score.
 Applies only in the **Teams** Play format. A Game has two or more Teams. Players
-self-pick their Team, and the Host may reassign anyone.
+self-pick their Team; the Host may reassign anyone, one at a time or in bulk from
+the **Bench**.
 _Avoid_: group, side
+
+**Bench**:
+The pool of Players with no Team, shown above the Team columns during Configuration in the
+**Teams** Play format. A Player leaves the Bench by self-picking a Team or by the Host assigning
+one; the roster cannot lock while anyone is still on it. The Host has two bulk controls over the
+whole roster: **Shuffle players** deals every Player — Benched or already seated — round-robin
+onto shuffled Teams, and clearing the assignments returns everyone to the Bench. In
+**Free-for-all** the same box holds the flat roster instead and no Player is Benched.
+_Avoid_: waiting room, unassigned list, sidelines
 
 **Free-for-all**:
 A **Play format** where each Player competes individually, with no Team assignment in the

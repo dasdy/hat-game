@@ -69,6 +69,30 @@ export async function expectTeamName(
   await expect(teamColumnFor(page, teamName)).toBeVisible({ timeout: 15_000 })
 }
 
+// Bulk roster controls (issue 96). Host-only and Teams-only; the reset asks for confirmation
+// while the shuffle applies straight away.
+export async function shuffleTeams(hostPage: Page): Promise<void> {
+  await hostPage.getByRole('button', { name: 'Shuffle players' }).click()
+}
+
+export async function resetTeams(hostPage: Page): Promise<void> {
+  await hostPage.getByRole('button', { name: 'Everyone to the Bench' }).click()
+  await hostPage.getByRole('button', { name: 'Clear teams' }).click()
+}
+
+export async function expectPlayerOnBench(
+  page: Page,
+  nickname: string,
+): Promise<void> {
+  await expect(
+    benchBox(page).getByRole('button', { name: nickname, exact: true }),
+  ).toBeVisible({ timeout: 15_000 })
+}
+
+function benchBox(page: Page) {
+  return page.locator('div.border-dashed').filter({ hasText: '🎒 Bench' })
+}
+
 export async function balanceTeams(
   hostPage: Page,
   assignments: [nickname: string, teamName: string][],

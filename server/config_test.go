@@ -374,8 +374,13 @@ func TestSetPlayFormatClearsAssignments(t *testing.T) {
 	if result.Settings.PlayFormat != playFormatFreeForAll {
 		t.Fatalf("wire format = %q, want %q", result.Settings.PlayFormat, playFormatFreeForAll)
 	}
-	if len(result.ClearedPlayerIDs) != 2 {
-		t.Fatalf("cleared = %v, want both players", result.ClearedPlayerIDs)
+	if len(result.Cleared) != 2 {
+		t.Fatalf("cleared = %v, want both players", result.Cleared)
+	}
+	for _, moved := range result.Cleared {
+		if moved.TeamID != "" {
+			t.Fatalf("cleared %+v, want an empty TeamID (the Bench)", moved)
+		}
 	}
 	stored := reg.Get(game.ID)
 	if stored.PlayFormat != PlayFormatFreeForAll {

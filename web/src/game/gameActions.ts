@@ -14,6 +14,8 @@ type GameCommandMethod =
   | 'removeTeam'
   | 'updateSettings'
   | 'setPlayFormat'
+  | 'resetAssignments'
+  | 'shuffleAssignments'
   | 'lockRoster'
   | 'submitEntry'
   | 'editEntry'
@@ -90,6 +92,8 @@ export function bindGameActions(
     setPlayFormat: send((c, playFormat: PlayFormat) =>
       c.setPlayFormat(playFormat),
     ),
+    resetAssignments: send((c) => c.resetAssignments()),
+    shuffleAssignments: send((c) => c.shuffleAssignments()),
     lockRoster: send((c) => c.lockRoster()),
     submitEntry: send((c, text) => c.submitEntry(text)),
     editEntry: send((c, id, text) => c.editEntry(id, text)),
@@ -145,6 +149,8 @@ export function guardGameActions(
     removeTeam: guard(actions.removeTeam),
     updateSettings: guard(actions.updateSettings),
     setPlayFormat: guard(actions.setPlayFormat),
+    resetAssignments: guard(actions.resetAssignments),
+    shuffleAssignments: guard(actions.shuffleAssignments),
     lockRoster: guard(actions.lockRoster),
     submitEntry: guard(actions.submitEntry),
     editEntry: guard(actions.editEntry),

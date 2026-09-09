@@ -1,17 +1,21 @@
 import { expect, test } from '@playwright/test'
 import { closePlayers, openFourPlayerGame } from '../helpers/contexts'
+import { addLocalPlayer, openLocalLobby } from '../helpers/local'
 import {
   addTeam,
   assignPlayerToTeam,
   balanceTeams,
   expectLockStartDisabled,
   expectLockStartEnabled,
+  expectPlayerOnBench,
   expectPlayerOnTeam,
   expectStartBlocked,
   expectTeamName,
   pickOwnTeam,
   removeEmptyTeam,
   renameTeam,
+  resetTeams,
+  shuffleTeams,
 } from '../helpers/lobby'
 
 test(
@@ -180,5 +184,40 @@ test(
     }
 
     await closePlayers(all)
+  },
+)
+
+// Bulk roster commands (issue 96) on the Local path. Deterministic because LocalEngineTransport
+// injects identityShuffle under navigator.webdriver (ADR 0015), so the deal is the shared
+// fixture's 4-players-across-2-teams split. The Online path has no such escape hatch — it faces
+// the real rand.Shuffle — so it is covered by the Go handler tests instead.
+test(
+  'E2E-C09: local host shuffles the bench onto teams, then clears it',
+  { tag: '@full' },
+  async ({ page }) => {
+    await openLocalLobby(page)
+    for (const nickname of ['Guest1', 'Guest2', 'Guest3']) {
+      await addLocalPlayer(page, nickname)
+    }
+    for (const nickname of ['Host', 'Guest1', 'Guest2', 'Guest3']) {
+      await expectPlayerOnBench(page, nickname)
+    }
+
+    await shuffleTeams(page)
+
+    await expectPlayerOnTeam(page, 'Host', 'Team 1')
+    await expectPlayerOnTeam(page, 'Guest1', 'Team 2')
+    await expectPlayerOnTeam(page, 'Guest2', 'Team 1')
+    await expectPlayerOnTeam(page, 'Guest3', 'Team 2')
+    await expectLockStartEnabled(page)
+
+    // The Bench box survives its own emptying, so both controls stay reachable.
+    await resetTeams(page)
+    for (const nickname of ['Host', 'Guest1', 'Guest2', 'Guest3']) {
+      await expectPlayerOnBench(page, nickname)
+    }
+    await expectLockStartDisabled(page)
+
+    await page.goto('/')
   },
 )
