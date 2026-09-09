@@ -80,6 +80,8 @@ func (c *wsConn) closeLocked() {
 // Hub tracks live WebSocket connections grouped by Game and owns each Game's monotonic sequence
 // counter. Domain game-event fan-out lives on Broadcaster (issue 88); Hub exposes the transport
 // send surface (broadcast, scopedBroadcast, closeGameConnections) and connection lifecycle.
+//
+// Hub.mu is the outermost lock domain; see the ordering rule in registry_mutate.go.
 type Hub struct {
 	mu    sync.Mutex
 	conns map[string]map[*wsConn]struct{}

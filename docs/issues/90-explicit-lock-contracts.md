@@ -29,9 +29,12 @@ and the hub locks, which [88](88-split-hub-fanout-from-transport.md) will start 
       carries the `...Locked` suffix (matching existing hub style), and the 17 prose contracts
       are converted; a `grep -rn 'caller must hold' server/` afterwards should only hit the
       convention's own doc comment, if anything.
-- [ ] The lock domains and their **ordering rule** (e.g. never acquire the registry lock while
-      holding `Hub.mu`; `sendMu` innermost) are documented in one place (package doc or a
-      `locking.md`/header in `registry_mutate.go`) instead of being folklore.
+- [x] The lock domains and their **ordering rule** are documented in one place (a header in
+      `registry_mutate.go`), instead of being folklore. Landed with
+      [89](89-resume-adr-0013-package-extraction.md). Note the rule is the reverse of this
+      issue's guess: the legal nesting is `Hub.mu` **then** `Registry.mu` (`releaseSeat`,
+      `sendSnapshot`), and it is `Registry.mu` then `Hub.mu` that is forbidden -- which is what
+      `broadcaster.go` was saying from the other side. `sendMu` innermost is correct.
 - [ ] Structural enforcement where cheap: domain mutators reachable only via
       `mutateLocked`-style helpers (unexported methods on an unexported locked-view type, or
       equivalent) so calling a `...Locked` function without the lock is hard to write by
