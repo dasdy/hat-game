@@ -17,7 +17,7 @@ func reachDrawingTurn(t *testing.T, reg *Registry, entries ...string) (string, s
 	game := reg.Get(gameID)
 	game.Round2Mode = Round2ModeDrawing
 	game.Round = DrawingRound
-	// Forcing the Round number forward needs its score subtotal slot too (startNextRound would add
+	// Forcing the Round number forward needs its score subtotal slot too (startNextRoundLocked would add
 	// it on the real path), or creditEntry indexes RoundScores out of range.
 	game.RoundScores = append(game.RoundScores, game.zeroScores())
 	describerID := game.DescriberID

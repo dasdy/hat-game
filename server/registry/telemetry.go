@@ -159,7 +159,7 @@ func (t *gameTelemetry) captureDrawingPoints(
 }
 
 // foldTurn folds the CONFIRMED Turn recap log into the Game-wide telemetry. Called at the top of
-// confirmTurnClose, before clearRecap wipes the log — because it reads the final (post-revision)
+// confirmTurnCloseLocked, before clearRecap wipes the log — because it reads the final (post-revision)
 // log, a recap correction (Got it↔missed↔penalty↔neutral) updates the tallies for free. Easy-mode
 // discards leave no log row, so their in-hand interval is not counted (the surfaced metrics use
 // Got-it intervals only; documented simplification). Mirrors foldTurnTelemetry() in TS.
@@ -217,7 +217,7 @@ func (t *gameTelemetry) foldTurn(describerID string, log []TurnLogEntry) {
 }
 
 // captureUnguessedAtRoundEnd records Entries still unguessed when a Round or the Game ends (issue
-// 79). Runs at a Round/Game boundary in confirmTurnClose after the Hat has settled; in normal play
+// 79). Runs at a Round/Game boundary in confirmTurnCloseLocked after the Hat has settled; in normal play
 // the Hat and Penalty hold are empty here, so this is a no-op. Meaningful only for dev-truncated or
 // degenerate Games.
 func (t *gameTelemetry) captureUnguessedAtRoundEnd(hat, penaltyHold []HatEntry) {

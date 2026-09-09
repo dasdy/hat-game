@@ -20,7 +20,7 @@ func (g *Game) mergePenaltyHold(shuffle func(n int, swap func(i, j int))) {
 
 // drawEntry pops the next Entry from the Hat into the Describer's hand, or clears the hand when the
 // Hat is empty. It stamps DrawnAt with the draw time so the in-hand interval can be measured at the
-// outcome (fun-stats telemetry, issues 79, 80). The caller must hold the registry lock. Penalized
+// outcome (fun-stats telemetry, issues 79, 80). Penalized
 // Entries are held in PenaltyHold (outside the Hat) for the current Turn and carry no draw
 // restriction on re-entry (ADR 0018), so any Entry in the Hat is drawable.
 func (g *Game) drawEntry(now time.Time) {
@@ -68,8 +68,7 @@ func shuffleEntries(entries []HatEntry, shuffle func(n int, swap func(i, j int))
 	})
 }
 
-// refillHatFromSealed replaces the Hat with a fresh shuffled copy of the sealed pool. The caller
-// must hold the registry lock.
+// refillHatFromSealed replaces the Hat with a fresh shuffled copy of the sealed pool.
 func (g *Game) refillHatFromSealed(shuffle func(n int, swap func(i, j int))) {
 	g.Hat = slices.Clone(g.SealedEntries)
 	shuffleEntries(g.Hat, shuffle)

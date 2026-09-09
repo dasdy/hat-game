@@ -221,7 +221,7 @@ func (g *Game) rebuildPenaltyHoldFromLog() {
 	}
 }
 
-// clearRecap wipes the recap bookkeeping on confirm. The caller must hold the registry lock.
+// clearRecap wipes the recap bookkeeping on confirm.
 func (g *Game) clearRecap() {
 	g.RecapReason = ""
 	g.RecapPendingBoundary = GotItContinue
@@ -316,7 +316,7 @@ func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult
 		}
 		now := r.now()
 		r.recordProgressLocked(game)
-		return r.confirmTurnClose(gameID, game, now), nil
+		return r.confirmTurnCloseLocked(gameID, game, now), nil
 	}, guardDescriberRecap(playerID))
 }
 
@@ -360,7 +360,7 @@ func (r *Registry) ExpireRecaps(now time.Time) []RecapConfirmTransition {
 			continue
 		}
 		gameID := game.ID
-		result := r.confirmTurnClose(gameID, game, now)
+		result := r.confirmTurnCloseLocked(gameID, game, now)
 		r.recordProgressLocked(game)
 		transitions = append(transitions, RecapConfirmTransition{
 			GameID:  gameID,

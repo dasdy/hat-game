@@ -285,7 +285,7 @@ type GotItResult struct {
 // creditEntry awards the points for a guessed Entry to the cumulative Scores and the current
 // Round's subtotal. Teams: +1 to the active Team (guesserID ignored). Free-for-all (ADR 0008,
 // issue 17): +2 to the Describer and +1 to the credited Guesser, who must be another Player — the
-// Describer bonus avoids perpetual ties in two-Player games. The caller must hold the registry lock.
+// Describer bonus avoids perpetual ties in two-Player games.
 //
 // These point values are mirrored by the local engine's SCORING constants in
 // web/src/local/engine/scoring.ts; the two engines must stay in sync (see issue 65).
@@ -308,16 +308,16 @@ func (g *Game) creditEntry(describerID, guesserID string) error {
 }
 
 // debitPenalty applies −1 to the active scoring unit for a Penalty (ADR 0009, issue 37). Teams:
-// the active Team; Free-for-all: the active Describer. The caller must hold the registry lock.
+// the active Team; Free-for-all: the active Describer.
 func (g *Game) debitPenalty() {
 	unit := g.activeTeamID()
 	g.Scores[unit]--
 	g.RoundScores[g.Round-1][unit]--
 }
 
-// resolveEntryOutcome classifies what happens after an Entry leaves the Describer's hand (Got it
+// resolveEntryOutcomeLocked classifies what happens after an Entry leaves the Describer's hand (Got it
 // or Penalty): the Turn continues, the Round ends, or the Game finishes.
-func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, error) {
+func (r *Registry) resolveEntryOutcomeLocked(game *Game, now time.Time) (GotItResult, error) {
 	game.drawEntry(now)
 	if game.CurrentEntry != nil {
 		return GotItResult{
@@ -333,7 +333,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, 
 	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap
 	// immediately instead of leaving the Turn clock running until timeout.
 	//
-	// The pending boundary predicts what confirm (confirmTurnClose) will do: a penalized Entry sits
+	// The pending boundary predicts what confirm (confirmTurnCloseLocked) will do: a penalized Entry sits
 	// in the Penalty hold (outside the Hat) until it merges back on Turn close (ADR 0018), so while
 	// the hold is non-empty the Round is not over even with an empty Hat. The Round ends only when
 	// both the Hat and the hold are empty. Matches the Local engine's pendingBoundary (issue 76).
@@ -347,7 +347,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, 
 	default:
 		pending = GotItRoundEnded
 	}
-	recap := r.closeTurnIntoRecap(game, now, reason, pending)
+	recap := r.closeTurnIntoRecapLocked(game, now, reason, pending)
 	return GotItResult{
 		Boundary:        recap.Boundary,
 		Reason:          recap.Reason,
@@ -378,13 +378,13 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 		}
 		now := r.now()
 		// Record the in-hand interval on the log row for fun-stats telemetry (issues 79, 80) before
-		// resolveEntryOutcome draws the next Entry (which restamps DrawnAt). Remaining clock (Clutch,
+		// resolveEntryOutcomeLocked draws the next Entry (which restamps DrawnAt). Remaining clock (Clutch,
 		// issue 85) is captured live here while the Deadline is still set.
 		game.appendTurnLogGot(guesserID, game.inHandMs(now), max(game.Deadline.Sub(now).Milliseconds(), 0))
-		// Capture the guessed Entry's text before resolveEntryOutcome draws the next one (issue 73).
+		// Capture the guessed Entry's text before resolveEntryOutcomeLocked draws the next one (issue 73).
 		guessedText := game.CurrentEntry.Text
 		r.recordProgressLocked(game)
-		result, err := r.resolveEntryOutcome(game, now)
+		result, err := r.resolveEntryOutcomeLocked(game, now)
 		if err != nil {
 			return GotItResult{}, err
 		}
@@ -417,7 +417,7 @@ func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
 				game.telemetry.creditDiscard(game.DescriberID)
 			}
 			r.recordProgressLocked(game)
-			return r.resolveEntryOutcome(game, now)
+			return r.resolveEntryOutcomeLocked(game, now)
 		}
 		// Hard mode: the Entry sits in the Penalty hold (outside the Hat) for the rest of the Turn,
 		// then re-enters the Hat unrestricted on Turn close (ADR 0018) — no cross-Turn draw restriction.
@@ -426,7 +426,7 @@ func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
 		game.debitPenalty()
 		game.appendTurnLogPenalty(game.inHandMs(now))
 		r.recordProgressLocked(game)
-		return r.resolveEntryOutcome(game, now)
+		return r.resolveEntryOutcomeLocked(game, now)
 	}, guardDescriberTurn(playerID))
 }
 
@@ -449,7 +449,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 			game.appendTurnLogMissed(*game.CurrentEntry, game.inHandMs(now))
 		}
 		describerID := game.DescriberID
-		r.closeTurnIntoRecap(game, now, RecapReasonTimeout, GotItContinue)
+		r.closeTurnIntoRecapLocked(game, now, RecapReasonTimeout, GotItContinue)
 		transitions = append(transitions, RecapTransition{
 			GameID:      game.ID,
 			DescriberID: describerID,
@@ -461,7 +461,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 }
 
 // finish advances the Game to Finished. Pointers are left as-is; the final scoreboard reads from
-// the cumulative Scores and per-Round subtotals. The caller must hold the registry lock.
+// the cumulative Scores and per-Round subtotals.
 func (g *Game) finish(now time.Time) {
 	g.Stage = StageFinished
 	g.FinishedAt = now
@@ -501,7 +501,7 @@ func roundStartedPayload(game *Game) map[string]any {
 // player may trigger it; the server clock auto-advance remains the backstop.
 func (r *Registry) StartNextRound(gameID string) (map[string]any, error) {
 	return mutateLocked(r, gameID, func(game *Game) (map[string]any, error) {
-		r.startNextRound(game)
+		r.startNextRoundLocked(game)
 		r.recordProgressLocked(game)
 		return roundStartedPayload(game), nil
 	}, guardInIntermission)
@@ -519,7 +519,7 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []RoundTransition {
 		if game.Stage != StagePlay || game.IntermissionUntil.IsZero() || !now.After(game.IntermissionUntil) {
 			continue
 		}
-		r.startNextRound(game)
+		r.startNextRoundLocked(game)
 		r.recordProgressLocked(game)
 		transitions = append(transitions, RoundTransition{
 			GameID:  game.ID,
@@ -529,11 +529,11 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []RoundTransition {
 	return transitions
 }
 
-// startNextRound carries the rotation forward into the next Round: it advances the Team/Describer
-// pointers (so the next Team opens the Round and Turn counts even out across Rounds), refills the
-// Hat from the sealed Entries in a fresh random order, ticks the Round, seeds its subtotal, and
-// clears the intermission. The caller must hold the registry lock.
-func (r *Registry) startNextRound(game *Game) {
+// startNextRoundLocked carries the rotation forward into the next Round: it advances the
+// Team/Describer pointers (so the next Team opens the Round and Turn counts even out across
+// Rounds), refills the Hat from the sealed Entries in a fresh random order, ticks the Round, seeds
+// its subtotal, and clears the intermission.
+func (r *Registry) startNextRoundLocked(game *Game) {
 	game.mergePenaltyHold(r.shuffle)
 	game.endTurn() // pointer carry: next Team up, its Describer armed awaiting Start
 	game.Round++

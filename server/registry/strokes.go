@@ -141,7 +141,7 @@ func (g *Game) bufferAtCap() bool {
 
 // clearStrokes wipes the canvas buffer for the current Entry. It is called wherever the in-hand
 // Entry changes or leaves play (drawEntry, readyNextDescriber, finish), so the buffer lifecycle
-// rides the Entry lifecycle with no separate bookkeeping. The caller must hold the registry lock.
+// rides the Entry lifecycle with no separate bookkeeping.
 func (g *Game) clearStrokes() {
 	g.Strokes = nil
 	g.LiveStroke = nil
@@ -150,8 +150,7 @@ func (g *Game) clearStrokes() {
 }
 
 // canvasStrokes returns the completed strokes plus the in-progress one (if any), so a reconnect
-// snapshot rebuilds the canvas exactly as the live clients see it. The caller must hold the
-// registry lock.
+// snapshot rebuilds the canvas exactly as the live clients see it.
 func (g *Game) canvasStrokes() []CanvasStroke {
 	out := make([]CanvasStroke, 0, len(g.Strokes)+1)
 	out = append(out, g.Strokes...)
@@ -163,7 +162,7 @@ func (g *Game) canvasStrokes() []CanvasStroke {
 
 // requireDrawingDescriber gates a stroke command: it must come from the active Describer during a
 // live Round 2 Drawing Turn. Anything else (wrong stage, Charades, not Round 2, no live Turn, or a
-// non-Describer) is rejected, so only the Describer can draw. The caller must hold the registry lock.
+// non-Describer) is rejected, so only the Describer can draw.
 func (g *Game) requireDrawingDescriber(playerID string) bool {
 	return g.Stage == StagePlay &&
 		g.Round == DrawingRound &&

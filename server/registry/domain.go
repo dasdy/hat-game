@@ -176,6 +176,15 @@ func parsePenaltyMode(s string) (PenaltyMode, error) {
 
 // Game is the in-memory, process-local state for a single game. There is no persistence
 // (ADR 0001): a server restart drops every Game.
+//
+// Lock contract: one RWMutex guards the games map and every Game's contents alike (ADR 0009,
+// registry_mutate.go), so *every* method on Game and Player requires that lock already held --
+// write for a mutator, at least read for an accessor. Callers reach them from inside
+// mutateLocked, drawingMutate, or an RLock region, never through a *Game obtained from
+// Registry.Get and read afterwards. The rule is stated here rather than repeated as a ...Locked
+// suffix on ninety-odd methods, which would say the same thing ninety times and name a lock the
+// model does not own. Registry's own unexported helpers do carry the suffix: there, the
+// distinction between "takes the lock" and "expects it" is real and per-method.
 type Game struct {
 	ID       string
 	JoinCode string

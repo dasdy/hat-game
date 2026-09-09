@@ -23,7 +23,7 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 			game.appendTurnLogMissed(*game.CurrentEntry, game.inHandMs(now))
 		}
 		describerID := game.DescriberID
-		r.closeTurnIntoRecap(game, now, RecapReasonTimeout, GotItContinue)
+		r.closeTurnIntoRecapLocked(game, now, RecapReasonTimeout, GotItContinue)
 		return RecapTransition{
 			GameID:      game.ID,
 			DescriberID: describerID,
@@ -35,7 +35,7 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 
 // DevJumpToRound discards the current Round's in-progress state and advances to the start of the
 // next Round: cumulative Scores carry forward, the Hat is refilled from a pristine sealed pool, and
-// rotation pointers carry forward exactly like a real Round boundary (startNextRound). In-hand,
+// rotation pointers carry forward exactly like a real Round boundary (startNextRoundLocked). In-hand,
 // Penalty-hold, and recap state are cleared first so the next Round starts clean. It is a no-op
 // error on the final Round (use DevJumpToFinished to end the Game).
 func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
@@ -51,9 +51,9 @@ func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
 		// already pristine.
 		game.PenaltyHold = nil
 		game.clearRecap()
-		// startNextRound carries the rotation forward, ticks the Round, seeds its subtotal, and
+		// startNextRoundLocked carries the rotation forward, ticks the Round, seeds its subtotal, and
 		// refills the Hat from the sealed pool — the same path a real boundary uses.
-		r.startNextRound(game)
+		r.startNextRoundLocked(game)
 		r.recordProgressLocked(game)
 		return RoundTransition{
 			GameID:  game.ID,

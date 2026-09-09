@@ -6,9 +6,9 @@ import (
 	"github.com/dasdy/hat-game/server/internal/logging"
 )
 
-// closeTurnIntoRecap is the single entry path for ending an in-progress Turn into recap
-// (timeout or drawable-empty Hat). Rotation does not advance until confirmTurnClose.
-func (r *Registry) closeTurnIntoRecap(
+// closeTurnIntoRecapLocked is the single entry path for ending an in-progress Turn into recap
+// (timeout or drawable-empty Hat). Rotation does not advance until confirmTurnCloseLocked.
+func (r *Registry) closeTurnIntoRecapLocked(
 	game *Game, now time.Time, reason string, pending gotItBoundary,
 ) recapResult {
 	game.enterRecapPhase(now, reason, pending)
@@ -41,10 +41,10 @@ func recapBoundaryFromHat(game *Game) gotItBoundary {
 	}
 }
 
-// confirmTurnClose finalizes recap: recompute scores, merge Penalty hold, then carry over,
+// confirmTurnCloseLocked finalizes recap: recompute scores, merge Penalty hold, then carry over,
 // intermission, finish, or advance rotation per the settled Hat. Used by manual confirm and recap
 // expiry.
-func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) ConfirmRecapResult {
+func (r *Registry) confirmTurnCloseLocked(gameID string, game *Game, now time.Time) ConfirmRecapResult {
 	// Capture before clearRecap wipes RecapReason: a Round boundary reached because the unit
 	// emptied the Hat while the clock was still running (reason hatEmpty) carries the leftover time
 	// into the next Round for the same unit (issue 75, ADR 0016). A Round that ends via timeout —
@@ -74,7 +74,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 	// intermission (issue 75, ADR 0016). CarryRemaining was captured at recap entry; keep it so the
 	// resumed Turn runs only that long. Any other outcome resets it — the next Turn gets a full clock.
 	if pending == GotItRoundEnded && emptiedMidTurn {
-		return r.confirmRoundCarry(game)
+		return r.confirmRoundCarryLocked(game)
 	}
 	game.CarryRemaining = 0
 
@@ -118,11 +118,11 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 	}
 }
 
-// confirmRoundCarry advances into the next Round without rotating: the same unit and Describer keep
+// confirmRoundCarryLocked advances into the next Round without rotating: the same unit and Describer keep
 // the Turn, the Hat refills, and the Turn re-arms awaiting Start so the Describer resumes under the
 // new Round's rules with the leftover time (CarryRemaining, consumed by the next startTurnProgress).
 // No scoreboard intermission — the clock is continuous across the boundary (issue 75, ADR 0016).
-func (r *Registry) confirmRoundCarry(game *Game) ConfirmRecapResult {
+func (r *Registry) confirmRoundCarryLocked(game *Game) ConfirmRecapResult {
 	// Record any Entries still unguessed as this Round closes, before the Hat refills (issue 79).
 	game.telemetry.captureUnguessedAtRoundEnd(game.Hat, game.PenaltyHold)
 	game.Round++

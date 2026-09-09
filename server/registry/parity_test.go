@@ -375,7 +375,7 @@ func (rig *parityRig) runRecapCommand(t *testing.T, describer string, cmd parity
 	case "advanceIntermission":
 		rig.reg.AdvanceIntermissions(rig.now)
 		return true, nil
-	case "startNextRound":
+	case "startNextRoundLocked":
 		_, err := rig.reg.StartNextRound(rig.gameID)
 		return true, err
 	default:
