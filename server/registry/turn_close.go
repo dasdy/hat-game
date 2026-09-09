@@ -16,7 +16,7 @@ func (r *Registry) closeTurnIntoRecap(
 	return recapResult{
 		Boundary:       GotItEnterRecap,
 		Reason:         reason,
-		Scores:         game.scoresWire(),
+		Scores:         game.scoresCopy(),
 		HatSize:        len(game.Hat),
 		Turn:           turnWire(game),
 		TurnScore:      game.turnScoreFromLog(),
@@ -88,7 +88,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 		logging.StageChange(gameID, from.String(), StageFinished.String())
 		return ConfirmRecapResult{
 			Boundary:   GotItFinished,
-			Scores:     game.scoresWire(),
+			Scores:     game.scoresCopy(),
 			Scoreboard: scoreboardWire(game),
 			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}
@@ -98,11 +98,11 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 		game.IntermissionUntil = now.Add(game.IntermissionDuration)
 		return ConfirmRecapResult{
 			Boundary:             GotItRoundEnded,
-			Scores:               game.scoresWire(),
+			Scores:               game.scoresCopy(),
 			HatSize:              len(game.Hat),
 			Turn:                 turnWire(game),
 			Round:                game.Round,
-			RoundScores:          game.roundScoresWire(),
+			RoundScores:          game.roundScoresCopy(),
 			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
 		}
 	case GotItContinue, GotItEnterRecap, GotItTurnEnded, GotItRoundCarry:
@@ -111,7 +111,7 @@ func (r *Registry) confirmTurnClose(gameID string, game *Game, now time.Time) Co
 		game.endTurn()
 		return ConfirmRecapResult{
 			Boundary: GotItContinue,
-			Scores:   game.scoresWire(),
+			Scores:   game.scoresCopy(),
 			HatSize:  len(game.Hat),
 			Turn:     turnWire(game),
 		}
@@ -132,10 +132,10 @@ func (r *Registry) confirmRoundCarry(game *Game) ConfirmRecapResult {
 	game.armAwaitingStart() // keeps DescriberID and CarryRemaining; only clears the clock/entry
 	return ConfirmRecapResult{
 		Boundary:    GotItRoundCarry,
-		Scores:      game.scoresWire(),
+		Scores:      game.scoresCopy(),
 		HatSize:     len(game.Hat),
 		Turn:        turnWire(game),
 		Round:       game.Round,
-		RoundScores: game.roundScoresWire(),
+		RoundScores: game.roundScoresCopy(),
 	}
 }

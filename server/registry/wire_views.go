@@ -91,8 +91,8 @@ func scoreboardWire(game *Game) *ScoreboardWire {
 		}
 	}
 	return &ScoreboardWire{
-		Cumulative: game.scoresWire(),
-		PerRound:   game.roundScoresWire(),
+		Cumulative: game.scoresCopy(),
+		PerRound:   game.roundScoresCopy(),
 		Winners:    winners,
 	}
 }
@@ -208,7 +208,7 @@ func scoresForSnapshot(game *Game) map[string]int {
 	if game.Stage != StagePlay {
 		return nil
 	}
-	return game.scoresWire()
+	return game.scoresCopy()
 }
 
 // turnForSnapshot returns the base (Entry-free) Turn view during an active Round, or nil during a
@@ -258,7 +258,7 @@ func roundScoresForSnapshot(game *Game) []map[string]int {
 	if game.Stage != StagePlay {
 		return nil
 	}
-	return game.roundScoresWire()
+	return game.roundScoresCopy()
 }
 
 // intermissionDeadlineForSnapshot returns the auto-advance deadline (unix millis) during a

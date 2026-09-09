@@ -84,7 +84,7 @@ func (g *Game) appendTurnLogMissed(entry HatEntry, inHandMs int64) {
 }
 
 func (g *Game) snapshotTurnBaselines() {
-	g.ScoresAtTurnStart = g.scoresWire()
+	g.ScoresAtTurnStart = g.scoresCopy()
 	if g.Round >= 1 && len(g.RoundScores) >= g.Round {
 		g.RoundScoresAtTurnStart = maps.Clone(g.RoundScores[g.Round-1])
 	} else {
@@ -297,7 +297,7 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []TurnRe
 		return recapResult{
 			Boundary:       GotItEnterRecap,
 			Reason:         game.RecapReason,
-			Scores:         game.scoresWire(),
+			Scores:         game.scoresCopy(),
 			HatSize:        len(game.Hat),
 			Turn:           turnWire(game),
 			TurnScore:      game.turnScoreFromLog(),
@@ -405,7 +405,7 @@ func buildTurnRecapPayload(game *Game, includeLogText bool) map[string]any {
 	payload := map[string]any{
 		"reason":         game.RecapReason,
 		"turn":           turnWire(game),
-		"scores":         game.scoresWire(),
+		"scores":         game.scoresCopy(),
 		"hatSize":        len(game.Hat),
 		"turnScore":      game.turnScoreFromLog(),
 		"wordsReturning": game.wordsReturningFromLog(),

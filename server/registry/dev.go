@@ -83,7 +83,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
 		logging.StageChange(gameID, from.String(), StageFinished.String())
 		r.recordProgressLocked(game)
 		return DevFinishResult{
-			Scores:     game.scoresWire(),
+			Scores:     game.scoresCopy(),
 			Scoreboard: scoreboardWire(game),
 			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}, nil
@@ -105,7 +105,7 @@ func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
 		logging.StageChange(gameID, from.String(), StageFinished.String())
 		r.recordProgressLocked(game)
 		return DevFinishResult{
-			Scores:     game.scoresWire(),
+			Scores:     game.scoresCopy(),
 			Scoreboard: scoreboardWire(game),
 			Stats:      game.telemetry.buildGameStats(game.Players, game.SealedEntries),
 		}, nil

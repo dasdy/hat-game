@@ -65,7 +65,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			Stage:   game.Stage.String(),
 			HatSize: len(game.Hat),
 			Round:   game.Round,
-			Scores:  game.scoresWire(),
+			Scores:  game.scoresCopy(),
 			Turn:    turnWire(game),
 		}, nil
 	}, guardSubmission)
@@ -150,13 +150,15 @@ func (g *Game) endTurn() {
 	g.readyNextDescriber()
 }
 
-// TurnWire builds the JSON view of the current Turn without the Describer-private Entry; the
+// turnWire builds the JSON view of the current Turn without the Describer-private Entry; the
 // Entry overlay is applied per-recipient by the caller (snapshot scoping or event build closure).
-// Defined in play_recap.go (issue 38 adds recap phase).
+// Defined in wire_views.go with the other projections.
 
-// scoresWire returns a copy of the Score map so callers can fan it out after releasing the
-// registry lock without racing a concurrent mutation.
-func (g *Game) scoresWire() map[string]int {
+// scoresCopy returns a copy of the Score map so callers can fan it out after releasing the
+// registry lock without racing a concurrent mutation. It is not a wire view -- the Score map goes
+// on the wire as-is, with no JSON-tagged type of its own -- so it keeps the Game receiver the
+// wire_views.go projections gave up.
+func (g *Game) scoresCopy() map[string]int {
 	out := make(map[string]int, len(g.Scores))
 	maps.Copy(out, g.Scores)
 	return out
@@ -171,9 +173,9 @@ func (g *Game) zeroScores() map[string]int {
 	return out
 }
 
-// roundScoresWire returns a deep copy of the per-Round subtotals so callers can fan it out after
+// roundScoresCopy returns a deep copy of the per-Round subtotals so callers can fan it out after
 // releasing the registry lock without racing a concurrent mutation.
-func (g *Game) roundScoresWire() []map[string]int {
+func (g *Game) roundScoresCopy() []map[string]int {
 	out := make([]map[string]int, len(g.RoundScores))
 	for i, round := range g.RoundScores {
 		out[i] = maps.Clone(round)
@@ -320,7 +322,7 @@ func (r *Registry) resolveEntryOutcome(game *Game, now time.Time) (GotItResult, 
 	if game.CurrentEntry != nil {
 		return GotItResult{
 			Boundary:        GotItContinue,
-			Scores:          game.scoresWire(),
+			Scores:          game.scoresCopy(),
 			HatSize:         len(game.Hat),
 			PenaltyHoldSize: len(game.PenaltyHold),
 			TurnScore:       game.turnScoreFromLog(),
@@ -490,7 +492,7 @@ func roundStartedPayload(game *Game) map[string]any {
 	return map[string]any{
 		"round":   game.Round,
 		"hatSize": len(game.Hat),
-		"scores":  game.scoresWire(),
+		"scores":  game.scoresCopy(),
 		"turn":    turnWire(game),
 	}
 }
