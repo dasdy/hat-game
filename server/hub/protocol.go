@@ -80,6 +80,69 @@ type envelope struct {
 	ServerTime int64 `json:"serverTime,omitempty"`
 }
 
+// Transport-only outbound payloads: the messages that carry no Game state, so unlike the
+// sequenced domain events (registry/wire_events.go) they are never scoped and have no reason to
+// live below the transport. They stay unexported because nothing outside this package builds one.
+
+// errorPayload carries a stable wire code the client translates (ADR 0004).
+type errorPayload struct {
+	Code string `json:"code"`
+}
+
+// The terminal codes the transport emits on its own, rather than as a rejected command: a seat
+// superseded by a fresher tab (ADR 0011) and a Host kick (issue 84). They are named consts
+// because the ADR 0004 scanner discovers codes from `...Code = "..."` declarations and from
+// sendError call sites — a code inlined into a struct literal is invisible to it and would
+// silently shrink testdata/error_codes.json. Typing errorPayload is what made that matter here.
+const (
+	supersededCode = "SUPERSEDED"
+	kickedCode     = "KICKED"
+)
+
+// welcomePayload is the private ack a joining client receives: who it is, and the token that
+// reclaims this seat after a drop.
+type welcomePayload struct {
+	PlayerID    string `json:"playerId"`
+	RejoinToken string `json:"rejoinToken"`
+}
+
+// seatsReclaimedPayload answers a shared device's batch reclaim (issue 10): which seats bound,
+// which tokens failed and why, and which seat is now Active.
+type seatsReclaimedPayload struct {
+	Bound          []boundSeat  `json:"bound"`
+	Failed         []failedSeat `json:"failed"`
+	ActivePlayerID string       `json:"activePlayerId"`
+}
+
+// The drawing-canvas relay bodies (ADR 0005). Tool is omitted when empty, matching StrokeWire.
+type strokeStartedPayload struct {
+	ID    string                   `json:"id"`
+	Tool  string                   `json:"tool,omitempty"`
+	Color string                   `json:"color"`
+	Width float64                  `json:"width"`
+	Point registry.StrokePointWire `json:"point"`
+}
+
+type strokePointsPayload struct {
+	ID     string                     `json:"id"`
+	Points []registry.StrokePointWire `json:"points"`
+}
+
+// strokeRefPayload names an existing stroke: strokeEnded and strokeUndone.
+type strokeRefPayload struct {
+	ID string `json:"id"`
+}
+
+type strokeFilledPayload struct {
+	ID    string                   `json:"id"`
+	Color string                   `json:"color"`
+	Point registry.StrokePointWire `json:"point"`
+	Tool  string                   `json:"tool"`
+}
+
+// strokeClearedPayload is the empty body of strokeCleared; the event type carries the meaning.
+type strokeClearedPayload struct{}
+
 // command is the wire format for every client→server message. Type selects the handler;
 // Payload is the type-specific body, decoded per command. Each command is validated against
 // the Game's current stage before it takes effect (ADR 0002).

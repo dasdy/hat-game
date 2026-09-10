@@ -52,7 +52,7 @@ func TestBroadcasterRoundStarted(t *testing.T) {
 
 	b.RoundStarted(registry.RoundTransition{
 		GameID:  "g1",
-		Payload: map[string]any{"round": 2, "scores": map[string]int{"team-a": 1}},
+		Payload: registry.RoundStartedWire{Round: 2, Scores: map[string]int{"team-a": 1}},
 	})
 
 	if len(transport.broadcasts) != 1 {
@@ -62,9 +62,9 @@ func TestBroadcasterRoundStarted(t *testing.T) {
 	if msg.gameID != "g1" || msg.eventType != eventRoundStarted {
 		t.Fatalf("broadcast = %+v, want g1 roundStarted", msg)
 	}
-	payload, ok := msg.payload.(map[string]any)
-	if !ok || payload["round"] == nil {
-		t.Fatalf("payload = %+v, want round field", msg.payload)
+	payload, ok := msg.payload.(registry.RoundStartedWire)
+	if !ok || payload.Round != 2 {
+		t.Fatalf("payload = %+v, want RoundStartedWire round 2", msg.payload)
 	}
 }
 
@@ -90,22 +90,16 @@ func TestBroadcasterPenaltyScoredContinue(t *testing.T) {
 		map[string]string{describerID: "team-a"},
 	))
 
-	describerMsg := payloadMap(t, <-describer.send)
-	watcherMsg := payloadMap(t, <-watcher.send)
-	if describerMsg["scores"] == nil {
+	describerMsg := turnEventOf(t, <-describer.send)
+	watcherMsg := turnEventOf(t, <-watcher.send)
+	if describerMsg.Scores == nil {
 		t.Fatal("entryPenalized missing scores")
 	}
-	dTurn, isTurn := describerMsg["turn"].(registry.TurnWire)
-	if !isTurn {
-		t.Fatalf("describer turn = %T, want turnWire", describerMsg["turn"])
-	}
+	dTurn := describerMsg.Turn
 	if dTurn.Entry == nil {
 		t.Fatal("describer entryPenalized missing Entry")
 	}
-	wTurn, isTurn := watcherMsg["turn"].(registry.TurnWire)
-	if !isTurn {
-		t.Fatalf("watcher turn = %T, want turnWire", watcherMsg["turn"])
-	}
+	wTurn := watcherMsg.Turn
 	if wTurn.Entry != nil {
 		t.Fatalf("Entry leaked to watcher: %+v", wTurn)
 	}
@@ -122,14 +116,14 @@ func TestBroadcasterTurnRecap(t *testing.T) {
 	b.TurnRecap(registry.RecapTransition{
 		GameID:      gameID,
 		DescriberID: "d1",
-		Payload:     map[string]any{"reason": domain.RecapReasonTimeout},
+		Payload:     registry.TurnRecapWire{Reason: domain.RecapReasonTimeout},
 	})
 
 	msg := <-conn.send
 	if msg.Type != eventTurnRecap {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnRecap)
 	}
-	payload := payloadMap(t, msg)
+	payload := wireEnvelopePayload(t, msg)
 	if payload["reason"] != domain.RecapReasonTimeout {
 		t.Fatalf("payload reason = %v, want %q", payload["reason"], domain.RecapReasonTimeout)
 	}
@@ -160,22 +154,16 @@ func TestBroadcasterGotItScoredContinue(t *testing.T) {
 		map[string]string{describerID: "team-a"},
 	))
 
-	describerMsg := payloadMap(t, <-describer.send)
-	watcherMsg := payloadMap(t, <-watcher.send)
-	if describerMsg["scores"] == nil {
+	describerMsg := turnEventOf(t, <-describer.send)
+	watcherMsg := turnEventOf(t, <-watcher.send)
+	if describerMsg.Scores == nil {
 		t.Fatal("entryGuessed missing scores")
 	}
-	dTurn, isTurn := describerMsg["turn"].(registry.TurnWire)
-	if !isTurn {
-		t.Fatalf("describer turn = %T, want turnWire", describerMsg["turn"])
-	}
+	dTurn := describerMsg.Turn
 	if dTurn.Entry == nil {
 		t.Fatal("describer entryGuessed missing Entry")
 	}
-	wTurn, isTurn := watcherMsg["turn"].(registry.TurnWire)
-	if !isTurn {
-		t.Fatalf("watcher turn = %T, want turnWire", watcherMsg["turn"])
-	}
+	wTurn := watcherMsg.Turn
 	if wTurn.Entry != nil {
 		t.Fatalf("Entry leaked to watcher: %+v", wTurn)
 	}
@@ -200,7 +188,7 @@ func TestBroadcasterGotItScoredTurnEnded(t *testing.T) {
 	if msg.Type != eventTurnEnded {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnEnded)
 	}
-	payload := payloadMap(t, msg)
+	payload := wireEnvelopePayload(t, msg)
 	if payload["reason"] != domain.TurnEndHatExhausted {
 		t.Fatalf("payload reason = %v, want %q", payload["reason"], domain.TurnEndHatExhausted)
 	}
@@ -229,21 +217,13 @@ func TestBroadcasterGotItScoredRoundEnded(t *testing.T) {
 	if msg.Type != eventRoundEnded {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventRoundEnded)
 	}
-	payload := payloadMap(t, msg)
-	switch round := payload["round"].(type) {
-	case float64:
-		if int(round) != 1 {
-			t.Fatalf("round = %v, want 1", payload["round"])
-		}
-	case int:
-		if round != 1 {
-			t.Fatalf("round = %v, want 1", payload["round"])
-		}
-	default:
-		t.Fatalf("round = %T(%v), want 1", payload["round"], payload["round"])
+	payload := wireEnvelopePayload(t, msg)
+	// JSON numbers decode as float64, which is what the client sees too.
+	if round, ok := payload["round"].(float64); !ok || round != 1 {
+		t.Fatalf("round = %v, want 1", payload["round"])
 	}
-	if deadline, isInt64 := payload["intermissionDeadline"].(int64); !isInt64 || deadline == 0 {
-		t.Fatalf("intermissionDeadline = %v, want non-zero int64", payload["intermissionDeadline"])
+	if deadline, ok := payload["intermissionDeadline"].(float64); !ok || deadline == 0 {
+		t.Fatalf("intermissionDeadline = %v, want non-zero", payload["intermissionDeadline"])
 	}
 	if _, leaked := payload["entry"]; leaked {
 		t.Fatal("roundEnded must not carry Entry text")
@@ -272,7 +252,7 @@ func TestBroadcasterGotItScoredFinished(t *testing.T) {
 	if msg.Type != eventStageChanged {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventStageChanged)
 	}
-	payload := payloadMap(t, msg)
+	payload := wireEnvelopePayload(t, msg)
 	if payload["stage"] != domain.StageFinished.String() {
 		t.Fatalf("stage = %v, want finished", payload["stage"])
 	}
@@ -311,7 +291,7 @@ func TestBroadcasterRecapConfirmedRoundEnded(t *testing.T) {
 			RoundScores:          []map[string]int{{"team-a": 2}},
 			IntermissionDeadline: 1_700_000_000_000,
 		},
-		Payload: map[string]any{"turn": registry.TurnWire{Phase: "recap"}},
+		Payload: registry.RecapConfirmedWire{Turn: registry.TurnWire{Phase: "recap"}},
 	})
 
 	if len(transport.broadcasts) != 2 {

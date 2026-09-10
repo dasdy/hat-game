@@ -78,11 +78,11 @@ func (h *Hub) handleDevFillEntries(reg *registry.Registry, gameID string, conn *
 	// author-private `entry` for non-authors exactly as the real submit path does; the words are
 	// fake anyway, so there is no secrecy concern (ADR 0002/0012).
 	for _, entry := range filled {
-		full := map[string]any{
-			"playerId": entry.PlayerID,
-			"count":    entry.Count,
-			"done":     entry.Done,
-			"entry":    registry.EntryWire{ID: entry.EntryID, Text: entry.Text},
+		full := registry.EntryProgressWire{
+			PlayerID: entry.PlayerID,
+			Count:    entry.Count,
+			Done:     entry.Done,
+			Entry:    &registry.EntryWire{ID: entry.EntryID, Text: entry.Text},
 		}
 		h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(registry.RecipientView) any { return full })
 	}

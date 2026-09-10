@@ -120,7 +120,7 @@ func (h *Hub) sendError(gameID string, conn *wsConn, code string, command ...str
 		playerID = conn.recipientPlayerID()
 	}
 	logging.CommandRejected(gameID, playerID, cmd, code)
-	h.sendDirect(gameID, conn, eventError, map[string]string{"code": code})
+	h.sendDirect(gameID, conn, eventError, errorPayload{Code: code})
 }
 
 func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {

@@ -5,11 +5,7 @@ package registry
 // recipient is (conn_scoping.go), which is what lets this half sit below the transport.
 // ADR 0007's shared-device Host authority is the connection-side half, in conn_scoping.go.
 
-import (
-	"maps"
-
-	"github.com/dasdy/hat-game/server/domain"
-)
+import "github.com/dasdy/hat-game/server/domain"
 
 // PlayerPerspective is how a recipient experiences the current Turn or Submission flow.
 // Issue 05 uses Describer vs guesser/watcher; issue 04 uses Author for private Entries.
@@ -147,34 +143,31 @@ func scopeSnapshot(base SnapshotPayload, game *domain.Game, recipientPlayerID st
 	return base
 }
 
+// scopedPayload is implemented by the outbound payloads that carry a top-level secret field.
+// The method is unexported, so the set of payloads that can hide something is closed to this
+// package -- a hub-side struct cannot opt itself into the gate, and cannot opt out of it either.
+type scopedPayload interface {
+	scopeFor(view RecipientView) any
+}
+
 // ScopeEventPayload is the single authoritative per-recipient gate for the top-level secret
-// fields on a sequenced domain event: the author-private `entry` and the Describer-only recap
-// `log` (ADR 0002/0012, 0010). It always runs inside scopedBroadcast, so event builders include
-// those fields unconditionally and rely on this function to strip them — no handler re-implements
-// the rule. (The nested turn.Entry overlay is a separate, single-layer concern scoped at
-// construction in turnEventPayload / ScopeSnapshot; this function only filters top-level keys.)
-// It returns a shallow copy of map payloads so the same event can be scoped for multiple
-// recipients without mutating a shared map.
+// fields on a sequenced domain event: the author-private Entry on entrySubmitted/entryEdited
+// (ADR 0002/0012) and the Describer-only recap Log on turnRecap/turnRecapRevised (ADR 0010). It
+// always runs inside scopedBroadcast, so event builders set those fields unconditionally and
+// rely on this function to clear them -- no handler re-implements the rule.
+//
+// Each payload's scopeFor takes a value receiver and returns the modified copy, so scoping one
+// event for many recipients never mutates the shared original. That is the same guarantee the
+// pre-ADR-0013-phase-3 version got from copying a map before deleting keys, except the compiler
+// now knows which fields are secret: adding a secret to a payload means adding it to scopeFor,
+// not remembering a string key here. (The nested turn.Entry overlay is a separate, single-layer
+// concern applied at construction in TurnEventPayload and ScopeSnapshot.)
 func ScopeEventPayload(payload any, scope *GameScope, view RecipientView) any {
 	if scope == nil {
 		return payload
 	}
-	object, ok := payload.(map[string]any)
-	if !ok {
-		return payload
+	if secret, ok := payload.(scopedPayload); ok {
+		return secret.scopeFor(view)
 	}
-	scoped := make(map[string]any, len(object))
-	maps.Copy(scoped, object)
-	if view.RecipientPlayerID != "" {
-		if authorID, ok := scoped["playerId"].(string); ok && authorID != view.RecipientPlayerID {
-			delete(scoped, "entry")
-		}
-		if view.Perspective != PerspectiveDescriber {
-			delete(scoped, "log")
-		}
-	} else {
-		delete(scoped, "entry")
-		delete(scoped, "log")
-	}
-	return scoped
+	return payload
 }

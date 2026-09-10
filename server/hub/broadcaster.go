@@ -38,7 +38,7 @@ func (b *Broadcaster) GameEnded(game domain.Game) {
 // HostChanged broadcasts a finalized Host hand-off (the grace window lapsed) to everyone watching
 // the Game. It is wired to Reaper.OnHostChanged.
 func (b *Broadcaster) HostChanged(change registry.HostChange) {
-	b.transport.broadcast(change.GameID, eventHostChanged, map[string]string{"hostId": change.HostID})
+	b.transport.broadcast(change.GameID, eventHostChanged, registry.HostChangedWire{HostID: change.HostID})
 }
 
 // TurnRecap broadcasts a Turn entering recap to everyone watching the Game. The log with Entry
@@ -61,22 +61,13 @@ func (b *Broadcaster) RecapConfirmed(transition registry.RecapConfirmTransition)
 	switch result.Boundary {
 	case domain.GotItFinished:
 		b.transport.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-		b.transport.broadcast(transition.GameID, eventStageChanged, map[string]any{
-			"stage":      domain.StageFinished.String(),
-			"scores":     result.Scores,
-			"scoreboard": result.Scoreboard,
-		})
+		b.finished(transition.GameID, result.Scores, result.Scoreboard, nil)
 	case domain.GotItRoundEnded:
-		// Carry the intermission fields on the confirm event itself (recapConfirmPayload includes
+		// Carry the intermission fields on the confirm event itself (RecapConfirmPayload includes
 		// round/roundScores/intermissionDeadline) so clients land on the scoreboard directly and
 		// never flash the next Describer's awaitingStart handoff between the two events.
 		b.transport.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-		b.transport.broadcast(transition.GameID, eventRoundEnded, map[string]any{
-			"round":                result.Round,
-			"scores":               result.Scores,
-			"roundScores":          result.RoundScores,
-			"intermissionDeadline": result.IntermissionDeadline,
-		})
+		b.roundEnded(transition.GameID, result.Round, result.Scores, result.RoundScores, result.IntermissionDeadline)
 	case domain.GotItRoundCarry, domain.GotItContinue, domain.GotItEnterRecap, domain.GotItTurnEnded:
 		fallthrough
 	default:
@@ -107,15 +98,28 @@ func (b *Broadcaster) PenaltyScored(gameID, describerID string, result registry.
 // DevFinished fans out the Finished stageChanged for dev jump/demo commands, carrying the
 // scoreboard and (when present) the fun-stats payload (issues 79, 80).
 func (b *Broadcaster) DevFinished(gameID string, result registry.DevFinishResult) {
-	payload := map[string]any{
-		"stage":      domain.StageFinished.String(),
-		"scores":     result.Scores,
-		"scoreboard": result.Scoreboard,
-	}
-	if result.Stats != nil {
-		payload["stats"] = result.Stats
-	}
-	b.transport.broadcast(gameID, eventStageChanged, payload)
+	b.finished(gameID, result.Scores, result.Scoreboard, result.Stats)
+}
+
+// finished is the one Finished stageChanged, shared by the three paths that end a Game: a recap
+// confirm, a live Got it that empties the final Hat, and the dev jump. They built it separately
+// before, which is how the dev path came to carry stats the other two silently dropped.
+func (b *Broadcaster) finished(
+	gameID string, scores map[string]int, scoreboard *registry.ScoreboardWire, stats *registry.GameStatsWire,
+) {
+	b.transport.broadcast(gameID, eventStageChanged, registry.FinishedStagePayload(scores, scoreboard, stats))
+}
+
+// roundEnded is the one roundEnded, shared by the recap-confirm and live Got it paths.
+func (b *Broadcaster) roundEnded(
+	gameID string, round int, scores map[string]int, roundScores []map[string]int, deadline int64,
+) {
+	b.transport.broadcast(gameID, eventRoundEnded, registry.RoundEndedWire{
+		Round:                round,
+		Scores:               scores,
+		RoundScores:          roundScores,
+		IntermissionDeadline: deadline,
+	})
 }
 
 func (b *Broadcaster) fanOutScoredEntry(
@@ -133,31 +137,22 @@ func (b *Broadcaster) fanOutScoredEntry(
 			Payload:     gotItRecapPayload(result),
 		})
 	case domain.GotItFinished:
-		b.transport.broadcast(gameID, eventStageChanged, map[string]any{
-			"stage":      domain.StageFinished.String(),
-			"scores":     result.Scores,
-			"scoreboard": result.Scoreboard,
-		})
+		b.finished(gameID, result.Scores, result.Scoreboard, nil)
 	case domain.GotItTurnEnded:
-		b.transport.broadcast(gameID, eventTurnEnded, map[string]any{
-			"reason":  domain.TurnEndHatExhausted,
-			"scores":  result.Scores,
-			"hatSize": result.HatSize,
-			"turn":    result.Turn,
+		b.transport.broadcast(gameID, eventTurnEnded, registry.TurnEndedWire{
+			Reason:  domain.TurnEndHatExhausted,
+			Scores:  result.Scores,
+			HatSize: result.HatSize,
+			Turn:    result.Turn,
 		})
 	case domain.GotItRoundEnded:
-		b.transport.broadcast(gameID, eventRoundEnded, map[string]any{
-			"round":                result.Round,
-			"scores":               result.Scores,
-			"roundScores":          result.RoundScores,
-			"intermissionDeadline": result.IntermissionDeadline,
-		})
+		b.roundEnded(gameID, result.Round, result.Scores, result.RoundScores, result.IntermissionDeadline)
 	case domain.GotItContinue:
 		if scope.DescriberID() == "" {
 			scope = registry.PlayScopeFor(describerID)
 		}
 		b.transport.scopedBroadcast(gameID, continueEvent, &scope, func(view registry.RecipientView) any {
-			return turnEventPayload(
+			return registry.TurnEventPayload(
 				result.Turn, result.HatSize, result.Scores, result.TurnScore,
 				result.NextEntry, result.GuessedText, view,
 			)
@@ -168,18 +163,19 @@ func (b *Broadcaster) fanOutScoredEntry(
 	}
 }
 
-func gotItRecapPayload(result registry.GotItResult) map[string]any {
-	payload := map[string]any{
-		"reason":         result.Reason,
-		"turn":           result.Turn,
-		"scores":         result.Scores,
-		"hatSize":        result.HatSize,
-		"turnScore":      result.TurnScore,
-		"wordsReturning": result.WordsReturning,
-		"recapDeadline":  result.RecapDeadline,
+// gotItRecapPayload projects the recap a live Got it or Penalty entered. It is the same shape
+// registry.buildTurnRecapPayload produces from a Game, reached from the other direction: this
+// path has a GotItResult in hand rather than the Game. The Log rides unconditionally and
+// ScopeEventPayload withholds it from non-Describers (ADR 0010).
+func gotItRecapPayload(result registry.GotItResult) registry.TurnRecapWire {
+	return registry.TurnRecapWire{
+		Reason:         result.Reason,
+		Turn:           result.Turn,
+		Scores:         result.Scores,
+		HatSize:        result.HatSize,
+		TurnScore:      result.TurnScore,
+		WordsReturning: result.WordsReturning,
+		RecapDeadline:  result.RecapDeadline,
+		Log:            result.Log,
 	}
-	if len(result.Log) > 0 {
-		payload["log"] = result.Log
-	}
-	return payload
 }

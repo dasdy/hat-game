@@ -45,8 +45,8 @@ func (h *Hub) handleJoin(reg *registry.Registry, gameID string, conn *wsConn, pa
 	)
 	// The welcome carries the secret rejoin token, so it goes only to this connection — never
 	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
-	h.sendDirect(gameID, conn, eventWelcome, map[string]string{"playerId": result.Player.ID, "rejoinToken": result.Token})
-	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+	h.sendDirect(gameID, conn, eventWelcome, welcomePayload{PlayerID: result.Player.ID, RejoinToken: result.Token})
+	h.broadcast(gameID, eventPlayerJoined, registry.PlayerJoinedWire{Player: result.Player, HostID: result.HostID})
 	// On a reconnect the WS-open snapshot was taken before this seat was bound (empty recipient),
 	// so it lacked this Player's author-private state (e.g. Submission MyEntries — scoping.go). Now
 	// that the seat is re-bound, re-issue a scoped snapshot so the client resyncs deterministically
@@ -75,7 +75,7 @@ func (h *Hub) handlePickTeam(reg *registry.Registry, gameID string, conn *wsConn
 	if !h.handleDomainError(gameID, conn, reg.PickTeam(gameID, playerID, body.TeamID)) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": playerID, "teamId": body.TeamID})
+	h.broadcast(gameID, eventPlayerTeamChanged, registry.PlayerTeamChangedWire{PlayerID: playerID, TeamID: body.TeamID})
 }
 
 func (h *Hub) handleAssignTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -101,7 +101,8 @@ func (h *Hub) handleAssignTeam(reg *registry.Registry, gameID string, conn *wsCo
 	if !h.handleDomainError(gameID, conn, reg.AssignTeam(gameID, body.PlayerID, body.TeamID)) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": body.PlayerID, "teamId": body.TeamID})
+	h.broadcast(gameID, eventPlayerTeamChanged,
+		registry.PlayerTeamChangedWire{PlayerID: body.PlayerID, TeamID: body.TeamID})
 }
 
 func (h *Hub) handleRenameTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -113,7 +114,7 @@ func (h *Hub) handleRenameTeam(reg *registry.Registry, gameID string, conn *wsCo
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventTeamRenamed, map[string]string{"teamId": body.TeamID, "name": name})
+	h.broadcast(gameID, eventTeamRenamed, registry.TeamRenamedWire{TeamID: body.TeamID, Name: name})
 }
 
 func (h *Hub) handleAddTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -125,7 +126,7 @@ func (h *Hub) handleAddTeam(reg *registry.Registry, gameID string, conn *wsConn,
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventTeamAdded, map[string]any{"team": team})
+	h.broadcast(gameID, eventTeamAdded, registry.TeamAddedWire{Team: team})
 }
 
 func (h *Hub) handleRemoveTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -136,7 +137,7 @@ func (h *Hub) handleRemoveTeam(reg *registry.Registry, gameID string, conn *wsCo
 	if !h.handleDomainError(gameID, conn, reg.RemoveTeam(gameID, body.TeamID)) {
 		return
 	}
-	h.broadcast(gameID, eventTeamRemoved, map[string]string{"teamId": body.TeamID})
+	h.broadcast(gameID, eventTeamRemoved, registry.TeamRemovedWire{TeamID: body.TeamID})
 }
 
 func (h *Hub) handleUpdateSettings(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -210,7 +211,8 @@ func (h *Hub) handleShuffleAssignments(reg *registry.Registry, gameID string, co
 // event rather than adding a bulk one, so foldGameEvent and the snapshot are untouched.
 func (h *Hub) broadcastTeamAssignments(gameID string, changed []domain.TeamAssignment) {
 	for _, moved := range changed {
-		h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": moved.PlayerID, "teamId": moved.TeamID})
+		h.broadcast(gameID, eventPlayerTeamChanged,
+			registry.PlayerTeamChangedWire{PlayerID: moved.PlayerID, TeamID: moved.TeamID})
 	}
 }
 
@@ -222,7 +224,7 @@ func (h *Hub) handleLockRoster(reg *registry.Registry, gameID string, conn *wsCo
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventStageChanged, map[string]any{"stage": stage, "entriesPerPlayer": entriesPerPlayer})
+	h.broadcast(gameID, eventStageChanged, registry.StageChangedWire{Stage: stage, EntriesPerPlayer: &entriesPerPlayer})
 }
 
 type boundSeat struct {
@@ -285,11 +287,11 @@ func (h *Hub) handleReclaimSeats(reg *registry.Registry, gameID string, conn *ws
 	}
 	h.mu.Unlock()
 	activePlayerID := conn.recipientPlayerID()
-	h.sendDirect(gameID, conn, eventSeatsReclaimed, map[string]any{
-		"bound": batch.bound, "failed": batch.failed, "activePlayerId": activePlayerID,
+	h.sendDirect(gameID, conn, eventSeatsReclaimed, seatsReclaimedPayload{
+		Bound: batch.bound, Failed: batch.failed, ActivePlayerID: activePlayerID,
 	})
 	for _, result := range batch.reconnected {
-		h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+		h.broadcast(gameID, eventPlayerJoined, registry.PlayerJoinedWire{Player: result.Player, HostID: result.HostID})
 	}
 	if len(batch.bound) > 0 {
 		h.sendSnapshot(reg, gameID, conn)

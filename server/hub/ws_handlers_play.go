@@ -30,14 +30,14 @@ func (h *Hub) handleSubmitEntry(reg *registry.Registry, gameID string, conn *wsC
 	if !ok {
 		return // Game reaped between the submit and the broadcast; nothing to fan out.
 	}
-	// scopeEventPayload is the single authoritative gate for the author-private `entry` (ADR
-	// 0002/0012): it strips it for every recipient whose id is not the author, so this payload
+	// ScopeEventPayload is the single authoritative gate for the author-private Entry (ADR
+	// 0002/0012): it clears it for every recipient who is not the author, so this payload
 	// carries the Entry unconditionally and never re-scopes it here.
-	full := map[string]any{
-		"playerId": playerID,
-		"count":    result.Count,
-		"done":     result.Done,
-		"entry":    registry.EntryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)},
+	full := registry.EntryProgressWire{
+		PlayerID: playerID,
+		Count:    result.Count,
+		Done:     result.Done,
+		Entry:    &registry.EntryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)},
 	}
 	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(registry.RecipientView) any { return full })
 }
@@ -63,13 +63,13 @@ func (h *Hub) handleEditEntry(reg *registry.Registry, gameID string, conn *wsCon
 	if !ok {
 		return // Game reaped between the edit and the broadcast; nothing to fan out.
 	}
-	// Like eventEntrySubmitted, the author-private `entry` is carried unconditionally and stripped
-	// for non-authors by scopeEventPayload (ADR 0002/0012).
-	full := map[string]any{
-		"playerId": playerID,
-		"count":    result.Count,
-		"done":     result.Done,
-		"entry":    registry.EntryWire{ID: result.EntryID, Text: result.Text},
+	// Like eventEntrySubmitted, the author-private Entry is carried unconditionally and cleared
+	// for non-authors by ScopeEventPayload (ADR 0002/0012).
+	full := registry.EntryProgressWire{
+		PlayerID: playerID,
+		Count:    result.Count,
+		Done:     result.Done,
+		Entry:    &registry.EntryWire{ID: result.EntryID, Text: result.Text},
 	}
 	h.scopedBroadcast(gameID, eventEntryEdited, &scope, func(registry.RecipientView) any { return full })
 }
@@ -96,11 +96,11 @@ func (h *Hub) handleRemoveEntry(reg *registry.Registry, gameID string, conn *wsC
 		return // Game reaped between the remove and the broadcast; nothing to fan out.
 	}
 	// Carries only the opaque Entry id (not secret text) plus recomputed progress; broadcast to all.
-	full := map[string]any{
-		"playerId": playerID,
-		"id":       body.ID,
-		"count":    result.Count,
-		"done":     result.Done,
+	full := registry.EntryRemovedWire{
+		PlayerID: playerID,
+		ID:       body.ID,
+		Count:    result.Count,
+		Done:     result.Done,
 	}
 	h.scopedBroadcast(gameID, eventEntryRemoved, &scope, func(registry.RecipientView) any { return full })
 }
@@ -114,12 +114,12 @@ func (h *Hub) handleStartPlay(reg *registry.Registry, gameID string, conn *wsCon
 		return
 	}
 	// The opening Turn is awaiting Start, so it carries no Entry and is safe to broadcast to all.
-	h.broadcast(gameID, eventStageChanged, map[string]any{
-		"stage":   result.Stage,
-		"hatSize": result.HatSize,
-		"round":   result.Round,
-		"scores":  result.Scores,
-		"turn":    result.Turn,
+	h.broadcast(gameID, eventStageChanged, registry.StageChangedWire{
+		Stage:   result.Stage,
+		HatSize: &result.HatSize,
+		Round:   &result.Round,
+		Scores:  result.Scores,
+		Turn:    &result.Turn,
 	})
 }
 
@@ -154,7 +154,7 @@ func (h *Hub) handleStartTurn(reg *registry.Registry, gameID string, conn *wsCon
 		if result.Entry.ID != "" {
 			entry = &result.Entry
 		}
-		return turnEventPayload(result.Turn, result.HatSize, nil, 0, entry, "", view)
+		return registry.TurnEventPayload(result.Turn, result.HatSize, nil, 0, entry, "", view)
 	})
 }
 
@@ -256,50 +256,20 @@ func (h *Hub) handleReviseTurnOutcome(reg *registry.Registry, gameID string, con
 	if !ok {
 		return
 	}
-	// scopeEventPayload is the single authoritative gate for the Describer-only recap `log` (ADR
-	// 0002/0010): it strips it for every non-Describer recipient, so this payload carries the log
+	// ScopeEventPayload is the single authoritative gate for the Describer-only recap Log (ADR
+	// 0002/0010): it clears it for every non-Describer recipient, so this payload carries the log
 	// unconditionally and never re-scopes it here.
-	full := map[string]any{
-		"reason":         result.Reason,
-		"turn":           result.Turn,
-		"scores":         result.Scores,
-		"hatSize":        result.HatSize,
-		"turnScore":      result.TurnScore,
-		"wordsReturning": result.WordsReturning,
-		"recapDeadline":  result.RecapDeadline,
-	}
-	if len(result.Log) > 0 {
-		full["log"] = result.Log
+	full := registry.TurnRecapWire{
+		Reason:         result.Reason,
+		Turn:           result.Turn,
+		Scores:         result.Scores,
+		HatSize:        result.HatSize,
+		TurnScore:      result.TurnScore,
+		WordsReturning: result.WordsReturning,
+		RecapDeadline:  result.RecapDeadline,
+		Log:            result.Log,
 	}
 	h.scopedBroadcast(gameID, eventTurnRecapRevised, &scope, func(registry.RecipientView) any { return full })
-}
-
-// turnEventPayload builds a per-recipient Turn event body.
-// The Entry overlay is attached only for PerspectiveDescriber (ADR 0002). The turn argument is
-// taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
-// is omitted (turnStarted carries no score change).
-func turnEventPayload(
-	turn registry.TurnWire,
-	hatSize int,
-	scores map[string]int,
-	turnScore int,
-	entry *registry.EntryWire,
-	guessedText string,
-	view registry.RecipientView,
-) any {
-	if entry != nil && view.Perspective == registry.PerspectiveDescriber {
-		turn.Entry = entry
-	}
-	payload := map[string]any{"turn": turn, "hatSize": hatSize, "turnScore": turnScore}
-	if scores != nil {
-		payload["scores"] = scores
-	}
-	// guessedText is the just-guessed (already revealed) Entry text on entryGuessed — public to every
-	// recipient (issue 73, ADR 0002). Empty on turnStarted and entryPenalized, so it is omitted there.
-	if guessedText != "" {
-		payload["guessedText"] = guessedText
-	}
-	return payload
 }
 
 // handleStrokeStart, handleStrokePoints, and handleStrokeEnd relay one Drawing-canvas frame from
@@ -320,16 +290,9 @@ func (h *Hub) handleStrokeStart(reg *registry.Registry, gameID string, conn *wsC
 	if !reg.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
 		return
 	}
-	relay := map[string]any{
-		"id":    body.ID,
-		"color": color,
-		"width": width,
-		"point": body.Point,
-	}
-	if body.Tool != "" {
-		relay["tool"] = body.Tool
-	}
-	h.relayStroke(gameID, conn, eventStrokeStarted, relay)
+	h.relayStroke(gameID, conn, eventStrokeStarted, strokeStartedPayload{
+		ID: body.ID, Tool: body.Tool, Color: color, Width: width, Point: body.Point,
+	})
 }
 
 func (h *Hub) handleStrokePoints(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -342,9 +305,8 @@ func (h *Hub) handleStrokePoints(reg *registry.Registry, gameID string, conn *ws
 	if len(relayPts) == 0 {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{
-		"id":     body.ID,
-		"points": registry.StrokePointsToWire(relayPts),
+	h.relayStroke(gameID, conn, eventStrokePoints, strokePointsPayload{
+		ID: body.ID, Points: registry.StrokePointsToWire(relayPts),
 	})
 }
 
@@ -356,7 +318,9 @@ func (h *Hub) handleStrokeEnd(reg *registry.Registry, gameID string, conn *wsCon
 	if !reg.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID) {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeEnded, map[string]any{"id": body.ID})
+	// Not a conversion from strokeEndCmd: the inbound command and the outbound relay share a
+	// shape today by coincidence, and they are free to diverge (ADR 0013, one home per direction).
+	h.relayStroke(gameID, conn, eventStrokeEnded, strokeRefPayload{ID: body.ID}) //nolint:staticcheck // see above
 }
 
 func (h *Hub) handleStrokeFill(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -373,11 +337,8 @@ func (h *Hub) handleStrokeFill(reg *registry.Registry, gameID string, conn *wsCo
 	if !reg.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeFilled, map[string]any{
-		"id":    body.ID,
-		"color": color,
-		"point": body.Point,
-		"tool":  "fill",
+	h.relayStroke(gameID, conn, eventStrokeFilled, strokeFilledPayload{
+		ID: body.ID, Color: color, Point: body.Point, Tool: "fill",
 	})
 }
 
@@ -389,7 +350,7 @@ func (h *Hub) handleStrokeUndo(reg *registry.Registry, gameID string, conn *wsCo
 	if !ok {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeUndone, map[string]any{"id": strokeID})
+	h.relayStroke(gameID, conn, eventStrokeUndone, strokeRefPayload{ID: strokeID})
 }
 
 func (h *Hub) handleStrokeClear(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
@@ -399,5 +360,5 @@ func (h *Hub) handleStrokeClear(reg *registry.Registry, gameID string, conn *wsC
 	if !reg.StrokeClear(gameID, conn.recipientPlayerID()) {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeCleared, map[string]any{})
+	h.relayStroke(gameID, conn, eventStrokeCleared, strokeClearedPayload{})
 }

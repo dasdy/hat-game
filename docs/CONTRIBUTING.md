@@ -10,11 +10,22 @@ TypeScript contract (`web/src/game/protocol.ts`). A field or message type change
 
 When adding or changing a **server event** or **client command**:
 
-1. **Go wire types** — outbound structs in `server/registry/wire.go` and inbound command
-   payload structs in `server/hub/protocol.go` (they stay with the handlers that unmarshal them).
+1. **Go wire types** — one home per direction (ADR 0013). Outbound event payloads are typed
+   structs in `server/registry/wire_events.go`, the shared view types in
+   `server/registry/wire.go`; inbound command payloads are `*Cmd` structs in
+   `server/hub/protocol.go`, with the handlers that unmarshal them. Never build a payload as an
+   ad-hoc `map[string]any`: the secrecy gate and the client contract both key off the struct.
    An outbound struct built from Game state gets its projection in
    `server/registry/wire_views.go`, as a free function taking a `*Game` — never as a method on
-   `Game`, which is what keeps the wire vocabulary out of the model (ADR 0013).
+   `Game`, which is what keeps the wire vocabulary out of the model.
+   Transport-only bodies that carry no Game state (the welcome ack, errors, reclaimed seats, the
+   drawing relay) stay unexported in `server/hub/protocol.go` beside the envelope.
+
+   **If the payload carries a secret** — author-private Entry text or the Describer-only recap
+   log — give it a `scopeFor(RecipientView)` method in `server/registry/scoping.go`'s family and
+   make the secret field a pointer or slice with `omitempty`. `ScopeEventPayload` is the only
+   place that decides who may see it; the payload only declares which field holds it. Never strip
+   a secret at the broadcast site.
 2. **Go vocabulary** — add an `event*` constant in `server/hub/protocol.go` or register the
    command in `commandHandlers` (`server/hub/ws_handlers.go`). Event names are parsed from
    `protocol.go` by content, not by path; error codes are scanned from emission sites across every
@@ -23,7 +34,9 @@ When adding or changing a **server event** or **client command**:
 3. **Go handler / emitter** — implement the handler or broadcast site; return stable
    `domain.CommandError` codes for rejections (ADR 0004). The scanner in
    `server/protocol_contract_scan.go` finds emission sites by the literal text
-   `CommandError{Code:`, so keep that spelling.
+   `CommandError{Code:`, a `sendError(...)` call, or a `"code": "..."` JSON literal, so keep one
+   of those spellings. A code that only ever appears inside a typed struct literal is invisible
+   to it — declare it as a `...Code = "..."` const instead, which the scanner also reads.
 4. **TypeScript contract** — extend `ServerEventType` / `ClientCommandType` and payload
    interfaces in `web/src/game/protocol.ts`.
 5. **Client fold** — handle the event in `web/src/game/foldGameEvent.ts` (or mark it

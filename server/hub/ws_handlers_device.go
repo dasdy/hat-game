@@ -26,10 +26,10 @@ func (h *Hub) handleAddPlayer(reg *registry.Registry, gameID string, conn *wsCon
 		h.sendError(gameID, conn, "COMMAND_FAILED")
 		return
 	}
-	h.sendDirect(gameID, conn, eventWelcome, map[string]string{
-		"playerId": result.Player.ID, "rejoinToken": result.Token,
+	h.sendDirect(gameID, conn, eventWelcome, welcomePayload{
+		PlayerID: result.Player.ID, RejoinToken: result.Token,
 	})
-	h.broadcast(gameID, eventPlayerJoined, map[string]any{"player": result.Player, "hostId": result.HostID})
+	h.broadcast(gameID, eventPlayerJoined, registry.PlayerJoinedWire{Player: result.Player, HostID: result.HostID})
 }
 
 // removePlayerSeatsLocked unbinds a removed Player from seatOwner. Host kicks evict the victim
@@ -85,7 +85,7 @@ func (h *Hub) handleRemovePlayer(reg *registry.Registry, gameID string, conn *ws
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerRemoved, map[string]string{"playerId": body.PlayerID})
+	h.broadcast(gameID, eventPlayerRemoved, registry.PlayerRefWire{PlayerID: body.PlayerID})
 }
 
 func (h *Hub) handleRenamePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -110,7 +110,7 @@ func (h *Hub) handleRenamePlayer(reg *registry.Registry, gameID string, conn *ws
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerRenamed, map[string]string{"playerId": body.PlayerID, "nickname": name})
+	h.broadcast(gameID, eventPlayerRenamed, registry.PlayerRenamedWire{PlayerID: body.PlayerID, Nickname: name})
 }
 
 func (h *Hub) handleActivatePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {

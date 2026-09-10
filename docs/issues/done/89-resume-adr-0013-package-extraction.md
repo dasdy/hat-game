@@ -4,7 +4,7 @@
 
 ADR [0013](../adr/0013-backend-package-boundaries.md) decided to split the flat backend into
 `domain` → `registry` → `hub` → `main` packages, in phases. Phase 0 (correctness fixes inside
-`main`) landed with [51](done/51-backend-layering-and-robustness.md); phases 1–3 never ran. The
+`main`) landed with [51](done/51-backend-layering-and-robustness.md); phases 1–3 ran here. The
 ADR deferred full domain extraction until "after the play-state refactor (issue 39) when
 turn/recap paths stabilize" — [39](done/39-play-state-refactor.md) is long done, as are the recap
 ([76](done/76-local-turn-recap-parity.md)), rotation
@@ -25,8 +25,9 @@ Consequences measured today:
   `settingsWire` in `config.go:254`, …). `strokeWire` also doubled as a *domain field*
   (`Game.Strokes []strokeWire`) — the JSON DTO was the canvas state — and
   `Registry.ReviseTurnOutcome` took the inbound `turnLogRevisionCmd`. All fixed; see Preparation
-  below. The wire views are now free functions taking a `*Game` (`registry/wire_views.go`), so
-  what remains under this heading is the hand-rolled `map[string]any` event payloads.
+  below. The wire views are free functions taking a `*Game` (`registry/wire_views.go`) and the
+  event payloads are typed structs (`registry/wire_events.go`), so nothing remains under this
+  heading.
 - Targeted testing and review stay slow, which is the original ADR motivation.
 
 ## Acceptance criteria
@@ -46,22 +47,38 @@ Consequences measured today:
       `Game.Stage`/`CreatedAt`/`LastProgressAt`/`FinishedAt` off `Registry.Snapshot`, and with the
       `EditUnderLock` / `Registry.Get(id).Field = …` escape hatches in the test fixtures. See
       "Phase 2 as built" in ADR 0013 for the five deviations.
-- [ ] Phase 3 — extract `hub`: pumps, seat lifecycle, event scoping, stroke side-channel;
-      registry callbacks stay interface-shaped per the ADR.
-- [ ] Wire DTOs get one home per direction (inbound `*Cmd` / outbound `*Wire`), mapping lives at
-      the boundary (snapshot/scoping layer), and `strokeWire` is split into a domain stroke type
-      + wire mapping so `Game` no longer stores a JSON DTO.
-- [ ] Each phase is its own PR (per the ADR); wire JSON, error codes (ADR
+- [x] Phase 3 — extract `hub`: pumps, seat lifecycle, event scoping, stroke side-channel;
+      registry callbacks stay interface-shaped per the ADR. `Security` did not move — the hub
+      reads only the upgrader from it, so `HandleWS` takes a one-method `hub.Upgrader` and the IP
+      limiters stay in `main` with the HTTP middleware. The protocol-contract scanners stay in
+      `main` too: their root is cwd-relative, so relocating them would have shrunk both manifests
+      silently; only the fixture builders moved. `internal/testutil` now holds the Registry-level
+      fixtures `main` and `hub` share. See "Phase 3 as built" in ADR 0013.
+- [x] Wire DTOs get one home per direction (inbound `*Cmd` in `hub/protocol.go` / outbound
+      `*Wire` in `registry/wire_events.go`), mapping lives at the boundary, and `strokeWire` is
+      split into a domain stroke type + wire mapping so `Game` no longer stores a JSON DTO (the
+      last part landed in the phase-2 preparation). All 29 hand-rolled `map[string]any` payloads
+      are typed. `ScopeEventPayload` stayed a single authoritative gate — it is a closed type
+      switch over an unexported `scopeFor` method now rather than a string-keyed delete — because
+      the secrets turned out to be two fields across two payload shapes. Typing the transport's
+      error body hid SUPERSEDED/KICKED from the ADR 0004 scanner until the existing guard caught
+      it; they are named `...Code` consts now. The HTTP handlers in `server.go` deliberately keep
+      their map bodies: a different direction, and typing them would shrink the manifest.
+- [x] Each phase is its own PR (per the ADR); wire JSON, error codes (ADR
       [0004](../adr/0004-client-side-i18n.md)), and behavior are unchanged throughout — protocol
       contract tests and e2e `@smoke` stay green after every phase. Held through phase 2: all
       three generated artifacts (`testdata/protocol_fixtures/`, `testdata/error_codes.json`,
-      `web/src/game/lobbyBounds.ts`) regenerate byte-identical, and `make e2e` passes.
+      `web/src/game/lobbyBounds.ts`) regenerate byte-identical. Phase 3's extraction commit held
+      it too; the typed-payload commit changes key *order* in three fixture files, because struct
+      fields serialize in declaration order and map keys sorted. Every fixture is semantically
+      identical (verified by parsing both versions), `error_codes.json` and `protocol_vocab.json`
+      are untouched, and Vitest plus `make e2e` pass.
 - [x] ADR 0013 gets a status note recording completion (and any deviations from the 2024-era
       table). Landed with the preparation work below; extend it as each phase lands.
 
 ## Preparation (landed)
 
-Phases 1-3 are still open. The groundwork they depend on is done:
+The groundwork phases 1-3 depended on, done ahead of them:
 
 - [x] The flaky `Player.Connected` race in the WS tests, which read a live `Game` off-lock while
       the server cleared the flag under the registry lock. Five call sites now go through
@@ -82,7 +99,7 @@ Phases 1-3 are still open. The groundwork they depend on is done:
 
 ### Phase 2 as built (landed)
 
-The move itself, on top of the preparation below:
+The move itself, on top of the phase 2 preparation below:
 
 - [x] `server/domain` holds the model and the rules, in files that mirror
       `web/src/local/engine/` module for module (`types`, `lifecycle`, `roster`, `hat`,
@@ -128,20 +145,20 @@ mechanical.
       Five `Registry` helpers took the suffix; the `Game`/`Player` contract is stated once on the
       type instead of ninety times, since after phase 2 that lock lives in another package.
 
-Still open under the wire-DTO criterion: ~30 event payloads are hand-rolled `map[string]any`
-(three in `registry`, the rest in the handlers and `broadcaster.go`) rather than typed outbound
-DTOs. This is deliberately not phase-2 prep. Typing them means redesigning `ScopeEventPayload`,
-which enforces the ADR 0002 secrecy gate by deleting the `entry` and `log` *map keys* — a change
-to the scoping seam, not a rename — and 27 of the sites are hub-side, so they belong with phase 3
-or a slice of their own. `broadcaster.go` also builds `stageChanged`-finished and `roundEnded`
-twice each, and `gotItRecapPayload` duplicates `buildTurnRecapPayload`; a typed pass should
-collapse those rather than mirror them.
+Closed with phase 3: the ~30 hand-rolled `map[string]any` payloads are typed, and the predicted
+redesign of `ScopeEventPayload` turned out small — the secrecy gate covers two fields across two
+payload shapes, so it became a closed type switch rather than a string-keyed delete. The
+duplicate builders this note called out (`stageChanged`-finished and `roundEnded` twice each,
+`gotItRecapPayload` mirroring `buildTurnRecapPayload`) collapsed rather than being mirrored, and
+`buildTurnRecapPayload` lost its `includeLogText` parameter — a question the gate already
+answers. See "Typed outbound payloads" in ADR 0013.
 
-## Blocked by
+## Blocked by (all landed before this shipped)
 
 - [87](87-extract-telemetry-from-game.md) — telemetry must stop being welded into `Game` before
   `domain` extraction, or the pure model drags 700+ lines of stats along.
-- [88](88-split-hub-fanout-from-transport.md) — gives phase 3 its cut line.
+- [88](88-split-hub-fanout-from-transport.md) — gives phase 3 its cut line. It did: `Broadcaster`
+  moved into `hub` as one piece, and `Hub` had no Stage/Round/Turn knowledge left to untangle.
 - Strongly prefer [86](86-cross-engine-parity-harness.md) landed first so parity fixtures guard
   the moves.
 

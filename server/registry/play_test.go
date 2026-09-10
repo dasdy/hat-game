@@ -270,8 +270,8 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	if len(transitions) != 1 || transitions[0].GameID != gameID {
 		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
 	}
-	if transitions[0].Payload["reason"] != domain.RecapReasonTimeout {
-		t.Fatalf("turnRecap reason = %v, want timeout", transitions[0].Payload["reason"])
+	if transitions[0].Payload.Reason != domain.RecapReasonTimeout {
+		t.Fatalf("turnRecap reason = %v, want timeout", transitions[0].Payload.Reason)
 	}
 	stored := reg.Get(gameID)
 	if len(stored.Hat) != 1 {
@@ -387,8 +387,8 @@ func TestStartNextRoundSkipsIntermission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartNextRound: %v", err)
 	}
-	if round, _ := payload["round"].(int); round != 2 {
-		t.Fatalf("payload round = %v, want 2", payload["round"])
+	if payload.Round != 2 {
+		t.Fatalf("payload round = %v, want 2", payload.Round)
 	}
 	stored := reg.Get(gameID)
 	if stored.Round != 2 {

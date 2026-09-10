@@ -65,36 +65,36 @@
       "seq": 5,
       "type": "entrySubmitted",
       "payload": {
+        "playerId": "player-host",
         "count": 2,
         "done": false,
         "entry": {
           "id": "entry-2",
           "text": "comet"
-        },
-        "playerId": "player-host"
+        }
       }
     },
     {
       "seq": 6,
       "type": "entryEdited",
       "payload": {
+        "playerId": "player-host",
         "count": 2,
         "done": false,
         "entry": {
           "id": "entry-2",
           "text": "commet"
-        },
-        "playerId": "player-host"
+        }
       }
     },
     {
       "seq": 7,
       "type": "entryRemoved",
       "payload": {
-        "count": 1,
-        "done": false,
+        "playerId": "player-host",
         "id": "entry-2",
-        "playerId": "player-host"
+        "count": 1,
+        "done": false
       }
     }
   ],

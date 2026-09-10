@@ -290,7 +290,7 @@ func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
 	if old := h.seatOwner[playerID]; old != nil && old != conn {
 		old.removeSeatedPlayer(playerID)
 		if len(old.seatedPlayers()) == 0 {
-			old.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: map[string]string{"code": "SUPERSEDED"}})
+			old.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: errorPayload{Code: supersededCode}})
 			delete(h.conns[gameID], old)
 			old.close()
 		}
@@ -310,7 +310,7 @@ func (h *Hub) evictKickedSeatLocked(gameID, playerID string) {
 	}
 	victim.removeSeatedPlayer(playerID)
 	if len(victim.seatedPlayers()) == 0 {
-		victim.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: map[string]string{"code": "KICKED"}})
+		victim.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: errorPayload{Code: kickedCode}})
 		delete(h.conns[gameID], victim)
 		victim.close()
 	}
@@ -459,7 +459,7 @@ func (h *Hub) releaseSeat(reg *registry.Registry, gameID string, conn *wsConn) {
 	h.mu.Unlock()
 	for _, playerID := range dropped {
 		logging.WithGame(gameID).Info("ws disconnected", "player_id", playerID)
-		h.broadcast(gameID, eventPlayerDisconnected, map[string]string{"playerId": playerID})
+		h.broadcast(gameID, eventPlayerDisconnected, registry.PlayerRefWire{PlayerID: playerID})
 	}
 }
 

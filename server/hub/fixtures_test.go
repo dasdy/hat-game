@@ -6,7 +6,9 @@ package hub
 // mounting the whole mux here would mean importing main, which is the wrong direction.
 
 import (
+	"encoding/json"
 	"net/http"
+	"testing"
 	"time"
 
 	"github.com/dasdy/hat-game/server/registry"
@@ -50,4 +52,33 @@ func reapInto(reg *registry.Registry, transport *Hub, gameID string) {
 	game := *reg.Get(gameID)
 	reg.Delete(gameID)
 	transport.Events().GameEnded(game)
+}
+
+// wireEnvelopePayload decodes an envelope taken straight off a connection's send channel, before
+// writePump has marshalled it. The WS tests read payloads that already crossed a socket, so
+// payloadMap suffices there; a Broadcaster test holds the Go value, and asserting on the JSON it
+// becomes is what keeps those tests testing the wire rather than the struct.
+func wireEnvelopePayload(t *testing.T, env envelope) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(env.Payload)
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatalf("unmarshal payload %s: %v", raw, err)
+	}
+	return payload
+}
+
+// turnEventOf asserts an envelope carries a Turn event body and returns it. The Describer's
+// in-hand Entry overlay is applied at construction, so a test asserting on it wants the typed
+// value rather than the marshalled form.
+func turnEventOf(t *testing.T, env envelope) registry.TurnEventWire {
+	t.Helper()
+	payload, ok := env.Payload.(registry.TurnEventWire)
+	if !ok {
+		t.Fatalf("payload = %T, want registry.TurnEventWire", env.Payload)
+	}
+	return payload
 }

@@ -166,31 +166,28 @@ func submissionEntryLifecycleEvents() []envelope {
 		{
 			Seq:  5,
 			Type: eventEntrySubmitted,
-			Payload: map[string]any{
-				"playerId": "player-host",
-				"count":    2,
-				"done":     false,
-				"entry":    registry.EntryWire{ID: "entry-2", Text: "comet"},
+			Payload: registry.EntryProgressWire{
+				PlayerID: "player-host",
+				Count:    2,
+				Entry:    &registry.EntryWire{ID: "entry-2", Text: "comet"},
 			},
 		},
 		{
 			Seq:  6,
 			Type: eventEntryEdited,
-			Payload: map[string]any{
-				"playerId": "player-host",
-				"count":    2,
-				"done":     false,
-				"entry":    registry.EntryWire{ID: "entry-2", Text: "commet"},
+			Payload: registry.EntryProgressWire{
+				PlayerID: "player-host",
+				Count:    2,
+				Entry:    &registry.EntryWire{ID: "entry-2", Text: "commet"},
 			},
 		},
 		{
 			Seq:  7,
 			Type: eventEntryRemoved,
-			Payload: map[string]any{
-				"playerId": "player-host",
-				"id":       "entry-2",
-				"count":    1,
-				"done":     false,
+			Payload: registry.EntryRemovedWire{
+				PlayerID: "player-host",
+				ID:       "entry-2",
+				Count:    1,
 			},
 		},
 	}
@@ -205,32 +202,31 @@ func playTurnProtocolFixture() protocolFixtureFile {
 			envelope{
 				Seq:  12,
 				Type: eventTurnStarted,
-				Payload: map[string]any{
-					"turn": registry.TurnWire{
+				Payload: registry.TurnEventWire{
+					Turn: registry.TurnWire{
 						Phase:       "inProgress",
 						TeamID:      "team-red",
 						DescriberID: "player-host",
 						Deadline:    deadline,
 						Entry:       &registry.EntryWire{ID: "entry-drawn", Text: "orbit"},
 					},
-					"hatSize":   7,
-					"turnScore": 0,
+					HatSize: 7,
 				},
 			},
 			envelope{
 				Seq:  13,
 				Type: eventEntryGuessed,
-				Payload: map[string]any{
-					"turn": registry.TurnWire{
+				Payload: registry.TurnEventWire{
+					Turn: registry.TurnWire{
 						Phase:       "inProgress",
 						TeamID:      "team-red",
 						DescriberID: "player-host",
 						Deadline:    deadline,
 						Entry:       &registry.EntryWire{ID: "entry-next", Text: "comet"},
 					},
-					"hatSize":   6,
-					"scores":    map[string]int{"team-red": 1, "team-blue": 0},
-					"turnScore": 1,
+					HatSize:   6,
+					Scores:    map[string]int{"team-red": 1, "team-blue": 0},
+					TurnScore: 1,
 				},
 			},
 		),
@@ -250,11 +246,11 @@ func intermissionProtocolFixture() protocolFixtureFile {
 			envelope{
 				Seq:  18,
 				Type: eventRoundEnded,
-				Payload: map[string]any{
-					"round":                1,
-					"scores":               map[string]int{"team-red": 4, "team-blue": 2},
-					"roundScores":          []map[string]int{{"team-red": 4, "team-blue": 2}},
-					"intermissionDeadline": intermissionDeadline,
+				Payload: registry.RoundEndedWire{
+					Round:                1,
+					Scores:               map[string]int{"team-red": 4, "team-blue": 2},
+					RoundScores:          []map[string]int{{"team-red": 4, "team-blue": 2}},
+					IntermissionDeadline: intermissionDeadline,
 				},
 			},
 			envelope{

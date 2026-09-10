@@ -4,6 +4,8 @@ package hub
 // so its scoping test lives with it rather than with the registry.
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/dasdy/hat-game/server/registry"
@@ -18,33 +20,34 @@ func TestTurnEventPayloadGuessedTextPublic(t *testing.T) {
 	turn := registry.TurnWire{Phase: "inProgress", TeamID: "t1", DescriberID: "p1"}
 	next := &registry.EntryWire{ID: "e2", Text: "secret-next"}
 
-	guesser, isMap := turnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed",
-		registry.RecipientView{Perspective: registry.PerspectiveGuesser}).(map[string]any)
-	if !isMap {
-		t.Fatalf("guesser payload is not a map")
+	guesser := registry.TurnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed",
+		registry.RecipientView{Perspective: registry.PerspectiveGuesser})
+	if guesser.GuessedText != "revealed" {
+		t.Fatalf("guesser guessedText = %q, want \"revealed\"", guesser.GuessedText)
 	}
-	if guesser["guessedText"] != "revealed" {
-		t.Fatalf("guesser guessedText = %v, want \"revealed\"", guesser["guessedText"])
-	}
-	if gt, _ := guesser["turn"].(registry.TurnWire); gt.Entry != nil {
-		t.Fatalf("guesser payload leaked in-hand Entry: %+v", gt.Entry)
+	if guesser.Turn.Entry != nil {
+		t.Fatalf("guesser payload leaked in-hand Entry: %+v", guesser.Turn.Entry)
 	}
 
-	describer, isMap := turnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed",
-		registry.RecipientView{Perspective: registry.PerspectiveDescriber}).(map[string]any)
-	if !isMap {
-		t.Fatalf("describer payload is not a map")
-	}
-	if dt, _ := describer["turn"].(registry.TurnWire); dt.Entry == nil || dt.Entry.Text != "secret-next" {
+	describer := registry.TurnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed",
+		registry.RecipientView{Perspective: registry.PerspectiveDescriber})
+	if describer.Turn.Entry == nil || describer.Turn.Entry.Text != "secret-next" {
 		t.Fatalf("describer payload missing in-hand Entry")
 	}
 
-	empty, isMap := turnEventPayload(turn, 3, nil, 0, nil, "",
-		registry.RecipientView{Perspective: registry.PerspectiveGuesser}).(map[string]any)
-	if !isMap {
-		t.Fatalf("empty payload is not a map")
+	// guessedText and scores are omitempty, so turnStarted still sends neither key.
+	empty := registry.TurnEventPayload(turn, 3, nil, 0, nil, "",
+		registry.RecipientView{Perspective: registry.PerspectiveGuesser})
+	if empty.GuessedText != "" {
+		t.Fatalf("empty guessedText should stay empty, got %q", empty.GuessedText)
 	}
-	if _, present := empty["guessedText"]; present {
-		t.Fatalf("empty guessedText should be omitted from the payload")
+	raw, err := json.Marshal(empty)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	for _, key := range []string{"guessedText", "scores"} {
+		if strings.Contains(string(raw), key) {
+			t.Fatalf("turnStarted payload should omit %q, got %s", key, raw)
+		}
 	}
 }
