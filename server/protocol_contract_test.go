@@ -135,7 +135,11 @@ func TestClientCommandTypesMatchHandlers(t *testing.T) {
 	}
 }
 
-func TestErrorCodesManifestInSync(t *testing.T) {
+// Named into the TestProtocol* family deliberately: the documented regen command selects these
+// goldens with `-run TestProtocol`, and an unanchored substring match would silently skip a
+// contract artifact whose test sat outside the family — leaving a stale manifest and a CI
+// failure for whoever added the code.
+func TestProtocolErrorCodesManifestInSync(t *testing.T) {
 	t.Parallel()
 	writeGoldenOrAssert(t, errorCodesPath, renderErrorCodesJSON())
 }

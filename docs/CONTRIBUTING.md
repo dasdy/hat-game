@@ -53,7 +53,9 @@ When adding or changing a **server event** or **client command**:
    ```
    Two packages: the vocabulary and error-code manifests are scanned server-wide from `main`,
    while the representative wire fixtures are built from the protocol DTOs and live with them in
-   `hub`.
+   `hub`. Every test that writes a contract golden is named `TestProtocol*` on purpose — `-run`
+   is an unanchored substring match, so a golden whose test sits outside that family would be
+   skipped here and go stale without warning.
    CI runs `server/protocol_contract_test.go` and `web/src/game/protocolContract.test.ts`
    against `testdata/protocol_vocab.json`, `testdata/error_codes.json`, and
    `testdata/protocol_fixtures/`.
