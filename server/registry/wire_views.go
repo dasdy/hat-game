@@ -97,6 +97,9 @@ func scoreboardWire(game *Game) *ScoreboardWire {
 	}
 }
 
+// turnWire builds the JSON view of the current Turn without the Describer-private Entry; the
+// Entry overlay is applied per-recipient by the caller (snapshot scoping or the event build
+// closure).
 func turnWire(game *Game) TurnWire {
 	view := TurnWire{
 		TeamID:      game.activeTeamID(),
@@ -172,7 +175,7 @@ func buildSnapshot(game *Game) SnapshotPayload {
 		TurnDurationSec:         int(game.TurnDuration.Seconds()),
 		RecapDurationSec:        int(game.RecapDuration.Seconds()),
 		IntermissionDurationSec: int(game.IntermissionDuration.Seconds()),
-		EntriesPerPlayer:        entriesPerPlayerForSnapshot(game),
+		EntriesPerPlayer:        game.EntriesPerPlayer,
 		SubmissionProgress:      submissionProgressForSnapshot(game),
 		HatSize:                 len(game.Hat),
 		Round:                   game.Round,
@@ -288,10 +291,6 @@ func statsForSnapshot(game *Game) *GameStatsWire {
 	return gameStatsWire(game.telemetry.buildGameStats(game.Players, game.SealedEntries))
 }
 
-func entriesPerPlayerForSnapshot(game *Game) int {
-	return game.EntriesPerPlayer
-}
-
 func submissionProgressForSnapshot(game *Game) *SubmissionProgressWire {
 	if game.Stage != StageSubmission {
 		return nil
@@ -301,9 +300,12 @@ func submissionProgressForSnapshot(game *Game) *SubmissionProgressWire {
 }
 
 // gameStatsWire projects the telemetry subsystem's awards result onto the wire (issues 79, 80).
-// The domain and wire structs carry the same fields, so each element converts directly (Go ignores
-// struct tags when converting) and adding a field to one without the other stops compiling here --
-// the same arrangement StrokePointsToWire uses for the drawing samples.
+//
+// Only the subject level is a real struct conversion (Go ignores tags when converting), so only
+// there does adding a field to one side without the other stop compiling, the way
+// StrokePointsToWire does for drawing samples. The two levels above it are mapped field by field:
+// statCallout and statCalloutWire differ in their Subjects element type, so no conversion is
+// available, and a field added to statCallout alone would be silently dropped here.
 func gameStatsWire(stats *gameStats) *GameStatsWire {
 	if stats == nil {
 		return nil

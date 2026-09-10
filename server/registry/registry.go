@@ -5,9 +5,11 @@
 // drawingMutate. Nothing here imports the hub or net/http: the dependency runs main -> hub ->
 // registry, never back (ADR 0013).
 //
-// Phase 1 of the ADR 0013 split left the Game model and the outbound wire DTOs in this package
-// alongside the store. Phase 2 extracts them into a domain package; until then, treat the
-// Game methods here as the pure model and the Registry methods as the guarded shell over it.
+// Phase 1 of the ADR 0013 split left the Game model in this package alongside the store. Phase 2
+// extracts the model into a domain package; until then, treat the Game methods here as the pure
+// model and the Registry methods as the guarded shell over it. The outbound wire DTOs (wire.go)
+// and their projections (wire_views.go) stay behind when the model leaves -- they are the shell's
+// output vocabulary, which is why the projections take a *Game rather than hanging off it.
 package registry
 
 import (

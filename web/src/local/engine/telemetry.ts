@@ -76,7 +76,7 @@ export function creditDiscard(
  * Fold the CONFIRMED (post-revision) Turn recap log into the Game-wide telemetry. Called at
  * confirm before the log is cleared — reading the final log is what makes a recap correction
  * update the tallies (ADR 0010). Easy-mode discards leave no log row, so their in-hand interval is
- * not counted (surfaced metrics use Got-it intervals only). Mirrors Go `foldTurnTelemetry`.
+ * not counted (surfaced metrics use Got-it intervals only). Mirrors Go `gameTelemetry.foldTurn`.
  */
 export function foldTurnTelemetry(state: LocalEngineState): GameTelemetry {
   const next = cloneTelemetry(state.telemetry)

@@ -150,10 +150,6 @@ func (g *Game) endTurn() {
 	g.readyNextDescriber()
 }
 
-// turnWire builds the JSON view of the current Turn without the Describer-private Entry; the
-// Entry overlay is applied per-recipient by the caller (snapshot scoping or event build closure).
-// Defined in wire_views.go with the other projections.
-
 // scoresCopy returns a copy of the Score map so callers can fan it out after releasing the
 // registry lock without racing a concurrent mutation. It is not a wire view -- the Score map goes
 // on the wire as-is, with no JSON-tagged type of its own -- so it keeps the Game receiver the

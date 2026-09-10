@@ -12,6 +12,9 @@ When adding or changing a **server event** or **client command**:
 
 1. **Go wire types** — outbound structs in `server/registry/wire.go` and inbound command
    payload structs in `server/protocol.go` (they stay with the handlers that unmarshal them).
+   An outbound struct built from Game state gets its projection in
+   `server/registry/wire_views.go`, as a free function taking a `*Game` — never as a method on
+   `Game`, which is what keeps the wire vocabulary out of the model (ADR 0013).
 2. **Go vocabulary** — add an `event*` constant in `server/protocol.go` or register the
    command in `commandHandlers` (`server/ws_handlers.go`). Event names are parsed from
    `protocol.go`; error codes are scanned from emission sites — no hand-maintained list.

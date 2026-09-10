@@ -228,7 +228,7 @@ export interface DealResult {
  * `changed` reports the Players who actually moved, so a deal that reproduces a seat is silent.
  * Startability is deliberately not checked: lobbyStartBlockReason owns that rule.
  *
- * Mirrors Game.dealAssignments in server/config.go; both are checked against the shared fixture
+ * Mirrors Game.dealAssignments in server/registry/config.go; both are checked against the shared fixture
  * testdata/team_deal_cases.json.
  */
 export function dealAssignments(
