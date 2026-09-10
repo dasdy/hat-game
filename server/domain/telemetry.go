@@ -1,4 +1,4 @@
-package registry
+package domain
 
 // Fun-stats telemetry (issues 79, 80): per-Entry guessing timing and per-Player Describer awards,
 // surfaced on the Finished screen. The server owns the clock (ADR 0002), so intervals are measured
@@ -10,17 +10,17 @@ package registry
 // Parity contract: hook semantics must stay aligned with web/src/local/engine/telemetry.ts (issue
 // 86). The Local engine is already a standalone module; this file is the Go-side mirror.
 
-// gameTelemetry holds per-Entry and per-Player fun-stats accumulators, owned by Game but opaque to
+// GameTelemetry holds per-Entry and per-Player fun-stats accumulators, owned by Game but opaque to
 // the rule engine — play/recap/turn-close code interacts only through the hook methods below.
-type gameTelemetry struct {
-	entryStats     map[string]*entryTelemetry
-	describerStats map[string]*describerTelemetry
+type GameTelemetry struct {
+	entryStats     map[string]*EntryTelemetry
+	describerStats map[string]*DescriberTelemetry
 }
 
-// entryTelemetry aggregates one Entry's guessing history across the whole Game, keyed by Entry TEXT.
+// EntryTelemetry aggregates one Entry's guessing history across the whole Game, keyed by Entry TEXT.
 // Only in-hand intervals that ended in a confirmed Got it feed the guess metrics; Penalty-hold and
 // inter-draw Hat time are excluded for free because each interval is measured per draw.
-type entryTelemetry struct {
+type EntryTelemetry struct {
 	SumGuessMs int64 // Σ single in-hand intervals that ended in a confirmed Got it
 	GuessCount int   // number of Rounds this Entry was guessed in (one Got it per Round)
 	DrawCount  int   // confirmed outcome rows (attempts); not surfaced, kept for extensibility
@@ -37,10 +37,10 @@ type entryTelemetry struct {
 	DrawingPoints int
 }
 
-// describerTelemetry aggregates one Player's per-Player awards across the Game. Despite the name it
+// DescriberTelemetry aggregates one Player's per-Player awards across the Game. Despite the name it
 // also carries the Player's guessing tally (GuessedCount) so the Finished-screen awards can all key
 // off a single per-Player record; a Player who only ever guessed still gets a record here.
-type describerTelemetry struct {
+type DescriberTelemetry struct {
 	GotCount       int   // Entries guessed while this Player described (confirmed; Best Describer + Word Machine)
 	TurnsDescribed int   // Turns this Player described (Best Describer normalizer + Hardest Worker)
 	SumGotMs       int64 // Σ in-hand intervals of this Player's confirmed Got it (Quickest Describer)
@@ -61,71 +61,71 @@ type describerTelemetry struct {
 	MinGotRemainingMs int64
 }
 
-// statSubject is what a Finished-screen callout is about (issues 79, 80): a Player (resolved to a
+// StatSubject is what a Finished-screen callout is about (issues 79, 80): a Player (resolved to a
 // nickname client-side) or a literal Entry text. Entry text appears only at the Finished Stage
 // (ADR 0002).
-type statSubject struct {
+type StatSubject struct {
 	Kind     string
 	PlayerID string // Kind == "player"
 	Text     string // Kind == "entry"
 }
 
-// statCallout is one award / fun-stat callout. Code selects the icon and i18n label; Subjects holds
+// StatCallout is one award / fun-stat callout. Code selects the icon and i18n label; Subjects holds
 // one winner or several co-winners on a tie.
-type statCallout struct {
+type StatCallout struct {
 	Code        string
-	Subjects    []statSubject
+	Subjects    []StatSubject
 	Value       *float64
 	ValueFormat string
 }
 
-// gameStats is the assembled awards result. It is the telemetry subsystem's own output type;
+// GameStats is the assembled awards result. It is the telemetry subsystem's own output type;
 // gameStatsWire (wire_views.go) projects it onto the wire, so nothing in here has to know the JSON
 // shape. The wire twins in wire.go carry the identical fields, which keeps the projection a plain
 // conversion and stops either side drifting without a compile error.
-type gameStats struct {
-	Callouts []statCallout
+type GameStats struct {
+	Callouts []StatCallout
 }
 
-func (t *gameTelemetry) ensure() {
+func (t *GameTelemetry) ensure() {
 	if t.entryStats == nil {
-		t.entryStats = make(map[string]*entryTelemetry)
+		t.entryStats = make(map[string]*EntryTelemetry)
 	}
 	if t.describerStats == nil {
-		t.describerStats = make(map[string]*describerTelemetry)
+		t.describerStats = make(map[string]*DescriberTelemetry)
 	}
 }
 
-func (t *gameTelemetry) entryStat(text string) *entryTelemetry {
+func (t *GameTelemetry) entryStat(text string) *EntryTelemetry {
 	t.ensure()
 	stat := t.entryStats[text]
 	if stat == nil {
-		stat = &entryTelemetry{}
+		stat = &EntryTelemetry{}
 		t.entryStats[text] = stat
 	}
 	return stat
 }
 
-func (t *gameTelemetry) describerStat(playerID string) *describerTelemetry {
+func (t *GameTelemetry) describerStat(playerID string) *DescriberTelemetry {
 	t.ensure()
 	stat := t.describerStats[playerID]
 	if stat == nil {
-		stat = &describerTelemetry{}
+		stat = &DescriberTelemetry{}
 		t.describerStats[playerID] = stat
 	}
 	return stat
 }
 
 // reset clears the accumulator for a new Play session. Mirrors emptyGameTelemetry() in TS.
-func (t *gameTelemetry) reset() {
-	t.entryStats = make(map[string]*entryTelemetry)
-	t.describerStats = make(map[string]*describerTelemetry)
+func (t *GameTelemetry) reset() {
+	t.entryStats = make(map[string]*EntryTelemetry)
+	t.describerStats = make(map[string]*DescriberTelemetry)
 }
 
 // creditDiscard credits one Easy-mode discard to a Describer's fumble tally (Butterfingers). Easy
 // discards leave no recap-log row, so — unlike Hard-mode penalties, which fold at confirm — the
 // discard command calls this live. Mirrors creditDiscard() in TS.
-func (t *gameTelemetry) creditDiscard(describerID string) {
+func (t *GameTelemetry) creditDiscard(describerID string) {
 	if describerID == "" {
 		return
 	}
@@ -137,7 +137,7 @@ func (t *gameTelemetry) creditDiscard(describerID string) {
 // word boundary just BEFORE clearStrokes wipes the per-Entry buffer (drawEntry, Turn end), so it
 // snapshots the finished picture. A no-op when round/mode/pointCount indicate nothing to record.
 // Online-only; the caller holds the registry lock.
-func (t *gameTelemetry) captureDrawingPoints(
+func (t *GameTelemetry) captureDrawingPoints(
 	round int,
 	round2Mode Round2Mode,
 	entryText string,
@@ -165,7 +165,7 @@ func (t *gameTelemetry) captureDrawingPoints(
 // Got-it intervals only; documented simplification). Mirrors foldTurnTelemetry() in TS.
 //
 //nolint:cyclop // one switch folds every confirmed outcome (got/missed/penalty/neutral) in one place
-func (t *gameTelemetry) foldTurn(describerID string, log []TurnLogEntry) {
+func (t *GameTelemetry) foldTurn(describerID string, log []TurnLogEntry) {
 	t.ensure()
 	if describerID != "" {
 		t.describerStat(describerID).TurnsDescribed++
@@ -202,14 +202,14 @@ func (t *gameTelemetry) foldTurn(describerID string, log []TurnLogEntry) {
 				guesser.GuessedCount++
 				guesser.SumGuessedMs += row.InHandMs
 			}
-		case turnOutcomePenalty:
+		case TurnOutcomePenalty:
 			// Hard-mode Penalty: credit the fumble to the describing Player (Butterfingers). Folded
 			// from the confirmed log so a recap correction (penalty→got/neutral) stops counting it.
 			// Easy-mode discards have no log row and are counted live via creditDiscard instead.
 			if describerID != "" {
 				t.describerStat(describerID).PenaltyCount++
 			}
-		case turnOutcomeMissed, turnOutcomeNeutral:
+		case TurnOutcomeMissed, TurnOutcomeNeutral:
 			// Draw counted; no guess/award credit. A missed row is the Turn timer expiring on the
 			// in-hand Entry — with no skip/dismiss that is nearly every Turn, so it is not an award.
 		}
@@ -220,7 +220,7 @@ func (t *gameTelemetry) foldTurn(describerID string, log []TurnLogEntry) {
 // 79). Runs at a Round/Game boundary in confirmTurnCloseLocked after the Hat has settled; in normal play
 // the Hat and Penalty hold are empty here, so this is a no-op. Meaningful only for dev-truncated or
 // degenerate Games.
-func (t *gameTelemetry) captureUnguessedAtRoundEnd(hat, penaltyHold []HatEntry) {
+func (t *GameTelemetry) captureUnguessedAtRoundEnd(hat, penaltyHold []HatEntry) {
 	t.ensure()
 	for _, entry := range hat {
 		t.entryStat(entry.Text).UnguessedEnd++
@@ -231,52 +231,52 @@ func (t *gameTelemetry) captureUnguessedAtRoundEnd(hat, penaltyHold []HatEntry) 
 }
 
 // Stat callout codes (issues 79, 80). The client maps each to an icon and an i18n label
-// (flow.finished.stats.<code>).
+// (flow.finished.stats.<code>), so these strings are wire vocabulary and change with the client.
 const (
-	statBestDescriber     = "bestDescriber"
-	statQuickestDescriber = "quickestDescriber"
-	statSharpestGuesser   = "sharpestGuesser"
-	statHardestWorker     = "hardestWorker"
-	statWordMachine       = "wordMachine"
-	statLightningGuesser  = "lightningGuesser"
-	statButterfingers     = "butterfingers"
-	statClutch            = "clutch"
-	statPicasso           = "picasso"
-	statFastestGuess      = "fastestGuess"
-	statSlowestGuess      = "slowestGuess"
-	statHardestWord       = "hardestWord"
-	statToughCookie       = "toughCookie"
-	statMasterpiece       = "masterpiece"
+	StatBestDescriber     = "bestDescriber"
+	StatQuickestDescriber = "quickestDescriber"
+	StatSharpestGuesser   = "sharpestGuesser"
+	StatHardestWorker     = "hardestWorker"
+	StatWordMachine       = "wordMachine"
+	StatLightningGuesser  = "lightningGuesser"
+	StatButterfingers     = "butterfingers"
+	StatClutch            = "clutch"
+	StatPicasso           = "picasso"
+	StatFastestGuess      = "fastestGuess"
+	StatSlowestGuess      = "slowestGuess"
+	StatHardestWord       = "hardestWord"
+	StatToughCookie       = "toughCookie"
+	StatMasterpiece       = "masterpiece"
 
-	statFormatDurationMs = "durationMs"
-	statFormatCount      = "count"
+	StatFormatDurationMs = "durationMs"
+	StatFormatCount      = "count"
 )
 
 // buildGameStats assembles the Finished-screen stats/awards payload from the folded telemetry.
 // Returns nil when there is nothing to show (a degenerate Game), so the field is omitted. Ties
 // surface as co-winners. Entry text is exposed here only — at the Finished Stage (ADR 0002).
 // Mirrors buildGameStats() in TS.
-func (t *gameTelemetry) buildGameStats(players []*Player, sealedEntries []HatEntry) *gameStats {
+func (t *GameTelemetry) buildGameStats(players []*Player, sealedEntries []HatEntry) *GameStats {
 	t.ensure()
 	// Player-subject awards first (they feed selectCallouts' distinct-Player coverage), then the
 	// word-subject awards. Each builder returns nil when it has no winner and is skipped.
-	builders := []func() *statCallout{
-		func() *statCallout { return t.bestDescriberCallout(players) },
-		func() *statCallout { return t.quickestDescriberCallout(players) },
-		func() *statCallout { return t.sharpestGuesserCallout(players) },
-		func() *statCallout { return t.hardestWorkerCallout(players) },
-		func() *statCallout { return t.wordMachineCallout(players) },
-		func() *statCallout { return t.lightningGuesserCallout(players) },
-		func() *statCallout { return t.clutchCallout(players) },
-		func() *statCallout { return t.picassoCallout(players) },
-		func() *statCallout { return t.butterfingersCallout(players) },
-		func() *statCallout { return t.fastestGuessCallout(sealedEntries) },
-		func() *statCallout { return t.slowestGuessCallout(sealedEntries) },
-		func() *statCallout { return t.hardestWordCallout(sealedEntries) },
-		func() *statCallout { return t.toughCookieCallout(sealedEntries) },
-		func() *statCallout { return t.masterpieceCallout(sealedEntries) },
+	builders := []func() *StatCallout{
+		func() *StatCallout { return t.bestDescriberCallout(players) },
+		func() *StatCallout { return t.quickestDescriberCallout(players) },
+		func() *StatCallout { return t.sharpestGuesserCallout(players) },
+		func() *StatCallout { return t.hardestWorkerCallout(players) },
+		func() *StatCallout { return t.wordMachineCallout(players) },
+		func() *StatCallout { return t.lightningGuesserCallout(players) },
+		func() *StatCallout { return t.clutchCallout(players) },
+		func() *StatCallout { return t.picassoCallout(players) },
+		func() *StatCallout { return t.butterfingersCallout(players) },
+		func() *StatCallout { return t.fastestGuessCallout(sealedEntries) },
+		func() *StatCallout { return t.slowestGuessCallout(sealedEntries) },
+		func() *StatCallout { return t.hardestWordCallout(sealedEntries) },
+		func() *StatCallout { return t.toughCookieCallout(sealedEntries) },
+		func() *StatCallout { return t.masterpieceCallout(sealedEntries) },
 	}
-	callouts := make([]statCallout, 0, len(builders))
+	callouts := make([]StatCallout, 0, len(builders))
 	for _, build := range builders {
 		if c := build(); c != nil {
 			callouts = append(callouts, *c)
@@ -285,21 +285,21 @@ func (t *gameTelemetry) buildGameStats(players []*Player, sealedEntries []HatEnt
 	if len(callouts) == 0 {
 		return nil
 	}
-	return &gameStats{Callouts: callouts}
+	return &GameStats{Callouts: callouts}
 }
 
-func playerSubject(playerID string) statSubject {
-	return statSubject{Kind: "player", PlayerID: playerID}
+func playerSubject(playerID string) StatSubject {
+	return StatSubject{Kind: "player", PlayerID: playerID}
 }
 
-func entrySubject(text string) statSubject {
-	return statSubject{Kind: "entry", Text: text}
+func entrySubject(text string) StatSubject {
+	return StatSubject{Kind: "entry", Text: text}
 }
 
 // bestDescriberCallout ranks Players by Entries guessed while describing, normalized per Turn
 // described so it is not merely "described most often" — co-winners share the top ratio. The
 // displayed value is the raw Got count.
-func (t *gameTelemetry) bestDescriberCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) bestDescriberCallout(players []*Player) *StatCallout {
 	type ranked struct {
 		playerID string
 		ratio    float64
@@ -320,7 +320,7 @@ func (t *gameTelemetry) bestDescriberCallout(players []*Player) *statCallout {
 	for _, row := range rows[1:] {
 		best = max(best, row.ratio)
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	topGot := 0
 	for _, player := range players {
 		stat := t.describerStats[player.ID]
@@ -336,11 +336,11 @@ func (t *gameTelemetry) bestDescriberCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statBestDescriber,
+	return &StatCallout{
+		Code:        StatBestDescriber,
 		Subjects:    subjects,
 		Value:       new(float64(topGot)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
@@ -349,7 +349,7 @@ func (t *gameTelemetry) bestDescriberCallout(players []*Player) *statCallout {
 // the displayed value is that average in ms.
 //
 //nolint:cyclop // two passes (find the min average, then collect ties) like lightningGuesserCallout
-func (t *gameTelemetry) quickestDescriberCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) quickestDescriberCallout(players []*Player) *StatCallout {
 	var best float64
 	found := false
 	for _, stat := range t.describerStats {
@@ -365,7 +365,7 @@ func (t *gameTelemetry) quickestDescriberCallout(players []*Player) *statCallout
 	if !found {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		stat := t.describerStats[player.ID]
 		if stat == nil || stat.GotCount == 0 {
@@ -378,17 +378,17 @@ func (t *gameTelemetry) quickestDescriberCallout(players []*Player) *statCallout
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statQuickestDescriber,
+	return &StatCallout{
+		Code:        StatQuickestDescriber,
 		Subjects:    subjects,
 		Value:       new(best),
-		ValueFormat: statFormatDurationMs,
+		ValueFormat: StatFormatDurationMs,
 	}
 }
 
 // sharpestGuesserCallout awards the Player credited with the most Got it as Guesser. Only Free-for-
 // all attributes a Guesser (ADR 0008), so in Teams every GuessedCount is 0 and this is omitted.
-func (t *gameTelemetry) sharpestGuesserCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) sharpestGuesserCallout(players []*Player) *StatCallout {
 	best := 0
 	for _, stat := range t.describerStats {
 		best = max(best, stat.GuessedCount)
@@ -396,7 +396,7 @@ func (t *gameTelemetry) sharpestGuesserCallout(players []*Player) *statCallout {
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		if stat := t.describerStats[player.ID]; stat != nil && stat.GuessedCount == best {
 			subjects = append(subjects, playerSubject(player.ID))
@@ -405,16 +405,16 @@ func (t *gameTelemetry) sharpestGuesserCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statSharpestGuesser,
+	return &StatCallout{
+		Code:        StatSharpestGuesser,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
 // hardestWorkerCallout awards the Player who described the most Turns. Co-winners share the top count.
-func (t *gameTelemetry) hardestWorkerCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) hardestWorkerCallout(players []*Player) *StatCallout {
 	best := 0
 	for _, stat := range t.describerStats {
 		best = max(best, stat.TurnsDescribed)
@@ -422,7 +422,7 @@ func (t *gameTelemetry) hardestWorkerCallout(players []*Player) *statCallout {
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		if stat := t.describerStats[player.ID]; stat != nil && stat.TurnsDescribed == best {
 			subjects = append(subjects, playerSubject(player.ID))
@@ -431,18 +431,18 @@ func (t *gameTelemetry) hardestWorkerCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statHardestWorker,
+	return &StatCallout{
+		Code:        StatHardestWorker,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
 // wordMachineCallout awards the Player who landed the most Entries as Describer, by RAW count (Best
 // Describer normalizes per Turn; this rewards sheer volume, often a different Player). Co-winners
 // share the top count.
-func (t *gameTelemetry) wordMachineCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) wordMachineCallout(players []*Player) *StatCallout {
 	best := 0
 	for _, stat := range t.describerStats {
 		best = max(best, stat.GotCount)
@@ -450,7 +450,7 @@ func (t *gameTelemetry) wordMachineCallout(players []*Player) *statCallout {
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		if stat := t.describerStats[player.ID]; stat != nil && stat.GotCount == best {
 			subjects = append(subjects, playerSubject(player.ID))
@@ -459,11 +459,11 @@ func (t *gameTelemetry) wordMachineCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statWordMachine,
+	return &StatCallout{
+		Code:        StatWordMachine,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
@@ -473,7 +473,7 @@ func (t *gameTelemetry) wordMachineCallout(players []*Player) *statCallout {
 // (min) average; the displayed value is that average in ms.
 //
 //nolint:cyclop // two passes (find the min average, then collect ties) like quickestDescriberCallout
-func (t *gameTelemetry) lightningGuesserCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) lightningGuesserCallout(players []*Player) *StatCallout {
 	var best float64
 	found := false
 	for _, stat := range t.describerStats {
@@ -489,7 +489,7 @@ func (t *gameTelemetry) lightningGuesserCallout(players []*Player) *statCallout 
 	if !found {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		stat := t.describerStats[player.ID]
 		if stat == nil || stat.GuessedCount == 0 {
@@ -502,18 +502,18 @@ func (t *gameTelemetry) lightningGuesserCallout(players []*Player) *statCallout 
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statLightningGuesser,
+	return &StatCallout{
+		Code:        StatLightningGuesser,
 		Subjects:    subjects,
 		Value:       new(best),
-		ValueFormat: statFormatDurationMs,
+		ValueFormat: StatFormatDurationMs,
 	}
 }
 
 // butterfingersCallout awards the Player with the most fumbles (Hard-mode Penalties or Easy-mode
-// discards; see describerTelemetry.PenaltyCount). Omitted when nobody fumbled. Co-winners share the
+// discards; see DescriberTelemetry.PenaltyCount). Omitted when nobody fumbled. Co-winners share the
 // top count.
-func (t *gameTelemetry) butterfingersCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) butterfingersCallout(players []*Player) *StatCallout {
 	best := 0
 	for _, stat := range t.describerStats {
 		best = max(best, stat.PenaltyCount)
@@ -521,7 +521,7 @@ func (t *gameTelemetry) butterfingersCallout(players []*Player) *statCallout {
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		if stat := t.describerStats[player.ID]; stat != nil && stat.PenaltyCount == best {
 			subjects = append(subjects, playerSubject(player.ID))
@@ -530,18 +530,18 @@ func (t *gameTelemetry) butterfingersCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statButterfingers,
+	return &StatCallout{
+		Code:        StatButterfingers,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
 // clutchCallout awards the Player who landed a word with the least clock left — the coolest under
 // pressure (issue 85). Co-winners share the top (min) remaining; the value is that remaining in ms.
 // Omitted when nobody has a positive live capture (e.g. a Charades-heavy or degenerate Game).
-func (t *gameTelemetry) clutchCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) clutchCallout(players []*Player) *StatCallout {
 	var best int64
 	found := false
 	for _, stat := range t.describerStats {
@@ -556,7 +556,7 @@ func (t *gameTelemetry) clutchCallout(players []*Player) *statCallout {
 	if !found {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		if stat := t.describerStats[player.ID]; stat != nil && stat.MinGotRemainingMs == best {
 			subjects = append(subjects, playerSubject(player.ID))
@@ -565,18 +565,18 @@ func (t *gameTelemetry) clutchCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statClutch,
+	return &StatCallout{
+		Code:        StatClutch,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatDurationMs,
+		ValueFormat: StatFormatDurationMs,
 	}
 }
 
 // picassoCallout awards the Player whose single most detailed Round-2 drawing had the most sampled
 // points (issue 85). Online-only; omitted outside Drawing mode (every BestDrawingPoints is 0).
 // Co-winners share the top count.
-func (t *gameTelemetry) picassoCallout(players []*Player) *statCallout {
+func (t *GameTelemetry) picassoCallout(players []*Player) *StatCallout {
 	best := 0
 	for _, stat := range t.describerStats {
 		best = max(best, stat.BestDrawingPoints)
@@ -584,7 +584,7 @@ func (t *gameTelemetry) picassoCallout(players []*Player) *statCallout {
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, player := range players {
 		if stat := t.describerStats[player.ID]; stat != nil && stat.BestDrawingPoints == best {
 			subjects = append(subjects, playerSubject(player.ID))
@@ -593,17 +593,17 @@ func (t *gameTelemetry) picassoCallout(players []*Player) *statCallout {
 	if len(subjects) == 0 {
 		return nil
 	}
-	return &statCallout{
-		Code:        statPicasso,
+	return &StatCallout{
+		Code:        StatPicasso,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
 // sortedEntryTexts returns Entry texts in a stable order (sealed-pool order) so extremum ties come
 // out deterministically.
-func (t *gameTelemetry) sortedEntryTexts(sealedEntries []HatEntry) []string {
+func (t *GameTelemetry) sortedEntryTexts(sealedEntries []HatEntry) []string {
 	seen := make(map[string]bool, len(sealedEntries))
 	out := make([]string, 0, len(t.entryStats))
 	for _, entry := range sealedEntries {
@@ -622,17 +622,17 @@ func (t *gameTelemetry) sortedEntryTexts(sealedEntries []HatEntry) []string {
 }
 
 // fastestGuessCallout picks the Entry with the single shortest winning in-hand interval.
-func (t *gameTelemetry) fastestGuessCallout(sealedEntries []HatEntry) *statCallout {
-	return t.extremumGuessCallout(sealedEntries, statFastestGuess, true)
+func (t *GameTelemetry) fastestGuessCallout(sealedEntries []HatEntry) *StatCallout {
+	return t.extremumGuessCallout(sealedEntries, StatFastestGuess, true)
 }
 
 // slowestGuessCallout picks the Entry with the single longest winning in-hand interval.
-func (t *gameTelemetry) slowestGuessCallout(sealedEntries []HatEntry) *statCallout {
-	return t.extremumGuessCallout(sealedEntries, statSlowestGuess, false)
+func (t *GameTelemetry) slowestGuessCallout(sealedEntries []HatEntry) *StatCallout {
+	return t.extremumGuessCallout(sealedEntries, StatSlowestGuess, false)
 }
 
 //nolint:cyclop // two passes (find the extreme, then collect ties) over the guessed Entries
-func (t *gameTelemetry) extremumGuessCallout(sealedEntries []HatEntry, code string, fastest bool) *statCallout {
+func (t *GameTelemetry) extremumGuessCallout(sealedEntries []HatEntry, code string, fastest bool) *StatCallout {
 	texts := t.sortedEntryTexts(sealedEntries)
 	var best int64
 	found := false
@@ -653,7 +653,7 @@ func (t *gameTelemetry) extremumGuessCallout(sealedEntries []HatEntry, code stri
 	if !found {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, text := range texts {
 		stat := t.entryStats[text]
 		if stat.GuessCount == 0 {
@@ -667,17 +667,17 @@ func (t *gameTelemetry) extremumGuessCallout(sealedEntries []HatEntry, code stri
 			subjects = append(subjects, entrySubject(text))
 		}
 	}
-	return &statCallout{
+	return &StatCallout{
 		Code:        code,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatDurationMs,
+		ValueFormat: StatFormatDurationMs,
 	}
 }
 
 // hardestWordCallout picks the Entry with the highest average time-to-guess across the Rounds it
 // was guessed in.
-func (t *gameTelemetry) hardestWordCallout(sealedEntries []HatEntry) *statCallout {
+func (t *GameTelemetry) hardestWordCallout(sealedEntries []HatEntry) *StatCallout {
 	texts := t.sortedEntryTexts(sealedEntries)
 	var best float64
 	found := false
@@ -695,7 +695,7 @@ func (t *gameTelemetry) hardestWordCallout(sealedEntries []HatEntry) *statCallou
 	if !found {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, text := range texts {
 		stat := t.entryStats[text]
 		if stat.GuessCount == 0 {
@@ -705,18 +705,18 @@ func (t *gameTelemetry) hardestWordCallout(sealedEntries []HatEntry) *statCallou
 			subjects = append(subjects, entrySubject(text))
 		}
 	}
-	return &statCallout{
-		Code:        statHardestWord,
+	return &StatCallout{
+		Code:        StatHardestWord,
 		Subjects:    subjects,
 		Value:       new(best),
-		ValueFormat: statFormatDurationMs,
+		ValueFormat: StatFormatDurationMs,
 	}
 }
 
 // toughCookieCallout picks the Entry drawn the most times across the Game — the word that kept
 // coming back (issue 85). Uses the DrawCount attempt tally (one row per outcome). Co-winners share
 // the top count.
-func (t *gameTelemetry) toughCookieCallout(sealedEntries []HatEntry) *statCallout {
+func (t *GameTelemetry) toughCookieCallout(sealedEntries []HatEntry) *StatCallout {
 	texts := t.sortedEntryTexts(sealedEntries)
 	best := 0
 	for _, text := range texts {
@@ -725,24 +725,24 @@ func (t *gameTelemetry) toughCookieCallout(sealedEntries []HatEntry) *statCallou
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, text := range texts {
 		if t.entryStats[text].DrawCount == best {
 			subjects = append(subjects, entrySubject(text))
 		}
 	}
-	return &statCallout{
-		Code:        statToughCookie,
+	return &StatCallout{
+		Code:        StatToughCookie,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
 // masterpieceCallout picks the Entry whose final Round-2 drawing had the most sampled points (issue
 // 85). Online-only; omitted outside Drawing mode (every DrawingPoints is 0). Co-winners share the
 // top count.
-func (t *gameTelemetry) masterpieceCallout(sealedEntries []HatEntry) *statCallout {
+func (t *GameTelemetry) masterpieceCallout(sealedEntries []HatEntry) *StatCallout {
 	texts := t.sortedEntryTexts(sealedEntries)
 	best := 0
 	for _, text := range texts {
@@ -751,17 +751,17 @@ func (t *gameTelemetry) masterpieceCallout(sealedEntries []HatEntry) *statCallou
 	if best == 0 {
 		return nil
 	}
-	subjects := make([]statSubject, 0, 1)
+	subjects := make([]StatSubject, 0, 1)
 	for _, text := range texts {
 		if t.entryStats[text].DrawingPoints == best {
 			subjects = append(subjects, entrySubject(text))
 		}
 	}
-	return &statCallout{
-		Code:        statMasterpiece,
+	return &StatCallout{
+		Code:        StatMasterpiece,
 		Subjects:    subjects,
 		Value:       new(float64(best)),
-		ValueFormat: statFormatCount,
+		ValueFormat: StatFormatCount,
 	}
 }
 
@@ -769,27 +769,27 @@ func (t *gameTelemetry) masterpieceCallout(sealedEntries []HatEntry) *statCallou
 // (DevDemoFinished). Fake entry words are obviously invented; awards key on real roster Player IDs.
 //
 //nolint:mnd // hand-picked fixture values for the dev-only stats preview, not domain constants
-func (t *gameTelemetry) seedDemo(players []*Player, teamOrder []string, scores map[string]int) {
-	t.entryStats = map[string]*entryTelemetry{
+func (t *GameTelemetry) seedDemo(players []*Player, teamOrder []string, scores map[string]int) {
+	t.entryStats = map[string]*EntryTelemetry{
 		"космодром":  {SumGuessMs: 2400, GuessCount: 3, DrawCount: 3, FastestMs: 700, SlowestMs: 1100, DrawingPoints: 342},
 		"бутерброд":  {SumGuessMs: 34000, GuessCount: 2, DrawCount: 5, FastestMs: 12000, SlowestMs: 22000, DrawingPoints: 87},
 		"парасолька": {SumGuessMs: 9000, GuessCount: 3, DrawCount: 4, FastestMs: 2000, SlowestMs: 4500, DrawingPoints: 218},
 	}
-	t.describerStats = map[string]*describerTelemetry{}
+	t.describerStats = map[string]*DescriberTelemetry{}
 	for idx, player := range players {
 		switch idx {
 		case 0:
-			t.describerStats[player.ID] = &describerTelemetry{
+			t.describerStats[player.ID] = &DescriberTelemetry{
 				GotCount: 9, TurnsDescribed: 3, SumGotMs: 45000,
 				GuessedCount: 6, BestDrawingPoints: 218,
 			}
 		case 1:
-			t.describerStats[player.ID] = &describerTelemetry{
+			t.describerStats[player.ID] = &DescriberTelemetry{
 				GotCount: 3, TurnsDescribed: 4, SumGotMs: 21000,
 				GuessedCount: 2, MinGotRemainingMs: 700,
 			}
 		default:
-			t.describerStats[player.ID] = &describerTelemetry{
+			t.describerStats[player.ID] = &DescriberTelemetry{
 				GotCount: 5, TurnsDescribed: 3, SumGotMs: 40000, GuessedCount: 4,
 				BestDrawingPoints: 342, MinGotRemainingMs: 3000,
 			}
@@ -802,3 +802,39 @@ func (t *gameTelemetry) seedDemo(players []*Player, teamOrder []string, scores m
 		scores[unitID] = max(12-idx*3, 1)
 	}
 }
+
+// --- Fold hooks on Game (issue 87) -------------------------------------------------------
+//
+// The accumulator is an unexported field, so these are the whole surface the rules and the
+// projection above reach it through. They take no arguments: every input is already on the
+// receiver, which is what makes the hooks narrow enough to be worth having -- the caller cannot
+// fold one Game's log into another Game's tallies.
+
+// ResetTelemetry starts a fresh accumulator for a new Play session.
+func (g *Game) ResetTelemetry() { g.telemetry.reset() }
+
+// CreditDescriberDiscard tallies an Easy-mode discard against the current Describer (issue 85).
+// Easy discards are counted live because they have no recap row to fold later (ADR 0014).
+func (g *Game) CreditDescriberDiscard() { g.telemetry.creditDiscard(g.DescriberID) }
+
+// FoldConfirmedTurn folds the CONFIRMED Turn recap log into the tallies. Recap is the scoring
+// authority (ADR 0010), so this runs at confirm and never on live provisional outcomes -- which
+// is what makes a Describer's recap correction update the awards.
+func (g *Game) FoldConfirmedTurn() { g.telemetry.foldTurn(g.DescriberID, g.TurnLog) }
+
+// CaptureUnguessedAtRoundEnd records the Entries still unguessed as a Round closes, from both the
+// Hat and the Penalty hold, before the Hat refills (issue 79).
+func (g *Game) CaptureUnguessedAtRoundEnd() {
+	g.telemetry.captureUnguessedAtRoundEnd(g.Hat, g.PenaltyHold)
+}
+
+// BuildStats assembles the Finished-screen awards. Per-Entry text is assembled here only: the
+// Game is over and every Entry is revealed (ADR 0002, 0012). It returns nil when nothing was
+// recorded.
+func (g *Game) BuildStats() *GameStats {
+	return g.telemetry.buildGameStats(g.Players, g.SealedEntries)
+}
+
+// SeedDemoTelemetry fills the accumulator with plausible awards for developer mode (ADR 0017),
+// so the Finished screen can be inspected without playing a Game out.
+func (g *Game) SeedDemoTelemetry() { g.telemetry.seedDemo(g.Players, g.TeamOrder, g.Scores) }

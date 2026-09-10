@@ -21,6 +21,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 const (
@@ -248,24 +250,24 @@ func (rig *parityRig) setup(t *testing.T, script parityScript) {
 // applyGameSettings freezes settings before roster lock (they lock with the roster, ADR 0014); set
 // on the struct directly to mirror the Local engine's setup, which configures the same fields
 // pre-lock.
-func (rig *parityRig) applyGameSettings(t *testing.T, game *Game, script parityScript) {
+func (rig *parityRig) applyGameSettings(t *testing.T, game *domain.Game, script parityScript) {
 	t.Helper()
 	if script.TurnDurationSec > 0 {
 		game.TurnDuration = time.Duration(script.TurnDurationSec) * time.Second
 	}
 	switch script.Round2Mode {
 	case "", "charades":
-		game.Round2Mode = Round2ModeCharades
+		game.Round2Mode = domain.Round2ModeCharades
 	case "drawing":
-		game.Round2Mode = Round2ModeDrawing
+		game.Round2Mode = domain.Round2ModeDrawing
 	default:
 		t.Fatalf("unknown round2Mode %q", script.Round2Mode)
 	}
 	switch script.PenaltyMode {
 	case "", "easy":
-		game.PenaltyMode = PenaltyModeEasy
+		game.PenaltyMode = domain.PenaltyModeEasy
 	case "hard":
-		game.PenaltyMode = PenaltyModeHard
+		game.PenaltyMode = domain.PenaltyModeHard
 	default:
 		t.Fatalf("unknown penaltyMode %q", script.PenaltyMode)
 	}
@@ -286,7 +288,7 @@ func (rig *parityRig) joinPlayers(t *testing.T, script parityScript) {
 	}
 }
 
-func (rig *parityRig) assignTeams(t *testing.T, game *Game, script parityScript) {
+func (rig *parityRig) assignTeams(t *testing.T, game *domain.Game, script parityScript) {
 	t.Helper()
 	for _, team := range game.Teams {
 		rig.teamNameID[team.Name] = team.ID
@@ -305,7 +307,7 @@ func (rig *parityRig) assignTeams(t *testing.T, game *Game, script parityScript)
 	}
 }
 
-func (rig *parityRig) game() *Game { return rig.reg.Get(rig.gameID) }
+func (rig *parityRig) game() *domain.Game { return rig.reg.Get(rig.gameID) }
 
 func (rig *parityRig) advanceClock(cmd parityCommand) {
 	if cmd.At != nil {
@@ -359,9 +361,9 @@ func (rig *parityRig) runRecapCommand(t *testing.T, describer string, cmd parity
 	t.Helper()
 	switch cmd.Do {
 	case "revise":
-		revs := make([]TurnRevision, 0, len(cmd.Rows))
+		revs := make([]domain.TurnRevision, 0, len(cmd.Rows))
 		for _, row := range cmd.Rows {
-			revs = append(revs, TurnRevision{
+			revs = append(revs, domain.TurnRevision{
 				EntryID:   rig.turnLogEntryID(t, row.Entry),
 				Outcome:   row.Outcome,
 				GuesserID: rig.nickToID[row.Guesser],
@@ -411,10 +413,10 @@ func (rig *parityRig) normalize(t *testing.T) parityOutcome {
 	}
 	// A finished Game has no live Turn; blank the turn-scoped fields so the two engines aren't
 	// compared on residual pointers they leave behind differently.
-	if game.Stage == StageFinished {
+	if game.Stage == domain.StageFinished {
 		out.Phase = ""
 		out.Describer = ""
-		out.Callouts = rig.normalizeCallouts(game.telemetry.buildGameStats(game.Players, game.SealedEntries))
+		out.Callouts = rig.normalizeCallouts(game.BuildStats())
 	}
 	return out
 }
@@ -438,7 +440,7 @@ func (rig *parityRig) unitMaps(rounds []map[string]int) []map[string]int {
 	return out
 }
 
-func (rig *parityRig) turnLogRows(log []TurnLogEntry) []parityTurnRow {
+func (rig *parityRig) turnLogRows(log []domain.TurnLogEntry) []parityTurnRow {
 	rows := make([]parityTurnRow, 0, len(log))
 	for _, row := range log {
 		rows = append(rows, parityTurnRow{
@@ -450,7 +452,7 @@ func (rig *parityRig) turnLogRows(log []TurnLogEntry) []parityTurnRow {
 	return rows
 }
 
-func parityHatTexts(entries []HatEntry) []string {
+func parityHatTexts(entries []domain.HatEntry) []string {
 	out := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		out = append(out, entry.Text)
@@ -459,7 +461,7 @@ func parityHatTexts(entries []HatEntry) []string {
 	return out
 }
 
-func (rig *parityRig) normalizeCallouts(stats *gameStats) []parityCallout {
+func (rig *parityRig) normalizeCallouts(stats *domain.GameStats) []parityCallout {
 	if stats == nil {
 		return nil
 	}

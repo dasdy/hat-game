@@ -1,6 +1,8 @@
 package registry
 
-import "math/rand/v2"
+import (
+	"math/rand/v2"
+)
 
 // devWords is a small themed word list used only by the developer-mode "Fill with gibberish"
 // command (issue 78, ADR 0017). Real-ish words keep hand-testing legible — recap rows and

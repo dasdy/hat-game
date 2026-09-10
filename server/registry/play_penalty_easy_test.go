@@ -1,6 +1,10 @@
 package registry
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/dasdy/hat-game/server/domain"
+)
 
 // Easy is the default penalty mode (issue 69, ADR 0014): a freshly created Game discards
 // frictionlessly with no deduction and no Penalty hold. These tests reach Play without calling
@@ -10,7 +14,7 @@ func TestEasyIsDefaultPenaltyMode(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
-	if game.PenaltyMode != PenaltyModeEasy {
+	if game.PenaltyMode != domain.PenaltyModeEasy {
 		t.Fatalf("default PenaltyMode = %v, want Easy", game.PenaltyMode)
 	}
 }
@@ -33,7 +37,7 @@ func TestEasyDiscardNoDeduction(t *testing.T) {
 	if got := stored.RoundScores[0][teamA]; got != 0 {
 		t.Fatalf("Round 1 subtotal after Easy discard = %d, want 0", got)
 	}
-	if got := stored.turnScoreFromLog(); got != 0 {
+	if got := stored.TurnScoreFromLog(); got != 0 {
 		t.Fatalf("turn score after Easy discard = %d, want 0", got)
 	}
 }
@@ -101,7 +105,7 @@ func TestEasyDiscardSameEntryRedrawableAndTurnContinues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	if res.Boundary != GotItContinue {
+	if res.Boundary != domain.GotItContinue {
 		t.Fatalf("boundary after Easy discard of last Entry = %v, want continue", res.Boundary)
 	}
 	stored := reg.Get(gameID)
@@ -145,8 +149,8 @@ func TestEasyRecapRejectsPenaltyRevision(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatalf("expected a recap row to revise")
 	}
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: got[0].EntryID, Outcome: turnOutcomePenalty},
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: got[0].EntryID, Outcome: domain.TurnOutcomePenalty},
 	})
 	assertCommandError(t, err, "INVALID_OUTCOME")
 }

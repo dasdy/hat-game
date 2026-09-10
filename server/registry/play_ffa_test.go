@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // reachFFAPlay creates a Free-for-all Game, joins the named Players, locks the roster, seeds the
@@ -13,7 +15,7 @@ func reachFFAPlay(t *testing.T, reg *Registry, names []string, entries ...string
 	t.Helper()
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, names...)
-	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	lockRosterOK(t, reg, game.ID)
@@ -41,7 +43,7 @@ func playFFARoundCrediting(t *testing.T, reg *Registry, gameID, guesserID string
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
-		if res.Boundary == GotItEnterRecap {
+		if res.Boundary == domain.GotItEnterRecap {
 			confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 			if err != nil {
 				t.Fatalf("ConfirmTurnRecap: %v", err)
@@ -55,7 +57,7 @@ func playFFARoundCrediting(t *testing.T, reg *Registry, gameID, guesserID string
 				IntermissionDeadline: confirmed.IntermissionDeadline,
 			}
 		}
-		if res.Boundary != GotItContinue {
+		if res.Boundary != domain.GotItContinue {
 			return res
 		}
 	}
@@ -96,7 +98,7 @@ func TestFFAGotItCreditsDescriberAndGuesser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItContinue {
+	if res.Boundary != domain.GotItContinue {
 		t.Fatalf("boundary = %q, want continue (one Entry still in Hat)", res.Boundary)
 	}
 	if res.Scores[describer] != 2 {
@@ -121,9 +123,9 @@ func TestFFAGotItRejectsInvalidCredit(t *testing.T) {
 
 	for _, guesser := range []string{"", describer, "nobody"} {
 		_, err := reg.GotIt(gameID, describer, guesser)
-		var cmdErr commandError
-		if !errors.As(err, &cmdErr) || cmdErr.Code != invalidCreditCode {
-			t.Fatalf("GotIt credit %q = %v, want %s", guesser, err, invalidCreditCode)
+		var cmdErr domain.CommandError
+		if !errors.As(err, &cmdErr) || cmdErr.Code != domain.InvalidCreditCode {
+			t.Fatalf("GotIt credit %q = %v, want %s", guesser, err, domain.InvalidCreditCode)
 		}
 	}
 	// A rejected credit must not consume the Entry or move the score.
@@ -145,7 +147,7 @@ func TestFFATurnTimeoutAdvancesToNextPlayer(t *testing.T) {
 		t.Fatalf("StartTurn: %v", err)
 	}
 
-	expireAndConfirmTurn(t, reg, gameID, now.Add(DefaultTurnDuration+time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(domain.DefaultTurnDuration+time.Second))
 	stored := reg.Get(gameID)
 	if stored.DescriberID != players[1].Player.ID {
 		t.Fatalf("Describer after timeout = %q, want next Player %q", stored.DescriberID, players[1].Player.ID)
@@ -165,10 +167,10 @@ func TestFFARoundBoundaryCarriesToSamePlayer(t *testing.T) {
 	// FFA parity with Teams (issue 75, ADR 0016): emptying the Hat mid-Turn carries the leftover
 	// time to the SAME Describer into the next Round — not the next Player.
 	res := playFFARoundCrediting(t, reg, gameID, players[1].Player.ID)
-	if res.Boundary != GotItRoundCarry {
+	if res.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("boundary = %q, want roundCarry", res.Boundary)
 	}
-	if got := reg.AdvanceIntermissions(now.Add(DefaultIntermissionDuration + time.Second)); len(got) != 0 {
+	if got := reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second)); len(got) != 0 {
 		t.Fatalf("carry-over opened an intermission: %d transitions", len(got))
 	}
 	stored := reg.Get(gameID)
@@ -178,7 +180,7 @@ func TestFFARoundBoundaryCarriesToSamePlayer(t *testing.T) {
 	if stored.DescriberID != players[0].Player.ID {
 		t.Fatalf("Round 2 Describer = %q, want same Player %q", stored.DescriberID, players[0].Player.ID)
 	}
-	if stored.Phase != PhaseAwaitingStart || stored.CarryRemaining <= 0 {
+	if stored.Phase != domain.PhaseAwaitingStart || stored.CarryRemaining <= 0 {
 		t.Fatalf("carry-over not armed: phase=%v carry=%v", stored.Phase, stored.CarryRemaining)
 	}
 }
@@ -195,14 +197,14 @@ func TestFFAScoreboardRanksPlayers(t *testing.T) {
 	// time; a mid-Turn Hat exhaustion would carry over to the same Player instead).
 	// Round 1: Mara describes, credits Theo on both Entries (Mara +4, Theo +2).
 	reachRoundIntermission(t, reg, gameID, theo)
-	reg.AdvanceIntermissions(now.Add(DefaultIntermissionDuration + time.Second))
+	reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second))
 	// Round 2: Theo describes (pointer carried), credits Mara (Theo +4, Mara +2).
 	reachRoundIntermission(t, reg, gameID, mara)
-	reg.AdvanceIntermissions(now.Add(DefaultIntermissionDuration + time.Second))
+	reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second))
 	// Round 3: Mara describes again, credits Theo (Mara +4, Theo +2) → Game finishes.
 	final := reachRoundIntermission(t, reg, gameID, theo)
 
-	if final.Boundary != GotItFinished {
+	if final.Boundary != domain.GotItFinished {
 		t.Fatalf("boundary = %q, want finished", final.Boundary)
 	}
 	if final.Scoreboard == nil {

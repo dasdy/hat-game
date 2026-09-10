@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -17,7 +18,7 @@ func TestWSGotItFFACreditsGuesserOverWire(t *testing.T) {
 	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
 	guest, guestID := joinPlayer(t, srv, game.ID, "Theo", host)
 
-	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	expect(t, host, eventSettingsChanged)
 	expect(t, guest, eventSettingsChanged)
 
@@ -73,15 +74,15 @@ func TestWSSetPlayFormatBroadcastsSettings(t *testing.T) {
 	expect(t, guest, eventPlayerJoined)
 	expect(t, host, eventPlayerJoined)
 
-	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	settings := payloadMap(t, expect(t, host, eventSettingsChanged))
-	if settings["playFormat"] != registry.PlayFormatFreeForAll.String() {
-		t.Fatalf("settings playFormat = %v, want %q", settings["playFormat"], registry.PlayFormatFreeForAll.String())
+	if settings["playFormat"] != domain.PlayFormatFreeForAll.String() {
+		t.Fatalf("settings playFormat = %v, want %q", settings["playFormat"], domain.PlayFormatFreeForAll.String())
 	}
 	guestSettings := payloadMap(t, expect(t, guest, eventSettingsChanged))
-	if guestSettings["playFormat"] != registry.PlayFormatFreeForAll.String() {
+	if guestSettings["playFormat"] != domain.PlayFormatFreeForAll.String() {
 		t.Fatalf("guest settings playFormat = %v, want %q",
-			guestSettings["playFormat"], registry.PlayFormatFreeForAll.String())
+			guestSettings["playFormat"], domain.PlayFormatFreeForAll.String())
 	}
 }
 
@@ -95,7 +96,7 @@ func TestWSSetPlayFormatRejectedForNonHost(t *testing.T) {
 	host, _ := joinPlayer(t, srv, game.ID, "Mara")
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
-	sendCommand(t, guest, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, guest, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != "NOT_HOST" {
 		t.Fatalf("error code = %v, want NOT_HOST", payload["code"])
 	}
@@ -119,7 +120,7 @@ func TestWSSetPlayFormatClearsTeamAssignments(t *testing.T) {
 	expect(t, host, eventPlayerTeamChanged)
 	expect(t, guest, eventPlayerTeamChanged)
 
-	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	expect(t, host, eventSettingsChanged)
 	expect(t, guest, eventSettingsChanged)
 	for range 2 {

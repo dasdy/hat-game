@@ -1,5 +1,9 @@
 package registry
 
+import (
+	"github.com/dasdy/hat-game/server/domain"
+)
+
 // EntryWire is the JSON view of an author-private Entry sent only to its author.
 type EntryWire struct {
 	ID   string `json:"id"`
@@ -174,7 +178,7 @@ type StrokeWire struct {
 // ignores struct tags when converting) and adding a field to one without the other stops
 // compiling here. Keeping them distinct is what stops the Game storing a JSON DTO again
 // (issue 89).
-func StrokePointsToWire(points []StrokePoint) []StrokePointWire {
+func StrokePointsToWire(points []domain.StrokePoint) []StrokePointWire {
 	if points == nil {
 		return nil
 	}
@@ -185,19 +189,19 @@ func StrokePointsToWire(points []StrokePoint) []StrokePointWire {
 	return out
 }
 
-func StrokePointsFromWire(points []StrokePointWire) []StrokePoint {
+func StrokePointsFromWire(points []StrokePointWire) []domain.StrokePoint {
 	if points == nil {
 		return nil
 	}
-	out := make([]StrokePoint, len(points))
+	out := make([]domain.StrokePoint, len(points))
 	for i, point := range points {
-		out[i] = StrokePoint(point)
+		out[i] = domain.StrokePoint(point)
 	}
 	return out
 }
 
 // strokesToWire projects the canvas buffer for the snapshot.
-func strokesToWire(strokes []CanvasStroke) []StrokeWire {
+func strokesToWire(strokes []domain.CanvasStroke) []StrokeWire {
 	if strokes == nil {
 		return nil
 	}

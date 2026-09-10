@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -18,7 +19,7 @@ func (h *Hub) handleAddPlayer(reg *registry.Registry, gameID string, conn *wsCon
 	}
 	h.mu.Unlock()
 	if err != nil {
-		if code, ok := registry.ErrorCode(err); ok {
+		if code, ok := domain.ErrorCode(err); ok {
 			h.sendError(gameID, conn, code)
 			return
 		}

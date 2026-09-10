@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -41,10 +42,10 @@ func TestDevCommandHonoredWhenDevModeEnabled(t *testing.T) {
 	// The Host (all[0]) sends the dev command; dev commands are Host-scoped.
 	sendCommand(t, all[0], "devJumpToFinished", struct{}{})
 	payload := drainAll(t, eventStageChanged, all...)
-	if payload["stage"] != registry.StageFinished.String() {
+	if payload["stage"] != domain.StageFinished.String() {
 		t.Fatalf("stage = %v, want finished", payload["stage"])
 	}
-	if reg.Get(gameID).Stage != registry.StageFinished {
+	if reg.Get(gameID).Stage != domain.StageFinished {
 		t.Fatalf("game stage = %v, want finished", reg.Get(gameID).Stage)
 	}
 }

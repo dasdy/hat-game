@@ -1,10 +1,9 @@
 package registry
 
-import "slices"
+import (
+	"slices"
 
-const (
-	maxEntryLen      = 100
-	entryInvalidCode = "ENTRY_INVALID"
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // SubmitEntryResult is returned after a successful SubmitEntry.
@@ -30,19 +29,19 @@ type removeEntryResult struct {
 
 // SubmitEntry appends one author-private Entry during Submission.
 func (r *Registry) SubmitEntry(gameID, playerID, text string) (SubmitEntryResult, error) {
-	return mutateLocked(r, gameID, func(game *Game) (SubmitEntryResult, error) {
+	return mutateLocked(r, gameID, func(game *domain.Game) (SubmitEntryResult, error) {
 		if game.PlayerByID(playerID) == nil {
-			return SubmitEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
+			return SubmitEntryResult{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
-		trimmed, err := validateMaxLenText(text, maxEntryLen, entryInvalidCode)
+		trimmed, err := domain.ValidateMaxLenText(text, domain.MaxEntryLen, domain.EntryInvalidCode)
 		if err != nil {
 			return SubmitEntryResult{}, err
 		}
 		drafts := game.Submissions[playerID]
 		if len(drafts) >= game.EntriesPerPlayer {
-			return SubmitEntryResult{}, commandError{Code: "ENTRY_LIMIT"}
+			return SubmitEntryResult{}, domain.CommandError{Code: "ENTRY_LIMIT"}
 		}
-		entry := EntryDraft{ID: newEntryID(), Text: trimmed}
+		entry := domain.EntryDraft{ID: newEntryID(), Text: trimmed}
 		game.Submissions[playerID] = append(drafts, entry)
 		count := len(game.Submissions[playerID])
 		return SubmitEntryResult{
@@ -57,18 +56,18 @@ func (r *Registry) SubmitEntry(gameID, playerID, text string) (SubmitEntryResult
 // keeping its list position and stable ID (issue 70). The Entry count is unchanged, so a
 // fully-submitted author stays "done".
 func (r *Registry) EditEntry(gameID, playerID, entryID, text string) (editEntryResult, error) {
-	return mutateLocked(r, gameID, func(game *Game) (editEntryResult, error) {
+	return mutateLocked(r, gameID, func(game *domain.Game) (editEntryResult, error) {
 		if game.PlayerByID(playerID) == nil {
-			return editEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
+			return editEntryResult{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
-		trimmed, err := validateMaxLenText(text, maxEntryLen, entryInvalidCode)
+		trimmed, err := domain.ValidateMaxLenText(text, domain.MaxEntryLen, domain.EntryInvalidCode)
 		if err != nil {
 			return editEntryResult{}, err
 		}
 		drafts := game.Submissions[playerID]
-		idx := slices.IndexFunc(drafts, func(d EntryDraft) bool { return d.ID == entryID })
+		idx := slices.IndexFunc(drafts, func(d domain.EntryDraft) bool { return d.ID == entryID })
 		if idx < 0 {
-			return editEntryResult{}, commandError{Code: "ENTRY_NOT_FOUND"}
+			return editEntryResult{}, domain.CommandError{Code: "ENTRY_NOT_FOUND"}
 		}
 		drafts[idx].Text = trimmed
 		count := len(drafts)
@@ -84,14 +83,14 @@ func (r *Registry) EditEntry(gameID, playerID, entryID, text string) (editEntryR
 // RemoveEntry deletes one of the author's own not-yet-sealed Entries (issue 70). Dropping below
 // the quota re-opens the author's "done" state, which is derived from the count.
 func (r *Registry) RemoveEntry(gameID, playerID, entryID string) (removeEntryResult, error) {
-	return mutateLocked(r, gameID, func(game *Game) (removeEntryResult, error) {
+	return mutateLocked(r, gameID, func(game *domain.Game) (removeEntryResult, error) {
 		if game.PlayerByID(playerID) == nil {
-			return removeEntryResult{}, commandError{Code: "PLAYER_NOT_FOUND"}
+			return removeEntryResult{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
 		drafts := game.Submissions[playerID]
-		idx := slices.IndexFunc(drafts, func(d EntryDraft) bool { return d.ID == entryID })
+		idx := slices.IndexFunc(drafts, func(d domain.EntryDraft) bool { return d.ID == entryID })
 		if idx < 0 {
-			return removeEntryResult{}, commandError{Code: "ENTRY_NOT_FOUND"}
+			return removeEntryResult{}, domain.CommandError{Code: "ENTRY_NOT_FOUND"}
 		}
 		game.Submissions[playerID] = slices.Delete(drafts, idx, idx+1)
 		count := len(game.Submissions[playerID])

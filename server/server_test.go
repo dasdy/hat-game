@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -126,8 +127,8 @@ func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if body["code"] != registry.SettingsBoundsCode {
-		t.Fatalf("error code = %q, want %s", body["code"], registry.SettingsBoundsCode)
+	if body["code"] != domain.SettingsBoundsCode {
+		t.Fatalf("error code = %q, want %s", body["code"], domain.SettingsBoundsCode)
 	}
 }
 

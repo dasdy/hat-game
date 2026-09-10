@@ -5,7 +5,11 @@ package registry
 // recipient is (conn_scoping.go), which is what lets this half sit below the transport.
 // ADR 0007's shared-device Host authority is the connection-side half, in conn_scoping.go.
 
-import "maps"
+import (
+	"maps"
+
+	"github.com/dasdy/hat-game/server/domain"
+)
 
 // PlayerPerspective is how a recipient experiences the current Turn or Submission flow.
 // Issue 05 uses Describer vs guesser/watcher; issue 04 uses Author for private Entries.
@@ -29,18 +33,18 @@ type RecipientView struct {
 // command mutates it. Snapshot scoping also needs author-private Entries, so it runs entirely
 // inside the registry lock (Registry.ScopedSnapshot) rather than through this value.
 type GameScope struct {
-	stage Stage
+	stage domain.Stage
 	// describerID is the current Turn's Describer during Play, or "" otherwise. It is the seam
 	// for the Entry-secrecy invariant: only the Describer's events and snapshot carry the Entry.
 	describerID  string
-	playFormat   PlayFormat
+	playFormat   domain.PlayFormat
 	activeUnitID string            // Team ID (Teams) or Player ID (FFA) — same as activeTeamID()
 	playerTeams  map[string]string // Player ID → Team ID; populated for Teams only
 }
 
 // scopeFromGame captures the immutable scoping state from a Game. The caller must hold the
 // registry lock.
-func scopeFromGame(game *Game) GameScope {
+func scopeFromGame(game *domain.Game) GameScope {
 	if game == nil {
 		return GameScope{}
 	}
@@ -48,9 +52,9 @@ func scopeFromGame(game *Game) GameScope {
 		stage:        game.Stage,
 		describerID:  game.DescriberID,
 		playFormat:   game.PlayFormat,
-		activeUnitID: game.activeTeamID(),
+		activeUnitID: game.ActiveTeamID(),
 	}
-	if game.PlayFormat == PlayFormatTeams {
+	if game.PlayFormat == domain.PlayFormatTeams {
 		scope.playerTeams = make(map[string]string, len(game.Players))
 		for _, player := range game.Players {
 			scope.playerTeams[player.ID] = player.TeamID
@@ -64,7 +68,7 @@ func scopeFromGame(game *Game) GameScope {
 // them off the Game under the registry lock; the fields stay unexported so that stays the only
 // way a scope enters the system from real state.
 func NewGameScope(
-	stage Stage, describerID string, format PlayFormat, activeUnitID string, playerTeams map[string]string,
+	stage domain.Stage, describerID string, format domain.PlayFormat, activeUnitID string, playerTeams map[string]string,
 ) GameScope {
 	return GameScope{
 		stage:        stage,
@@ -82,7 +86,7 @@ func (s GameScope) DescriberID() string { return s.describerID }
 // Turn boundary rather than a command has no captured scope, so it synthesizes one here; the
 // Describer-only gate in ScopeEventPayload still needs someone to match against.
 func PlayScopeFor(describerID string) GameScope {
-	return GameScope{stage: StagePlay, describerID: describerID}
+	return GameScope{stage: domain.StagePlay, describerID: describerID}
 }
 
 // PerspectiveFor classifies how recipientPlayerID relates to the current Game state.
@@ -90,16 +94,16 @@ func PerspectiveFor(scope *GameScope, recipientPlayerID string) PlayerPerspectiv
 	if scope == nil || recipientPlayerID == "" {
 		return PerspectiveWatcher
 	}
-	if scope.stage == StageSubmission {
+	if scope.stage == domain.StageSubmission {
 		return PerspectiveAuthor
 	}
-	if scope.stage != StagePlay {
+	if scope.stage != domain.StagePlay {
 		return PerspectiveWatcher
 	}
 	if recipientPlayerID == scope.describerID {
 		return PerspectiveDescriber
 	}
-	if scope.playFormat == PlayFormatFreeForAll {
+	if scope.playFormat == domain.PlayFormatFreeForAll {
 		return PerspectiveGuesser
 	}
 	if teamID := scope.playerTeams[recipientPlayerID]; teamID != "" && teamID == scope.activeUnitID {
@@ -113,14 +117,14 @@ func PerspectiveFor(scope *GameScope, recipientPlayerID string) PlayerPerspectiv
 // (Registry.ScopedSnapshot), never against a Game fetched and read outside that lock.
 //
 //nolint:cyclop // submission, play, recap, and describer-only entry branches share one entry point
-func scopeSnapshot(base SnapshotPayload, game *Game, recipientPlayerID string) SnapshotPayload {
+func scopeSnapshot(base SnapshotPayload, game *domain.Game, recipientPlayerID string) SnapshotPayload {
 	if game == nil || recipientPlayerID == "" {
 		return base
 	}
 	switch game.Stage {
-	case StageSubmission:
+	case domain.StageSubmission:
 		base.MyEntries = myEntriesWire(game, recipientPlayerID)
-	case StagePlay:
+	case domain.StagePlay:
 		// Reveal the in-hand Entry to the Describer alone, and only mid-Turn (ADR 0002).
 		if base.Turn != nil && game.InTurnProgress() && game.CurrentEntry != nil && recipientPlayerID == game.DescriberID {
 			turn := *base.Turn
@@ -128,7 +132,7 @@ func scopeSnapshot(base SnapshotPayload, game *Game, recipientPlayerID string) S
 			base.Turn = &turn
 		}
 		// Turn recap log: Entry text for the Describer only (ADR 0010).
-		if game.inRecap() && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
+		if game.InRecap() && base.TurnRecap != nil && recipientPlayerID == game.DescriberID {
 			summary := *base.TurnRecap
 			summary.Log = turnLogWire(game)
 			base.TurnRecap = &summary
@@ -137,7 +141,7 @@ func scopeSnapshot(base SnapshotPayload, game *Game, recipientPlayerID string) S
 			summary.Log = nil
 			base.TurnRecap = &summary
 		}
-	case StageConfiguration, StageFinished:
+	case domain.StageConfiguration, domain.StageFinished:
 		// No author/Describer-private overlay in these stages; the base view is already scoped.
 	}
 	return base

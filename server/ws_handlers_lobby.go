@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -31,7 +32,7 @@ func (h *Hub) handleJoin(reg *registry.Registry, gameID string, conn *wsConn, pa
 	}
 	h.mu.Unlock()
 	if err != nil {
-		if code, ok := registry.ErrorCode(err); ok {
+		if code, ok := domain.ErrorCode(err); ok {
 			h.sendError(gameID, conn, code, "join")
 			return
 		}
@@ -207,7 +208,7 @@ func (h *Hub) handleShuffleAssignments(reg *registry.Registry, gameID string, co
 
 // broadcastTeamAssignments fans out one playerTeamChanged per moved Player, reusing the existing
 // event rather than adding a bulk one, so foldGameEvent and the snapshot are untouched.
-func (h *Hub) broadcastTeamAssignments(gameID string, changed []registry.TeamAssignment) {
+func (h *Hub) broadcastTeamAssignments(gameID string, changed []domain.TeamAssignment) {
 	for _, moved := range changed {
 		h.broadcast(gameID, eventPlayerTeamChanged, map[string]string{"playerId": moved.PlayerID, "teamId": moved.TeamID})
 	}
@@ -241,7 +242,7 @@ type reclaimBatch struct {
 }
 
 func reclaimErrorCode(err error) string {
-	if code, ok := registry.ErrorCode(err); ok {
+	if code, ok := domain.ErrorCode(err); ok {
 		return code
 	}
 	return "INVALID_TOKEN"

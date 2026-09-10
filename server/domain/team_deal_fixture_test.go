@@ -1,4 +1,4 @@
-package registry
+package domain
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// teamDealFixturePath is the shared fixture, relative to the server package directory. The client
+// teamDealFixturePath is the shared fixture, relative to this package directory. The client
 // mirror (web/src/local/engine/teamDeal.test.ts) reads the same file and replays every case
 // through the Local engine's deal, so the two engines cannot drift into different splits.
 const teamDealFixturePath = "../../testdata/team_deal_cases.json"
@@ -83,7 +83,7 @@ func TestDealAssignmentsMatchesFixture(t *testing.T) {
 		t.Run(dealCase.Name, func(t *testing.T) {
 			t.Parallel()
 			game := gameFromTeamDealCase(dealCase)
-			game.dealAssignments(identityOrderShuffle)
+			game.DealAssignments(identityOrderShuffle)
 			got := membershipByTeam(game)
 			if fmt.Sprint(got) != fmt.Sprint(dealCase.Teams) {
 				t.Fatalf("membership = %v, want %v", got, dealCase.Teams)
@@ -99,7 +99,7 @@ func TestDealAssignmentsReportsOnlyRealMoves(t *testing.T) {
 	t.Parallel()
 	game := gameFromTeamDealCase(teamDealCase{PlayerCount: 4, TeamCount: 2})
 
-	changed := game.dealAssignments(identityOrderShuffle)
+	changed := game.DealAssignments(identityOrderShuffle)
 	if len(changed) != 4 {
 		t.Fatalf("first deal moved %d players, want 4", len(changed))
 	}
@@ -109,18 +109,18 @@ func TestDealAssignmentsReportsOnlyRealMoves(t *testing.T) {
 		}
 	}
 
-	if again := game.dealAssignments(identityOrderShuffle); len(again) != 0 {
+	if again := game.DealAssignments(identityOrderShuffle); len(again) != 0 {
 		t.Fatalf("identical re-deal reported %v, want no moves", again)
 	}
 }
 
 // TestDealAssignmentsToleratesNoTeams covers the defensive branch: RemoveTeam keeps the roster at
-// minTeams so a Teams Game never actually reaches zero Teams, but the deal must not divide by
+// MinTeams so a Teams Game never actually reaches zero Teams, but the deal must not divide by
 // zero if it ever did.
 func TestDealAssignmentsToleratesNoTeams(t *testing.T) {
 	t.Parallel()
 	game := gameFromTeamDealCase(teamDealCase{PlayerCount: 3, TeamCount: 0})
-	if changed := game.dealAssignments(identityOrderShuffle); len(changed) != 0 {
+	if changed := game.DealAssignments(identityOrderShuffle); len(changed) != 0 {
 		t.Fatalf("deal with no teams reported %v, want no moves", changed)
 	}
 }
@@ -130,9 +130,9 @@ func TestDealAssignmentsToleratesNoTeams(t *testing.T) {
 func TestClearAssignmentsReportsOnlyRealMoves(t *testing.T) {
 	t.Parallel()
 	game := gameFromTeamDealCase(teamDealCase{PlayerCount: 4, TeamCount: 2})
-	game.dealAssignments(identityOrderShuffle)
+	game.DealAssignments(identityOrderShuffle)
 
-	changed := game.clearAssignments()
+	changed := game.ClearAssignments()
 	if len(changed) != 4 {
 		t.Fatalf("cleared %d players, want 4", len(changed))
 	}
@@ -147,7 +147,7 @@ func TestClearAssignmentsReportsOnlyRealMoves(t *testing.T) {
 		}
 	}
 
-	if again := game.clearAssignments(); len(again) != 0 {
+	if again := game.ClearAssignments(); len(again) != 0 {
 		t.Fatalf("clearing an unassigned roster reported %v, want no moves", again)
 	}
 }

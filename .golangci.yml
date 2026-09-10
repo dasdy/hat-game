@@ -41,6 +41,15 @@ linters:
             - github.com/dasdy/hat-game
             # WebSocket transport for the /ws event stream (ADR 0001/0002).
             - github.com/gorilla/websocket
+    wrapcheck:
+      # Domain rejections are ADR 0004 wire codes, not foreign errors: registry returns them
+      # untouched so ErrorCode can read the code back out and the client can translate it. The
+      # server never sends prose (ADR 0004), so wrapping one in fmt.Errorf would add a message
+      # nobody reads and obscure the code. Before the ADR 0013 phase 2 split these calls were
+      # in-package and wrapcheck never saw them; the boundary moved, the contract did not.
+      ignore-package-globs:
+        - github.com/dasdy/hat-game/server/domain
+
     govet:
       enable-all: true
       disable:
@@ -53,11 +62,12 @@ linters:
           disabled: true # skip mandatory doc comments on every export (for now)
   exclusions:
     rules:
-      # The registry's tests are deliberately white-box: they drive unexported domain logic
-      # (hat draw order, telemetry folding, recap revisions) and the guarded mutation helpers,
-      # none of which the package exports. An external registry_test package could not reach
-      # them. Transport tests that only need the exported API live in package main.
-      - path: server/registry/.*_test\.go
+      # The domain and registry tests are deliberately white-box: they drive unexported rules
+      # (the wire spellings behind Stage.String, telemetry folding, the canvas token bucket) and
+      # the guarded mutation helpers, none of which those packages export. An external _test
+      # package could not reach them. Transport tests that only need the exported API live in
+      # package main.
+      - path: server/(domain|registry)/.*_test\.go
         linters:
           - testpackage
 

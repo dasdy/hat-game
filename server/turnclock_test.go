@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -28,7 +29,7 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	var ended []registry.RecapTransition
 	buf, restore := testLogBuffer(t)
 	defer restore()
-	clock := newTurnClockAt(reg, now.Add(registry.DefaultTurnDuration+time.Second))
+	clock := newTurnClockAt(reg, now.Add(domain.DefaultTurnDuration+time.Second))
 	clock.OnTurnEnded(func(transition registry.RecapTransition) { ended = append(ended, transition) })
 
 	// Sweeping past the deadline enters recap once and fires the callback the hub wires to.
@@ -39,7 +40,7 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	if len(ended) != 1 || ended[0].GameID != gameID {
 		t.Fatalf("turn clock fired %v, want one transition for %q", ended, gameID)
 	}
-	if reg.Get(gameID).Phase != registry.PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatalf("Turn not in recap after the clock swept past the deadline")
 	}
 	// A second sweep finds nothing to do — the Turn already ended.
@@ -60,7 +61,7 @@ func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
 	}
 
 	// Within the window the clock leaves the Turn running.
-	clock := newTurnClockAt(reg, now.Add(registry.DefaultTurnDuration))
+	clock := newTurnClockAt(reg, now.Add(domain.DefaultTurnDuration))
 	clock.sweep()
 	if !reg.Get(gameID).InTurnProgress() {
 		t.Fatalf("turn clock ended a Turn before its deadline")
@@ -97,14 +98,14 @@ func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
 	// End Round 1 via the timeout path, leaving the Game in a scoreboard intermission (issue 75,
 	// ADR 0016: a mid-Turn Hat exhaustion carries over instead of opening an intermission).
 	res := reachRoundIntermission(t, reg, gameID, "", now)
-	if res.Boundary != registry.GotItRoundEnded {
+	if res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 
 	var started []registry.RoundTransition
 	buf, restore := testLogBuffer(t)
 	defer restore()
-	clock := newTurnClockAt(reg, now.Add(registry.DefaultIntermissionDuration+time.Second))
+	clock := newTurnClockAt(reg, now.Add(domain.DefaultIntermissionDuration+time.Second))
 	clock.OnRoundStarted(func(transition registry.RoundTransition) { started = append(started, transition) })
 
 	// Sweeping past the intermission deadline starts Round 2 once and fires the callback.

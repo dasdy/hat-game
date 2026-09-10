@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -55,7 +56,7 @@ func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 				case 3:
 					_, _ = reg.ScopedSnapshot(gameID, describerID)
 				case 4:
-					_ = reg.StrokePoints(gameID, describerID, "race", []registry.StrokePoint{{X: 0.1, Y: 0.2}})
+					_ = reg.StrokePoints(gameID, describerID, "race", []domain.StrokePoint{{X: 0.1, Y: 0.2}})
 				default:
 					_ = writeCommand(conn, "requestSnapshot", struct{}{})
 				}
@@ -68,9 +69,9 @@ func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 func configureDrawingRound(t *testing.T, reg *registry.Registry, gameID string) string {
 	t.Helper()
 	var describerID string
-	if !reg.EditUnderLock(gameID, func(game *registry.Game) {
-		game.Round2Mode = registry.Round2ModeDrawing
-		game.Round = registry.DrawingRound
+	if !reg.EditUnderLock(gameID, func(game *domain.Game) {
+		game.Round2Mode = domain.Round2ModeDrawing
+		game.Round = domain.DrawingRound
 		describerID = game.DescriberID
 	}) {
 		t.Fatal("game missing")

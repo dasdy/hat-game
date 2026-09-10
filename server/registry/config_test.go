@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 const wrongStageCode = "WRONG_STAGE"
@@ -25,20 +27,20 @@ func TestCreateHasDefaultTeams(t *testing.T) {
 func TestCreateAppliesDefaultTimings(t *testing.T) {
 	t.Parallel()
 	game := mustCreate(t, NewRegistry())
-	if game.TurnDuration != DefaultTurnDuration {
-		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, DefaultTurnDuration)
+	if game.TurnDuration != domain.DefaultTurnDuration {
+		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, domain.DefaultTurnDuration)
 	}
-	if game.IntermissionDuration != DefaultIntermissionDuration {
-		t.Fatalf("IntermissionDuration = %v, want %v", game.IntermissionDuration, DefaultIntermissionDuration)
+	if game.IntermissionDuration != domain.DefaultIntermissionDuration {
+		t.Fatalf("IntermissionDuration = %v, want %v", game.IntermissionDuration, domain.DefaultIntermissionDuration)
 	}
-	if game.EntriesPerPlayer != DefaultEntriesPerPlayer {
-		t.Fatalf("EntriesPerPlayer = %d, want %d", game.EntriesPerPlayer, DefaultEntriesPerPlayer)
+	if game.EntriesPerPlayer != domain.DefaultEntriesPerPlayer {
+		t.Fatalf("EntriesPerPlayer = %d, want %d", game.EntriesPerPlayer, domain.DefaultEntriesPerPlayer)
 	}
 }
 
 func TestCreateHonorsCustomTimings(t *testing.T) {
 	t.Parallel()
-	game := mustCreate(t, NewRegistry(), GameParams{
+	game := mustCreate(t, NewRegistry(), domain.GameParams{
 		TurnDuration:         3 * time.Second,
 		IntermissionDuration: 2 * time.Second,
 	})
@@ -52,14 +54,14 @@ func TestCreateHonorsCustomTimings(t *testing.T) {
 
 func TestGameParamsRejectsOutOfBounds(t *testing.T) {
 	t.Parallel()
-	_, err := normalizeGameParams(GameParams{TurnDuration: 500 * time.Millisecond})
-	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != SettingsBoundsCode {
-		t.Fatalf("normalize short turn = %v, want %s", err, SettingsBoundsCode)
+	_, err := domain.NormalizeGameParams(domain.GameParams{TurnDuration: 500 * time.Millisecond})
+	var cmdErr domain.CommandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
+		t.Fatalf("normalize short turn = %v, want %s", err, domain.SettingsBoundsCode)
 	}
-	_, err = normalizeGameParams(GameParams{IntermissionDuration: 45 * time.Second})
-	if !errors.As(err, &cmdErr) || cmdErr.Code != SettingsBoundsCode {
-		t.Fatalf("normalize long intermission = %v, want %s", err, SettingsBoundsCode)
+	_, err = domain.NormalizeGameParams(domain.GameParams{IntermissionDuration: 45 * time.Second})
+	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
+		t.Fatalf("normalize long intermission = %v, want %s", err, domain.SettingsBoundsCode)
 	}
 }
 
@@ -84,7 +86,7 @@ func TestLockRosterRejectedWhenNotReady(t *testing.T) {
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
 
 	_, _, err := reg.LockRoster(game.ID)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "ROSTER_NOT_READY" {
 		t.Fatalf("LockRoster error = %v, want ROSTER_NOT_READY", err)
 	}
@@ -101,13 +103,13 @@ func TestLockRosterAdvancesToSubmission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
-	if stage != stageSubmission {
+	if stage != domain.StageSubmission.String() {
 		t.Fatalf("stage = %q, want submission", stage)
 	}
-	if entriesPerPlayer != DefaultEntriesPerPlayer {
-		t.Fatalf("entriesPerPlayer = %d, want %d", entriesPerPlayer, DefaultEntriesPerPlayer)
+	if entriesPerPlayer != domain.DefaultEntriesPerPlayer {
+		t.Fatalf("entriesPerPlayer = %d, want %d", entriesPerPlayer, domain.DefaultEntriesPerPlayer)
 	}
-	if reg.Get(game.ID).Stage != StageSubmission {
+	if reg.Get(game.ID).Stage != domain.StageSubmission {
 		t.Fatalf("stored stage = %v, want submission", reg.Get(game.ID).Stage)
 	}
 }
@@ -117,7 +119,7 @@ func TestAddRemoveTeamBounds(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 
-	for range maxTeams - 2 {
+	for range domain.MaxTeams - 2 {
 		if _, err := reg.AddTeam(game.ID, ""); err != nil {
 			t.Fatalf("AddTeam: %v", err)
 		}
@@ -127,7 +129,7 @@ func TestAddRemoveTeamBounds(t *testing.T) {
 	}
 
 	stored := reg.Get(game.ID)
-	for len(stored.Teams) > minTeams {
+	for len(stored.Teams) > domain.MinTeams {
 		last := stored.Teams[len(stored.Teams)-1].ID
 		if err := reg.RemoveTeam(game.ID, last); err != nil {
 			t.Fatalf("RemoveTeam empty team: %v", err)
@@ -182,7 +184,7 @@ func TestRenameTeamRejectsInvalidName(t *testing.T) {
 	teamID := game.Teams[0].ID
 	original := game.Teams[0].Name
 
-	for _, name := range []string{"", "   ", strings.Repeat("x", maxTeamNameLen+1)} {
+	for _, name := range []string{"", "   ", strings.Repeat("x", domain.MaxTeamNameLen+1)} {
 		_, err := reg.RenameTeam(game.ID, teamID, name)
 		assertCommandError(t, err, "NAME_INVALID")
 	}
@@ -245,8 +247,8 @@ func TestUpdateSettingsHonorsBounds(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
-	low := minEntriesPerPlayer - 1
-	high := MaxEntriesPerPlayer + 1
+	low := domain.MinEntriesPerPlayer - 1
+	high := domain.MaxEntriesPerPlayer + 1
 	if _, err := reg.UpdateSettings(game.ID, &low, nil, nil, nil); err == nil {
 		t.Fatal("entries below min should fail")
 	}
@@ -257,11 +259,11 @@ func TestUpdateSettingsHonorsBounds(t *testing.T) {
 	if _, err := reg.UpdateSettings(game.ID, nil, &badTurn, nil, nil); err == nil {
 		t.Fatal("turn off step should fail")
 	}
-	shortTurn := lobbyMinTurnDurationSec - 1
+	shortTurn := domain.LobbyMinTurnDurationSec - 1
 	if _, err := reg.UpdateSettings(game.ID, nil, &shortTurn, nil, nil); err == nil {
 		t.Fatal("turn below lobby min should fail")
 	}
-	longTurn := lobbyMaxTurnDurationSec + 1
+	longTurn := domain.LobbyMaxTurnDurationSec + 1
 	if _, err := reg.UpdateSettings(game.ID, nil, &longTurn, nil, nil); err == nil {
 		t.Fatal("turn above lobby max should fail")
 	}
@@ -301,7 +303,7 @@ func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 	lockRosterOK(t, reg, game.ID)
 	wantN := 8
 	_, err := reg.UpdateSettings(game.ID, &wantN, nil, nil, nil)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
 	}
@@ -322,7 +324,7 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
-	if stage != stageSubmission || entriesPerPlayer != wantN {
+	if stage != domain.StageSubmission.String() || entriesPerPlayer != wantN {
 		t.Fatalf("lock result stage=%q entries=%d, want submission %d", stage, entriesPerPlayer, wantN)
 	}
 	stored := reg.Get(game.ID)
@@ -356,7 +358,7 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 func TestCreateDefaultsToTeamsFormat(t *testing.T) {
 	t.Parallel()
 	game := mustCreate(t, NewRegistry())
-	if game.PlayFormat != PlayFormatTeams {
+	if game.PlayFormat != domain.PlayFormatTeams {
 		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
 	}
 }
@@ -367,12 +369,12 @@ func TestSetPlayFormatClearsAssignments(t *testing.T) {
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	result, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll)
+	result, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String())
 	if err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
-	if result.Settings.PlayFormat != playFormatFreeForAll {
-		t.Fatalf("wire format = %q, want %q", result.Settings.PlayFormat, playFormatFreeForAll)
+	if result.Settings.PlayFormat != domain.PlayFormatFreeForAll.String() {
+		t.Fatalf("wire format = %q, want %q", result.Settings.PlayFormat, domain.PlayFormatFreeForAll)
 	}
 	if len(result.Cleared) != 2 {
 		t.Fatalf("cleared = %v, want both players", result.Cleared)
@@ -383,7 +385,7 @@ func TestSetPlayFormatClearsAssignments(t *testing.T) {
 		}
 	}
 	stored := reg.Get(game.ID)
-	if stored.PlayFormat != PlayFormatFreeForAll {
+	if stored.PlayFormat != domain.PlayFormatFreeForAll {
 		t.Fatalf("stored format = %v, want FFA", stored.PlayFormat)
 	}
 	for _, player := range stored.Players {
@@ -398,13 +400,13 @@ func TestPickTeamRejectedInFFA(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	err := reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID)
-	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != NotTeamsFormatCode {
-		t.Fatalf("PickTeam in FFA = %v, want %s", err, NotTeamsFormatCode)
+	var cmdErr domain.CommandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.NotTeamsFormatCode {
+		t.Fatalf("PickTeam in FFA = %v, want %s", err, domain.NotTeamsFormatCode)
 	}
 }
 
@@ -413,11 +415,11 @@ func TestLockRosterFFARequiresTwoPlayers(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara")
-	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	_, _, err := reg.LockRoster(game.ID)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "ROSTER_NOT_READY" {
 		t.Fatalf("LockRoster with 1 player = %v, want ROSTER_NOT_READY", err)
 	}
@@ -428,14 +430,14 @@ func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	stage, _, err := reg.LockRoster(game.ID)
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
-	if stage != stageSubmission {
+	if stage != domain.StageSubmission.String() {
 		t.Fatalf("stage = %q, want submission", stage)
 	}
 }
@@ -445,12 +447,12 @@ func TestSetPlayFormatFrozenAfterLock(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, playFormatFreeForAll); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	lockRosterOK(t, reg, game.ID)
-	_, err := reg.SetPlayFormat(game.ID, playFormatTeams)
-	var cmdErr commandError
+	_, err := reg.SetPlayFormat(game.ID, domain.PlayFormatTeams.String())
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("SetPlayFormat after lock = %v, want %s", err, wrongStageCode)
 	}

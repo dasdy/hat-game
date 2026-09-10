@@ -2,7 +2,7 @@
 // server emits. It sits below every other server package so both the domain-facing registry and
 // the transport layer can log without importing each other (ADR 0013).
 //
-// The event helpers take primitives, never domain types: Stage and gotItBoundary are enums in the
+// The event helpers take primitives, never domain types: Stage and GotItBoundary are enums in the
 // registry package, so accepting them here would make logging import registry while registry
 // imports logging. Callers pass the already-rendered String() instead.
 package logging
@@ -121,7 +121,7 @@ func PenaltyReceived(gameID, playerID string, hatSize int, hasEntry bool) {
 	)
 }
 
-// PenaltyApplied records an applied Penalty. boundary is a rendered gotItBoundary value.
+// PenaltyApplied records an applied Penalty. boundary is a rendered GotItBoundary value.
 func PenaltyApplied(gameID, playerID, boundary string, hatSize, penaltyHoldSize int) {
 	WithGame(gameID).Info("penalty applied",
 		"player_id", playerID,

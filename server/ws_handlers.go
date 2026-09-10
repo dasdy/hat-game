@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -135,7 +136,7 @@ func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
 	if err == nil {
 		return true
 	}
-	if code, ok := registry.ErrorCode(err); ok {
+	if code, ok := domain.ErrorCode(err); ok {
 		h.sendError(gameID, conn, code)
 		return false
 	}

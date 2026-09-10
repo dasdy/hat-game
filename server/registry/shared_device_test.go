@@ -4,26 +4,29 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestHandoffSafe(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		game *Game
+		game *domain.Game
 		want bool
 	}{
-		{"configuration", &Game{Stage: StageConfiguration}, true},
-		{"submission", &Game{Stage: StageSubmission}, true},
-		{"play awaiting start", &Game{Stage: StagePlay, Phase: PhaseAwaitingStart}, true},
-		{"play mid turn", &Game{Stage: StagePlay, Phase: PhaseInProgress}, false},
-		{"play intermission", &Game{Stage: StagePlay, IntermissionUntil: mustTime("2020-01-02T00:00:00Z")}, true},
+		{"configuration", &domain.Game{Stage: domain.StageConfiguration}, true},
+		{"submission", &domain.Game{Stage: domain.StageSubmission}, true},
+		{"play awaiting start", &domain.Game{Stage: domain.StagePlay, Phase: domain.PhaseAwaitingStart}, true},
+		{"play mid turn", &domain.Game{Stage: domain.StagePlay, Phase: domain.PhaseInProgress}, false},
+		{"play intermission",
+			&domain.Game{Stage: domain.StagePlay, IntermissionUntil: mustTime("2020-01-02T00:00:00Z")}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := handoffSafe(tc.game); got != tc.want {
-				t.Fatalf("handoffSafe() = %v, want %v", got, tc.want)
+			if got := domain.HandoffSafe(tc.game); got != tc.want {
+				t.Fatalf("HandoffSafe() = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -50,7 +53,7 @@ func TestRemovePlayerFromRegistry(t *testing.T) {
 	if err := reg.RemovePlayer(game.ID, host.Player.ID); err == nil {
 		t.Fatal("RemovePlayer host should fail")
 	} else {
-		var cmdErr commandError
+		var cmdErr domain.CommandError
 		if !errors.As(err, &cmdErr) || cmdErr.Code != "CANNOT_REMOVE_HOST" {
 			t.Fatalf("RemovePlayer host err = %v, want CANNOT_REMOVE_HOST", err)
 		}
@@ -78,7 +81,7 @@ func TestRenamePlayerFromRegistry(t *testing.T) {
 	if _, err := reg.RenamePlayer(game.ID, "ghost", "X"); err == nil {
 		t.Fatal("RenamePlayer unknown player should fail")
 	} else {
-		var cmdErr commandError
+		var cmdErr domain.CommandError
 		if !errors.As(err, &cmdErr) || cmdErr.Code != "PLAYER_NOT_FOUND" {
 			t.Fatalf("RenamePlayer unknown err = %v, want PLAYER_NOT_FOUND", err)
 		}
@@ -87,7 +90,7 @@ func TestRenamePlayerFromRegistry(t *testing.T) {
 	if _, err := reg.RenamePlayer(game.ID, theo.Player.ID, "   "); err == nil {
 		t.Fatal("RenamePlayer blank name should fail")
 	} else {
-		var cmdErr commandError
+		var cmdErr domain.CommandError
 		if !errors.As(err, &cmdErr) || cmdErr.Code != "NICKNAME_INVALID" {
 			t.Fatalf("RenamePlayer blank err = %v, want NICKNAME_INVALID", err)
 		}

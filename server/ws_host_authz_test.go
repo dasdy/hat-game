@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -38,7 +39,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		{"addTeam", "addTeam", addTeamCmd{Name: "Hackers"}},
 		{"removeTeam", "removeTeam", removeTeamCmd{TeamID: teamA}},
 		{"renameTeam", "renameTeam", renameTeamCmd{TeamID: teamA, Name: "Renamed"}},
-		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()}},
+		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()}},
 		{"lockRoster", "lockRoster", struct{}{}},
 		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)}},
 	}
@@ -50,7 +51,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 	}
 
 	after := reg.Get(game.ID)
-	if after.Stage != registry.StageConfiguration {
+	if after.Stage != domain.StageConfiguration {
 		t.Fatalf("Stage = %v, want Configuration (no host command applied)", after.Stage)
 	}
 	if len(after.Teams) != wantTeamCount {
@@ -71,7 +72,7 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 }
 
 // TestWSHostCommandsMapDomainErrors covers the deny branches a Host can still hit after passing
-// the permission gate: a bad target id is mapped from the domain commandError to its wire code.
+// the permission gate: a bad target id is mapped from the domain CommandError to its wire code.
 func TestWSHostCommandsMapDomainErrors(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()

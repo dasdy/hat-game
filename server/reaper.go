@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -32,7 +33,7 @@ type Reaper struct {
 	interval time.Duration
 	// onReap, if set, is called with each Game after it has been removed from the registry.
 	// It is the hook the WebSocket hub uses to push "game ended" to connected clients.
-	onReap func(registry.Game)
+	onReap func(domain.Game)
 	// onHostChanged, if set, is called for each Host hand-off a sweep finalizes (grace window
 	// lapsed). It is the hook the hub uses to broadcast the new Host to connected clients.
 	onHostChanged func(registry.HostChange)
@@ -50,7 +51,7 @@ func NewReaper(reg *registry.Registry) *Reaper {
 
 // OnReap registers a callback invoked with each Game just after it is reaped. Passing nil
 // clears it. The reaper itself stays unaware of the transport; the hub wires GameEnded here.
-func (rp *Reaper) OnReap(fn func(registry.Game)) {
+func (rp *Reaper) OnReap(fn func(domain.Game)) {
 	rp.onReap = fn
 }
 
@@ -100,7 +101,7 @@ func (rp *Reaper) sweep() int {
 		logging.GameReaped(game.ID, reason, game.Stage.String(), age)
 		rp.reg.Delete(game.ID)
 		// Finished games are silent cleanup — clients already saw the final board (issue 43).
-		if game.Stage != registry.StageFinished && rp.onReap != nil {
+		if game.Stage != domain.StageFinished && rp.onReap != nil {
 			rp.onReap(game)
 		}
 		reaped++
@@ -108,19 +109,19 @@ func (rp *Reaper) sweep() int {
 	return reaped
 }
 
-func (rp *Reaper) expired(game registry.Game, now time.Time) (string, time.Duration, bool) {
+func (rp *Reaper) expired(game domain.Game, now time.Time) (string, time.Duration, bool) {
 	switch {
-	case game.Stage < registry.StagePlay:
+	case game.Stage < domain.StagePlay:
 		age := now.Sub(game.CreatedAt)
 		if age > preplayTTL {
 			return "preplay_expired", age, true
 		}
-	case game.Stage == registry.StagePlay:
+	case game.Stage == domain.StagePlay:
 		age := now.Sub(game.LastProgressAt)
 		if age > noProgressTTL {
 			return "no_progress", age, true
 		}
-	case game.Stage == registry.StageFinished:
+	case game.Stage == domain.StageFinished:
 		age := now.Sub(game.FinishedAt)
 		if age > finishedTTL {
 			return "finished_expired", age, true

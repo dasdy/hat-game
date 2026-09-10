@@ -1,4 +1,4 @@
-package registry
+package domain
 
 import (
 	"flag"
@@ -9,7 +9,7 @@ import (
 )
 
 // updateGolden rewrites generated golden files in place instead of asserting against them.
-// Run: go test ./server/registry -run TestLobbyBoundsTSInSync -update.
+// Run: go test ./server/domain -run TestLobbyBoundsTSInSync -update.
 var updateGolden = flag.Bool("update", false, "rewrite generated golden files (e.g. lobbyBounds.ts)")
 
 // lobbyBound is one named numeric bound the client lobby needs (stepper limits, the team-count
@@ -27,19 +27,19 @@ type lobbyBound struct {
 // generated TS module. Add a bound here (and regenerate) rather than hard-coding it client-side.
 func lobbyBoundsList() []lobbyBound {
 	return []lobbyBound{
-		{"MIN_ENTRIES_PER_PLAYER", minEntriesPerPlayer},
+		{"MIN_ENTRIES_PER_PLAYER", MinEntriesPerPlayer},
 		{"MAX_ENTRIES_PER_PLAYER", MaxEntriesPerPlayer},
-		{"MIN_TURN_DURATION_SEC", lobbyMinTurnDurationSec},
-		{"MAX_TURN_DURATION_SEC", lobbyMaxTurnDurationSec},
+		{"MIN_TURN_DURATION_SEC", LobbyMinTurnDurationSec},
+		{"MAX_TURN_DURATION_SEC", LobbyMaxTurnDurationSec},
 		{"TURN_DURATION_STEP_SEC", turnDurationStepSec},
-		{"MIN_TEAMS", minTeams},
-		{"MAX_TEAMS", maxTeams},
+		{"MIN_TEAMS", MinTeams},
+		{"MAX_TEAMS", MaxTeams},
 		{"MIN_PLAYERS_PER_TEAM", MinPlayersPerTeam},
-		{"MAX_ENTRY_LEN", maxEntryLen},
+		{"MAX_ENTRY_LEN", MaxEntryLen},
 	}
 }
 
-// lobbyBoundsTSPath is the generated client module, relative to the server package directory
+// lobbyBoundsTSPath is the generated client module, relative to this package directory
 // (the test working directory).
 const lobbyBoundsTSPath = "../../web/src/game/lobbyBounds.ts"
 

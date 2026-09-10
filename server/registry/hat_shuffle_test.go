@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestStartPlayShufflesHat(t *testing.T) {
@@ -57,7 +59,7 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 	// Emptying the Hat mid-Turn carries over to the same unit and refills the Hat for the next
 	// Round on confirm (issue 75, ADR 0016) — the refill reshuffles the sealed pool with the next
 	// injected shuffle, so no intermission auto-advance is needed to see the reshuffled order.
-	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != GotItRoundCarry {
+	if res := playRoundToBoundary(t, reg, game.ID); res.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("Round 1 boundary = %q, want roundCarry", res.Boundary)
 	}
 	if got := hatTexts(reg.Get(game.ID).Hat); got != "beta,alpha,gamma" {
@@ -65,7 +67,7 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 	}
 }
 
-func hatTexts(entries []HatEntry) string {
+func hatTexts(entries []domain.HatEntry) string {
 	texts := make([]string, len(entries))
 	for i, entry := range entries {
 		texts[i] = entry.Text

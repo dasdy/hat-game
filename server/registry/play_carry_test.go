@@ -3,6 +3,8 @@ package registry
 import (
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // TestCarryOverKeepsLeftoverTime is the core issue-75 guarantee: when a unit empties the Hat
@@ -32,11 +34,11 @@ func TestCarryOverKeepsLeftoverTime(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second GotIt: %v", err)
 	}
-	if second.Boundary != GotItEnterRecap {
+	if second.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("second GotIt boundary = %v, want enterRecap", second.Boundary)
 	}
 	confirmed := confirmRecapOK(t, reg, gameID, describer)
-	if confirmed.Boundary != GotItRoundCarry {
+	if confirmed.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("confirm boundary = %v, want roundCarry", confirmed.Boundary)
 	}
 
@@ -45,9 +47,9 @@ func TestCarryOverKeepsLeftoverTime(t *testing.T) {
 	if stored.CarryRemaining != wantCarry {
 		t.Fatalf("carry remaining = %v, want leftover %v", stored.CarryRemaining, wantCarry)
 	}
-	if stored.Round != 2 || stored.activeTeamID() != teamA || stored.DescriberID != describer {
+	if stored.Round != 2 || stored.ActiveTeamID() != teamA || stored.DescriberID != describer {
 		t.Fatalf("carry-over changed unit/Round: round=%d team=%q describer=%q",
-			stored.Round, stored.activeTeamID(), stored.DescriberID)
+			stored.Round, stored.ActiveTeamID(), stored.DescriberID)
 	}
 
 	// Resume the carried Turn after a pause on the splash. The pause is not counted; the resumed
@@ -76,17 +78,17 @@ func TestCarryOverFinalRoundFinishes(t *testing.T) {
 	gameID, _, _, _ := reachPlay(t, reg, "alpha") //nolint:dogsled // only the game id is needed here
 
 	// Rounds 1 and 2 carry over to the same Describer; Round 3 has nothing to carry into.
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != GotItRoundCarry {
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("Round 1 boundary = %v, want roundCarry", res.Boundary)
 	}
-	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != GotItRoundCarry {
+	if res := playRoundToBoundary(t, reg, gameID); res.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("Round 2 boundary = %v, want roundCarry", res.Boundary)
 	}
 	final := playRoundToBoundary(t, reg, gameID)
-	if final.Boundary != GotItFinished {
+	if final.Boundary != domain.GotItFinished {
 		t.Fatalf("Round 3 boundary = %v, want finished", final.Boundary)
 	}
-	if reg.Get(gameID).Stage != StageFinished {
+	if reg.Get(gameID).Stage != domain.StageFinished {
 		t.Fatalf("stage = %v, want finished", reg.Get(gameID).Stage)
 	}
 }
@@ -112,12 +114,12 @@ func TestCarryOverBlockedByHeldEntryHardMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("GotIt boundary = %v, want enterRecap (held Entry keeps the Turn closing)", res.Boundary)
 	}
 
 	confirmed := confirmRecapOK(t, reg, gameID, describer)
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue (held Entry re-enters, no round end)", confirmed.Boundary)
 	}
 	stored := reg.Get(gameID)
@@ -127,8 +129,8 @@ func TestCarryOverBlockedByHeldEntryHardMode(t *testing.T) {
 	if stored.CarryRemaining != 0 {
 		t.Fatalf("carry armed despite a held Entry: %v", stored.CarryRemaining)
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("rotation did not advance to the next unit: team=%q, want %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("rotation did not advance to the next unit: team=%q, want %q", stored.ActiveTeamID(), teamB)
 	}
 	_ = teamA
 }

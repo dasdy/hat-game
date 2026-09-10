@@ -6,6 +6,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // reachDrawingTurn drives a Game into a live Round 2 Drawing Turn and returns the Game ID and the
@@ -15,11 +17,11 @@ func reachDrawingTurn(t *testing.T, reg *Registry, entries ...string) (string, s
 	t.Helper()
 	gameID, _, _, _ := reachPlay(t, reg, entries...) //nolint:dogsled // only the game id is needed here
 	game := reg.Get(gameID)
-	game.Round2Mode = Round2ModeDrawing
-	game.Round = DrawingRound
+	game.Round2Mode = domain.Round2ModeDrawing
+	game.Round = domain.DrawingRound
 	// Forcing the Round number forward needs its score subtotal slot too (startNextRoundLocked would add
 	// it on the real path), or creditEntry indexes RoundScores out of range.
-	game.RoundScores = append(game.RoundScores, game.zeroScores())
+	game.RoundScores = append(game.RoundScores, game.ZeroScores())
 	describerID := game.DescriberID
 	if _, err := reg.StartTurn(gameID, describerID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
@@ -32,7 +34,7 @@ func TestStrokeBufferLifecycle(t *testing.T) {
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie", "Eiffel Tower")
 
-	stroke := CanvasStroke{ID: "s1", Color: "#1a1a2e", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.2}}}
+	stroke := domain.CanvasStroke{ID: "s1", Color: "#1a1a2e", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.2}}}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected for the active Drawing Describer")
 	}
@@ -40,7 +42,7 @@ func TestStrokeBufferLifecycle(t *testing.T) {
 	if game.LiveStroke == nil || len(game.LiveStroke.Points) != 1 {
 		t.Fatalf("LiveStroke after start = %+v, want one point", game.LiveStroke)
 	}
-	relay := reg.StrokePoints(gameID, describerID, "s1", []StrokePoint{{X: 0.3, Y: 0.4}, {X: 0.5, Y: 0.6}})
+	relay := reg.StrokePoints(gameID, describerID, "s1", []domain.StrokePoint{{X: 0.3, Y: 0.4}, {X: 0.5, Y: 0.6}})
 	if relay == nil {
 		t.Fatalf("StrokePoints rejected")
 	}
@@ -69,7 +71,7 @@ func TestStrokeRejectedForNonDescriber(t *testing.T) {
 			break
 		}
 	}
-	stroke := CanvasStroke{ID: "x", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.1}}}
+	stroke := domain.CanvasStroke{ID: "x", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.1}}}
 	if reg.StrokeStart(gameID, other, stroke) {
 		t.Fatalf("StrokeStart accepted from a non-Describer")
 	}
@@ -80,14 +82,14 @@ func TestStrokeRejectedForNonDescriber(t *testing.T) {
 
 func TestStrokeRejectedOutsideDrawing(t *testing.T) {
 	t.Parallel()
-	stroke := CanvasStroke{ID: "s", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.1}}}
+	stroke := domain.CanvasStroke{ID: "s", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.1}}}
 
 	t.Run("round 1", func(t *testing.T) {
 		t.Parallel()
 		reg := NewRegistry()
 		gameID, _, _, _ := reachPlay(t, reg, "Marie Curie")
 		game := reg.Get(gameID)
-		game.Round2Mode = Round2ModeDrawing // mode is Drawing, but it is still Round 1
+		game.Round2Mode = domain.Round2ModeDrawing // mode is Drawing, but it is still Round 1
 		describerID := game.DescriberID
 		if _, err := reg.StartTurn(gameID, describerID); err != nil {
 			t.Fatalf("StartTurn: %v", err)
@@ -102,7 +104,7 @@ func TestStrokeRejectedOutsideDrawing(t *testing.T) {
 		reg := NewRegistry()
 		gameID, _, _, _ := reachPlay(t, reg, "Marie Curie")
 		game := reg.Get(gameID)
-		game.Round = DrawingRound // Round 2, but the mode is the default Charades
+		game.Round = domain.DrawingRound // Round 2, but the mode is the default Charades
 		describerID := game.DescriberID
 		if _, err := reg.StartTurn(gameID, describerID); err != nil {
 			t.Fatalf("StartTurn: %v", err)
@@ -117,8 +119,8 @@ func TestStrokeRejectedOutsideDrawing(t *testing.T) {
 		reg := NewRegistry()
 		gameID, _, _, _ := reachPlay(t, reg, "Marie Curie")
 		game := reg.Get(gameID)
-		game.Round2Mode = Round2ModeDrawing
-		game.Round = DrawingRound // Drawing Round 2, but the Turn is still awaiting Start
+		game.Round2Mode = domain.Round2ModeDrawing
+		game.Round = domain.DrawingRound // Drawing Round 2, but the Turn is still awaiting Start
 		if reg.StrokeStart(gameID, game.DescriberID, stroke) {
 			t.Fatalf("StrokeStart accepted before the Turn started")
 		}
@@ -151,7 +153,7 @@ func TestStrokesClearedOnTimeout(t *testing.T) {
 	if len(reg.Get(gameID).Strokes) != 1 {
 		t.Fatalf("buffer not populated before timeout")
 	}
-	if got := reg.ExpireTurns(now.Add(DefaultTurnDuration + time.Second)); len(got) != 1 {
+	if got := reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second)); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d transitions, want 1", len(got))
 	}
 	if got := reg.Get(gameID).Strokes; len(got) != 0 {
@@ -165,7 +167,7 @@ func TestStrokesInScopedSnapshot(t *testing.T) {
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
 	startAndEndStroke(t, reg, gameID, describerID, "done")
 	// Leave a second stroke in progress so the snapshot must include the live stroke too.
-	live := CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0.2, Y: 0.2}}}
+	live := domain.CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0.2, Y: 0.2}}}
 	if !reg.StrokeStart(gameID, describerID, live) {
 		t.Fatalf("StrokeStart for the live stroke rejected")
 	}
@@ -192,7 +194,7 @@ func TestStrokesInScopedSnapshot(t *testing.T) {
 
 func startAndEndStroke(t *testing.T, reg *Registry, gameID, describerID, strokeID string) {
 	t.Helper()
-	stroke := CanvasStroke{ID: strokeID, Color: "#1a1a2e", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.1}}}
+	stroke := domain.CanvasStroke{ID: strokeID, Color: "#1a1a2e", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.1}}}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart(%q) rejected", strokeID)
 	}
@@ -205,15 +207,15 @@ func TestUpdateSettingsRound2Mode(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
-	drawing := round2ModeDrawing
+	drawing := domain.Round2ModeDrawing.String()
 	settings, err := reg.UpdateSettings(game.ID, nil, nil, &drawing, nil)
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	if settings.Round2Mode != round2ModeDrawing {
-		t.Fatalf("wire round2Mode = %q, want %q", settings.Round2Mode, round2ModeDrawing)
+	if settings.Round2Mode != domain.Round2ModeDrawing.String() {
+		t.Fatalf("wire round2Mode = %q, want %q", settings.Round2Mode, domain.Round2ModeDrawing)
 	}
-	if reg.Get(game.ID).Round2Mode != Round2ModeDrawing {
+	if reg.Get(game.ID).Round2Mode != domain.Round2ModeDrawing {
 		t.Fatalf("stored round2Mode not Drawing")
 	}
 }
@@ -224,9 +226,9 @@ func TestUpdateSettingsRound2ModeOutOfRange(t *testing.T) {
 	game := mustCreate(t, reg)
 	bad := "scribble"
 	_, err := reg.UpdateSettings(game.ID, nil, nil, &bad, nil)
-	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != SettingsBoundsCode {
-		t.Fatalf("UpdateSettings out-of-range = %v, want %s", err, SettingsBoundsCode)
+	var cmdErr domain.CommandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
+		t.Fatalf("UpdateSettings out-of-range = %v, want %s", err, domain.SettingsBoundsCode)
 	}
 }
 
@@ -237,9 +239,9 @@ func TestUpdateSettingsRound2ModeFrozenAfterLock(t *testing.T) {
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
-	drawing := round2ModeDrawing
+	drawing := domain.Round2ModeDrawing.String()
 	_, err := reg.UpdateSettings(game.ID, nil, nil, &drawing, nil)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
 	}
@@ -249,10 +251,10 @@ func TestStrokeFillCommitsToBuffer(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	fill := CanvasStroke{
+	fill := domain.CanvasStroke{
 		ID:     "fill-1",
 		Color:  "#3d8bff",
-		Points: []StrokePoint{{X: 0.5, Y: 0.5}},
+		Points: []domain.StrokePoint{{X: 0.5, Y: 0.5}},
 	}
 	if !reg.StrokeFill(gameID, describerID, fill) {
 		t.Fatalf("StrokeFill rejected")
@@ -261,7 +263,7 @@ func TestStrokeFillCommitsToBuffer(t *testing.T) {
 	if len(game.Strokes) != 1 || game.Strokes[0].Tool != "fill" {
 		t.Fatalf("buffer after fill = %+v, want one fill stroke", game.Strokes)
 	}
-	if got := game.canvasStrokes(); len(got) != 1 {
+	if got := game.CanvasStrokes(); len(got) != 1 {
 		t.Fatalf("canvasStrokes = %d, want 1", len(got))
 	}
 }
@@ -270,11 +272,11 @@ func TestStrokeFillRejectedWithLiveStroke(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	open := CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.1}}}
+	open := domain.CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.1}}}
 	if !reg.StrokeStart(gameID, describerID, open) {
 		t.Fatalf("StrokeStart rejected")
 	}
-	fill := CanvasStroke{ID: "fill-1", Color: "#3d8bff", Points: []StrokePoint{{X: 0.5, Y: 0.5}}}
+	fill := domain.CanvasStroke{ID: "fill-1", Color: "#3d8bff", Points: []domain.StrokePoint{{X: 0.5, Y: 0.5}}}
 	if reg.StrokeFill(gameID, describerID, fill) {
 		t.Fatalf("StrokeFill accepted while a stroke is open")
 	}
@@ -302,7 +304,7 @@ func TestStrokeUndoRejectedWithLiveStrokeOrEmpty(t *testing.T) {
 	if _, ok := reg.StrokeUndo(gameID, describerID); ok {
 		t.Fatalf("StrokeUndo accepted on empty buffer")
 	}
-	open := CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.1}}}
+	open := domain.CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.1}}}
 	if !reg.StrokeStart(gameID, describerID, open) {
 		t.Fatalf("StrokeStart rejected")
 	}
@@ -338,7 +340,7 @@ func TestStrokeClearAbortsLiveStroke(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	open := CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.1}}}
+	open := domain.CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.1}}}
 	if !reg.StrokeStart(gameID, describerID, open) {
 		t.Fatalf("StrokeStart rejected")
 	}
@@ -355,7 +357,9 @@ func TestStrokeEraserToolRoundTrip(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	stroke := CanvasStroke{ID: "e1", Tool: "eraser", Color: "#000", Width: 10, Points: []StrokePoint{{X: 0.2, Y: 0.2}}}
+	stroke := domain.CanvasStroke{
+		ID: "e1", Tool: "eraser", Color: "#000", Width: 10, Points: []domain.StrokePoint{{X: 0.2, Y: 0.2}},
+	}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected for eraser")
 	}
@@ -372,7 +376,7 @@ func TestStrokePointsFloodCoalesces(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	stroke := CanvasStroke{ID: "flood", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0, Y: 0}}}
+	stroke := domain.CanvasStroke{ID: "flood", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0, Y: 0}}}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected")
 	}
@@ -380,9 +384,9 @@ func TestStrokePointsFloodCoalesces(t *testing.T) {
 	game.StrokePointTokens = 0
 	game.StrokePointLastRefill = time.Now()
 
-	flood := make([]StrokePoint, 500)
+	flood := make([]domain.StrokePoint, 500)
 	for i := range flood {
-		flood[i] = StrokePoint{X: float64(i) / 500, Y: float64(i) / 500}
+		flood[i] = domain.StrokePoint{X: float64(i) / 500, Y: float64(i) / 500}
 	}
 	relay := reg.StrokePoints(gameID, describerID, "flood", flood)
 	if len(relay) == 0 {
@@ -401,7 +405,7 @@ func TestStrokePointsUsesRegistryClock(t *testing.T) {
 	frozen := time.Date(2026, 6, 28, 12, 0, 0, 0, time.UTC)
 	reg := withClock(frozen)
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	stroke := CanvasStroke{ID: "clock", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0, Y: 0}}}
+	stroke := domain.CanvasStroke{ID: "clock", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0, Y: 0}}}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected")
 	}
@@ -409,9 +413,9 @@ func TestStrokePointsUsesRegistryClock(t *testing.T) {
 	game.StrokePointTokens = 1
 	game.StrokePointLastRefill = frozen
 
-	flood := make([]StrokePoint, 50)
+	flood := make([]domain.StrokePoint, 50)
 	for i := range flood {
-		flood[i] = StrokePoint{X: float64(i) / 50, Y: float64(i) / 50}
+		flood[i] = domain.StrokePoint{X: float64(i) / 50, Y: float64(i) / 50}
 	}
 	if relay := reg.StrokePoints(gameID, describerID, "clock", flood); len(relay) == 0 {
 		t.Fatal("StrokePoints with one token returned nothing")
@@ -429,13 +433,13 @@ func TestStrokePointsCompressionDedup(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	stroke := CanvasStroke{ID: "micro", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0, Y: 0}}}
+	stroke := domain.CanvasStroke{ID: "micro", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0, Y: 0}}}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected")
 	}
-	micro := make([]StrokePoint, 100)
+	micro := make([]domain.StrokePoint, 100)
 	for i := range micro {
-		micro[i] = StrokePoint{X: 0.0001 * float64(i), Y: 0}
+		micro[i] = domain.StrokePoint{X: 0.0001 * float64(i), Y: 0}
 	}
 	relay := reg.StrokePoints(gameID, describerID, "micro", micro)
 	game := reg.Get(gameID)
@@ -451,13 +455,13 @@ func TestStrokePointsLegitimatePathPreserved(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
-	stroke := CanvasStroke{ID: "path", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0, Y: 0}}}
+	stroke := domain.CanvasStroke{ID: "path", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0, Y: 0}}}
 	if !reg.StrokeStart(gameID, describerID, stroke) {
 		t.Fatalf("StrokeStart rejected")
 	}
-	points := make([]StrokePoint, 60)
+	points := make([]domain.StrokePoint, 60)
 	for i := range points {
-		points[i] = StrokePoint{X: float64(i) / 60, Y: 0.5}
+		points[i] = domain.StrokePoint{X: float64(i) / 60, Y: 0.5}
 	}
 	relay := reg.StrokePoints(gameID, describerID, "path", points)
 	if len(relay) != 60 {
@@ -474,22 +478,22 @@ func TestStrokeBufferStrokeCountCap(t *testing.T) {
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
 	game := reg.Get(gameID)
-	dot := []StrokePoint{{X: 0, Y: 0}}
+	dot := []domain.StrokePoint{{X: 0, Y: 0}}
 	// Seed the buffer to the stroke-count cap directly (one point each keeps the point cap slack).
-	game.Strokes = make([]CanvasStroke, maxEntryStrokes)
+	game.Strokes = make([]domain.CanvasStroke, domain.MaxEntryStrokes)
 	for i := range game.Strokes {
-		game.Strokes[i] = CanvasStroke{ID: "seed", Tool: "pen", Points: dot}
+		game.Strokes[i] = domain.CanvasStroke{ID: "seed", Tool: "pen", Points: dot}
 	}
-	over := CanvasStroke{ID: "over", Color: "#000", Width: 5, Points: dot}
+	over := domain.CanvasStroke{ID: "over", Color: "#000", Width: 5, Points: dot}
 	if reg.StrokeStart(gameID, describerID, over) {
 		t.Fatalf("StrokeStart accepted over stroke-count cap")
 	}
-	overFill := CanvasStroke{ID: "overfill", Color: "#000", Points: dot}
+	overFill := domain.CanvasStroke{ID: "overfill", Color: "#000", Points: dot}
 	if reg.StrokeFill(gameID, describerID, overFill) {
 		t.Fatalf("StrokeFill accepted over stroke-count cap")
 	}
-	if got := len(reg.Get(gameID).Strokes); got != maxEntryStrokes {
-		t.Fatalf("buffer strokes = %d, want %d", got, maxEntryStrokes)
+	if got := len(reg.Get(gameID).Strokes); got != domain.MaxEntryStrokes {
+		t.Fatalf("buffer strokes = %d, want %d", got, domain.MaxEntryStrokes)
 	}
 }
 
@@ -500,21 +504,21 @@ func TestStrokeBufferPointCap(t *testing.T) {
 	game := reg.Get(gameID)
 	// Seed the buffer to just under the point cap, then open a live stroke and flood it: the append
 	// path must coalesce in place rather than grow the buffer past the cap.
-	seed := CanvasStroke{ID: "seed", Tool: "pen", Points: make([]StrokePoint, maxEntryStrokePoints-5)}
-	game.Strokes = []CanvasStroke{seed}
-	live := CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []StrokePoint{{X: 0, Y: 0}}}
+	seed := domain.CanvasStroke{ID: "seed", Tool: "pen", Points: make([]domain.StrokePoint, domain.MaxEntryStrokePoints-5)}
+	game.Strokes = []domain.CanvasStroke{seed}
+	live := domain.CanvasStroke{ID: "live", Color: "#000", Width: 5, Points: []domain.StrokePoint{{X: 0, Y: 0}}}
 	if !reg.StrokeStart(gameID, describerID, live) {
 		t.Fatalf("StrokeStart rejected just under cap")
 	}
 	game.StrokePointLastRefill = time.Time{} // fresh bucket so the rate limiter isn't the binding constraint
-	flood := make([]StrokePoint, 500)
+	flood := make([]domain.StrokePoint, 500)
 	for i := range flood {
-		flood[i] = StrokePoint{X: float64(i) / 500, Y: 0.5}
+		flood[i] = domain.StrokePoint{X: float64(i) / 500, Y: 0.5}
 	}
 	reg.StrokePoints(gameID, describerID, "live", flood)
 	// Allow the +1 slack from the transition call that straddles the cap.
-	if got := reg.Get(gameID).bufferPointCount(); got > maxEntryStrokePoints+1 {
-		t.Fatalf("buffer points = %d, want <= %d", got, maxEntryStrokePoints+1)
+	if got := reg.Get(gameID).BufferPointCount(); got > domain.MaxEntryStrokePoints+1 {
+		t.Fatalf("buffer points = %d, want <= %d", got, domain.MaxEntryStrokePoints+1)
 	}
 }
 
@@ -522,23 +526,23 @@ func TestStrokeParamsSanitized(t *testing.T) {
 	t.Parallel()
 	// The registry stores whatever the handler hands it; the handler is where sanitization happens,
 	// so exercise the helpers directly (they are the wire-boundary contract).
-	if got := NormalizeStrokeColor("javascript:alert(1)"); got != "#000000" {
+	if got := domain.NormalizeStrokeColor("javascript:alert(1)"); got != "#000000" {
 		t.Fatalf("NormalizeStrokeColor(malformed) = %q, want #000000", got)
 	}
-	if got := NormalizeStrokeColor("#2EC27E"); got != "#2EC27E" {
+	if got := domain.NormalizeStrokeColor("#2EC27E"); got != "#2EC27E" {
 		t.Fatalf("NormalizeStrokeColor(valid) = %q, want passthrough", got)
 	}
-	if got := NormalizeStrokeColor("#abc"); got != "#abc" {
+	if got := domain.NormalizeStrokeColor("#abc"); got != "#abc" {
 		t.Fatalf("NormalizeStrokeColor(#rgb) = %q, want passthrough", got)
 	}
-	if got := ClampStrokeWidth(1e9); got != maxStrokeWidth {
-		t.Fatalf("ClampStrokeWidth(huge) = %v, want %v", got, maxStrokeWidth)
+	if got := domain.ClampStrokeWidth(1e9); got != domain.MaxStrokeWidth {
+		t.Fatalf("ClampStrokeWidth(huge) = %v, want %v", got, domain.MaxStrokeWidth)
 	}
-	if got := ClampStrokeWidth(0); got != minStrokeWidth {
-		t.Fatalf("ClampStrokeWidth(0) = %v, want %v", got, minStrokeWidth)
+	if got := domain.ClampStrokeWidth(0); got != domain.MinStrokeWidth {
+		t.Fatalf("ClampStrokeWidth(0) = %v, want %v", got, domain.MinStrokeWidth)
 	}
-	if got := ClampStrokeWidth(math.NaN()); got != minStrokeWidth {
-		t.Fatalf("ClampStrokeWidth(NaN) = %v, want %v", got, minStrokeWidth)
+	if got := domain.ClampStrokeWidth(math.NaN()); got != domain.MinStrokeWidth {
+		t.Fatalf("ClampStrokeWidth(NaN) = %v, want %v", got, domain.MinStrokeWidth)
 	}
 }
 
@@ -547,7 +551,7 @@ func TestStrokeFillUndoSnapshotExcludesEntry(t *testing.T) {
 	reg := NewRegistry()
 	gameID, describerID := reachDrawingTurn(t, reg, "Marie Curie")
 	startAndEndStroke(t, reg, gameID, describerID, "s1")
-	fill := CanvasStroke{ID: "fill-1", Color: "#2ec27e", Points: []StrokePoint{{X: 0.4, Y: 0.4}}}
+	fill := domain.CanvasStroke{ID: "fill-1", Color: "#2ec27e", Points: []domain.StrokePoint{{X: 0.4, Y: 0.4}}}
 	if !reg.StrokeFill(gameID, describerID, fill) {
 		t.Fatalf("StrokeFill rejected")
 	}
@@ -578,12 +582,12 @@ func TestStrokeWireMappingPreservesJSONShape(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		points []StrokePoint
+		points []domain.StrokePoint
 		want   string
 	}{
 		{name: "nil stays null", points: nil, want: `null`},
-		{name: "empty stays empty array", points: []StrokePoint{}, want: `[]`},
-		{name: "values keep lowercase keys", points: []StrokePoint{{X: 0.25, Y: 0.5}}, want: `[{"x":0.25,"y":0.5}]`},
+		{name: "empty stays empty array", points: []domain.StrokePoint{}, want: `[]`},
+		{name: "values keep lowercase keys", points: []domain.StrokePoint{{X: 0.25, Y: 0.5}}, want: `[{"x":0.25,"y":0.5}]`},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -606,9 +610,9 @@ func TestStrokesToWireRoundTripsThroughJSON(t *testing.T) {
 	if encoded, err := json.Marshal(strokesToWire(nil)); err != nil || string(encoded) != "null" {
 		t.Fatalf("nil buffer JSON = %s (err %v), want null", encoded, err)
 	}
-	buffer := []CanvasStroke{
-		{ID: "s1", Color: "#1a1a2e", Width: 5, Points: []StrokePoint{{X: 0.1, Y: 0.2}}},
-		{ID: "s2", Tool: "eraser", Color: "#000000", Width: 10, Points: []StrokePoint{{X: 0.3, Y: 0.4}}},
+	buffer := []domain.CanvasStroke{
+		{ID: "s1", Color: "#1a1a2e", Width: 5, Points: []domain.StrokePoint{{X: 0.1, Y: 0.2}}},
+		{ID: "s2", Tool: "eraser", Color: "#000000", Width: 10, Points: []domain.StrokePoint{{X: 0.3, Y: 0.4}}},
 	}
 	encoded, err := json.Marshal(strokesToWire(buffer))
 	if err != nil {

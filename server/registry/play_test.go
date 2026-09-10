@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
@@ -19,12 +21,12 @@ func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
 	if result.Entry.Text == "" {
 		t.Fatalf("StartTurn did not draw an Entry for the Describer")
 	}
-	if result.Turn.Phase != turnPhaseInProgress {
+	if result.Turn.Phase != domain.PhaseInProgress.String() {
 		t.Fatalf("turn phase = %q, want inProgress", result.Turn.Phase)
 	}
 	stored := reg.Get(gameID)
-	if !stored.Deadline.Equal(now.Add(DefaultTurnDuration)) {
-		t.Fatalf("deadline = %v, want %v (server-owned)", stored.Deadline, now.Add(DefaultTurnDuration))
+	if !stored.Deadline.Equal(now.Add(domain.DefaultTurnDuration)) {
+		t.Fatalf("deadline = %v, want %v (server-owned)", stored.Deadline, now.Add(domain.DefaultTurnDuration))
 	}
 	if len(stored.Hat) != 1 {
 		t.Fatalf("hat size after draw = %d, want 1", len(stored.Hat))
@@ -35,7 +37,7 @@ func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
-	game := mustCreate(t, reg, GameParams{TurnDuration: 3 * time.Second})
+	game := mustCreate(t, reg, domain.GameParams{TurnDuration: 3 * time.Second})
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -106,8 +108,8 @@ func TestStartTurnRejectsWhenTurnAlreadyActive(t *testing.T) {
 	assertCommandError(t, err, "TURN_ALREADY_ACTIVE")
 
 	after := reg.Get(gameID)
-	if after.Phase != PhaseInProgress {
-		t.Fatalf("phase = %v, want %v after rejected StartTurn", after.Phase, PhaseInProgress)
+	if after.Phase != domain.PhaseInProgress {
+		t.Fatalf("phase = %v, want %v after rejected StartTurn", after.Phase, domain.PhaseInProgress)
 	}
 	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {
 		t.Fatal("rejected StartTurn changed the in-hand Entry")
@@ -130,7 +132,7 @@ func TestStartTurnRejectsEmptyHat(t *testing.T) {
 	assertCommandError(t, err, "HAT_EMPTY")
 
 	stored := reg.Get(gameID)
-	if stored.Phase == PhaseInProgress {
+	if stored.Phase == domain.PhaseInProgress {
 		t.Fatal("rejected StartTurn on empty Hat started the Turn")
 	}
 	if stored.CurrentEntry != nil {
@@ -201,7 +203,7 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	if first.Scores[teamA] != 1 {
 		t.Fatalf("score after first GotIt = %d, want 1", first.Scores[teamA])
 	}
-	if first.Boundary != GotItContinue {
+	if first.Boundary != domain.GotItContinue {
 		t.Fatalf("Turn ended early with Entries still in the Hat: boundary = %q", first.Boundary)
 	}
 	if first.NextEntry == nil {
@@ -217,11 +219,11 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	if second.Scores[teamA] != 2 {
 		t.Fatalf("score after second GotIt = %d, want 2", second.Scores[teamA])
 	}
-	if second.Boundary != GotItEnterRecap {
+	if second.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("second GotIt boundary = %q, want enterRecap", second.Boundary)
 	}
 	confirmed := confirmRecapOK(t, reg, gameID, players[0].Player.ID)
-	if confirmed.Boundary != GotItRoundCarry {
+	if confirmed.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("recap confirm boundary = %q, want roundCarry", confirmed.Boundary)
 	}
 	if confirmed.Round != 2 {
@@ -235,11 +237,11 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	}
 	// The same Describer keeps the Turn (awaitingStart) with leftover time to resume under Round 2.
 	stored := reg.Get(gameID)
-	if stored.activeTeamID() != teamA || stored.DescriberID != players[0].Player.ID {
+	if stored.ActiveTeamID() != teamA || stored.DescriberID != players[0].Player.ID {
 		t.Fatalf("carry-over changed the active unit/Describer: team=%q describer=%q",
-			stored.activeTeamID(), stored.DescriberID)
+			stored.ActiveTeamID(), stored.DescriberID)
 	}
-	if stored.Phase != PhaseAwaitingStart {
+	if stored.Phase != domain.PhaseAwaitingStart {
 		t.Fatalf("carry-over phase = %v, want awaitingStart", stored.Phase)
 	}
 	if stored.CarryRemaining <= 0 {
@@ -258,31 +260,31 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	}
 
 	// Within the window nothing expires.
-	if got := reg.ExpireTurns(now.Add(DefaultTurnDuration)); len(got) != 0 {
+	if got := reg.ExpireTurns(now.Add(domain.DefaultTurnDuration)); len(got) != 0 {
 		t.Fatalf("turn expired at the deadline boundary: %v", got)
 	}
 	// Past the deadline the Turn ends into recap: the in-hand Entry is logged as a missed row and
 	// held out of the Hat until confirm (issue 68 — the Describer may still reclassify it), so the
 	// Hat has only the one undrawn Entry during recap.
-	transitions := reg.ExpireTurns(now.Add(DefaultTurnDuration + time.Second))
+	transitions := reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second))
 	if len(transitions) != 1 || transitions[0].GameID != gameID {
 		t.Fatalf("ExpireTurns = %v, want one transition for %q", transitions, gameID)
 	}
-	if transitions[0].Payload["reason"] != RecapReasonTimeout {
+	if transitions[0].Payload["reason"] != domain.RecapReasonTimeout {
 		t.Fatalf("turnRecap reason = %v, want timeout", transitions[0].Payload["reason"])
 	}
 	stored := reg.Get(gameID)
 	if len(stored.Hat) != 1 {
 		t.Fatalf("hat size during recap = %d, want 1 (missed Entry returns on confirm)", len(stored.Hat))
 	}
-	if len(stored.TurnLog) != 1 || stored.TurnLog[0].Outcome != turnOutcomeMissed {
+	if len(stored.TurnLog) != 1 || stored.TurnLog[0].Outcome != domain.TurnOutcomeMissed {
 		t.Fatalf("turn log = %v, want one missed row", stored.TurnLog)
 	}
-	if stored.Phase == PhaseInProgress || stored.Phase != PhaseRecap {
+	if stored.Phase == domain.PhaseInProgress || stored.Phase != domain.PhaseRecap {
 		t.Fatalf("Turn not in recap after timeout")
 	}
-	if stored.activeTeamID() != teamA {
-		t.Fatalf("active team before recap confirm = %q, want %q", stored.activeTeamID(), teamA)
+	if stored.ActiveTeamID() != teamA {
+		t.Fatalf("active team before recap confirm = %q, want %q", stored.ActiveTeamID(), teamA)
 	}
 	// Left as missed, the in-hand Entry returns to the Hat on confirm (no steal) and the Turn
 	// passes to the next Team.
@@ -291,8 +293,8 @@ func TestTurnTimeoutReturnsEntryAndPassesTurn(t *testing.T) {
 	if len(stored.Hat) != 2 {
 		t.Fatalf("hat size after confirm = %d, want 2 (missed Entry returned)", len(stored.Hat))
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team after timeout = %q, want next team %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team after timeout = %q, want next team %q", stored.ActiveTeamID(), teamB)
 	}
 	_ = teamA
 }
@@ -315,7 +317,7 @@ func TestDescriberRotatesAcrossTurns(t *testing.T) {
 		if _, err := reg.StartTurn(gameID, describerID); err != nil {
 			t.Fatalf("turn %d StartTurn: %v", turn, err)
 		}
-		deadline = deadline.Add(DefaultTurnDuration + time.Second)
+		deadline = deadline.Add(domain.DefaultTurnDuration + time.Second)
 		expireAndConfirmTurn(t, reg, gameID, deadline)
 	}
 }
@@ -328,11 +330,11 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
 	res := reachRoundIntermission(t, reg, gameID, "")
-	if res.Boundary != GotItRoundEnded {
+	if res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if stored.Stage != StagePlay || stored.Round != 1 {
+	if stored.Stage != domain.StagePlay || stored.Round != 1 {
 		t.Fatalf("after Round 1 end: stage=%v round=%d, want play/1 (intermission)", stored.Stage, stored.Round)
 	}
 	if stored.IntermissionUntil.IsZero() {
@@ -344,7 +346,7 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 		t.Fatalf("intermission advanced early: %d transitions", len(got))
 	}
 	// After the deadline, Round 2 auto-advances.
-	transitions := reg.AdvanceIntermissions(now.Add(DefaultIntermissionDuration + time.Second))
+	transitions := reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second))
 	if len(transitions) != 1 {
 		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(transitions))
 	}
@@ -357,8 +359,8 @@ func TestRoundEndAutoAdvancesToNextTeam(t *testing.T) {
 	}
 	// Pointers carry forward: the next Team (teamB) opens Round 2, its first member describes,
 	// and teamA's Turn count ticked.
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("Round 2 active team = %q, want next Team %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("Round 2 active team = %q, want next Team %q", stored.ActiveTeamID(), teamB)
 	}
 	if stored.DescriberID != players[2].Player.ID {
 		t.Fatalf("Round 2 describer = %q, want teamB first member %q", stored.DescriberID, players[2].Player.ID)
@@ -374,7 +376,7 @@ func TestStartNextRoundSkipsIntermission(t *testing.T) {
 	reg := withClock(now)
 	gameID, players, _, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != GotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	if got := reg.AdvanceIntermissions(now); len(got) != 0 {
@@ -395,8 +397,8 @@ func TestStartNextRoundSkipsIntermission(t *testing.T) {
 	if !stored.IntermissionUntil.IsZero() {
 		t.Fatalf("intermission still active after skip")
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", stored.ActiveTeamID(), teamB)
 	}
 	if stored.DescriberID != players[2].Player.ID {
 		t.Fatalf("describer = %q, want %q", stored.DescriberID, players[2].Player.ID)
@@ -411,7 +413,7 @@ func TestStartNextRoundRejectsWhenNotInIntermission(t *testing.T) {
 	_ = teamB
 
 	_, err := reg.StartNextRound(gameID)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "NOT_IN_INTERMISSION" {
 		t.Fatalf("StartNextRound during play = %v, want NOT_IN_INTERMISSION", err)
 	}
@@ -421,7 +423,7 @@ func TestStartNextRoundRejectsWhenNotInIntermission(t *testing.T) {
 	gameID, _, teamA, teamB = reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	_ = teamA
 	_ = teamB
-	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != GotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 	if _, startErr := reg.StartNextRound(gameID); startErr != nil {
@@ -440,14 +442,14 @@ func TestStartNextRoundRaceWithAdvanceIntermissions(t *testing.T) {
 	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	_ = teamA
 	_ = teamB
-	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != GotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 
 	if _, err := reg.StartNextRound(gameID); err != nil {
 		t.Fatalf("StartNextRound: %v", err)
 	}
-	if got := reg.AdvanceIntermissions(now.Add(DefaultIntermissionDuration + time.Second)); len(got) != 0 {
+	if got := reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second)); len(got) != 0 {
 		t.Fatalf("AdvanceIntermissions after skip = %d transitions, want 0", len(got))
 	}
 	if reg.Get(gameID).Round != 2 {
@@ -459,7 +461,7 @@ func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
-	game := mustCreate(t, reg, GameParams{IntermissionDuration: 2 * time.Second})
+	game := mustCreate(t, reg, domain.GameParams{IntermissionDuration: 2 * time.Second})
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
@@ -471,7 +473,7 @@ func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	if _, err := reg.StartPlay(game.ID); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if res := reachRoundIntermission(t, reg, game.ID, ""); res.Boundary != GotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, game.ID, ""); res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
 	}
 	if got := reg.Get(game.ID).IntermissionUntil; !got.Equal(now.Add(2 * time.Second)) {
@@ -489,12 +491,12 @@ func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
 	reg := withClock(now)
 	gameID, _, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 
-	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != GotItRoundEnded {
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 	stored := reg.Get(gameID)
 	// The Turn is closed the moment the Round ends, so a stale deadline can't reactivate the clock.
-	if stored.Phase == PhaseInProgress {
+	if stored.Phase == domain.PhaseInProgress {
 		t.Fatalf("Turn still active during the intermission")
 	}
 
@@ -505,17 +507,17 @@ func TestRoundIntermissionDoesNotExpireTurn(t *testing.T) {
 		t.Fatalf("ExpireTurns fired during the intermission: %v", got)
 	}
 	stored = reg.Get(gameID)
-	if stored.Round != 1 || stored.activeTeamID() != teamA {
-		t.Fatalf("rotation moved during the intermission: round=%d active=%q", stored.Round, stored.activeTeamID())
+	if stored.Round != 1 || stored.ActiveTeamID() != teamA {
+		t.Fatalf("rotation moved during the intermission: round=%d active=%q", stored.Round, stored.ActiveTeamID())
 	}
 
 	// The intermission still auto-advances exactly once, to the next Team.
-	if got := reg.AdvanceIntermissions(now.Add(DefaultIntermissionDuration + time.Second)); len(got) != 1 {
+	if got := reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second)); len(got) != 1 {
 		t.Fatalf("AdvanceIntermissions = %d transitions, want 1", len(got))
 	}
 	stored = reg.Get(gameID)
-	if stored.Round != 2 || stored.activeTeamID() != teamB {
-		t.Fatalf("after advance: round=%d active=%q, want 2/%s", stored.Round, stored.activeTeamID(), teamB)
+	if stored.Round != 2 || stored.ActiveTeamID() != teamB {
+		t.Fatalf("after advance: round=%d active=%q, want 2/%s", stored.Round, stored.ActiveTeamID(), teamB)
 	}
 }
 
@@ -530,19 +532,19 @@ func TestPlayThroughAllRoundsFinishes(t *testing.T) {
 	// keeps describing (issue 75, ADR 0016): Rounds 1–2 carry over (no intermission, no rotation),
 	// Round 3 finishes the Game directly.
 	r1 := playRoundToBoundary(t, reg, gameID)
-	if r1.Boundary != GotItRoundCarry {
+	if r1.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("Round 1 boundary = %q, want roundCarry", r1.Boundary)
 	}
 	r2 := playRoundToBoundary(t, reg, gameID)
-	if r2.Boundary != GotItRoundCarry {
+	if r2.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("Round 2 boundary = %q, want roundCarry", r2.Boundary)
 	}
 
 	round3 := playRoundToBoundary(t, reg, gameID)
-	if round3.Boundary != GotItFinished {
+	if round3.Boundary != domain.GotItFinished {
 		t.Fatalf("Round 3 boundary = %q, want finished", round3.Boundary)
 	}
-	if reg.Get(gameID).Stage != StageFinished {
+	if reg.Get(gameID).Stage != domain.StageFinished {
 		t.Fatalf("stage after Round 3 = %v, want finished", reg.Get(gameID).Stage)
 	}
 

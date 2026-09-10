@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -168,7 +169,7 @@ func reachFFAPlayWS(
 	conns := map[string]*websocket.Conn{hostID: host, guestID: guest, otherID: other}
 	all := []*websocket.Conn{host, guest, other}
 
-	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	drainAll(t, eventSettingsChanged, all...)
 	sendCommand(t, host, "lockRoster", struct{}{})
 	drainAll(t, eventStageChanged, all...)
@@ -220,7 +221,7 @@ func assertWSRoundCarry(t *testing.T, round int, confirmed map[string]any) {
 		t.Fatalf("carry-over must not carry an intermission deadline: %v", confirmed)
 	}
 	turn := asObject(t, confirmed["turn"])
-	if turn["phase"] != registry.TurnPhaseAwaitingStart {
+	if turn["phase"] != domain.TurnPhaseAwaitingStart {
 		t.Fatalf("carry-over turn phase = %v, want awaitingStart", turn["phase"])
 	}
 	if turn["carryRemainingMs"] == nil {

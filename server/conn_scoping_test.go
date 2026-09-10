@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -110,16 +111,16 @@ func assertNoSecretLeak(t *testing.T, event string, scope *registry.GameScope, b
 func TestScopeEventPayloadIsSingleGateForScopedEvents(t *testing.T) {
 	t.Parallel()
 	const describer = "d1"
-	submissionScopeValue := registry.NewGameScope(registry.StageSubmission, "", registry.PlayFormatTeams, "", nil)
+	submissionScopeValue := registry.NewGameScope(domain.StageSubmission, "", domain.PlayFormatTeams, "", nil)
 	submissionScope := &submissionScopeValue
-	playScopeValue := registry.NewGameScope(registry.StagePlay, describer, registry.PlayFormatFreeForAll, "", nil)
+	playScopeValue := registry.NewGameScope(domain.StagePlay, describer, domain.PlayFormatFreeForAll, "", nil)
 	playScope := &playScopeValue
 
 	entryEvent := func() map[string]any {
 		return map[string]any{"playerId": "author", "entry": registry.EntryWire{ID: "e1", Text: "secret"}}
 	}
 	logEvent := func() map[string]any {
-		return map[string]any{"log": []registry.TurnLogEntry{{EntryID: "e1", Outcome: "guessed"}}}
+		return map[string]any{"log": []domain.TurnLogEntry{{EntryID: "e1", Outcome: "guessed"}}}
 	}
 
 	cases := []struct {

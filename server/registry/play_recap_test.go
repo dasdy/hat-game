@@ -3,6 +3,8 @@ package registry
 import (
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestTurnTimeoutEntersRecapWithoutRotation(t *testing.T) {
@@ -13,10 +15,10 @@ func TestTurnTimeoutEntersRecapWithoutRotation(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	expireAndConfirmTurn(t, reg, gameID, now.Add(DefaultTurnDuration+time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(domain.DefaultTurnDuration+time.Second))
 	stored := reg.Get(gameID)
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q after recap confirm", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q after recap confirm", stored.ActiveTeamID(), teamB)
 	}
 	_ = teamA
 }
@@ -33,11 +35,11 @@ func TestRecapReviseGotToPenaltyRecomputesScore(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatal("expected recap after last GotIt")
 	}
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: reg.Get(gameID).TurnLog[0].EntryID, Outcome: turnOutcomePenalty},
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: reg.Get(gameID).TurnLog[0].EntryID, Outcome: domain.TurnOutcomePenalty},
 	})
 	if err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
@@ -63,12 +65,12 @@ func TestFFARecapReviseGuesser(t *testing.T) {
 		t.Fatalf("GotIt: %v", err)
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
-	_, err := reg.ReviseTurnOutcome(gameID, mara, []TurnRevision{
-		{EntryID: entryID, Outcome: TurnOutcomeGot, GuesserID: mara},
+	_, err := reg.ReviseTurnOutcome(gameID, mara, []domain.TurnRevision{
+		{EntryID: entryID, Outcome: domain.TurnOutcomeGot, GuesserID: mara},
 	})
-	assertCommandError(t, err, invalidCreditCode)
-	if _, reviseErr := reg.ReviseTurnOutcome(gameID, mara, []TurnRevision{
-		{EntryID: entryID, Outcome: TurnOutcomeGot, GuesserID: theo},
+	assertCommandError(t, err, domain.InvalidCreditCode)
+	if _, reviseErr := reg.ReviseTurnOutcome(gameID, mara, []domain.TurnRevision{
+		{EntryID: entryID, Outcome: domain.TurnOutcomeGot, GuesserID: theo},
 	}); reviseErr != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", reviseErr)
 	}
@@ -89,20 +91,20 @@ func TestRecapTimeoutAutoConfirms(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	expireAt := now.Add(DefaultTurnDuration + time.Second)
+	expireAt := now.Add(domain.DefaultTurnDuration + time.Second)
 	reg.ExpireTurns(expireAt)
-	if reg.Get(gameID).Phase != PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatal("expected recap after timeout")
 	}
-	transitions := reg.ExpireRecaps(expireAt.Add(defaultRecapDuration + time.Second))
+	transitions := reg.ExpireRecaps(expireAt.Add(domain.DefaultRecapDuration + time.Second))
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireRecaps = %d, want 1", len(transitions))
 	}
-	if reg.Get(gameID).inRecap() {
+	if reg.Get(gameID).InRecap() {
 		t.Fatal("recap still active after auto-confirm")
 	}
-	if reg.Get(gameID).activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q", reg.Get(gameID).activeTeamID(), teamB)
+	if reg.Get(gameID).ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", reg.Get(gameID).ActiveTeamID(), teamB)
 	}
 }
 
@@ -123,11 +125,11 @@ func TestTurnTimeoutWithPenaltiesEntersRecapBeforeHatEmpty(t *testing.T) {
 	if len(stored.Hat) == 0 {
 		t.Fatal("Hat should still have Entries after one Penalty on a three-Entry Hat")
 	}
-	transitions := reg.ExpireTurns(now.Add(DefaultTurnDuration + time.Second))
+	transitions := reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second))
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(transitions))
 	}
-	if reg.Get(gameID).Phase != PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatal("expected recap when Turn times out with Penalties and Hat not empty")
 	}
 }
@@ -146,21 +148,21 @@ func TestPenaltyHoldEntersRecapInsteadOfImmediateTurnEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("expected recap when Hat drawable-empty with Penalty hold")
 	}
-	if stored.Phase == PhaseInProgress {
+	if stored.Phase == domain.PhaseInProgress {
 		t.Fatal("Turn should not stay active during recap")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
@@ -170,8 +172,8 @@ func TestPenaltyHoldEntersRecapInsteadOfImmediateTurnEnd(t *testing.T) {
 	if len(stored.Hat) != 1 {
 		t.Fatalf("Hat = %d after confirm, want 1 (penalized Entry merged)", len(stored.Hat))
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q after recap confirm", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q after recap confirm", stored.ActiveTeamID(), teamB)
 	}
 	_ = teamA
 }
@@ -190,25 +192,25 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt first: %v", err)
 	}
-	if res.Boundary != GotItContinue {
+	if res.Boundary != domain.GotItContinue {
 		t.Fatalf("first GotIt boundary = %v, want continue", res.Boundary)
 	}
 	res, err = reg.GotIt(gameID, describer, "")
 	if err != nil {
 		t.Fatalf("GotIt second: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("second GotIt boundary = %v, want recap", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if stored.RecapPendingBoundary != GotItRoundEnded {
+	if stored.RecapPendingBoundary != domain.GotItRoundEnded {
 		t.Fatalf("pending boundary = %v, want roundEnded", stored.RecapPendingBoundary)
 	}
-	revisions := make([]TurnRevision, 0, len(stored.TurnLog))
+	revisions := make([]domain.TurnRevision, 0, len(stored.TurnLog))
 	for _, row := range stored.TurnLog {
-		revisions = append(revisions, TurnRevision{
+		revisions = append(revisions, domain.TurnRevision{
 			EntryID: row.EntryID,
-			Outcome: turnOutcomePenalty,
+			Outcome: domain.TurnOutcomePenalty,
 		})
 	}
 	if _, err = reg.ReviseTurnOutcome(gameID, describer, revisions); err != nil {
@@ -219,7 +221,7 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue (round not over)", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
@@ -229,8 +231,8 @@ func TestRoundBoundaryRecapRevisePenaltiesContinuesRound(t *testing.T) {
 	if len(stored.Hat) != 2 {
 		t.Fatalf("Hat = %d after confirm, want 2 Entries back in Hat", len(stored.Hat))
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q after recap confirm", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q after recap confirm", stored.ActiveTeamID(), teamB)
 	}
 	if confirmed.Scores[teamA] != -2 {
 		t.Fatalf("score = %d, want -2 after two Penalties", confirmed.Scores[teamA])
@@ -254,14 +256,14 @@ func TestPenaltyHoldOnlyHatEntersRecapImmediately(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap when Hat is empty and Penalty hold remains", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("expected recap when Hat is empty and Penalty hold remains")
 	}
-	if stored.Phase == PhaseInProgress {
+	if stored.Phase == domain.PhaseInProgress {
 		t.Fatal("Turn clock should stop on recap entry")
 	}
 	if !stored.Deadline.IsZero() {
@@ -277,15 +279,15 @@ func TestPenaltyHoldOnlyHatEntersRecapImmediately(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
 	if len(stored.Hat) != 1 {
 		t.Fatalf("Hat = %d after confirm, want 1 penalized Entry merged back", len(stored.Hat))
 	}
-	if reg.Get(gameID).activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q", reg.Get(gameID).activeTeamID(), teamB)
+	if reg.Get(gameID).ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", reg.Get(gameID).ActiveTeamID(), teamB)
 	}
 	_ = teamA
 }
@@ -302,7 +304,7 @@ func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatal("expected recap after hat emptied")
 	}
 	if len(res.Log) == 0 || res.Log[0].Text == "" {
@@ -329,7 +331,7 @@ func reachRecap(t *testing.T, reg *Registry, gameID, describerID string) {
 	if _, err := reg.GotIt(gameID, describerID, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatal("expected recap after the Hat emptied")
 	}
 }
@@ -363,7 +365,7 @@ func TestRecapCommandsRejectNotInRecap(t *testing.T) {
 	_, reviseErr := reg.ReviseTurnOutcome(gameID, describer, nil)
 	assertCommandError(t, reviseErr, "NOT_IN_RECAP")
 
-	if reg.Get(gameID).Phase != PhaseInProgress {
+	if reg.Get(gameID).Phase != domain.PhaseInProgress {
 		t.Fatal("rejected recap command changed the Turn phase")
 	}
 }
@@ -383,7 +385,7 @@ func TestRecapCommandsRejectNonDescriber(t *testing.T) {
 	assertCommandError(t, reviseErr, notDescriberCode)
 
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("rejected non-describer recap command left the recap phase")
 	}
 	if stored.Scores[teamA] != scoreBefore {
@@ -399,7 +401,7 @@ func TestReviseTurnOutcomeRejectsInvalidOutcome(t *testing.T) {
 	reachRecap(t, reg, gameID, describer)
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
 
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
 		{EntryID: entryID, Outcome: "bogus"},
 	})
 	assertCommandError(t, err, "INVALID_OUTCOME")
@@ -413,8 +415,8 @@ func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
 	describer := players[0].Player.ID
 	reachRecap(t, reg, gameID, describer)
 
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: "no-such-entry", Outcome: turnOutcomePenalty},
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: "no-such-entry", Outcome: domain.TurnOutcomePenalty},
 	})
 	assertCommandError(t, err, "ENTRY_NOT_FOUND")
 }
@@ -433,15 +435,16 @@ func TestRecapReviseMissedToGotCreditsFinalEntry(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	reg.ExpireTurns(now.Add(DefaultTurnDuration + time.Second))
+	reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second))
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap || len(stored.TurnLog) != 1 || stored.TurnLog[0].Outcome != turnOutcomeMissed {
+	if stored.Phase != domain.PhaseRecap || len(stored.TurnLog) != 1 ||
+		stored.TurnLog[0].Outcome != domain.TurnOutcomeMissed {
 		t.Fatalf("expected a recap with one missed row, got phase=%v log=%v", stored.Phase, stored.TurnLog)
 	}
 	missedID := stored.TurnLog[0].EntryID
 
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: missedID, Outcome: TurnOutcomeGot},
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: missedID, Outcome: domain.TurnOutcomeGot},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome missed→got: %v", err)
 	}
@@ -460,8 +463,8 @@ func TestRecapReviseMissedToGotCreditsFinalEntry(t *testing.T) {
 	if hatHasEntryID(stored, missedID) {
 		t.Fatalf("credited missed Entry %q returned to the Hat", missedID)
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team after confirm = %q, want %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team after confirm = %q, want %q", stored.ActiveTeamID(), teamB)
 	}
 	_ = teamA
 }
@@ -478,11 +481,11 @@ func TestRecapMissedToGotOnLastEntryEndsRound(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	reg.ExpireTurns(now.Add(DefaultTurnDuration + time.Second))
+	reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second))
 	stored := reg.Get(gameID)
 	missedID := stored.TurnLog[0].EntryID
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: missedID, Outcome: TurnOutcomeGot},
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: missedID, Outcome: domain.TurnOutcomeGot},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome missed→got: %v", err)
 	}
@@ -490,7 +493,7 @@ func TestRecapMissedToGotOnLastEntryEndsRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItRoundEnded {
+	if confirmed.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("boundary = %v, want GotItRoundEnded (Hat emptied by the credited Entry)", confirmed.Boundary)
 	}
 	if confirmed.Scores[teamA] != 1 {
@@ -513,8 +516,8 @@ func TestRecapReviseGotToNeutralReversesAwardAndReturnsToHat(t *testing.T) {
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
 
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: entryID, Outcome: turnOutcomeNeutral},
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: entryID, Outcome: domain.TurnOutcomeNeutral},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
@@ -530,8 +533,8 @@ func TestRecapReviseGotToNeutralReversesAwardAndReturnsToHat(t *testing.T) {
 		t.Fatalf("hat size after neutral = %d, want 1 (Entry back in Hat)", len(stored.Hat))
 	}
 	// The Entry returning to the Hat keeps the Round alive: rotation advances to the next Team.
-	if stored.Round != 1 || stored.activeTeamID() != teamB {
-		t.Fatalf("after neutral confirm: round=%d team=%q, want round 1 team %q", stored.Round, stored.activeTeamID(), teamB)
+	if stored.Round != 1 || stored.ActiveTeamID() != teamB {
+		t.Fatalf("after neutral confirm: round=%d team=%q, want round 1 team %q", stored.Round, stored.ActiveTeamID(), teamB)
 	}
 }
 
@@ -548,8 +551,8 @@ func TestRecapRevisePenaltyToNeutralReversesDeductionUnrestricted(t *testing.T) 
 		t.Fatalf("Penalty: %v", err)
 	}
 	entryID := reg.Get(gameID).TurnLog[0].EntryID
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{
-		{EntryID: entryID, Outcome: turnOutcomeNeutral},
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: entryID, Outcome: domain.TurnOutcomeNeutral},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
@@ -588,8 +591,8 @@ func TestFFARecapReviseGotToNeutralReversesGuesserCredit(t *testing.T) {
 	}
 	entryID := stored.TurnLog[0].EntryID
 
-	if _, err := reg.ReviseTurnOutcome(gameID, mara, []TurnRevision{
-		{EntryID: entryID, Outcome: turnOutcomeNeutral},
+	if _, err := reg.ReviseTurnOutcome(gameID, mara, []domain.TurnRevision{
+		{EntryID: entryID, Outcome: domain.TurnOutcomeNeutral},
 	}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}

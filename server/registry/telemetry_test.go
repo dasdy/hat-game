@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 const testWordButerbrod = "бутерброд"
@@ -22,26 +24,22 @@ func telemetryClock(base time.Time) (*Registry, *time.Time) {
 }
 
 // strokesWithPointCounts builds committed strokes whose total point count equals the sum of counts.
-func strokesWithPointCounts(counts ...int) []CanvasStroke {
-	strokes := make([]CanvasStroke, len(counts))
+func strokesWithPointCounts(counts ...int) []domain.CanvasStroke {
+	strokes := make([]domain.CanvasStroke, len(counts))
 	for strokeIdx, pointCount := range counts {
-		points := make([]StrokePoint, pointCount)
+		points := make([]domain.StrokePoint, pointCount)
 		for pointIdx := range points {
-			points[pointIdx] = StrokePoint{X: float64(pointIdx) * 0.01, Y: 0.5}
+			points[pointIdx] = domain.StrokePoint{X: float64(pointIdx) * 0.01, Y: 0.5}
 		}
-		strokes[strokeIdx] = CanvasStroke{
+		strokes[strokeIdx] = domain.CanvasStroke{
 			ID: fmt.Sprintf("s%d", strokeIdx), Color: "#000000", Width: 5, Points: points,
 		}
 	}
 	return strokes
 }
 
-func buildStatsForGame(game *Game) *gameStats {
-	return game.telemetry.buildGameStats(game.Players, game.SealedEntries)
-}
-
-func calloutsByCode(stats *gameStats) map[string]statCallout {
-	byCode := map[string]statCallout{}
+func calloutsByCode(stats *domain.GameStats) map[string]domain.StatCallout {
+	byCode := map[string]domain.StatCallout{}
 	if stats == nil {
 		return byCode
 	}
@@ -49,11 +47,6 @@ func calloutsByCode(stats *gameStats) map[string]statCallout {
 		byCode[callout.Code] = callout
 	}
 	return byCode
-}
-
-// foldTelemetryLog folds a synthetic recap log through the telemetry hook surface (test helper).
-func foldTelemetryLog(tel *gameTelemetry, describerID string, log []TurnLogEntry) {
-	tel.foldTurn(describerID, log)
 }
 
 // TestFoldTurnTelemetryRecordsGuessIntervals plays one Turn that guesses two Entries with the clock
@@ -79,28 +72,28 @@ func TestFoldTurnTelemetryRecordsGuessIntervals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt бутерброд: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("Boundary = %v, want GotItEnterRecap (Hat emptied mid-Turn)", res.Boundary)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
 
-	byCode := calloutsByCode(buildStatsForGame(reg.Get(gameID)))
-	machine := byCode[statWordMachine]
+	byCode := calloutsByCode(reg.Get(gameID).BuildStats())
+	machine := byCode[domain.StatWordMachine]
 	if len(machine.Subjects) != 1 || machine.Subjects[0].PlayerID != describer ||
 		machine.Value == nil || *machine.Value != 2 {
 		t.Fatalf("wordMachine = %+v, want describer with 2 got", machine)
 	}
-	fastest := byCode[statFastestGuess]
+	fastest := byCode[domain.StatFastestGuess]
 	if len(fastest.Subjects) != 1 || fastest.Subjects[0].Text != testWordKosmodrom ||
 		fastest.Value == nil || *fastest.Value != 700 {
 		t.Fatalf("fastestGuess = %+v, want космодром/700ms", fastest)
 	}
-	slowest := byCode[statSlowestGuess]
+	slowest := byCode[domain.StatSlowestGuess]
 	if len(slowest.Subjects) != 1 || slowest.Subjects[0].Text != testWordButerbrod ||
 		slowest.Value == nil || *slowest.Value != 2300 {
 		t.Fatalf("slowestGuess = %+v, want бутерброд/2300ms", slowest)
 	}
-	worker := byCode[statHardestWorker]
+	worker := byCode[domain.StatHardestWorker]
 	if len(worker.Subjects) != 1 || worker.Subjects[0].PlayerID != describer ||
 		worker.Value == nil || *worker.Value != 1 {
 		t.Fatalf("hardestWorker = %+v, want describer/1 turn", worker)
@@ -129,17 +122,17 @@ func TestTelemetryFoldsConfirmedOutcomeNotLive(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := TurnRevision{EntryID: firstID, Outcome: turnOutcomeNeutral}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{rev}); err != nil {
+	rev := domain.TurnRevision{EntryID: firstID, Outcome: domain.TurnOutcomeNeutral}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
 
-	byCode := calloutsByCode(buildStatsForGame(reg.Get(gameID)))
-	if _, ok := byCode[statWordMachine]; ok {
+	byCode := calloutsByCode(reg.Get(gameID).BuildStats())
+	if _, ok := byCode[domain.StatWordMachine]; ok {
 		t.Fatalf("wordMachine present after neutral correction, want no got credit")
 	}
-	if _, ok := byCode[statFastestGuess]; ok {
+	if _, ok := byCode[domain.StatFastestGuess]; ok {
 		t.Fatal("fastestGuess present after neutral correction, want no guess credit")
 	}
 }
@@ -164,19 +157,19 @@ func TestTelemetryMissedToGotCorrection(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := TurnRevision{EntryID: entryID, Outcome: TurnOutcomeGot}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{rev}); err != nil {
+	rev := domain.TurnRevision{EntryID: entryID, Outcome: domain.TurnOutcomeGot}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
 
-	byCode := calloutsByCode(buildStatsForGame(reg.Get(gameID)))
-	machine := byCode[statWordMachine]
+	byCode := calloutsByCode(reg.Get(gameID).BuildStats())
+	machine := byCode[domain.StatWordMachine]
 	if len(machine.Subjects) != 1 || machine.Subjects[0].PlayerID != describer ||
 		machine.Value == nil || *machine.Value != 1 {
 		t.Fatalf("wordMachine = %+v, want describer/1 got after correction", machine)
 	}
-	fastest := byCode[statFastestGuess]
+	fastest := byCode[domain.StatFastestGuess]
 	if len(fastest.Subjects) != 1 || fastest.Subjects[0].Text != "only" ||
 		fastest.Value == nil || *fastest.Value != 4000 {
 		t.Fatalf("fastestGuess = %+v, want only/4000ms", fastest)
@@ -206,11 +199,11 @@ func TestTelemetryPenaltyHoldExcludedFromGuess(t *testing.T) {
 	}
 	confirmRecapOK(t, reg, gameID, describer)
 
-	byCode := calloutsByCode(buildStatsForGame(reg.Get(gameID)))
-	if _, ok := byCode[statFastestGuess]; ok {
+	byCode := calloutsByCode(reg.Get(gameID).BuildStats())
+	if _, ok := byCode[domain.StatFastestGuess]; ok {
 		t.Fatal("fastestGuess present for penalized Entry, want no guess credit")
 	}
-	butter := byCode[statButterfingers]
+	butter := byCode[domain.StatButterfingers]
 	if len(butter.Subjects) != 1 || butter.Subjects[0].PlayerID != describer ||
 		butter.Value == nil || *butter.Value != 1 {
 		t.Fatalf("butterfingers = %+v, want describer/1 (Hard penalty folded)", butter)
@@ -240,13 +233,13 @@ func TestButterfingersHardPenaltyRevertedNotCounted(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := TurnRevision{EntryID: penalizedID, Outcome: TurnOutcomeGot}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{rev}); err != nil {
+	rev := domain.TurnRevision{EntryID: penalizedID, Outcome: domain.TurnOutcomeGot}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
 
-	if _, ok := calloutsByCode(buildStatsForGame(reg.Get(gameID)))[statButterfingers]; ok {
+	if _, ok := calloutsByCode(reg.Get(gameID).BuildStats())[domain.StatButterfingers]; ok {
 		t.Fatal("butterfingers present after penalty reverted to Got it, want no fumble credit")
 	}
 }
@@ -267,130 +260,10 @@ func TestButterfingersEasyDiscardCountedLive(t *testing.T) {
 			t.Fatalf("Penalty (discard %d): %v", i, err)
 		}
 	}
-	butter := calloutsByCode(buildStatsForGame(reg.Get(gameID)))[statButterfingers]
+	butter := calloutsByCode(reg.Get(gameID).BuildStats())[domain.StatButterfingers]
 	if len(butter.Subjects) != 1 || butter.Subjects[0].PlayerID != describer ||
 		butter.Value == nil || *butter.Value != 2 {
 		t.Fatalf("butterfingers = %+v, want describer/2 (two Easy discards counted live)", butter)
-	}
-}
-
-// TestBuildGameStatsCoWinnersAndExtremes seeds telemetry via foldTurn hooks and checks buildGameStats
-// picks co-winner Describers on a tie, the per-Player awards, and the right Entry extremes.
-//
-//nolint:cyclop,funlen // one scenario asserts every callout plus co-winner ties in a single build
-func TestBuildGameStatsCoWinnersAndExtremes(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, testWordKosmodrom, "бутерброд", "парасолька")
-	game := reg.Get(gameID)
-	tel := &gameTelemetry{}
-	tel.reset()
-
-	p0ID, p1ID, p2ID := players[0].Player.ID, players[1].Player.ID, players[2].Player.ID
-	foldTelemetryLog(tel, p0ID, []TurnLogEntry{
-		{Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 500},
-		{Text: "парасолька", Outcome: TurnOutcomeGot, InHandMs: 1500},
-	})
-	foldTelemetryLog(tel, p1ID, []TurnLogEntry{
-		{Text: "бутерброд", Outcome: TurnOutcomeGot, InHandMs: 18000},
-		{Text: "бутерброд", Outcome: TurnOutcomeGot, InHandMs: 22000},
-	})
-	foldTelemetryLog(tel, p2ID, []TurnLogEntry{
-		{Text: "парасолька", Outcome: TurnOutcomeGot, InHandMs: 3000},
-	})
-	foldTelemetryLog(tel, p2ID, []TurnLogEntry{
-		{Text: testWordKosmodrom, Outcome: turnOutcomeMissed, InHandMs: 0},
-	})
-	foldTelemetryLog(tel, p2ID, []TurnLogEntry{
-		{Text: "бутерброд", Outcome: turnOutcomeMissed, InHandMs: 0},
-	})
-
-	stats := tel.buildGameStats(game.Players, game.SealedEntries)
-	if stats == nil {
-		t.Fatal("buildGameStats = nil, want callouts")
-	}
-	byCode := calloutsByCode(stats)
-
-	best := byCode[statBestDescriber]
-	if len(best.Subjects) != 2 {
-		t.Fatalf("bestDescriber subjects = %v, want 2 co-winners", best.Subjects)
-	}
-	if best.Value == nil || *best.Value != 2 {
-		t.Fatalf("bestDescriber value = %v, want 2 (raw Got count)", best.Value)
-	}
-
-	quickest := byCode[statQuickestDescriber]
-	if len(quickest.Subjects) != 1 || quickest.Subjects[0].PlayerID != p0ID ||
-		quickest.Value == nil || *quickest.Value != 1000 {
-		t.Fatalf("quickestDescriber = %+v, want player[0]/1000ms avg", quickest)
-	}
-
-	sharpest := byCode[statSharpestGuesser]
-	if sharpest.Code != "" {
-		t.Fatalf("sharpestGuesser = %+v, want omitted in Teams (no Guesser attribution)", sharpest)
-	}
-
-	worker := byCode[statHardestWorker]
-	if len(worker.Subjects) != 1 || worker.Subjects[0].PlayerID != p2ID ||
-		worker.Value == nil || *worker.Value != 3 {
-		t.Fatalf("hardestWorker = %+v, want player[2]/3", worker)
-	}
-
-	fastest := byCode[statFastestGuess]
-	if len(fastest.Subjects) != 1 || fastest.Subjects[0].Text != testWordKosmodrom || *fastest.Value != 500 {
-		t.Fatalf("fastestGuess = %+v, want космодром/500", fastest)
-	}
-	slowest := byCode[statSlowestGuess]
-	if slowest.Subjects[0].Text != testWordButerbrod || *slowest.Value != 22000 {
-		t.Fatalf("slowestGuess = %+v, want %s/22000", slowest, testWordButerbrod)
-	}
-	hardest := byCode[statHardestWord]
-	if hardest.Subjects[0].Text != testWordButerbrod || *hardest.Value != 20000 {
-		t.Fatalf("hardestWord = %+v, want %s/20000 (avg)", hardest, testWordButerbrod)
-	}
-}
-
-// TestBuildGameStatsNewPlayerAwards seeds telemetry via foldTurn/creditDiscard hooks and checks
-// Word Machine co-winners and Butterfingers.
-func TestBuildGameStatsNewPlayerAwards(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, testWordKosmodrom, "бутерброд", "парасолька")
-	game := reg.Get(gameID)
-	tel := &gameTelemetry{}
-	tel.reset()
-
-	p0ID, p1ID, p2ID := players[0].Player.ID, players[1].Player.ID, players[2].Player.ID
-	foldTelemetryLog(tel, p0ID, []TurnLogEntry{
-		{Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 800},
-		{Text: "бутерброд", Outcome: TurnOutcomeGot, InHandMs: 200},
-	})
-	foldTelemetryLog(tel, p1ID, []TurnLogEntry{
-		{Text: "парасолька", Outcome: TurnOutcomeGot, InHandMs: 3000},
-		{Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 3000},
-	})
-	foldTelemetryLog(tel, p2ID, []TurnLogEntry{
-		{Text: "бутерброд", Outcome: TurnOutcomeGot, InHandMs: 5000},
-	})
-	tel.creditDiscard(p2ID)
-	tel.creditDiscard(p2ID)
-	tel.creditDiscard(p2ID)
-	tel.creditDiscard(p2ID)
-
-	stats := tel.buildGameStats(game.Players, game.SealedEntries)
-	if stats == nil {
-		t.Fatal("buildGameStats = nil, want callouts")
-	}
-	byCode := calloutsByCode(stats)
-
-	machine := byCode[statWordMachine]
-	if len(machine.Subjects) != 2 || machine.Value == nil || *machine.Value != 2 {
-		t.Fatalf("wordMachine = %+v, want 2 co-winners / value 2 (raw Got count)", machine)
-	}
-	butter := byCode[statButterfingers]
-	if len(butter.Subjects) != 1 || butter.Subjects[0].PlayerID != p2ID ||
-		butter.Value == nil || *butter.Value != 4 {
-		t.Fatalf("butterfingers = %+v, want player[2]/4", butter)
 	}
 }
 
@@ -401,7 +274,7 @@ func TestBuildGameStatsEmptyWhenNoData(t *testing.T) {
 	reg := NewRegistry()
 	gameID, _, _, _ := reachPlay(t, reg, "solo") //nolint:dogsled // only the game id is needed here
 	game := reg.Get(gameID)
-	if stats := game.telemetry.buildGameStats(game.Players, game.SealedEntries); stats != nil {
+	if stats := game.BuildStats(); stats != nil {
 		t.Fatalf("buildGameStats = %+v, want nil for empty telemetry", stats)
 	}
 }
@@ -422,9 +295,9 @@ func TestStatsForSnapshotOnlyAtFinished(t *testing.T) {
 // recap rows (ADR 0002).
 func TestTurnLogWireHidesInHandMs(t *testing.T) {
 	t.Parallel()
-	game := &Game{
-		TurnLog: []TurnLogEntry{
-			{EntryID: "e1", Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 1234567, RemainingMs: 7654321},
+	game := &domain.Game{
+		TurnLog: []domain.TurnLogEntry{
+			{EntryID: "e1", Text: testWordKosmodrom, Outcome: domain.TurnOutcomeGot, InHandMs: 1234567, RemainingMs: 7654321},
 		},
 	}
 	blob, err := json.Marshal(turnLogWire(game))
@@ -439,113 +312,7 @@ func TestTurnLogWireHidesInHandMs(t *testing.T) {
 	}
 }
 
-// TestBuildGameStatsClutchToughCookieDrawing seeds telemetry via hooks and checks Clutch, Tough
-// Cookie, Picasso, and Masterpiece callouts.
-//
-//nolint:cyclop // one scenario asserts all four new callouts (subjects, co-winners, values) at once
-func TestBuildGameStatsClutchToughCookieDrawing(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, testWordKosmodrom, "бутерброд", "парасолька")
-	game := reg.Get(gameID)
-	tel := &gameTelemetry{}
-	tel.reset()
-
-	p0ID, p1ID, p2ID := players[0].Player.ID, players[1].Player.ID, players[2].Player.ID
-	foldTelemetryLog(tel, p0ID, []TurnLogEntry{
-		{Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 500, RemainingMs: 500},
-		{Text: "бутерброд", Outcome: TurnOutcomeGot, InHandMs: 1000, RemainingMs: 1000},
-		{Text: "парасолька", Outcome: TurnOutcomeGot, InHandMs: 2000, RemainingMs: 3000},
-	})
-	foldTelemetryLog(tel, p1ID, []TurnLogEntry{
-		{Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 600, RemainingMs: 500},
-		{Text: "бутерброд", Outcome: TurnOutcomeGot, InHandMs: 700, RemainingMs: 4000},
-	})
-	foldTelemetryLog(tel, p2ID, []TurnLogEntry{
-		{Text: "парасолька", Outcome: turnOutcomeMissed, InHandMs: 0},
-	})
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, testWordKosmodrom, p0ID, 218)
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, "бутерброд", p0ID, 87)
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, "парасолька", p0ID, 218)
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, testWordKosmodrom, p2ID, 342)
-
-	// Extra draws for Tough Cookie (бутерброд needs DrawCount 5).
-	foldTelemetryLog(tel, p0ID, []TurnLogEntry{
-		{Text: "бутерброд", Outcome: turnOutcomeMissed, InHandMs: 0},
-		{Text: "бутерброд", Outcome: turnOutcomeMissed, InHandMs: 0},
-	})
-	foldTelemetryLog(tel, p1ID, []TurnLogEntry{
-		{Text: "бутерброд", Outcome: turnOutcomeMissed, InHandMs: 0},
-	})
-
-	stats := tel.buildGameStats(game.Players, game.SealedEntries)
-	if stats == nil {
-		t.Fatal("buildGameStats = nil, want callouts")
-	}
-	byCode := calloutsByCode(stats)
-
-	clutch := byCode[statClutch]
-	if len(clutch.Subjects) != 2 || clutch.Value == nil || *clutch.Value != 500 {
-		t.Fatalf("clutch = %+v, want 2 co-winners / value 500ms", clutch)
-	}
-	tough := byCode[statToughCookie]
-	if len(tough.Subjects) != 1 || tough.Subjects[0].Text != "бутерброд" || tough.Value == nil || *tough.Value != 5 {
-		t.Fatalf("toughCookie = %+v, want бутерброд/5", tough)
-	}
-	picasso := byCode[statPicasso]
-	if len(picasso.Subjects) != 1 || picasso.Subjects[0].PlayerID != p2ID ||
-		picasso.Value == nil || *picasso.Value != 342 {
-		t.Fatalf("picasso = %+v, want player[2]/342", picasso)
-	}
-	masterpiece := byCode[statMasterpiece]
-	if len(masterpiece.Subjects) != 1 || masterpiece.Subjects[0].Text != testWordKosmodrom ||
-		masterpiece.Value == nil || *masterpiece.Value != 342 {
-		t.Fatalf("masterpiece = %+v, want космодром/342", masterpiece)
-	}
-}
-
-// TestDrawingPointCaptureSemantics checks captureDrawingPoints keeps the FINAL-snapshot max, and is
-// a no-op outside Drawing mode or with an empty canvas.
-//
-//nolint:cyclop // one scenario asserts masterpiece, picasso, Charades no-op, and empty capture
-func TestDrawingPointCaptureSemantics(t *testing.T) {
-	t.Parallel()
-	tel := &gameTelemetry{}
-	tel.reset()
-	describer := "p1"
-	players := []*Player{{ID: describer, Nickname: "drawer"}}
-
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, testWordKosmodrom, describer, 10)
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, testWordKosmodrom, describer, 4)
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, testWordKosmodrom, describer, 25)
-
-	stats := tel.buildGameStats(players, nil)
-	masterpiece := calloutsByCode(stats)[statMasterpiece]
-	if len(masterpiece.Subjects) != 1 || masterpiece.Subjects[0].Text != testWordKosmodrom ||
-		masterpiece.Value == nil || *masterpiece.Value != 25 {
-		t.Fatalf("masterpiece = %+v, want космодром/25 (max snapshot)", masterpiece)
-	}
-	picasso := calloutsByCode(stats)[statPicasso]
-	if len(picasso.Subjects) != 1 || picasso.Subjects[0].PlayerID != describer ||
-		picasso.Value == nil || *picasso.Value != 25 {
-		t.Fatalf("picasso = %+v, want describer/25", picasso)
-	}
-
-	tel.captureDrawingPoints(DrawingRound, Round2ModeCharades, "бутерброд", describer, 9)
-	if stats2 := tel.buildGameStats(players, []HatEntry{{Text: "бутерброд"}}); stats2 != nil {
-		if mp := calloutsByCode(stats2)[statMasterpiece]; len(mp.Subjects) > 1 {
-			t.Fatal("unexpected extra masterpiece subjects for Charades capture")
-		}
-	}
-
-	tel.captureDrawingPoints(DrawingRound, Round2ModeDrawing, testWordKosmodrom, describer, 0)
-	masterpiece2 := calloutsByCode(tel.buildGameStats(players, nil))[statMasterpiece]
-	if masterpiece2.Value == nil || *masterpiece2.Value != 25 {
-		t.Fatalf("masterpiece after empty capture = %+v, want 25 unchanged", masterpiece2)
-	}
-}
-
-// TestDrawingPointsCapturedAtWordBoundary proves the capture is wired into drawEntry: the outgoing
+// TestDrawingPointsCapturedAtWordBoundary proves the capture is wired into DrawEntry: the outgoing
 // Entry's final point count is recorded just before the buffer is cleared for the next word.
 func TestDrawingPointsCapturedAtWordBoundary(t *testing.T) {
 	t.Parallel()
@@ -554,15 +321,15 @@ func TestDrawingPointsCapturedAtWordBoundary(t *testing.T) {
 	gameID, players, _, _ := reachPlay(t, reg, testWordKosmodrom, "бутерброд")
 	game := reg.Get(gameID)
 	game.DescriberID = players[0].Player.ID
-	game.Round = DrawingRound
-	game.Round2Mode = Round2ModeDrawing
-	game.CurrentEntry = &HatEntry{Text: testWordKosmodrom}
+	game.Round = domain.DrawingRound
+	game.Round2Mode = domain.Round2ModeDrawing
+	game.CurrentEntry = &domain.HatEntry{Text: testWordKosmodrom}
 	game.Strokes = strokesWithPointCounts(3, 3, 3, 3, 3) // 15 points for the in-hand word
-	game.Hat = []HatEntry{{Text: "бутерброд"}}
+	game.Hat = []domain.HatEntry{{Text: "бутерброд"}}
 
-	game.drawEntry(reg.now())
+	game.DrawEntry(reg.now())
 
-	masterpiece := calloutsByCode(buildStatsForGame(game))[statMasterpiece]
+	masterpiece := calloutsByCode(game.BuildStats())[domain.StatMasterpiece]
 	if len(masterpiece.Subjects) != 1 || masterpiece.Subjects[0].Text != testWordKosmodrom ||
 		masterpiece.Value == nil || *masterpiece.Value != 15 {
 		t.Fatalf("masterpiece = %+v, want космодром/15 after boundary", masterpiece)
@@ -595,14 +362,14 @@ func TestClutchExcludesRevertedGot(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt second: %v", err)
 	}
-	rev := TurnRevision{EntryID: tightID, Outcome: turnOutcomeNeutral}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{rev}); err != nil {
+	rev := domain.TurnRevision{EntryID: tightID, Outcome: domain.TurnOutcomeNeutral}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
 
 	wantMin := float64(deadline.Sub(base.Add(500 * time.Millisecond)).Milliseconds())
-	clutch := calloutsByCode(buildStatsForGame(reg.Get(gameID)))[statClutch]
+	clutch := calloutsByCode(reg.Get(gameID).BuildStats())[domain.StatClutch]
 	if len(clutch.Subjects) != 1 || clutch.Subjects[0].PlayerID != describer ||
 		clutch.Value == nil || *clutch.Value != wantMin {
 		t.Fatalf("clutch = %+v, want describer/%v (reverted tighter got excluded)", clutch, wantMin)

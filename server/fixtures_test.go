@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -35,7 +36,7 @@ func withOrderShuffle(fn func(n int, swap func(i, j int))) *registry.Registry {
 }
 
 // mustCreate calls Registry.Create and fails the test on error.
-func mustCreate(t *testing.T, reg *registry.Registry) *registry.Game {
+func mustCreate(t *testing.T, reg *registry.Registry) *domain.Game {
 	t.Helper()
 	game, err := reg.Create()
 	if err != nil {
@@ -63,7 +64,7 @@ func assignAllToTeams(
 	t.Helper()
 	for i, player := range players {
 		teamID := teamA
-		if i >= registry.MinPlayersPerTeam {
+		if i >= domain.MinPlayersPerTeam {
 			teamID = teamB
 		}
 		if err := reg.PickTeam(gameID, player.Player.ID, teamID); err != nil {
@@ -141,7 +142,7 @@ func reachRoundIntermission(
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
-		if res.Boundary != registry.GotItContinue {
+		if res.Boundary != domain.GotItContinue {
 			t.Fatalf("GotIt boundary = %v while draining, want continue", res.Boundary)
 		}
 	}
@@ -154,8 +155,8 @@ func reachRoundIntermission(
 	if got := reg.ExpireTurns(now); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := registry.TurnRevision{EntryID: entryID, Outcome: registry.TurnOutcomeGot, GuesserID: guesserID}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []registry.TurnRevision{rev}); err != nil {
+	rev := domain.TurnRevision{EntryID: entryID, Outcome: domain.TurnOutcomeGot, GuesserID: guesserID}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	result, err := reg.ConfirmTurnRecap(gameID, describer)

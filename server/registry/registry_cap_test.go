@@ -3,6 +3,8 @@ package registry
 import (
 	"errors"
 	"testing"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // TestRegistryCreateRejectsAtCap pins issue 82: once the live-Game count reaches maxGames, Create
@@ -20,7 +22,7 @@ func TestRegistryCreateRejectsAtCap(t *testing.T) {
 	}
 
 	_, err := reg.Create()
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != RegistryFullCode {
 		t.Fatalf("Create at cap = %v, want %s", err, RegistryFullCode)
 	}

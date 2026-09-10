@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -206,7 +207,7 @@ func (h *Hub) handlePenalty(reg *registry.Registry, gameID string, conn *wsConn,
 	logging.PenaltyReceived(gameID, playerID, hatSize, hasEntry)
 	result, err := reg.Penalty(gameID, playerID)
 	if err != nil {
-		if code, ok := registry.ErrorCode(err); ok {
+		if code, ok := domain.ErrorCode(err); ok {
 			h.sendError(gameID, conn, code, "penalty")
 			return
 		}
@@ -310,9 +311,9 @@ func (h *Hub) handleStrokeStart(reg *registry.Registry, gameID string, conn *wsC
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	color := registry.NormalizeStrokeColor(body.Color)
-	width := registry.ClampStrokeWidth(body.Width)
-	stroke := registry.CanvasStroke{
+	color := domain.NormalizeStrokeColor(body.Color)
+	width := domain.ClampStrokeWidth(body.Width)
+	stroke := domain.CanvasStroke{
 		ID: body.ID, Tool: body.Tool, Color: color, Width: width,
 		Points: registry.StrokePointsFromWire([]registry.StrokePointWire{body.Point}),
 	}
@@ -363,8 +364,8 @@ func (h *Hub) handleStrokeFill(reg *registry.Registry, gameID string, conn *wsCo
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	color := registry.NormalizeStrokeColor(body.Color)
-	stroke := registry.CanvasStroke{
+	color := domain.NormalizeStrokeColor(body.Color)
+	stroke := domain.CanvasStroke{
 		ID:     body.ID,
 		Color:  color,
 		Points: registry.StrokePointsFromWire([]registry.StrokePointWire{body.Point}),

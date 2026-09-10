@@ -4,9 +4,11 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
-func hatHasEntryID(game *Game, id string) bool {
+func hatHasEntryID(game *domain.Game, id string) bool {
 	for _, e := range game.Hat {
 		if e.ID == id {
 			return true
@@ -15,7 +17,7 @@ func hatHasEntryID(game *Game, id string) bool {
 	return false
 }
 
-func holdHasEntryID(game *Game, id string) bool {
+func holdHasEntryID(game *domain.Game, id string) bool {
 	for _, e := range game.PenaltyHold {
 		if e.ID == id {
 			return true
@@ -101,7 +103,7 @@ func TestPenaltyHoldMergesOnTurnEnd(t *testing.T) {
 	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	expireAndConfirmTurn(t, reg, gameID, now.Add(DefaultTurnDuration+time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(domain.DefaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
 	if len(stored.PenaltyHold) != 0 {
 		t.Fatalf("PenaltyHold = %d after turn end, want 0", len(stored.PenaltyHold))
@@ -134,10 +136,10 @@ func TestPenalizedEntryRedrawableByPenalizingUnit(t *testing.T) {
 		t.Fatalf("GotIt: %v", err)
 	}
 	// Team A's Turn ends; the penalized Entry merges back into the Hat unrestricted.
-	expireAndConfirmTurn(t, reg, gameID, now.Add(DefaultTurnDuration+time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(domain.DefaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", stored.ActiveTeamID(), teamB)
 	}
 	if !hatHasEntryID(stored, penalizedID) {
 		t.Fatalf("penalized Entry %q not returned to the Hat", penalizedID)
@@ -147,10 +149,10 @@ func TestPenalizedEntryRedrawableByPenalizingUnit(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, describerB); err != nil {
 		t.Fatalf("StartTurn team B: %v", err)
 	}
-	expireAndConfirmTurn(t, reg, gameID, now.Add(2*DefaultTurnDuration+time.Second))
+	expireAndConfirmTurn(t, reg, gameID, now.Add(2*domain.DefaultTurnDuration+time.Second))
 	stored = reg.Get(gameID)
-	if stored.activeTeamID() != teamA {
-		t.Fatalf("active team = %q, want %q (rotation back to penalizer)", stored.activeTeamID(), teamA)
+	if stored.ActiveTeamID() != teamA {
+		t.Fatalf("active team = %q, want %q (rotation back to penalizer)", stored.ActiveTeamID(), teamA)
 	}
 	// The penalizing team is active again and CAN draw an Entry — nothing is restricted from it.
 	describerA = stored.DescriberID
@@ -179,13 +181,13 @@ func TestPenalizingUnitDrawsReturnedEntryDirectly(t *testing.T) {
 	stored := reg.Get(gameID)
 	// A drawable Entry in hand and, in the Hat, only an Entry the active unit itself penalized
 	// earlier (returned unrestricted, ADR 0018). Got it must draw it, not enter recap.
-	stored.CurrentEntry = &HatEntry{ID: "d1", Text: "drawable"}
-	stored.Hat = []HatEntry{{ID: "p1", Text: "was penalized by this unit"}}
+	stored.CurrentEntry = &domain.HatEntry{ID: "d1", Text: "drawable"}
+	stored.Hat = []domain.HatEntry{{ID: "p1", Text: "was penalized by this unit"}}
 	res, err := reg.GotIt(gameID, describer, "")
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItContinue {
+	if res.Boundary != domain.GotItContinue {
 		t.Fatalf("boundary = %v, want continue (penalized Entry drawable by penalizing unit)", res.Boundary)
 	}
 	stored = reg.Get(gameID)
@@ -208,21 +210,21 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap (Hat empty, Entry in Penalty hold)", res.Boundary)
 	}
 	if res.Scores[teamA] != -1 {
 		t.Fatalf("score = %d, want -1", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("expected recap when last Entry penalized with only Penalty hold remaining")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
@@ -232,8 +234,8 @@ func TestPenaltyOnLastHatEntryDoesNotEndRound(t *testing.T) {
 	if len(stored.Hat) != 1 {
 		t.Fatalf("Hat = %d after confirm, want 1 (penalized Entry merged)", len(stored.Hat))
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q (rotation advanced)", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q (rotation advanced)", stored.ActiveTeamID(), teamB)
 	}
 }
 
@@ -256,14 +258,14 @@ func TestHatEmptyEndsRoundAfterPenalty(t *testing.T) {
 	// unrestricted (ADR 0018). Got it draws it (Turn continues), and getting it too empties the Hat,
 	// ending the Round: no spurious drawable-empty rotation.
 	stored := reg.Get(gameID)
-	stored.CurrentEntry = &HatEntry{ID: "d1", Text: "drawable"}
-	stored.Hat = []HatEntry{{ID: "p1", Text: "returned after penalty"}}
+	stored.CurrentEntry = &domain.HatEntry{ID: "d1", Text: "drawable"}
+	stored.Hat = []domain.HatEntry{{ID: "p1", Text: "returned after penalty"}}
 
 	res, err := reg.GotIt(gameID, describer, "")
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItContinue {
+	if res.Boundary != domain.GotItContinue {
 		t.Fatalf("boundary = %v, want continue (penalized Entry drawable by this unit)", res.Boundary)
 	}
 	stored = reg.Get(gameID)
@@ -277,17 +279,17 @@ func TestHatEmptyEndsRoundAfterPenalty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt (last): %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap (Hat empty)", res.Boundary)
 	}
-	if res.PendingBoundary != GotItRoundEnded {
+	if res.PendingBoundary != domain.GotItRoundEnded {
 		t.Fatalf("pending boundary = %v, want roundEnded (Hat genuinely empty)", res.PendingBoundary)
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItRoundCarry {
+	if confirmed.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("confirm boundary = %v, want roundCarry (Round advanced)", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
@@ -313,29 +315,29 @@ func TestGotItLastEntryWithPenaltyHoldEntersRecap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap", res.Boundary)
 	}
 	if res.Scores[teamA] != 0 {
 		t.Fatalf("score = %d, want 0 (-1 penalty +1 got it)", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("expected recap when Hat exhausted with Penalty hold remaining")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describerA)
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
 	if len(stored.Hat) != 1 {
 		t.Fatalf("Hat = %d, want 1 (penalized Entry merged)", len(stored.Hat))
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q", stored.ActiveTeamID(), teamB)
 	}
 }
 
@@ -356,29 +358,29 @@ func TestPenaltyThenGotItCoexist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap", res.Boundary)
 	}
 	if res.Scores[teamA] != 0 {
 		t.Fatalf("score = %d, want 0 (-1 penalty +1 got it)", res.Scores[teamA])
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("expected recap after Hat drawable-empty with Penalty hold")
 	}
 	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 	if err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if confirmed.Boundary != GotItContinue {
+	if confirmed.Boundary != domain.GotItContinue {
 		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
 	}
 	stored = reg.Get(gameID)
 	if len(stored.Hat) != 1 {
 		t.Fatalf("Hat = %d, want 1 (penalized Entry merged)", len(stored.Hat))
 	}
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q after recap confirm", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("active team = %q, want %q after recap confirm", stored.ActiveTeamID(), teamB)
 	}
 }
 
@@ -425,11 +427,11 @@ func TestPenaltyRejectsAfterTurnEndsFromLastEntryPenalized(t *testing.T) {
 		t.Fatalf("first Penalty: %v", err)
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatal("Turn should enter recap after penalizing the last Hat Entry")
 	}
 	_, err := reg.Penalty(gameID, describer)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {
 		t.Fatalf("second Penalty during recap = %v, want TURN_NOT_ACTIVE", err)
 	}
@@ -441,7 +443,7 @@ func TestPenaltyRejectsWithoutActiveEntry(t *testing.T) {
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
 	useHardPenalty(t, reg, gameID)
 	_, err := reg.Penalty(gameID, players[0].Player.ID)
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {
 		t.Fatalf("Penalty without active Turn = %v, want TURN_NOT_ACTIVE", err)
 	}
