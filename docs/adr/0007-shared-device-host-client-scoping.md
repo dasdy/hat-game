@@ -19,7 +19,8 @@ commands" and matches physical play, where the person with the phone acts for th
 ## Consequences
 
 - Authorization checks must distinguish client-level Host (a shared device with the Host seat)
-  from sender-is-Host (one Player per connection). See `server/scoping.go`.
+  from sender-is-Host (one Player per connection). See `server/hub/conn_scoping.go` (the connection half) and
+  `server/registry/scoping.go` (the recipient half).
 - **Local games** (ADR 0006) use the same client-level Host rule, so the Host configures the
   roster from one screen without Handoff during Configuration.
 - Per-recipient event scoping (ADR 0002) still keys off the **Active Player** for secrets.

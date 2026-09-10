@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/internal/testutil"
+
 	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -20,14 +22,14 @@ func newTurnClockAt(r *registry.Registry, now time.Time) *TurnClock {
 //nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	reg := testutil.WithClock(now)
+	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
 
 	var ended []registry.RecapTransition
-	buf, restore := testLogBuffer(t)
+	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 	clock := newTurnClockAt(reg, now.Add(domain.DefaultTurnDuration+time.Second))
 	clock.OnTurnEnded(func(transition registry.RecapTransition) { ended = append(ended, transition) })
@@ -54,8 +56,8 @@ func TestTurnClockEndsLapsedTurnAndNotifies(t *testing.T) {
 func TestTurnClockLeavesLiveTurnAlone(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
+	reg := testutil.WithClock(now)
+	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -92,18 +94,19 @@ func TestTurnClockRunStopsOnCancel(t *testing.T) {
 //nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestTurnClockAutoAdvancesLapsedIntermission(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	gameID, _, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck") //nolint:dogsled // only the game id is needed here
+	reg := testutil.WithClock(now)
+	//nolint:dogsled // only the game id is needed here
+	gameID, _, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
 
 	// End Round 1 via the timeout path, leaving the Game in a scoreboard intermission (issue 75,
 	// ADR 0016: a mid-Turn Hat exhaustion carries over instead of opening an intermission).
-	res := reachRoundIntermission(t, reg, gameID, "", now)
+	res := testutil.ReachRoundIntermission(t, reg, gameID, "", now)
 	if res.Boundary != domain.GotItRoundEnded {
 		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
 	}
 
 	var started []registry.RoundTransition
-	buf, restore := testLogBuffer(t)
+	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 	clock := newTurnClockAt(reg, now.Add(domain.DefaultIntermissionDuration+time.Second))
 	clock.OnRoundStarted(func(transition registry.RoundTransition) { started = append(started, transition) })

@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/hub"
+	"github.com/dasdy/hat-game/server/internal/testutil"
+
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -71,7 +74,7 @@ func TestAllowOrigin(t *testing.T) {
 func TestCreateGameRateLimit(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
-	handler := testHandler(reg, NewHub())
+	handler := testHandler(reg, hub.New())
 
 	for range createBurst {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
@@ -102,7 +105,7 @@ func TestCreateGameRateLimit(t *testing.T) {
 func TestResolveCodeJoinFailureBackoff(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
-	handler := testHandler(reg, NewHub())
+	handler := testHandler(reg, hub.New())
 	clientAddr := "203.0.113.42:1234"
 	code := "ZZZZZZ"
 
@@ -162,9 +165,9 @@ func TestJoinFailureEntryEviction(t *testing.T) {
 func TestWSOriginRejected(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
-	game := mustCreate(t, reg)
+	game := testutil.MustCreate(t, reg)
 	sec := NewSecurity(SecurityConfig{AllowedOrigins: []string{"https://hat.example.com"}})
-	handler := newServer(reg, NewHub(), sec)
+	handler := newServer(reg, hub.New(), sec)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ws?game="+game.ID, nil)
 	req.Header.Set("Connection", "Upgrade")

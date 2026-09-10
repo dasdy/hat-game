@@ -38,8 +38,9 @@ and recap paths have stabilized.
 
 ## Status (2026-09-10, issue 89)
 
-Phase 0 landed with issue 51; phases 1 and 2 landed with issue 89. Phase 3 has not run. Two
-corrections to the plan above, found by measuring the code:
+Phase 0 landed with issue 51; phases 1, 2 and 3 landed with issue 89. The split is complete: the
+dependency direction the phase plan named is now compiler-enforced. Two corrections to the plan
+above, found by measuring the code:
 
 **The phases are not file moves.** Every candidate file is roughly half `func (g *Game)` and half
 `func (r *Registry)` -- `play.go` is 11 and 9, `config.go` 7 and 10, `play_recap.go` 16 and 4.
@@ -195,3 +196,59 @@ person to a package with no such test), the `team_deal` and `roster_lock`
 cross-engine fixture tests (which never touched a `Registry`), and the four telemetry tests that
 fold a bare accumulator. Those four build their own three-seat `Game` now instead of borrowing
 one from `reachPlay`, which is what issue 87's last criterion asked for.
+
+
+## Phase 3 as built (issue 89)
+
+`server/hub` holds the transport: `Hub` and `wsConn`, the read and write pumps, the connection
+registry and seat lifecycle, supersession (ADR 0011), the per-connection command bucket, the
+`Broadcaster` fan-out (issue 88), the connection-side scoping helpers, and the inbound command
+vocabulary with its handlers. `server/` is `package main` with HTTP routes, `go:embed`, process
+wiring, the reaper and the turn clock. The dependency direction `main` -> `hub` -> `registry` ->
+`domain` is now enforced by the compiler rather than by diligence.
+
+Four things the phase plan did not anticipate:
+
+- **`Security` did not move, and the hub takes an interface instead.** The plan's table put
+  scoping and the stroke side-channel in `hub`, but said nothing about the handshake. `Security`
+  bundles the WebSocket upgrader with the IP rate limiters and the join-failure tracker, and the
+  HTTP middleware in `server.go` is its only other caller. Moving it down would have put main's
+  rate limiting under the transport; moving it up was impossible, since `handleWS` needs it. But
+  the hub reads exactly one thing from it -- `sec.wsUpgrader` -- so `HandleWS` now takes a
+  one-method `hub.Upgrader`, `Security` stays in `main` with the middleware that applies it, and
+  the upgrader field stays unexported behind `Security.WSUpgrader()`. This is the ADR's own
+  "registry callbacks stay interface-shaped" applied in the other direction.
+
+- **`ratelimit.go` was two files.** The IP-level limiters guard the HTTP handshake; the
+  per-connection command bucket (issue 81) guards a socket already past it, and only `wsConn`
+  reads it. They shared a file because they shared a package. The bucket constants moved to
+  `server/hub/ratelimit.go`, next to `allowCommand` and `admitCommand`; the rest stayed.
+
+- **The protocol contract split, and only one half could move.** `clientCommandTypes()` reads the
+  live `commandHandlers` map, so it was the one derivation that breaks at compile time rather
+  than failing open -- `hub.CommandTypes()` replaces it, which is the better shape anyway: the
+  dispatch table is the contract. But `protocol_contract_scan.go` walks from `serverSourceRoot =
+  "."`, resolved against the test's working directory. Relocating *the scanner* into `hub` would
+  have silently shrunk both `protocol_vocab.json` and `error_codes.json` -- the one fail-open
+  direction the phase-1 preparation did not cover, since it hardened the scan against the
+  *vocabulary* moving, not against the *scanner* moving. So the scanners stay in `main`, and only
+  the fixture builders -- which need `envelope` and the inbound `*Cmd` structs -- moved to
+  `server/hub/protocol_fixtures_test.go`. Regeneration names both packages now. Regenerating also
+  surfaced a latent race: every fixture test is parallel, so the readers could see a golden file
+  mid-write; they skip under `-update` now.
+
+- **`internal/testutil` finally works, and phase 1's reason it could not was too strong.** Phase 1
+  said the ADR's shared-fixture home "only works for packages whose tests are black-box". The real
+  constraint is narrower: `testutil` must not import the package under test. `registry`'s
+  white-box tests still cannot use it, but `main` and `hub` both can, and both need the same
+  Registry-level fixtures. They live in `server/internal/testutil` now, which removes the copy
+  phase 1 created rather than adding a third. Only `_test.go` files import it, so `testing` still
+  does not link into the shipped binary.
+
+One coverage move worth naming. The transport tests used to assert the reaper and turn-clock
+wiring directly -- `reaper.OnReap(hub.events.GameEnded)`, "wired exactly as main.go does" -- which
+a `hub` test can no longer see. That assertion belongs to whoever does the wiring, so `main` grew
+`wireSweepers` and `wiring_test.go`: one test that every sweeper hook is plugged in (a nil one is
+a broadcast players never receive) and one that drives a reap through to a live socket. The hub
+tests drive the equivalent registry call directly and assert the broadcast, which is what they
+were really about.

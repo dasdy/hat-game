@@ -49,9 +49,10 @@ fake words, so there is nothing to leak.
 ## Consequences
 
 - **Go**: `server/dev.go` (`DevSkipTurn`, `DevJumpToRound`, `DevJumpToFinished`, `DevFillEntries`),
-  `server/ws_handlers_dev.go` (Host-scoped Hub handlers plus `devCommandHandlers`), and
-  `server/devwords.go` (the themed list). Gating in `server/ws_handlers.go` (`handleCommand`) and
-  `Hub.devEnabled` (`server/hub.go`), set from `HAT_DEV_MODE` in `server/main.go`.
+  `server/hub/ws_handlers_dev.go` (Host-scoped Hub handlers plus `devCommandHandlers`), and
+  `server/registry/devwords.go` (the themed list). Gating in `server/hub/ws_handlers.go`
+  (`handleCommand`) and `Hub.devEnabled`, which `server/main.go` sets from `HAT_DEV_MODE` through
+  `hub.WithDevMode`.
   `DEV_AT_FINAL_ROUND` is registered as an intentionally untranslated code
   (`server/protocol_contract.go`). Tests in `server/dev_test.go`, including the "rejected when
   disabled" production-boundary check.

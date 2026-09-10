@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/internal/testutil"
+
 	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -20,8 +22,8 @@ func newReaperAt(r *registry.Registry, now time.Time) *Reaper {
 //nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(created)
-	game := mustCreate(t, reg) // stays in Configuration
+	reg := testutil.WithClock(created)
+	game := testutil.MustCreate(t, reg) // stays in Configuration
 
 	// One second before the deadline: survives.
 	rpEarly := newReaperAt(reg, created.Add(preplayTTL))
@@ -33,7 +35,7 @@ func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 	}
 
 	// Past the deadline: reaped.
-	buf, restore := testLogBuffer(t)
+	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 	rpLate := newReaperAt(reg, created.Add(preplayTTL+time.Second))
 	if n := rpLate.sweep(); n != 1 {
@@ -50,8 +52,8 @@ func TestReaperReapsPrePlayPastTTL(t *testing.T) {
 //nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsInPlayNoProgress(t *testing.T) {
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(created)
-	game := mustCreate(t, reg)
+	reg := testutil.WithClock(created)
+	game := testutil.MustCreate(t, reg)
 	// Move it into Play with progress recorded well after the pre-play window, so we know
 	// only the no-progress rule can reap it.
 	progress := created.Add(time.Hour)
@@ -69,7 +71,7 @@ func TestReaperReapsInPlayNoProgress(t *testing.T) {
 	}
 
 	// No progress past the TTL: reaped.
-	buf, restore := testLogBuffer(t)
+	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 	rpStale := newReaperAt(reg, progress.Add(noProgressTTL+time.Second))
 	if n := rpStale.sweep(); n != 1 {
@@ -86,8 +88,8 @@ func TestReaperReapsInPlayNoProgress(t *testing.T) {
 func TestReaperOnReapFiresForReapedGame(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(created)
-	game := mustCreate(t, reg) // stays in Configuration, will trip the pre-play cap
+	reg := testutil.WithClock(created)
+	game := testutil.MustCreate(t, reg) // stays in Configuration, will trip the pre-play cap
 
 	var reaped []string
 	rp := newReaperAt(reg, created.Add(preplayTTL+time.Second))
@@ -104,13 +106,13 @@ func TestReaperOnReapFiresForReapedGame(t *testing.T) {
 func TestReaperLeavesFinishedWithinTTL(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
+	reg := testutil.WithClock(now)
 
-	fresh := mustCreate(t, reg)
+	fresh := testutil.MustCreate(t, reg)
 
 	sweepAt := now.Add(preplayTTL + time.Minute)
 
-	old := mustCreate(t, reg)
+	old := testutil.MustCreate(t, reg)
 	stored := reg.Get(old.ID)
 	stored.Stage = domain.StageFinished
 	// Finished recently enough to still be within finishedTTL at sweep time (independent of
@@ -133,8 +135,8 @@ func TestReaperLeavesFinishedWithinTTL(t *testing.T) {
 //nolint:paralleltest // captures the package logger; parallel runs race on the global
 func TestReaperReapsFinishedPastTTL(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	game := mustCreate(t, reg)
+	reg := testutil.WithClock(now)
+	game := testutil.MustCreate(t, reg)
 	stored := reg.Get(game.ID)
 	stored.Stage = domain.StageFinished
 	stored.FinishedAt = now
@@ -149,7 +151,7 @@ func TestReaperReapsFinishedPastTTL(t *testing.T) {
 	}
 
 	// Past the deadline: reaped silently (no onReap).
-	buf, restore := testLogBuffer(t)
+	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 	var reaped []string
 	rpLate := newReaperAt(reg, now.Add(finishedTTL+time.Second))
@@ -171,10 +173,10 @@ func TestReaperReapsFinishedPastTTL(t *testing.T) {
 func TestReaperManyFinishedGamesDoNotGrowRegistry(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
+	reg := testutil.WithClock(now)
 	const count = 50
 	for range count {
-		g := mustCreate(t, reg)
+		g := testutil.MustCreate(t, reg)
 		stored := reg.Get(g.ID)
 		stored.Stage = domain.StageFinished
 		stored.FinishedAt = now
@@ -195,8 +197,8 @@ func TestReaperManyFinishedGamesDoNotGrowRegistry(t *testing.T) {
 func TestReaperPlayProgressResetsClock(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg, clock := withMovingClock(now)
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	reg, clock := testutil.WithMovingClock(now)
+	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
 	playStart := reg.Get(gameID).LastProgressAt
 
 	// Just under the no-progress window after Play: survives.
@@ -240,8 +242,8 @@ func TestReaperPlayProgressResetsClock(t *testing.T) {
 func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg, clock := withMovingClock(now)
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	reg, clock := testutil.WithMovingClock(now)
+	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -266,8 +268,8 @@ func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
 func TestReaperPlayProgressResetsOnTurnEnd(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg, clock := withMovingClock(now)
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	reg, clock := testutil.WithMovingClock(now)
+	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -306,8 +308,8 @@ func assertHeldTurnUnchanged(
 func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(dropped)
-	game := mustCreate(t, reg)
+	reg := testutil.WithClock(dropped)
+	game := testutil.MustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
@@ -348,8 +350,8 @@ func TestReaperRunStopsOnCancel(t *testing.T) {
 func TestHeldTurnWaitsUntilReaper(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie")
+	reg := testutil.WithClock(now)
+	gameID, players, teamA, teamB := testutil.ReachPlay(t, reg, "Marie Curie")
 	_ = players
 	_ = teamA
 	_ = teamB

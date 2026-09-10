@@ -31,7 +31,7 @@ by rejoin token still takes precedence; the client key is consulted only when no
   Host grace clock (issue 02) then only ever starts when the user truly has no live tab, and the
   limbo and spurious-Host-transfer failure modes are gone by construction.
 - No per-command `seatOwner` check is needed. Superseding closes the old socket, and the existing
-  seat eviction (`claimSeatLocked` in `server/hub.go`) already un-seats it, so it cannot send
+  seat eviction (`claimSeatLocked` in `server/hub/hub.go`) already un-seats it, so it cannot send
   commands as the Player.
 - `SUPERSEDED` and the client key live on the `join` and error wire contract. The client key
   carries the same seat-control power as a rejoin token, so it is minted with

@@ -2,7 +2,7 @@
 
 ## Extending the wire protocol
 
-Online play mirrors the Go server (`server/protocol.go`, `server/registry/wire.go`, handlers) and the
+Online play mirrors the Go server (`server/hub/protocol.go`, `server/registry/wire.go`, handlers) and the
 TypeScript contract (`web/src/game/protocol.ts`). A field or message type change must land in
 **both** engines when the behavior applies to local play too (ADR 0006).
 
@@ -11,13 +11,15 @@ TypeScript contract (`web/src/game/protocol.ts`). A field or message type change
 When adding or changing a **server event** or **client command**:
 
 1. **Go wire types** — outbound structs in `server/registry/wire.go` and inbound command
-   payload structs in `server/protocol.go` (they stay with the handlers that unmarshal them).
+   payload structs in `server/hub/protocol.go` (they stay with the handlers that unmarshal them).
    An outbound struct built from Game state gets its projection in
    `server/registry/wire_views.go`, as a free function taking a `*Game` — never as a method on
    `Game`, which is what keeps the wire vocabulary out of the model (ADR 0013).
-2. **Go vocabulary** — add an `event*` constant in `server/protocol.go` or register the
-   command in `commandHandlers` (`server/ws_handlers.go`). Event names are parsed from
-   `protocol.go`; error codes are scanned from emission sites — no hand-maintained list.
+2. **Go vocabulary** — add an `event*` constant in `server/hub/protocol.go` or register the
+   command in `commandHandlers` (`server/hub/ws_handlers.go`). Event names are parsed from
+   `protocol.go` by content, not by path; error codes are scanned from emission sites across every
+   package — no hand-maintained list. Keep the constants lowercase-`event`-prefixed: that prefix
+   is what the scanner matches.
 3. **Go handler / emitter** — implement the handler or broadcast site; return stable
    `domain.CommandError` codes for rejections (ADR 0004). The scanner in
    `server/protocol_contract_scan.go` finds emission sites by the literal text
@@ -34,8 +36,11 @@ When adding or changing a **server event** or **client command**:
    `server/protocol_contract.go` with a deliberate reason.
 8. **Contract tests** — regenerate shared fixtures when representative shapes change:
    ```bash
-   go test ./server -run TestProtocol -update
+   go test ./server ./server/hub -run TestProtocol -update
    ```
+   Two packages: the vocabulary and error-code manifests are scanned server-wide from `main`,
+   while the representative wire fixtures are built from the protocol DTOs and live with them in
+   `hub`.
    CI runs `server/protocol_contract_test.go` and `web/src/game/protocolContract.test.ts`
    against `testdata/protocol_vocab.json`, `testdata/error_codes.json`, and
    `testdata/protocol_fixtures/`.
