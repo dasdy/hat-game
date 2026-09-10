@@ -334,7 +334,7 @@ type Game struct {
 	DrawnAt time.Time
 	// telemetry holds fun-stats accumulators (issues 79, 80); rule-engine code interacts through
 	// hook methods only — see telemetry.go.
-	telemetry GameTelemetry
+	telemetry gameTelemetry
 }
 
 // EntryDraft is an author-private Entry before the Hat is sealed.

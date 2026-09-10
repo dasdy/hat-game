@@ -26,8 +26,8 @@ func threePlayerGame() *Game {
 	}
 }
 
-func freshTelemetry() *GameTelemetry {
-	tel := &GameTelemetry{}
+func freshTelemetry() *gameTelemetry {
+	tel := &gameTelemetry{}
 	tel.reset()
 	return tel
 }
