@@ -36,10 +36,10 @@ private Game fields.
 Full domain extraction can wait until after the play-state refactor (issue 39), when the turn
 and recap paths have stabilized.
 
-## Status (2026-09-09, issue 89)
+## Status (2026-09-10, issue 89)
 
-Phase 0 landed with issue 51; phase 1 landed with issue 89, whose preparation is done. Phases 2-3
-have not run. Two corrections to the plan above, found by measuring the code:
+Phase 0 landed with issue 51; phases 1 and 2 landed with issue 89. Phase 3 has not run. Two
+corrections to the plan above, found by measuring the code:
 
 **The phases are not file moves.** Every candidate file is roughly half `func (g *Game)` and half
 `func (r *Registry)` -- `play.go` is 11 and 9, `config.go` 7 and 10, `play_recap.go` 16 and 4.
@@ -68,7 +68,7 @@ Preparation landed ahead of phase 1 (issue 89):
   took the inbound `[]turnLogRevisionCmd`. Both now have a domain type with mapping at the hub
   boundary.
 - Lock domains and their acquisition order are documented in one place
-  (`server/registry_mutate.go`), the ordering half of issue 90. The order is `Hub.mu` then
+  (`server/registry/registry_mutate.go`), the ordering half of issue 90. The order is `Hub.mu` then
   `Registry.mu`, which the code observed but stated only from one side in each of two files.
 
 Preparation landed ahead of phase 2 (issue 89), on the same principle:
@@ -129,3 +129,67 @@ works for packages whose tests are black-box. Registry fixtures live in
 `registry/fixtures_test.go`; the transport keeps a smaller set in `server/fixtures_test.go`,
 written against the exported API. Both files now end in `_test.go`, so the shipped binary no
 longer links `testing`.
+
+
+## Phase 2 as built (issue 89)
+
+`server/domain` holds the pure model: `Game`, `Player`, `Team`, `HatEntry`, the five enums and
+the rules that move them. It imports `errors`, `maps`, `math`, `slices`, `strings` and `time`,
+and nothing else -- no transport, no HTTP, no logging, no store. `server/registry` keeps the
+lock, the guarded mutation helpers, the command methods, and the outbound wire DTOs with their
+projections. `main` imports `domain` directly; there is no alias shim in `registry`, because the
+ADR's point is a boundary `main` can see.
+
+Five things the phase plan did not anticipate:
+
+- **The file layout mirrors the TypeScript engine, not the old Go files.** Counting a file's
+  split by receiver said which files were mixed but not how the pure half should be organized.
+  `web/src/local/engine/` already had the answer -- `hat`, `rotation`, `scoring`, `recap`,
+  `flow`, `telemetry`, `lifecycle`, `types` -- so `server/domain` uses those names. The two
+  engines are mirrored by hand and guarded by the parity harness (issue 86); giving the same rule
+  the same filename on both sides is what makes that mirroring legible. Four TS `Mirrors ...`
+  headers were pointing at Go paths that had not existed since phase 1; they point at
+  `server/domain/` now.
+
+- **The export surface, not the sort, was the work.** Fifty-odd `*Game` methods were unexported
+  and called from the store above -- `scoresCopy`, `drawEntry`, `clearRecap`,
+  `recomputeScoresFromLog`, `enterRecapPhase`. All of them are exported now. That is a wider API
+  than `Registry`'s own, and it is the honest cost of putting the model in its own package while
+  the wire projections stay in the one above; deepening it into fewer, coarser operations is a
+  separate slice, not a package move.
+
+- **`Game.telemetry` was the only unexported-field crossing.** Nothing else in `registry` reads
+  or writes a lowercase field on `Game` or `Player`. Rather than export the accumulator, `Game`
+  gained the fold hooks issue 87 said it should have -- `ResetTelemetry`, `FoldConfirmedTurn`,
+  `CaptureUnguessedAtRoundEnd`, `CreditDescriberDiscard`, `BuildStats`, `SeedDemoTelemetry`.
+  They take no arguments, because every input is already on the receiver, so the thirteen call
+  sites got shorter: `game.BuildStats()` for
+  `game.telemetry.buildGameStats(game.Players, game.SealedEntries)`.
+
+- **`commandError` became `domain.CommandError`, and the ADR 0004 scanner had to be told.** The
+  type moved down with the rules that reject, and `registry` constructs it too. Phase 1 kept it
+  unexported precisely because the scanner matches the literal `commandError{Code:`; phase 2
+  changed that pattern to `CommandError{Code:` in the same commit.
+  `TestScanFindsCodesInSubpackages` is what stops the next rename from failing open.
+  `registry.ErrorCode` moved down as `domain.ErrorCode`; `main` calls it there.
+
+- **`ids.go` did not move, and `domain` mints no identity.** Every `newID` / `newTeamID` /
+  `newEntryID` / `newRejoinToken` call site is inside a `*Registry` method, and `defaultTeams()`
+  is called only from `Registry.Create`. So the store owns identity generation and `crypto/rand`
+  never enters the model -- a cleaner cut than the "inject an ID generator" alternative.
+
+Two adjustments outside the Go source. `.golangci.yml`'s `testpackage` exclusion widened to
+`server/(domain|registry)/.*_test\.go`, since both packages' tests are white-box for the same
+reason. And `wrapcheck` now ignores `server/domain`: domain rejections are ADR 0004 wire codes
+that the store returns untouched so `ErrorCode` can read them back out, and wrapping one in
+`fmt.Errorf` would add prose the protocol says never to send. Those calls were in-package before
+the split; the boundary moved, the contract did not.
+
+Tests mostly stayed put: all but four registry test files drive `*Registry`, so they kept working
+against `domain.` qualified names. What moved is what could no longer compile in `registry`:
+`lobbybounds_test.go` (it reads the unexported bounds consts, and generates
+`web/src/game/lobbyBounds.ts` from them -- the regen command is now
+`go test ./server/domain -run TestLobbyBoundsTSInSync -update`), the `team_deal` and `roster_lock`
+cross-engine fixture tests (which never touched a `Registry`), and the four telemetry tests that
+fold a bare accumulator. Those four build their own three-seat `Game` now instead of borrowing
+one from `reachPlay`, which is what issue 87's last criterion asked for.

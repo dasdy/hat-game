@@ -4,13 +4,14 @@
 // credits the Describer +2 and the Guesser +1 (ADR 0008).
 //
 // Single source of truth for the point values, mirrored by the Go online engine
-// in server/play.go (~L220-236) — keep the two in sync (see issue 65). The
+// in server/domain/scoring.ts's Go twin, server/domain/scoring.go — keep the two in sync (see
+// issue 65). The
 // penalty value is applied by the penalty command handler, not creditEntry.
 
 import type { LocalEngineState } from './types'
 import { activeTeamId } from './rotation'
 
-/** Point values shared across the local engine (mirror of server/play.go). */
+/** Point values shared across the local engine (mirror of server/domain/scoring.go). */
 export const SCORING = {
   /** Teams: correct guess credits the active Team. */
   teamGotIt: 1,

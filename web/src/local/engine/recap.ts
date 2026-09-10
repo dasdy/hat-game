@@ -1,7 +1,7 @@
 // Turn recap: the provisional turn log and its scoring authority (ADR 0010).
 // Owns: entering/clearing the recap phase, the per-Entry log builders, and the
 // pure recompute passes that turn a (possibly revised) log back into Scores and
-// the Penalty hold on confirm. Mirrors the online engine in server/registry/play_recap.go
+// the Penalty hold on confirm. Mirrors the online engine in server/domain/recap.go
 // — both engines must stay in parity on recap scoring/hat effects (issue 76).
 //
 // ADR 0006 difference from online: the client owns the clock, so recap carries
@@ -212,7 +212,7 @@ export function recomputeScoresFromLog(state: LocalEngineState): {
 /**
  * Rebuild the Penalty hold from the confirmed log so revisions settle which Entries are held. The
  * hold merges back into the Hat unrestricted on Turn close (ADR 0018); nothing is mirrored to the
- * sealed pool. Mirrors the online `rebuildPenaltyHoldFromLog` (server/registry/play_recap.go).
+ * sealed pool. Mirrors the online `RebuildPenaltyHoldFromLog` (server/domain/recap.go).
  */
 export function rebuildPenaltyHoldFromLog(state: LocalEngineState): {
   penaltyHold: HatEntry[]
@@ -252,7 +252,7 @@ export function returnNeutralEntriesToHat(state: LocalEngineState): {
  * Re-enter every missed-outcome Entry into the Hat (issue 68): the in-hand Entry at Turn timeout
  * is no longer returned to the Hat eagerly, so a row still marked missed at confirm returns here
  * (no steal). A missed row the Describer revised to Got it is scored instead and never reaches
- * this pass. Mirrors the online `returnMissedEntriesToHat` (server/registry/play_recap.go).
+ * this pass. Mirrors the online `ReturnMissedEntriesToHat` (server/domain/recap.go).
  */
 export function returnMissedEntriesToHat(state: LocalEngineState): {
   hat: HatEntry[]

@@ -10,7 +10,7 @@ first; this file records only the constraints and pitfalls that the code does no
   event or command touches Go wire types, the TS contract, the client fold, the local engine,
   and the error translations. Two artifacts are generated, not hand-written: protocol fixtures
   (`go test ./server -run TestProtocol -update`) and the lobby bounds TS constants
-  (`go test ./server/registry -run TestLobbyBoundsTSInSync -update`).
+  (`go test ./server/domain -run TestLobbyBoundsTSInSync -update`).
 - `docs/issues/` holds open slices; `docs/issues/done/` holds completed ones (all checkboxes checked).
 
 ## Stack
@@ -26,9 +26,10 @@ change must update both engines whenever the behavior applies to both.
 `web/src/game/protocol.ts` is the wire contract and the local engine's UI API at once, not a
 transport-only file.
 
-Online logic lives in `server/registry/` (`play.go`, `play_recap.go`, `turn_close.go`,
-`telemetry.go`); local logic in `web/src/local/engine/`. The two are mirrored by hand, marked
-with `Mirrors ...` comments, and held together by the parity harness (issue 86):
+Online rules live in `server/domain/`, whose files mirror `web/src/local/engine/` module for
+module (`hat`, `rotation`, `scoring`, `recap`, `flow`, `telemetry`, `lifecycle`, `types`); the
+store and the command methods over them live in `server/registry/`. The two engines are mirrored
+by hand, marked with `Mirrors ...` comments, and held together by the parity harness (issue 86):
 `testdata/parity/scripts/` are golden command sequences and `testdata/parity/expectations/`
 the single outcome both suites assert against (`server/registry/parity_test.go` and
 `web/src/local/parity.test.ts`). A deliberate rule change means regenerating one expectation
@@ -45,10 +46,19 @@ inside the linter's type checker while `go build` and `go test` stay green. Bump
 together. `Dockerfile` and `.pre-commit-config.yaml` carry their own copies of the same versions.
 
 ADR 0013's `domain` / `registry` / `hub` package table is a target, not yet the whole layout.
-Phases 0 and 1 landed (issue 89): `server/registry` holds the store, the guarded mutation
-helpers and, until phase 2 splits it back out, the `Game` model; `server/internal/logging` sits
-below both. `server/` itself is still `package main` and holds the hub, HTTP and wire vocabulary.
-Phases 2 (`domain`) and 3 (`hub`) are open.
+Phases 0, 1 and 2 landed (issue 89). `server/domain` is the pure model -- `Game`, the enums, and
+the hat/rotation/scoring/recap/flow/canvas/telemetry rules -- and imports nothing but stdlib.
+`server/registry` is the store over it: the lock, the guarded mutation helpers, the command
+methods, and the outbound wire DTOs plus their projections (`wire.go`, `wire_views.go`), which
+deliberately stayed behind so `domain` needs no wire vocabulary. `server/internal/logging` sits
+below both, and every `logging` call site is a `*Registry` method. `server/` itself is still
+`package main` and holds the hub, HTTP and the inbound command vocabulary; `main` imports
+`domain` directly for the model, with no alias shim in `registry`. Phase 3 (`hub`) is open.
+
+Two consequences of the phase 2 cut, both deliberate: `Game`'s fields and roughly fifty of its
+methods are exported because the wire projections and the command methods read them from the
+package above, and `go test -cover` reports `server/domain` low on its own -- the rules are
+exercised through `server/registry`'s tests, which is where the command surface lives.
 
 ## Do not break these invariants
 
