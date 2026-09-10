@@ -47,9 +47,9 @@ const lobbyBoundsTSPath = "../../web/src/game/lobbyBounds.ts"
 // output is prettier-stable (no semicolons, single trailing newline) so format:check passes.
 func renderLobbyBoundsTS() string {
 	var builder strings.Builder
-	builder.WriteString("// Code generated from server/registry/config.go lobby bounds; DO NOT EDIT.\n")
+	builder.WriteString("// Code generated from server/domain/lifecycle.go lobby bounds; DO NOT EDIT.\n")
 	builder.WriteString("// Regenerate after changing a bound with:\n")
-	builder.WriteString("//   go test ./server/registry -run TestLobbyBoundsTSInSync -update\n")
+	builder.WriteString("//   go test ./server/domain -run TestLobbyBoundsTSInSync -update\n")
 	builder.WriteString("// The same test fails if this file drifts from the Go source of truth.\n\n")
 	for _, bound := range lobbyBoundsList() {
 		fmt.Fprintf(&builder, "export const %s = %d\n", bound.name, bound.value)
@@ -74,7 +74,7 @@ func TestLobbyBoundsTSInSync(t *testing.T) {
 		t.Fatalf("read %s: %v", lobbyBoundsTSPath, err)
 	}
 	if string(got) != want {
-		t.Fatalf("%s is stale; regenerate with:\n  go test ./server/registry -run TestLobbyBoundsTSInSync -update",
+		t.Fatalf("%s is stale; regenerate with:\n  go test ./server/domain -run TestLobbyBoundsTSInSync -update",
 			lobbyBoundsTSPath)
 	}
 }

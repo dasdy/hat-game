@@ -134,8 +134,8 @@ longer links `testing`.
 ## Phase 2 as built (issue 89)
 
 `server/domain` holds the pure model: `Game`, `Player`, `Team`, `HatEntry`, the five enums and
-the rules that move them. It imports `errors`, `maps`, `math`, `slices`, `strings` and `time`,
-and nothing else -- no transport, no HTTP, no logging, no store. `server/registry` keeps the
+the rules that move them. It imports `errors`, `fmt`, `maps`, `math`, `slices`, `strings` and
+`time`, and nothing else -- no transport, no HTTP, no logging, no store, and no `crypto/rand`. `server/registry` keeps the
 lock, the guarded mutation helpers, the command methods, and the outbound wire DTOs with their
 projections. `main` imports `domain` directly; there is no alias shim in `registry`, because the
 ADR's point is a boundary `main` can see.
@@ -189,7 +189,9 @@ Tests mostly stayed put: all but four registry test files drive `*Registry`, so 
 against `domain.` qualified names. What moved is what could no longer compile in `registry`:
 `lobbybounds_test.go` (it reads the unexported bounds consts, and generates
 `web/src/game/lobbyBounds.ts` from them -- the regen command is now
-`go test ./server/domain -run TestLobbyBoundsTSInSync -update`), the `team_deal` and `roster_lock`
+`go test ./server/domain -run TestLobbyBoundsTSInSync -update`, which the generated header now
+says too -- it is written into `web/src/game/lobbyBounds.ts`, so a stale one sends the next
+person to a package with no such test), the `team_deal` and `roster_lock`
 cross-engine fixture tests (which never touched a `Registry`), and the four telemetry tests that
 fold a bare accumulator. Those four build their own three-seat `Game` now instead of borrowing
 one from `reachPlay`, which is what issue 87's last criterion asked for.
