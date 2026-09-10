@@ -277,6 +277,3 @@ func RecapBoundaryFromHat(game *Game) GotItBoundary {
 		return GotItRoundEnded
 	}
 }
-
-// confirmTurnCloseLocked finalizes recap: recompute scores, merge Penalty hold, then carry over,
-// intermission, finish, or advance rotation per the settled Hat. Used by manual confirm and recap

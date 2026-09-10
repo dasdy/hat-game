@@ -239,9 +239,6 @@ func (g *Game) ClearAssignments() []TeamAssignment {
 	return changed
 }
 
-// ResetAssignments clears every Team assignment during Configuration (issue 96), returning the
-// Players who moved so the caller can fan out one playerTeamChanged each.
-
 const (
 	maxNicknameLen      = 24
 	nicknameInvalidCode = "NICKNAME_INVALID"

@@ -443,12 +443,14 @@ type CommandError struct {
 
 func (e CommandError) Error() string { return e.Code }
 
-// ErrorCode reports the stable wire code (ADR 0004) carried by err, if any.
+// ErrorCode reports the stable wire code (ADR 0004) carried by err, if any. It keeps the
+// errors.AsType boilerplate out of the seven transport sites that only want the code.
 //
-// It exists so callers outside this file can read the code without asserting on CommandError,
-// which deliberately stays unexported: the ADR 0004 scanner locates emission sites by matching
-// the literal text `CommandError{Code:` (protocol_contract_scan.go), so exporting the type
-// would drop every renamed site out of testdata/error_codes.json.
+// CommandError itself is exported, because the packages above construct it too. Note what that
+// costs: the ADR 0004 scanner locates emission sites by matching the literal text
+// `CommandError{Code:` (protocol_contract_scan.go), so renaming this type without updating that
+// pattern would quietly shrink testdata/error_codes.json rather than fail.
+// TestScanEmittedWireErrorCodesWalksSubpackages is the guard.
 func ErrorCode(err error) (string, bool) {
 	cmdErr, ok := errors.AsType[CommandError](err)
 	if !ok {
