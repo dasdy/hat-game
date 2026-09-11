@@ -13,7 +13,7 @@ remain.
   but there is no e2e asserting the Guesser page never *displays* entry text during Play (no UI
   regression guard).
 - **No shared-device + reconnect-mid-handoff e2e:** `shared-device.spec.ts` and `reconnect.spec.ts`
-  exist separately; the combination (reload a local seat mid-handoff while another seat is active)
+  exist separately. The combination (reload a local seat mid-handoff while another seat is active)
   is untested.
 - **Protocol golden fixtures miss Finished/Intermission:** `protocol_contract_test.go` locks
   Lobby/Submission/Play stages but not the Finished snapshot or an intermission/roundEnded event.
@@ -25,7 +25,7 @@ remain.
 - [x] `@full` e2e: shared-device seat reloads mid-handoff and recovers correct active-seat state
       (`web/e2e/full/shared-device.spec.ts`, E2E-H14)
 - [x] Protocol golden fixtures extended to cover the Finished snapshot and a roundEnded/intermission
-      event (wire shape locked) — `testdata/protocol_fixtures/{intermission,finished}.json`, locked
+      event (wire shape locked). `testdata/protocol_fixtures/{intermission,finished}.json`, locked
       in `server/protocol_contract_test.go` and `web/src/game/protocolContract.test.ts`
 
 ## Blocked by
@@ -35,4 +35,4 @@ remain.
 ## Notes
 
 - Extends [54](54-comprehensive-e2e-suite.md) and
-  [42](done/42-protocol-contract-and-error-sync.md). All Low/Medium; no core-logic gap found.
+  [42](done/42-protocol-contract-and-error-sync.md). All Low/Medium. No core-logic gap found.

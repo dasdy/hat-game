@@ -5,7 +5,7 @@
 The server freezes the round-robin order in `TeamOrder` and rotates Describers within a Team
 (CONTEXT.md "Rotation unit", "Describer"). Today that order is deterministic by construction:
 Team 1 / Player 1 always goes first. We only need a **stable** order for the whole Game, not a
-fixed one — so it can be shuffled once at the start of Play.
+fixed one, so it can be shuffled once at the start of Play.
 
 ## Problem
 
@@ -18,7 +18,7 @@ arbitrary to repeat groups. There's no reason the first slot should always be th
       - **Teams**: randomize Team order **and** the Describer order within each Team
       - **Free-for-all**: randomize Player order
 - [x] The shuffled order is frozen for the whole Game and carries forward across Rounds
-      (pointers carry forward — CLAUDE.md "Round boundary")
+      (pointers carry forward. CLAUDE.md "Round boundary")
 - [x] Deterministic for tests: seedable RNG (or inject the shuffle) so `go test` / Vitest can
       assert a known order rather than relying on chance
 - [x] Implemented in **both** engines (Go online + TS local) with parity in *how* order is
@@ -26,11 +26,11 @@ arbitrary to repeat groups. There's no reason the first slot should always be th
 - [x] Scores/`TeamTurns` keying by unit ID stays correct under the shuffled order
 - [x] Tests: order is a permutation of all units/members; stable across all three Rounds
 - [x] Docs: note in CONTEXT.md "Rotation unit" (and CLAUDE.md where rotation order is described)
-      that the order is stable-but-shuffled at Play start — no longer deterministic
+      that the order is stable-but-shuffled at Play start, no longer deterministic
       Team 1 / Player 1 first; consider a short ADR recording the seedable, server-authoritative
       shuffle decision
 
 ## Notes
 
-- Purely the initial ordering — no change to round-robin mechanics after start.
+- Purely the initial ordering, no change to round-robin mechanics after start.
 - Keep the shuffle server-authoritative for Online games (clients don't pick the order).

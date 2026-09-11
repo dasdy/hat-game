@@ -18,7 +18,7 @@ Individually minor, collectively worth a slice:
 - **Redundant flood-fill copy:** `web/src/drawing/floodFill.ts:119-120` re-wraps an existing
   `Uint8ClampedArray` in a new one before constructing `ImageData`; pass it directly.
 - **No server validation of stroke `color`/`width`:** `server/ws_handlers_play.go` ~238-260 relays
-  unvalidated values to all clients (may be acceptable under honor-system ADR 0003 — decide).
+  unvalidated values to all clients (may be acceptable under honor-system ADR 0003, decide).
 
 ## Acceptance criteria
 
@@ -32,7 +32,7 @@ Individually minor, collectively worth a slice:
 
 - **Buffer cap:** `server/strokes.go` now bounds the per-Entry buffer by both a stroke-count cap
   (`maxEntryStrokes = 2000`) and a total-point cap (`maxEntryStrokePoints = 20000`). Over-cap input
-  is dropped silently — a new stroke is rejected once either cap is hit, and an in-progress stroke
+  is dropped silently, a new stroke is rejected once either cap is hit, and an in-progress stroke
   coalesces its last sample in place instead of growing. Covered by `TestStrokeBufferStrokeCountCap`
   and `TestStrokeBufferPointCap`.
 - **Stroke `color`/`width`: validate & clamp.** These are wire params, not drawing *content*, so

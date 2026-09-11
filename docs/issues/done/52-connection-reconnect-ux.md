@@ -9,11 +9,11 @@ module.
 
 ## Problem
 
-- **Reconnect UX** — users see minimal feedback during disconnect/reconnect; edge cases
+- **Reconnect UX.** Users see minimal feedback during disconnect/reconnect; edge cases
   (failed rejoin, expired game, host transfer in flight) are easy to miss.
-- **Closed socket** — `send()` silently no-ops when the socket is null; buttons appear live
-  while commands are dropped ([41](41-split-connection-ts.md) addresses API; this slice is UX).
-- **Ended vs closed** — distinction between server-reaped `gameEnded` and tab-close/network
+- **Closed socket**. `send()` silently no-ops when the socket is null; buttons appear live
+  while commands are dropped ([41](41-split-connection-ts.md) addresses API. This slice is UX).
+- **Ended vs closed.** Distinction between server-reaped `gameEnded` and tab-close/network
   drop is not always clear in the UI.
 
 ## Proposed approach
@@ -38,10 +38,10 @@ Coordinate with [41](41-split-connection-ts.md) so transport API changes and UX 
 
 ## Blocked by
 
-- None — best done alongside [41](41-split-connection-ts.md)
+- None, best done alongside [41](41-split-connection-ts.md)
 
 ## Notes
 
-- Host transfer messaging may reuse existing i18n keys; add only where gaps exist.
-- Local mode (issues 13–15) has no WebSocket; gate online-only UX on transport type when
+- Host transfer messaging may reuse existing i18n keys. Add only where gaps exist.
+- Local mode (issues 13-15) has no WebSocket; gate online-only UX on transport type when
   [40](40-game-transport-and-fold-extractor.md) lands.

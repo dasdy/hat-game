@@ -3,7 +3,7 @@
 ## What to build
 
 During **Configuration**, the **Host** can permanently remove any non-Host Player from the
-roster — including remote and offline-held seats — via `removePlayer { playerId }`. Seat-scoped
+roster, including remote and offline-held seats, via `removePlayer { playerId }`. Seat-scoped
 removal (issue 20) is unchanged: a client may still drop its own co-seated guests. A kicked
 Player's live connection receives a terminal `KICKED` error and is closed when it holds no
 remaining seats.
@@ -29,7 +29,7 @@ remaining seats.
 ### Client UX
 
 - [x] Host sees kick (×) on non-Host player chips in lobby bench and team columns
-- [x] Host cannot kick self; Host chip has no kick control
+- [x] Host cannot kick self. Host chip has no kick control
 - [x] Kicked client shows dedicated screen (no reclaim); seat tokens cleared
 - [x] i18n for kick aria-label and kicked screen (en + uk)
 
@@ -40,14 +40,14 @@ remaining seats.
 ### Tests
 
 - [x] Server: host kicks remote, offline, shared-device partial; guards; victim `KICKED`
-- [x] Client: `KICKED` handler; LobbyView kick affordance
+- [x] Client: `KICKED` handler. LobbyView kick affordance
 - [x] Local: host removes guest
 
 ## Blocked by
 
-- 20 — Remove shared-device Players (Configuration)
+- 20. Remove shared-device Players (Configuration)
 
 ## Notes
 
-- Reuses `removePlayer` / `playerRemoved` — no new wire command.
+- Reuses `removePlayer` / `playerRemoved`, no new wire command.
 - Voluntary leave and kick during Submission/Play remain out of scope.

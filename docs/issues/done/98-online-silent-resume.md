@@ -19,7 +19,7 @@ unknown rejoin token cannot mint a second seat and orphan the Host role (ADR 001
 - [x] Join, resume, and connection failures show a fatal screen with Retry (keep credentials)
       and Leave. Once seated, command errors stay inline
 - [x] Tests cover Host create then refresh keeps the seat; stale token plus Client key reclaims;
-      stale token alone rejects without roster growth; no-`localStorage` is documented as degraded
+      stale token alone rejects without roster growth. No-`localStorage` is documented as degraded
 
 ## Notes
 

@@ -10,7 +10,7 @@ full codebase review and verified in source (no `SetReadLimit` anywhere in `serv
 
 ## Problem
 
-A malicious or buggy client can exhaust server memory with one oversized frame — a cheap DoS
+A malicious or buggy client can exhaust server memory with one oversized frame, a cheap DoS
 against the in-memory, no-DB server (ADR 0001). The per-Game stroke token bucket
 (`server/strokes.go`) caps point *rate*, not single-frame size, so it does not mitigate this.
 
@@ -18,7 +18,7 @@ against the in-memory, no-DB server (ADR 0001). The per-Game stroke token bucket
 
 - [x] `conn.ws.SetReadLimit(maxMessageSize)` is set immediately after a successful upgrade
 - [x] `maxMessageSize` is a named constant, comfortably above the largest legitimate payload
-      (`reviseTurnOutcome` with a full turn log) — start at 1 MiB and document the reasoning
+      (`reviseTurnOutcome` with a full turn log), start at 1 MiB and document the reasoning
 - [x] A server test sends an over-limit frame and asserts the connection is closed without a panic
       or unbounded allocation
 - [x] Oversized-frame close does not leak the seat (seat is released as on any disconnect)

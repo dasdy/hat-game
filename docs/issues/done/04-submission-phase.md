@@ -8,11 +8,11 @@ to Submission: no new joins, Teams and settings frozen. Each Player writes their
 indicator (e.g. "3/4 players done").
 
 The Host starts Play at any time. Sealing the Hat uses **partial seal** (see
-`CONTEXT.md`): the Hat is sealed with whatever Entries exist at that moment — a Player may have
+`CONTEXT.md`): the Hat is sealed with whatever Entries exist at that moment, a Player may have
 submitted fewer than N, or zero, and still plays. No straggler is dropped and no incomplete
 submission blocks the start.
 
-The demoable behavior: roster locks, players type their Entries, progress climbs, the Host
+Demo path: roster locks, players type their Entries, progress climbs, the Host
 starts early, and the Hat is sealed containing exactly the Entries submitted so far.
 
 ## Acceptance criteria
@@ -20,10 +20,10 @@ starts early, and the Hat is sealed containing exactly the Entries submitted so 
 - [x] Host locks the roster → Game enters Submission; new joins are refused and Teams/settings are frozen
 - [x] Each Player can write up to N Entries; entries are private to their author until sealed
 - [x] A live progress indicator shows how many Players have completed submission
-- [x] Host can start Play at any time; the Hat seals with whatever Entries exist (partial seal — players with fewer than N, or zero, remain in the game)
+- [x] Host can start Play at any time. The Hat seals with whatever Entries exist (partial seal, players with fewer than N, or zero, remain in the game)
 - [x] Sealed Entries are anonymized in the Hat (no authorship leaked during Play)
 - [x] Tests cover the roster lock, partial-seal sealing, and Hat contents matching submitted Entries
 
 ## Blocked by
 
-- 03 — Teams & host controls in the lobby
+- 03. Teams & host controls in the lobby

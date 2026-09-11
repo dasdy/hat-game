@@ -1,12 +1,12 @@
 # 46 — E2E full gameplay path
 
-> **Superseded by [54 — Comprehensive E2E suite](../54-comprehensive-e2e-suite.md).** Closed when
+> **Superseded by [54 - Comprehensive E2E suite](../54-comprehensive-e2e-suite.md).** Closed when
 > Phase 1 smoke (E2E-I01) and Phase 4 Finished path (E2E-I03) landed in issue 54.
 
 ## Context
 
-Playwright smoke coverage today exercises lobby create/join only. The critical path —
-Configuration → Submission → **Play** (at least one **Turn**) → **Finished** — has no
+Playwright smoke coverage today exercises lobby create/join only. The critical path
+Configuration → Submission → **Play** (at least one **Turn**) → **Finished**, has no
 automated end-to-end test. Unit and WS integration tests cover slices but not the full
 player journey in a real browser.
 
@@ -15,7 +15,7 @@ player journey in a real browser.
 Regressions in stage transitions, host start, submission seal, turn start, scoring, or
 finish screen can ship without detection. Refactors to `LobbyView`, `PlayView`, and
 `connection.ts` (issues [48](48-lobbyview-playview-decomposition.md),
-[41](41-split-connection-ts.md)) lack a safety net at the UI boundary.
+[41](41-split-connection-ts.md)) have no browser-level coverage at the UI boundary.
 
 ## Proposed approach
 
@@ -26,7 +26,7 @@ progression, visible scoreboard or stage labels, and reach **Finished** or at le
 completed **Turn** with **Got it**.
 
 Keep the test deterministic and under CI time budget; stub or shorten intermission if needed
-via test-only settings only if already supported — prefer real server flow otherwise.
+via test-only settings only if already supported, prefer real server flow otherwise.
 
 ## Acceptance criteria
 
@@ -38,7 +38,7 @@ via test-only settings only if already supported — prefer real server flow oth
 
 ## Blocked by
 
-- None for a minimal two-player Teams path — FFA variant optional follow-up
+- None for a minimal two-player Teams path. FFA variant optional follow-up
 
 ## Notes
 

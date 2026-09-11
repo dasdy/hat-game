@@ -10,9 +10,9 @@ documents a Node version that may not match the CI image.
 
 ## Problem
 
-- No `-race` in CI ([44](44-registry-lock-safety-and-race-ci.md) adds the detector; this
+- No `-race` in CI ([44](44-registry-lock-safety-and-race-ci.md) adds the detector. This
   slice wires broader CI hygiene).
-- No coverage thresholds — frontend and backend coverage can regress silently.
+- No coverage thresholds, frontend and backend coverage can regress silently.
 - `go test` without embedded `web/dist` breaks contributor and CI workflows.
 - README Node version vs CI Node version mismatch causes local/CI drift.
 - Test duplication: `GameView` fixtures and `mockActions` copied across `LobbyView.test.tsx`,
@@ -26,7 +26,7 @@ documents a Node version that may not match the CI image.
 
 ## Proposed approach
 
-1. CI: ensure `build-web` (or embed stub) runs before `go test`; add optional coverage
+1. CI: ensure `build-web` (or embed stub) runs before `go test`. Add optional coverage
    upload or threshold gates with sensible baselines.
 2. Align README and CI Node version; pin in `.nvmrc` or `package.json` `engines` if missing.
 3. Extract shared test fixtures (`renderGameView`, `mockActions`, default snapshot builders).
@@ -46,11 +46,11 @@ documents a Node version that may not match the CI image.
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 
 - `-race` enforcement detail lives in [44](44-registry-lock-safety-and-race-ci.md); avoid duplicating job config.
 - Drawing tests are a separate slice: [49](49-drawing-surface-tests.md).
-- **Coverage baseline (2026-06-28):** Frontend — Statements 73.57%, Branches 67.45%, Functions 71.66%, Lines 73.45% (284 tests; `demos/`, `toybox/`, `screenshots/` excluded). Backend — 84.0% statements. Vitest thresholds: 70/65/69/70.
+- **Coverage baseline (2026-06-28):** Frontend. Statements 73.57%, Branches 67.45%, Functions 71.66%, Lines 73.45% (284 tests. `demos/`, `toybox/`, `screenshots/` excluded). Backend. 84.0% statements. Vitest thresholds: 70/65/69/70.
 - CI runs `make test-coverage` once after `make check` (no duplicate `make test` pass).

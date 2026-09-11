@@ -16,26 +16,26 @@ Once past the handshake, a malicious or buggy client can stream commands as fast
 bytes. Each one takes the per-Game lock, decodes JSON, and runs guard checks before (usually)
 being rejected. The result is single-Game CPU/lock contention that degrades play for that Game's
 Players, plus warn-log spam (`server/ws_handlers.go` logs rejected commands). It is not a
-host-level threat — container hardening and the reaper bound the blast radius — but it is a cheap
+host-level threat, container hardening and the reaper bound the blast radius, but it is a cheap
 nuisance the connect limiter does not cover.
 
 ## Proposed approach
 
 A per-connection token bucket applied in `readPump` immediately before `handleCommand`.
 
-**Sizing nuance — strokes share this path.** Stroke commands flow through `handleCommand` too.
+**Sizing nuance, strokes share this path.** Stroke commands flow through `handleCommand` too.
 The existing 120/s limit is on stroke *points*, but one stroke *message* batches many points, so
-stroke-message cadence during drawing is realistically ~30–60/s (roughly one per animation frame).
+stroke-message cadence during drawing is realistically ~30-60/s (roughly one per animation frame).
 A naive tight limit would break the drawing Round. Two viable designs:
 
 1. **Exempt strokes, cap the rest** (preferred): non-stroke commands are genuinely low-rate (a few
-   per second — Got it, Penalty, Handoff, settings), so a tight bucket (e.g. 20/s, burst 40) on
+   per second. Got it, Penalty, Handoff, settings), so a tight bucket (e.g. 20/s, burst 40) on
    non-stroke commands gives real protection with zero risk to drawing, which keeps its own
    point-bucket.
 2. **One high ceiling for all commands** set well above stroke-message cadence (e.g. 100/s, burst
    200). Simpler but looser, and couples the limit to future stroke batching behavior.
 
-On breach, **drop or close — do not error-reply** (a reply invites amplification). Prefer a strike
+On breach, **drop or close, do not error-reply** (a reply invites amplification). Prefer a strike
 counter that closes the socket after N breaches over per-message rejects, and rate-limit the
 associated warn log so log spam is not itself the cost.
 
@@ -51,19 +51,19 @@ associated warn log so log spam is not itself the cost.
 
 ## Implementation notes
 
-- **Design 1 chosen (exempt strokes).** `readPump` peeks the command type; the six `stroke*`
+- **Design 1 chosen (exempt strokes).** `readPump` peeks the command type. The six `stroke*`
   commands (`isStrokeCommand`, colocated with `commandHandlers` in `server/ws_handlers.go`) bypass
   the bucket and keep their own per-Game point bucket, so a drawing Round is never throttled. All
   other commands draw from a per-connection token bucket (`commandRatePerSec = 20`,
   `commandBurst = 40`) held on `wsConn` and touched only by that connection's `readPump` goroutine
   (no lock).
 - **Breach = drop, then close on strikes.** A dropped command never gets an error reply (avoids
-  amplification); each drop counts a strike, and after `commandStrikeLimit = 10` the read loop
+  amplification). Each drop counts a strike, and after `commandStrikeLimit = 10` the read loop
   returns, running the normal seat-release/unregister teardown. Breach warn logs are rate-limited
   to one per `commandWarnInterval` (1s) per connection.
 - **`enqueue` made panic-safe (latent bug surfaced by the flood test).** A flood overflows the
-  16-slot send buffer, which closes the channel; a later `enqueue` (a concurrent broadcast, or the
-  disconnect broadcast in the socket's own teardown) then sent on a closed channel and panicked —
+  16-slot send buffer, which closes the channel. A later `enqueue` (a concurrent broadcast, or the
+  disconnect broadcast in the socket's own teardown) then sent on a closed channel and panicked
   and the repanic inside the teardown defer crashed the process. `wsConn` now guards send/close
   with `sendMu` + a `closed` flag (replacing `closeOnce`), so `enqueue` no-ops once closed. This is
   what makes "throttling without a panic" hold.
@@ -77,6 +77,6 @@ associated warn log so log spam is not itself the cost.
 - Sibling to [47](done/47-security-hardening-public-deployment.md) (transport/edge hardening) and
   the same hardening pass as [56](done/56-ws-read-size-limit.md) and
   [57](done/57-readpump-panic-recovery.md).
-- Complements [82](82-concurrent-game-cap.md) (registry-level exhaustion guard); this issue is the
+- Complements [82](82-concurrent-game-cap.md) (registry-level exhaustion guard). This issue is the
   per-connection counterpart.
-- Online-only concern — the local engine has no WS transport.
+- Online-only concern, the local engine has no WS transport.

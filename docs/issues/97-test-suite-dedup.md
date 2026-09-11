@@ -26,7 +26,7 @@ Hotspots (measured by size and named candidates below).
 
 - Go registry (~215 tests). Overlay files restating keepers, Easy discard field-splits, Hard
   last-Entry recap written twice, reject siblings without tables.
-- Go hub (~108 tests). Dedicated `NOT_HOST` tests already covered by the host table; FFA stroke
+- Go hub (~108 tests). Dedicated `NOT_HOST` tests already covered by the host table. FFA stroke
   fan-out subset; same-setup ROSTER_LOCKED / broadcaster / terminal-overflow twins.
 - Web (~480 `it`s). Layering duplicates (connection vs fold vs canvasStore),
   `lobbyStartBlockReason` retested in connection, view twins (Lobby vs Round2 control, Drawer vs
@@ -36,7 +36,7 @@ Hotspots (measured by size and named candidates below).
 
 ## Acceptance criteria
 
-- [ ] Chunks A–M below are each landed in their own PR (or explicitly cancelled with a note in
+- [ ] Chunks A-M below are each landed in their own PR (or explicitly cancelled with a note in
       this file). Every landed chunk follows the **Protocol for pickup agents**.
 - [ ] Coverage for touched packages does not drop on any chunk. Vitest thresholds in
       `web/vitest.config.ts` are never lowered. Raising them after a gain is allowed.
@@ -49,7 +49,7 @@ Hotspots (measured by size and named candidates below).
 
 - None for the umbrella. Chunk L prefers [95](95-unit-test-architecture.md) first. Chunk H
   coordinates with [91](91-split-foldgameevent.md). Chunk K is orthogonal to
-  [94](94-e2e-gaps-penalty-carry-kick.md) (94 adds; K removes clones only). Prefer landing K
+  [94](94-e2e-gaps-penalty-carry-kick.md) (94 adds. K removes clones only). Prefer landing K
   after 94 so new penalty/carry/kick specs are not written onto a suite mid-renumber.
 
 ## Protocol for pickup agents
@@ -86,7 +86,7 @@ One chunk = one agent = one PR. Stay inside the chunk file glob.
 ## Chunks
 
 Land registry overlay deletions (A) first when touching play files. Other Go chunks may run in
-parallel after A if they do not edit the same keepers. Web H–J coordinate with open architecture
+parallel after A if they do not edit the same keepers. Web H-J coordinate with open architecture
 issues. E2e K may wait on 94.
 
 ### A. Registry overlay deletions (subtract first)
@@ -190,7 +190,7 @@ mode assert into chunk C)
 
 **Candidates.**
 
-- Table reject/abort rows on `reachDrawingTurn`. `TestStrokeFillRejectedWithLiveStroke`,
+- Table reject/abort rows on `reachDrawingTurn`: `TestStrokeFillRejectedWithLiveStroke`,
   `TestStrokeUndoRejectedWithLiveStrokeOrEmpty`, `TestStrokeClearRejectedWhenEmpty`,
   `TestStrokeClearAbortsLiveStroke` (plus non-describer / outside-drawing if they share setup).
 - Pair `TestStrokesClearedOnGotIt` with `TestStrokesClearedOnTimeout`.
@@ -234,10 +234,10 @@ mode assert into chunk C)
   `TestDrawingStrokeRelayFanOut` for the start-point fan-out.
 - Add assignment rows (`shuffleAssignments`, `resetAssignments`) to
   `TestWSHostCommandsRejectNonHost`. Do not fold `NOT_YOUR_SEAT` kick denies into that table.
-- Table post-lock `ROSTER_LOCKED`. `TestAddPlayerThenRejectAfterLock`,
+- Table post-lock `ROSTER_LOCKED`: `TestAddPlayerThenRejectAfterLock`,
   `TestRemovePlayerRejectedAfterLock`.
 - Merge connect snapshot twins. `TestWSSendsSnapshotOnConnect` + `TestWSSnapshotIncludesTeams`.
-- Broadcaster tables. Continue twins (`PenaltyScoredContinue` / `GotItScoredContinue`); GotIt
+- Broadcaster tables. Continue twins (`PenaltyScoredContinue` / `GotItScoredContinue`). GotIt
   boundary mapping (`TurnEnded` / `RoundEnded` / `Finished`).
 - Table terminal enqueue when buffer full in `hub_test.go` (keep ordinary overflow separate).
 - Table reap `gameEnded` Configuration vs Play.
@@ -252,7 +252,7 @@ mode assert into chunk C)
 
 **Verify.** `go test ./server/hub -cover`
 
-### H. Web layering. connection vs fold vs canvasStore
+### H. Web layering. Connection vs fold vs canvasStore
 
 - [ ] Landed
 
@@ -316,12 +316,12 @@ requestSnapshot matters), and stroke gen/dedup/fill/undo/clear twins.
   `updateSettings`. Drop the Lobby copy of read-only Round2 labels.
 - `GameInfoDrawer` vs `GameInfoPanel`. Extract shared content checks. Keep one Drawer-only
   open/close test.
-- `PlayView`. Merge describer HUD one-assert splits (penalty badge, hat count, turn score, round
+- `PlayView`: Merge describer HUD one-assert splits (penalty badge, hat count, turn score, round
   label). Table penalty send (`penaltyMode` / `round2Mode` / button name). Merge hide-controls
   twins that differ only by `round2Mode`.
-- `TurnRecapView`. Table revise outcome buttons. Table discard-tally visible vs omitted.
-- `LobbyView`. Table lock/start enablement and kick visibility.
-- `FinishedView`. Table callout fixtures. Do not merge `StatCallouts.test.tsx` selection policy
+- `TurnRecapView`: Table revise outcome buttons. Table discard-tally visible vs omitted.
+- `LobbyView`: Table lock/start enablement and kick visibility.
+- `FinishedView`: Table callout fixtures. Do not merge `StatCallouts.test.tsx` selection policy
   into FinishedView.
 
 **Verify.** vitest on those files with coverage.
@@ -390,7 +390,7 @@ alone.
 ## Notes
 
 - [95](95-unit-test-architecture.md) owns splitting `localEngine.test.ts` and filling Go 0%
-  paths. This issue owns dedup / tables / merge-assertions. Do both; do not collapse them.
+  paths. This issue owns dedup / tables / merge-assertions. Do both. Do not collapse them.
 - [94](94-e2e-gaps-penalty-carry-kick.md) adds penalty / carry / kick e2e. Chunk K only removes
   internal clones and renumbers collisions.
 - [91](91-split-foldgameevent.md) may absorb chunk H if the fold split lands first.

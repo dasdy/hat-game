@@ -4,23 +4,23 @@
 
 Add **Drawing** as a Host-configurable alternative to Charades for Round 2. The three-Round
 structure is unchanged: Alias → Round 2 variant → one-word Alias. Default Round 2 mode is
-**Charades**; the Host may switch to **Drawing** in the lobby. The setting freezes at
+**Charades**. The Host may switch to **Drawing** in the lobby. The setting freezes at
 roster lock with the other Game settings (issue 08).
 
 Drawing reuses the Turn loop from issue 05: the Describer taps **Start** to begin the clock
-and reveal the Entry (Describer-only); teammates guess verbally; the Describer taps **Got
+and reveal the Entry (Describer-only); teammates guess verbally. The Describer taps **Got
 it** to score (+1) and draw the next Entry; timeout returns the in-hand Entry to the Hat.
 Watchers see the Turn but do not guess. Honor-system rule text only (ADR 0003, ADR 0005).
 
 **Canvas (Drawing mode only, Round 2):**
 
-- Activates on **Start** — blank canvas for everyone; only the Describer can draw.
+- Activates on **Start**, blank canvas for everyone; only the Describer can draw.
 - **Pen** with a fixed color palette and a single medium brush size.
 - No eraser, fill bucket, or undo in v1 (deferred to issue 12).
 - Everyone in the Game sees the live canvas (read-only for non-Describers).
 - Canvas auto-clears when the Describer scores (**Got it**) or when the Turn ends (timeout
   or Hat-empty).
-- Describer sees honor reminder: "Draw — no letters or numbers."
+- Describer sees honor reminder: "Draw, no letters or numbers."
 
 **Stroke sync (ADR 0005):**
 
@@ -29,7 +29,7 @@ Watchers see the Turn but do not guess. Honor-system rule text only (ADR 0003, A
 - Server buffers strokes for the current in-hand Entry; reconnect snapshot includes the
   buffer so the client can rebuild the canvas. Buffer wiped when the Entry leaves play.
 
-The demoable behavior: Host selects Drawing in the lobby, plays through Round 2 — Describer
+Demo path: Host selects Drawing in the lobby, plays through Round 2. Describer
 draws Entries on a shared live canvas, team guesses out loud, score ticks on **Got it**,
 watchers see the drawing, canvas clears between Entries, and a reconnecting client mid-Entry
 sees the canvas restored from the buffer.
@@ -40,9 +40,9 @@ sees the canvas restored from the buffer.
 - [x] Out-of-range values rejected server-side; setting propagates live to all clients
 - [x] Round 2 with Charades selected behaves as before (no canvas)
 - [x] Round 2 with Drawing selected: canvas activates on **Start**; only the Describer can send strokes
-- [x] Pen, fixed palette, single medium brush size; no eraser, fill, or undo controls
-- [x] All clients receive live stroke relay; Entry text remains Describer-only
-- [x] Honor reminder "Draw — no letters or numbers" shown to the Describer during Drawing Turns
+- [x] Pen, fixed palette, single medium brush size. No eraser, fill, or undo controls
+- [x] All clients receive live stroke relay. Entry text remains Describer-only
+- [x] Honor reminder "Draw, no letters or numbers" shown to the Describer during Drawing Turns
 - [x] Verbal guessing + **Got it** scoring unchanged from other Rounds
 - [x] Canvas auto-clears on **Got it** and on Turn end (timeout / Hat-empty)
 - [x] Server buffers strokes for the in-hand Entry; buffer excluded from sequenced event log
@@ -52,6 +52,6 @@ sees the canvas restored from the buffer.
 
 ## Blocked by
 
-- 06 — Rounds, scoring & finish
-- 08 — Host-configurable settings
-- 02 — Reconnection & host transfer (snapshot path for stroke replay)
+- 06. Rounds, scoring & finish
+- 08. Host-configurable settings
+- 02. Reconnection & host transfer (snapshot path for stroke replay)

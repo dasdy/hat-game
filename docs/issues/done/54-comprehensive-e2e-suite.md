@@ -5,18 +5,18 @@
 Playwright coverage today is a thin smoke layer ([`web/e2e/smoke.spec.ts`](../web/e2e/smoke.spec.ts),
 [`web/e2e/local-offline.spec.ts`](../web/e2e/local-offline.spec.ts)): lobby create/join, create API,
 PWA offline splash, and prod route guards. Go WS integration tests and Vitest cover command authz,
-reconnect tokens, shared-device scoping, and component rendering — but not the full player journey
+reconnect tokens, shared-device scoping, and component rendering, but not the full player journey
 in a real browser across device topologies, Play format, Round 2 mode, permissions, and reconnect.
 
-Issue [46](done/46-e2e-full-gameplay-path.md) scoped a minimal Teams happy path; this slice supersedes it
+Issue [46](done/46-e2e-full-gameplay-path.md) scoped a minimal Teams happy path. This slice supersedes it
 with a tiered matrix and explicit test-case IDs.
 
 ## Problem
 
 Regressions in stage transitions, Handoff, FFA scoring, drawing canvas sync, team reassignment,
 user removal, reconnect UX, and permission guards can ship without browser-level detection.
-Refactors to `LobbyView`, `PlayView`, `connection.ts`, and `LocalGameRouter` lack a safety net at
-the UI boundary.
+Refactors to `LobbyView`, `PlayView`, `connection.ts`, and `LocalGameRouter` have no
+browser-level coverage at the UI boundary.
 
 ## CI strategy
 
@@ -33,26 +33,26 @@ Failure artifacts: `trace: retain-on-failure`, `screenshot: only-on-failure` in 
 
 Shared helpers under `web/e2e/helpers/`:
 
-- `gameFactory.ts` — `POST /api/games` with short timers (`turnDurationSec: 5`, `intermissionDurationSec: 2`)
-- `lobby.ts` — enter/join, team assignment, lock roster, play format, Round 2 mode
-- `play.ts` — submission, start play, Handoff, turn actions, score assertions
-- `contexts.ts` — multi-device and shared-device browser contexts
-- `reconnect.ts` — reload and disconnect helpers
-- `assertions.ts` — stage labels, error alerts, connection state
+- `gameFactory.ts`: `POST /api/games` with short timers (`turnDurationSec: 5`, `intermissionDurationSec: 2`)
+- `lobby.ts`: enter/join, team assignment, lock roster, play format, Round 2 mode
+- `play.ts`: submission, start play, Handoff, turn actions, score assertions
+- `contexts.ts`: multi-device and shared-device browser contexts
+- `reconnect.ts`: reload and disconnect helpers
+- `assertions.ts`: stage labels, error alerts, connection state
 
 Playwright layout:
 
 ```
 web/e2e/
   helpers/
-  smoke/          # @smoke — PR tier
-  full/           # @full — PR tier
+  smoke/          # @smoke: PR tier
+  full/           # @full: PR tier
 ```
 
 Scripts: `npm run test:e2e:smoke`, `npm run test:e2e:full`.
 
 **Slow paths:** Host transfer after grace (~30s) and full-game-to-Finished are `@full` only. Grace
-timing stays in Go WS tests; E2E covers fast reconnect retains Host (G03).
+timing stays in Go WS tests. E2E covers fast reconnect retains Host (G03).
 
 ## Relationship to other slices
 
@@ -61,7 +61,7 @@ timing stays in Go WS tests; E2E covers fast reconnect retains Host (G03).
 | Go WS tests | Command authz, reconnect wire, FFA scoring | Browser UI, Handoff, i18n errors |
 | Vitest | Component/unit | Multi-context sync, service worker |
 | [49](49-drawing-surface-tests.md) | Stroke compression, canvas unit tests | Round 2 drawing smoke in browser |
-| [52](done/52-connection-reconnect-ux.md) | — | Offline/disconnected action UX (H14) |
+| [52](done/52-connection-reconnect-ux.md) | (none) | Offline/disconnected action UX (H14) |
 
 **Out of scope:** exhaustive
 error-code enumeration, stroke compression math.
@@ -88,7 +88,7 @@ Stable IDs for traceability. Tag shown where not all tiers run the case.
 |----|-----|----------|------|
 | E2E-B01 | smoke | Multi-device | Host + 1 guest: roster counts and nicknames sync |
 | E2E-B02 | full | Multi-device | 4 players on 4 contexts: team assignment visible everywhere |
-| E2E-B03 | full | Shared device | Host adds second seat; “On this device” panel shows both |
+| E2E-B03 | full | Shared device | Host adds second seat; "On this device" panel shows both |
 | E2E-B04 | full | Shared device | Remote guest joins while host holds 2 local seats |
 | E2E-B05 | full | Local | 3+ seats from one screen; flat roster in FFA |
 | E2E-B06 | full | Mixed | Shared device host + remote guests through Submission Handoff |
@@ -158,7 +158,7 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 
 | ID | Tag | Stage | Violation | Expected |
 |----|-----|-------|-----------|----------|
-| E2E-H01 | smoke | Configuration | Guest has no Lock roster control | “Waiting for the host…” |
+| E2E-H01 | smoke | Configuration | Guest has no Lock roster control | "Waiting for the host…" |
 | E2E-H02 | full | Configuration | Guest cannot change turn duration | stepper absent/disabled |
 | E2E-H03 | full | Configuration | Guest cannot add/remove team | controls absent |
 | E2E-H04 | full | Configuration | Guest cannot assign other players | chips not pickable |
@@ -193,7 +193,7 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 
 ## Acceptance criteria
 
-### Phase 1 — Infrastructure + smoke (PR tier)
+### Phase 1. Infrastructure + smoke (PR tier)
 
 - [x] Shared E2E helpers; short-timer game factory
 - [x] `@smoke`: E2E-I01 Teams happy path
@@ -202,20 +202,20 @@ Test UI guard (hidden/disabled) and server rejection where the UI exposes the ac
 - [x] `@smoke`: E2E-H01, H08
 - [x] CI runs `@smoke` on push to `main`; failure artifacts enabled
 
-### Phase 2 — Lobby & format matrix (`@full`)
+### Phase 2. Lobby & format matrix (`@full`)
 
 - [x] Team CRUD + assignment perspectives (C*, B02)
 - [x] FFA toggle + guards (D01–D07)
 - [x] Round 2 mode toggle + freeze (E01–E02)
 - [x] User removal (F*)
 
-### Phase 3 — Shared device & local depth (`@full`)
+### Phase 3. Shared device & local depth (`@full`)
 
 - [x] Shared-device topology (B03–B06, H12–H13)
 - [x] Local Handoff gameplay (I05–I06, A04–A05)
 - [x] FFA local (D08)
 
-### Phase 4 — Reconnect & drawing (`@full`)
+### Phase 4. Reconnect & drawing (`@full`)
 
 - [x] Reconnect matrix (G02–G07)
 - [x] Round 2 drawing path (E03–E06)

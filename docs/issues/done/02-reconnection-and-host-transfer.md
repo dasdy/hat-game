@@ -5,13 +5,13 @@
 Make connections survivable. When a Player's WebSocket drops, their seat (Player identity,
 team, score) is held rather than removed, and the seat is marked disconnected. Reconnecting
 with the rejoin token from `localStorage` restores the seat via the same snapshot-then-stream
-path used on first connect (no special case — see ADR 0002). A short grace window
+path used on first connect (no special case, see ADR 0002). A short grace window
 (~30 seconds) runs before a disconnected seat affects the game.
 
 The Host role auto-transfers to another connected Player, but only after the Host's grace
-window expires — a Host who refreshes quickly keeps the role.
+window expires, a Host who refreshes quickly keeps the role.
 
-The demoable behavior: refresh a Player's tab mid-lobby and their seat is restored intact;
+Demo path: refresh a Player's tab mid-lobby and their seat is restored intact;
 close the Host's tab and, after the grace window, another Player becomes Host.
 
 ## Acceptance criteria
@@ -26,11 +26,11 @@ close the Host's tab and, after the grace window, another Player becomes Host.
 
 - Grace finalization (Host hand-off) is folded into the existing reaper sweep, so a transfer
   lands within one sweep interval (~30s) of the grace window lapsing (`SweepGrace`).
-- The client auto-reconnects in-session with full-jitter backoff (0.5–5s); a stale
+- The client auto-reconnects in-session with full-jitter backoff (0.5-5s). A stale
   connection's drop can't clobber a fresher reconnect (hub `seatOwner` guard).
 - A disconnected seat is held indefinitely (never removed) until reclaimed or the whole game
   is reaped; explicit leave/kick is out of scope for this slice.
 
 ## Blocked by
 
-- 01 — Create & join a game (walking skeleton)
+- 01. Create and join a game (walking skeleton)

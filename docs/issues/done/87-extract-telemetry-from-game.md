@@ -12,9 +12,9 @@ struct itself (`EntryStats`, `DescriberStats` around `server/domain.go:313-320`)
 
 ## Problem
 
-`Game` (`server/domain.go:178`) is the server's god-struct — ~44 fields and 99 methods spanning
+`Game` (`server/domain.go:178`) is the server's god-struct. ~44 fields and 99 methods spanning
 lobby, roster, play engine, strokes, recap, *and* telemetry. Telemetry is its largest cohesive,
-purely-derived chunk, yet it is welded in with no seam: `turn_close.go:53` calls
+purely-derived chunk, yet it is tied in with no seam: `turn_close.go:53` calls
 `foldTurnTelemetry()`, `turn_close.go:81,92,123` call `captureUnguessedAtRoundEnd()`,
 `turn_phase.go:42` and `hat_draw.go:27` call `captureDrawingPoints()`, `play.go:61-62`
 initializes the stat maps inline, `play.go:387` mutates `describerStat(...).PenaltyCount++`
@@ -27,19 +27,19 @@ pure game model.
 ## Acceptance criteria
 
 - [x] Telemetry state moves out of `Game` into a dedicated type (e.g. `gameTelemetry`) owned by
-      the game but opaque to it — play/recap/turn-close code interacts through a narrow set of
+      the game but opaque to it, play/recap/turn-close code interacts through a narrow set of
       fold hooks (turn folded, round ended, drawing points, penalty applied) instead of reaching
       into stat maps.
 - [x] The ~15 callout builders and `buildGameStats` become methods of the telemetry type;
       `Game`'s method count drops accordingly and no rule-engine file mutates telemetry fields
       directly (today's direct spots: `play.go:61-62`, `play.go:387`).
 - [x] Recording stays where the rules fire (recap confirm remains the authority, ADR
-      [0010](../../adr/0010-turn-recap-scoring-authority.md)); no behavior or wire change —
+      [0010](../../adr/0010-turn-recap-scoring-authority.md)). No behavior or wire change
       `gameStatsWire`/`statCalloutWire` output is byte-identical for existing tests.
 - [x] `telemetry_test.go` exercises the telemetry type through its hook surface rather than by
       poking `Game` fields, and `go test ./server/ -race` stays clean.
 - [x] Header comment on the new type notes the parity contract with the mirrored TS subsystem
-      (`web/src/local/engine/telemetry.ts`) — see [86](86-cross-engine-parity-harness.md).
+      (`web/src/local/engine/telemetry.ts`), see [86](86-cross-engine-parity-harness.md).
 
 ## Blocked by
 
@@ -49,6 +49,6 @@ pure game model.
 ## Notes
 
 - The TS engine has the same shape mirrored (`web/src/local/engine/telemetry.ts`, 585 lines) but
-  it is already a standalone module there; this slice brings the Go side to the same structure.
-- Keep the seam mechanical (plain method calls on an owned struct), not an interface/observer —
+  it is already a standalone module there. This slice brings the Go side to the same structure.
+- Keep the seam mechanical (plain method calls on an owned struct), not an interface/observer
   there is exactly one implementation and the goal is separation, not pluggability.

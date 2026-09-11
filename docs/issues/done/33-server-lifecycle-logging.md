@@ -30,7 +30,7 @@ relay volume.
 
 ## Blocked by
 
-- 32 — Observability foundation (ADR + structured logging)
+- 32. Observability foundation (ADR + structured logging)
 
 ## Notes
 

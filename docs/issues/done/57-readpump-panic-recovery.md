@@ -29,4 +29,4 @@ This is a serious availability risk for a public deployment.
 ## Notes
 
 - Pairs with [56](56-ws-read-size-limit.md) (same hardening pass on `hub.go`).
-- Keep the existing `defer` cleanup; the recover should run the same teardown path.
+- Keep the existing `defer` cleanup. The recover should run the same teardown path.

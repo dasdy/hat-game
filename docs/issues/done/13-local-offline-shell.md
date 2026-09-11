@@ -7,15 +7,15 @@ device"** entry on the splash screen (separate from create/join online), a servi
 that caches the static app shell and hashed assets so repeat visits work offline, and
 client-side persistence for one in-progress **Local game** at a time.
 
-No web app manifest or install prompt in v1 — cache only (see grilling decision). No
-special UX for first visit while offline; the browser's default offline behavior applies.
+No web app manifest or install prompt in v1, cache only (see grilling decision). No
+special UX for first visit while offline. The browser's default offline behavior applies.
 The service worker caches static assets only; **Local game** state is never stored in the
 cache.
 
 On splash load, detect a persisted in-progress **Local game** and offer **Resume** vs
 **Start new** (starting new abandons the stored game, with confirmation). Apply client-side
 idle timeouts matching the server reapers: 15 minutes to reach **Play**, 5 minutes of
-no-progress during **Play** — then auto-discard the stored game. **Finished** games are not
+no-progress during **Play**, then auto-discard the stored game. **Finished** games are not
 persisted (issue 15 clears storage on scoreboard dismiss).
 
 This slice does not implement domain rules beyond a stub engine sufficient to prove resume,
@@ -32,7 +32,7 @@ abandon, and idle discard. Full **Configuration** → **Submission** lands in is
 | `web/src/local/useLocalReaper.ts` | Interval tick while a local game is active |
 | `web/src/local/stubEngine.ts` | Minimal in-process state until issue 14 replaces it |
 | `web/src/local/LocalGameShell.tsx` | Placeholder UI; persists on every transition |
-| `web/vite.config.ts` | `vite-plugin-pwa` — precache static assets only, no manifest |
+| `web/vite.config.ts` | `vite-plugin-pwa`, precache static assets only, no manifest |
 | `web/src/game/SplashView.tsx` | Play on device + Resume / Start new |
 | `web/src/game/GameApp.tsx` | Parallel `local` phase (not `GameRouter` / `useGame`) |
 
@@ -55,8 +55,8 @@ Key: `hat.localGame`. At most one in-progress game. **Finished** games are never
 
 | Server (`server/reaper.go`) | Client (`localReaper.ts`) |
 |-------------------------------|---------------------------|
-| `preplayTTL` = 15 min | `PREPLAY_TTL_MS` — discard when `stage !== 'play'` and elapsed |
-| `noProgressTTL` = 5 min | `NO_PROGRESS_TTL_MS` — discard when `stage === 'play'` and stale |
+| `preplayTTL` = 15 min | `PREPLAY_TTL_MS`, discard when `stage !== 'play'` and elapsed |
+| `noProgressTTL` = 5 min | `NO_PROGRESS_TTL_MS`, discard when `stage === 'play'` and stale |
 | Progress bumps: `StartPlay`, `StartTurn`, `GotIt`, `ExpireTurns`, `AdvanceIntermissions` | Same events once issue 15 lands; stub exposes `bumpProgress` for tests |
 
 Splash mount: silently clear storage when `shouldDiscard` is true before offering Resume.
@@ -80,7 +80,7 @@ Splash mount: silently clear storage when `shouldDiscard` is true before offerin
 ### Entry & offline cache
 
 - [x] Splash shows a distinct **"Play on this device"** entry, separate from online create/join
-- [x] A service worker caches the app shell and static assets; a repeat visit loads without network
+- [x] A service worker caches the app shell and static assets. A repeat visit loads without network
 - [x] No web app manifest or install prompt in v1
 - [x] Service worker does not cache **Local game** state
 
@@ -100,17 +100,17 @@ Splash mount: silently clear storage when `shouldDiscard` is true before offerin
 
 ## Blocked by
 
-- None — can start once the embedded SPA exists (ADR 0001)
+- None, can start once the embedded SPA exists (ADR 0001)
 
 ## Unblocks
 
-- [14 — Local lobby & Submission](14-local-lobby-and-submission.md)
+- [14 - Local lobby and Submission](14-local-lobby-and-submission.md)
 
 ## Notes
 
 - Full PWA installability (manifest, add-to-home-screen prompt) is explicitly out of scope
-  for v1; can follow as polish if needed.
+  for v1. Can follow as polish if needed.
 - **Online game** rejoin tokens and `localStorage` keys from issue 02 are separate from
-  **Local game** persistence — do not mix.
+  **Local game** persistence, do not mix.
 - The stub local engine here must not grow a parallel event vocabulary; defer domain events
   until `web/src/game/protocol.ts` is extended through online issue 06 (ADR 0006).

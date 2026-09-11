@@ -7,19 +7,19 @@ Two reapers:
 
 - **Pre-play cap:** a Game must reach the Play stage within 15 minutes of creation (covering
   Configuration + Submission). Otherwise it is reaped.
-- **Play no-progress cap:** during Play, a 5-minute clock is reset by any progress event —
+- **Play no-progress cap:** during Play, a 5-minute clock is reset by any progress event
   Turn started, Entry guessed, Turn ended, Round advanced. If it elapses with no progress
-  the Game is reaped. Normal play never trips it; a held Turn nobody starts, or a fully
+  the Game is reaped. Normal play never trips it. A held Turn nobody starts, or a fully
   empty Game, does.
 
 This slice also makes explicit the **held-turn** behavior: if the active Team has no
 available Describer (disconnected past grace, or present but never taps Start), the Turn
-simply waits — the 5-minute reaper is the only backstop (no auto-skip in v1).
+simply waits, the 5-minute reaper is the only backstop (no auto-skip in v1).
 
 Reaping removes the Game from the in-memory registry and pushes a "game ended" message to
 any connected clients, which show an ended state.
 
-The demoable behavior: leave a freshly created Game idle in the lobby past 15 minutes, or
+Demo path: leave a freshly created Game idle in the lobby past 15 minutes, or
 stall a Turn during Play for 5 minutes, and the Game is reaped with connected clients shown
 "game ended".
 
@@ -44,4 +44,4 @@ progress bumps consolidated through `Registry.recordProgressLocked` from `StartP
 
 ## Blocked by
 
-- 05 — Single-turn play loop (Round 1, Alias) — resolved
+- 05. Single-turn play loop (Round 1, Alias), resolved

@@ -4,10 +4,10 @@
 
 `server/hub.go` (599 lines, 70 methods on `Hub`) owns two distinct jobs:
 
-1. **Raw WebSocket transport** — `wsConn`, read/write pumps (`hub.go:466`, `hub.go:566`),
+1. **Raw WebSocket transport**. `wsConn`, read/write pumps (`hub.go:466`, `hub.go:566`),
    connection registry under `Hub.mu`, per-connection seat/send locks, supersession (ADR
    [0011](../adr/0011-multi-tab-newest-wins-supersession.md)), enqueue/close plumbing.
-2. **Game-event broadcasting** — domain-aware fan-out such as `GameEnded`, `TurnRecap`,
+2. **Game-event broadcasting.** Domain-aware fan-out such as `GameEnded`, `TurnRecap`,
    `RecapConfirmed`, `RoundStarted`, `GotItScored`, `PenaltyScored`, and `fanOutScoredEntry`
    (`hub.go:108-237`), which know about play format, recipients, and per-seat scoping
    (`scoping.go`).
@@ -30,17 +30,17 @@ hub does not reach into private Game fields."
       broadcaster component (own file/type) that composes the transport rather than being it;
       the transport side exposes a small send surface (per-game connections + enqueue).
 - [x] `Hub`'s remaining responsibility is connection lifecycle: register/unregister, pumps, seat
-      claim/eviction, supersession, rate limiting hooks — no method on it needs knowledge of
+      claim/eviction, supersession, rate limiting hooks, no method on it needs knowledge of
       Stage/Round/Turn semantics.
 - [x] Recipient scoping stays in `scoping.go` and is called by the broadcaster, preserving the
-      Secret Entry invariant (Describer-only text; ADR
-      [0002](../adr/0002-event-log-state-sync.md), 0012) — verified by existing scoping tests.
+      Secret Entry invariant (Describer-only text. ADR
+      [0002](../adr/0002-event-log-state-sync.md), 0012), verified by existing scoping tests.
 - [x] Drawing stroke relay stays outside the sequenced event log (ADR
-      [0005](../adr/0005-drawing-round-canvas-sync.md)); its handlers keep working unchanged.
+      [0005](../adr/0005-drawing-round-canvas-sync.md)). Its handlers keep working unchanged.
 - [x] Broadcaster logic gets direct tests that don't require a live websocket (a fake send
-      surface is enough); `hub.RoundStarted` / `hub.PenaltyScored` — 0% covered today — are
+      surface is enough). `hub.RoundStarted` / `hub.PenaltyScored`. 0% covered today, are
       covered in the process (see [95](95-unit-test-architecture.md)).
-- [x] No wire or behavior change; `go test ./server/ -race` and the e2e `@smoke` suite pass.
+- [x] No wire or behavior change. `go test ./server/ -race` and the e2e `@smoke` suite pass.
 
 ## Blocked by
 
@@ -50,7 +50,7 @@ hub does not reach into private Game fields."
 ## Notes
 
 - `ws_handlers*.go` dispatch (`ws_handlers.go:11-43`, 31 commands) is already thin and can stay
-  put; this slice is about the *outbound* side.
+  put. This slice is about the *outbound* side.
 - Watch the lock story: fan-out currently runs under hub-lock conventions
-  (`...Locked` helpers at `hub.go:368-403`); the split must not introduce a lock-order inversion
-  with the registry lock — document the ordering (see [90](90-explicit-lock-contracts.md)).
+  (`...Locked` helpers at `hub.go:368-403`). The split must not introduce a lock-order inversion
+  with the registry lock, document the ordering (see [90](90-explicit-lock-contracts.md)).

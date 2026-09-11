@@ -26,12 +26,12 @@ link in a new tab remain degraded when only `sessionStorage` is available.
 
 ## Notes
 
-- Follow-up to [98](done/98-online-silent-resume.md) / ADR 0019. The grill kept this out of 98
-  because treating `sessionStorage` as a full substitute undoes multi-tab dedupe, even though
+- Follow-up to [98](done/98-online-silent-resume.md) / ADR 0019. The design review kept this out of
+  98 because treating `sessionStorage` as a full substitute undoes multi-tab dedupe, even though
   the code change is small.
 - Optional later: surface a one-line hint when running in the degraded store ("refresh this tab
-  to resume; a new tab may create a new seat").
+  to resume. A new tab may create a new seat").
 
 ## Blocked by
 
-- [98](done/98-online-silent-resume.md) — Online silent resume (shipped)
+- [98](done/98-online-silent-resume.md). Online silent resume (shipped)

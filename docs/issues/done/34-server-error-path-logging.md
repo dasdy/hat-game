@@ -2,8 +2,8 @@
 
 ## What to build
 
-Many failure paths are invisible today — e.g. WS upgrade errors in `server/hub.go`
-`handleWS` return silently; `sendError` in `server/ws_handlers.go` pushes wire codes to
+Many failure paths are invisible today, e.g. WS upgrade errors in `server/hub.go`
+`handleWS` return silently. `sendError` in `server/ws_handlers.go` pushes wire codes to
 clients but never logs them. Builds on the `slog` foundation from issue 32.
 
 Centralize rejection logging:
@@ -14,7 +14,7 @@ Centralize rejection logging:
 - Log HTTP 4xx/5xx on game bootstrap routes (`POST /api/games`, `GET /api/games` resolve)
   at `Warn`/`Error`
 - Log unexpected domain panics / `commandError` escapes at `Error`
-- Add `POST /api/client-error` — accepts `{ message, stack?, url?, gameId? }`, logs at
+- Add `POST /api/client-error`, accepts `{ message, stack?, url?, gameId? }`, logs at
   `Error`, returns 204; rate-limit or cap body size to avoid abuse
 
 ## Acceptance criteria
@@ -27,7 +27,7 @@ Centralize rejection logging:
 
 ## Blocked by
 
-- 32 — Observability foundation (ADR + structured logging)
+- 32. Observability foundation (ADR + structured logging)
 
 ## Notes
 
