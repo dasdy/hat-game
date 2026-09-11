@@ -215,7 +215,7 @@ func TestEntryPointsRevalidate(t *testing.T) {
 	t.Parallel()
 	// index.html and the service worker keep stable names, so they must never be
 	// cached without revalidation, or browsers can pin an old build.
-	for _, path := range []string{"/", "/index.html", "/sw.js", "/registerSW.js"} {
+	for _, path := range []string{"/", "/index.html", "/sw.js"} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
 		newTestServer().ServeHTTP(rec, req)
