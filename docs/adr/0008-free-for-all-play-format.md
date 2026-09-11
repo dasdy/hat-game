@@ -1,5 +1,10 @@
 # Free-for-all is a distinct Play format
 
+> **Round-boundary rotation amended by [ADR 0016](0016-carry-remaining-time-into-next-round.md).**
+> Emptying the Hat mid-Turn (`hatEmpty`) on a non-final Round keeps the same unit and
+> Describer with leftover time and no intermission. The "next-Player pointer carries
+> forward" sentence below applies to the timeout / intermission path only.
+
 **Free-for-all** is a first-class **Play format** alongside **Teams**, not a degenerate
 case of one-Player Teams. The Host picks the format during Configuration, and it freezes at
 roster lock. It applies to Online games, Local games, and Shared device play.

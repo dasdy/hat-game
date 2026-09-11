@@ -46,7 +46,7 @@ always-empty Penalty hold.
 ## Hat exhaustion
 
 With Easy there is no Penalty hold, so held Entries can never block the Hat from emptying (see
-issue 75 and ADR 0009's pending-boundary note). A discarded Entry simply comes back and, if
+issue 75 and ADR 0018's `pendingBoundary` note). A discarded Entry simply comes back and, if
 guessed, lets the Turn continue toward exhaustion. A discard never ends a Turn on its own, because
 the Entry it returns keeps the Hat non-empty; a Turn still ends only on timeout or on an empty Hat
 via **Got it**.
@@ -54,7 +54,7 @@ via **Got it**.
 ## Consequences
 
 - A new `PenaltyMode` enum, `easy` or `hard`, with Easy as the zero-value default, on the settings
-  wire (`web/src/game/protocol.ts`), in the server config (`server/config.go`, `server/domain.go`),
+  wire (`web/src/game/protocol.ts`), in `server/registry/config.go` and `server/domain/types.go`,
   and in the Snapshot and `settingsChanged` payloads. The Host sets it via `updateSettings`, the
   server validates it (`SETTINGS_BOUNDS`), and it freezes at roster lock.
 - Implemented with parity in both engines. Go's `Registry.Penalty` (`server/registry/play.go`) and TS's

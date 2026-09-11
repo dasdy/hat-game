@@ -35,24 +35,30 @@ Three ways to start from the splash screen:
 4. **Turns.** Round-robin by team (**Teams**) or by player (**Free-for-all**). One
    **Describer** per turn (role rotates within the team in Teams format) taps **Start**, then
    **Got it** for each correct guess. In Free-for-all the Describer credits one Guesser (+1)
-   and receives +2. **Penalty** marks a rule-break (−1; entry held until the turn closes).
-   **No skip, no steal** — on timeout the in-hand entry returns to the hat. **Online games**
-   enter a **Turn recap** after each turn so the Describer can confirm or edit outcomes
-   before rotation; live Got it / Penalty during play are provisional until recap confirm.
-5. **Round end.** When the hat empties, the turn ends immediately; the next round
-   auto-starts after a short scoreboard, refilling the hat and resuming with the next
-   team or player in rotation.
+   and receives +2. **Penalty mode** (Host setting, Easy default): **Easy** is a frictionless
+   **Discard** (0 Score, Entry returns to the Hat at once, redrawable this Turn); **Hard**
+   marks a rule-break (−1 Score; Entry held until the Turn closes, then re-enters unrestricted).
+   **No skip, no steal** — on timeout the in-hand Entry becomes an editable `missed` recap row
+   rather than returning to the Hat right away. Both Online and Local enter a **Turn recap**
+   after each Turn so the Describer can confirm or edit outcomes before play advances; live
+   Got it / Hard Penalty during play are provisional until recap confirm.
+5. **Round end.** Emptying the Hat mid-Turn on a non-final Round keeps the same Describer with
+   leftover time and no scoreboard pause (ADR 0016). A Round that ends by timeout takes a short
+   scoreboard, then the next team or player opens the next Round on a full clock. Emptying the
+   Hat on the final Round finishes the Game.
 6. **Finish.** Highest cumulative score wins; the final scoreboard shows per-round
    subtotals.
 
 ## Settings (lobby)
 
-Play format and Round 2 mode freeze when the roster locks. The 3-round structure is fixed.
+Play format, Round 2 mode, and Penalty mode freeze when the roster locks. The 3-round structure
+is fixed.
 
 | Setting                | Range / values      | Default |
 | ---------------------- | ------------------- | ------- |
 | Play format            | Teams / Free-for-all | Teams  |
 | Round 2 mode           | Charades / Drawing  | Charades |
+| Penalty mode           | Easy / Hard         | Easy    |
 | Entries per player (N) | 3–10                | 5       |
 | Turn length            | 30–120s (15s steps) | 60s     |
 | Team count             | 2–6 (Teams only)    | 2       |
@@ -62,7 +68,7 @@ Play format and Round 2 mode freeze when the roster locks. The 3-round structure
 Go backend, React/TypeScript frontend (Vite), embedded in one binary via `go:embed` — static
 assets and `/ws` in a single process. In-memory state only (no database); server-side timer
 for online games. Rejoin via token in `localStorage` with a short grace window. Games are
-reaped after 1 hour pre-play or 1 hour without progress during play.
+reaped after 1 hour pre-play, 1 hour without progress during play, or 30 minutes after Finished.
 
 Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md](./CONTEXT.md)`.
 

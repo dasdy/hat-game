@@ -54,12 +54,13 @@ Guessers see the same splash, since the value is not secret.
 
 ## Consequences
 
-- Go: `Game.CarryRemaining` (`server/domain.go`), captured in `enterRecapPhase` and consumed in
-  `startTurnProgress` (`server/turn_phase.go`); a new `gotItRoundCarry` boundary and a
-  `confirmRoundCarryLocked` branch (`server/registry/play.go`, `server/registry/turn_close.go`); `turnWire` emits
-  `carryRemainingMs`; `recapConfirmPayload` and `Hub.RecapConfirmed` carry the new Round without an
-  intermission. Tests in `server/play_carry_test.go`, plus updated round-boundary tests, which now
-  reach a genuine intermission through a new `reachRoundIntermission` timeout helper.
+- Go: `Game.CarryRemaining` (`server/domain/types.go`), captured in `EnterRecapPhase` and consumed
+  in `StartTurnProgress` (`server/domain/flow.go`); a new `gotItRoundCarry` boundary and a
+  `confirmRoundCarryLocked` branch (`server/registry/play.go`, `server/registry/turn_close.go`);
+  `turnWire` emits `carryRemainingMs`; `recapConfirmPayload` and `Hub.RecapConfirmed` carry the
+  new Round without an intermission. Tests in `server/registry/play_carry_test.go`, plus updated
+  round-boundary tests, which now reach a genuine intermission through a new
+  `reachRoundIntermission` timeout helper.
 - TS: `LocalEngineState.carryRemainingMs` (`web/src/local/engine/types.ts`, reset in
   `emptyPlayFields`), captured in `enterRecap` and consumed in `handleStartTurn`; a carry branch in
   `handleConfirmTurnRecap`; `turnWire` emits `carryRemainingMs`. Tests in

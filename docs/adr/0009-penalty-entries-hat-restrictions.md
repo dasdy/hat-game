@@ -53,6 +53,6 @@ the reshuffle a single, predictable moment.
 - `hatEntry` gains `RestrictedFromUnitID`, and `Game` gains `PenaltyHold`, cleared on Turn close.
 - Scoring, draw logic, and tests branch on Play format for restriction semantics (ADR 0008).
 - **Turn recap** (ADR 0010) may revise Penalty versus success outcomes before scores finalize.
-  The live −1 during the Turn is provisional until recap confirm when recap is enabled.
-- The **Local game** engine (ADR 0006) must mirror these rules when the Free-for-all and penalty
-  slices land in issues 15 and 18.
+  The live −1 during the Turn is provisional until recap confirm. Recap is always on in both
+  engines.
+- The **Local game** engine (ADR 0006) mirrors these Hard-mode rules alongside Online.

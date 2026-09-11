@@ -36,15 +36,20 @@ engines a matching mechanism, with values differing by seed:
 
 ## Consequences
 
-- Go: a new `Registry.orderShuffle` seam (`server/registry.go`, wired in `server/main.go`);
-  `StartPlay` shuffles `TeamOrder` and builds the frozen `Game.MemberOrder` (`server/registry/play.go`,
-  `server/domain.go`); `readyNextDescriber` reads `MemberOrder`. Tests in
-  `server/play_rotation_test.go`.
+- Go: a new `Registry.orderShuffle` seam (`server/registry/registry.go`, wired in `server/main.go`
+  via `WithOrderShuffle`); `StartPlay` shuffles `TeamOrder` and builds the frozen
+  `Game.MemberOrder` (`server/registry/play.go`, `server/domain/rotation.go`);
+  `readyNextDescriber` reads `MemberOrder`. Tests in `server/registry/play_rotation_test.go`.
+  Production Online may pin a fixed order with `HAT_DETERMINISTIC_ROTATION` (any non-empty value
+  keeps the identity shuffle), which is an ops opt-in at the `main` wiring edge, not part of the
+  domain rule.
 - TS: a new `LocalEngineState.memberOrder` (`web/src/local/engine/types.ts`), reset in
   `emptyPlayFields` and persisted via `PersistedLocalGameV2` (`web/src/local/localGameStorage.ts`,
   `engine/persistence.ts`) so a mid-Play reload keeps the frozen order; `handleStartPlay` shuffles
   `teamOrder` and builds `memberOrder`; `readyNextDescriber` reads it. Tests in
   `web/src/local/localEngine.test.ts`.
+  `LocalEngineTransport` also uses identity shuffle under `navigator.webdriver` so Playwright
+  stays deterministic.
 - No wire or protocol change; `web/src/game/protocol.ts` is untouched. The only visible side effect
   is that the scoreboard's winner *listing* order now follows the shuffled `TeamOrder`, still
   deterministic per Game.
