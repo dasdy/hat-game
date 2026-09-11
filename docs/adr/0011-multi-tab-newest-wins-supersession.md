@@ -35,6 +35,8 @@ by rejoin token still takes precedence; the client key is consulted only when no
   acting seat is still bound to this connection immediately before the command
   (`requireActingPlayer`). Host commands also re-check `HostID` under the registry write lock
   (`guardHost`) so a grace transfer cannot complete an in-flight write from the previous Host.
+  Play and recap mutations also pass `guardSeatEpoch` so a superseded seat's epoch cannot commit
+  after the reclaim.
 - `SUPERSEDED` and `KICKED` are must-deliver terminal frames (`enqueueTerminal`): if the send
   buffer is full, one queued frame is dropped to make room rather than closing without the
   code. The client key lives on the `join` wire contract alongside them; it carries the same

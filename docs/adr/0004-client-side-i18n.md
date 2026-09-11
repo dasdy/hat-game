@@ -6,7 +6,8 @@ catalogs.
 
 The initial locales are English (`en`) and Ukrainian (`uk`). The product title is localized
 per locale, "Hat" or "Шляпа". The app reads the locale preference from `localStorage`
-(`hat.locale`), then `navigator.language`, then falls back to English.
+(`hat.locale`), then `navigator.languages` (falling back to `navigator.language`), then
+English.
 
 ## Consequences
 

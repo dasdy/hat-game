@@ -7,11 +7,13 @@ Everyone in the Game sees the live canvas, and only the Describer draws.
 
 Draw strokes are high-frequency and ephemeral. The server relays them from the Describer to
 all clients in real time, but they are not part of the sequenced domain event log (ADR 0002):
-they get no sequence numbers and are not replayed through the gap-detection path. Instead the
-server holds a per-Entry stroke buffer for the current in-hand Entry only. A reconnecting
-client receives that buffer in its scoped full snapshot and can rebuild the canvas. The server
-wipes the buffer when the Entry leaves play, on **Got it**, Turn timeout, or Turn end. Live
-relay resumes after reconnect as normal.
+they do not advance `Game.EventSeq` and are not replayed through the gap-detection path.
+Stroke envelopes may still stamp the current high-water `seq` for ordering against domain
+events. Instead the server holds a per-Entry stroke buffer for the current in-hand Entry
+only. A reconnecting client receives that buffer in its scoped full snapshot and can rebuild
+the canvas. The server wipes the buffer whenever the in-hand Entry changes or leaves play
+(`ClearStrokes` on draw, recap entry, awaiting Start, and Finish), including Easy discard
+redraws. Live relay resumes after reconnect as normal.
 
 Drawing rules are honor-system (ADR 0003). The app shows "Draw, no letters or numbers" to
 the Describer, and the server does not inspect strokes.

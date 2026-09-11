@@ -2,7 +2,7 @@
 
 The server needs runtime visibility for debugging questions like "why did my game disappear?"
 and "why didn't the turn advance?", without adding dependencies or breaking the single-binary
-deploy model (ADR 0001). We adopt Go 1.24's stdlib `log/slog` as the only way the server logs.
+deploy model (ADR 0001). We adopt the stdlib `log/slog` package as the only way the server logs.
 
 ## Decisions
 
@@ -15,10 +15,12 @@ deploy model (ADR 0001). We adopt Go 1.24's stdlib `log/slog` as the only way th
   `error_code`, `stage`, and `reason`, so later slices and log aggregators can filter without
   ad-hoc naming.
 - **Privacy.** Logs must never include Entry text, submitted words, or other Describer-only
-  snapshot fields (the ADR 0002 invariant). Context attrs carry identifiers and wire codes only.
+  snapshot fields (the ADR 0002 invariant for unrevealed text). Context attrs carry identifiers
+  and wire codes only.
 - **Metrics.** Deferred deliberately. Revisit counters and histograms when deployment needs them.
-- **Client errors.** The server will accept and log client-reported errors in a later slice
-  (issues 34 and 35). This ADR establishes the logger they write to.
+- **Client errors.** The server accepts and logs client-reported errors via `POST /api/client-error`
+  (issues 34 and 35, done). The client (`web/src/observability.ts`) strips keys such as `text`
+  and `entry` before send.
 
 ## Deployment
 
@@ -27,6 +29,8 @@ stdout logs. There are no log files and no sidecar agents; stdout is the only si
 
 ## Consequences
 
-- All server logging goes through one package-level `*slog.Logger` initialized at startup.
-- Tests swap the logger via a test helper, `setLogger`, to capture output in later slices.
-- Frontend logging is out of scope here (issue 35). The server foundation unblocks issues 33-35.
+- All server logging goes through `server/internal/logging` (moved there by ADR 0013),
+  initialized at startup.
+- Tests swap the logger via `logging.SetLogger` to capture output.
+- Frontend reporting uses the same privacy rule for Entry text; opaque `message` / `stack`
+  strings from the client are logged as reported.
