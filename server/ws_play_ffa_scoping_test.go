@@ -5,25 +5,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
 func TestWSTurnStartedScopesEntryFFAEachDescriber(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 29, 12, 0, 0, 0, time.UTC)
-	registry := withClock(now)
+	reg := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	gameID, conns, all := reachFFAPlayWS(t, srv, registry)
+	gameID, conns, all := reachFFAPlayWS(t, srv, reg)
 
 	// Rotate through all three Players as Describer within Round 1 by timing each Turn out (issue
 	// 75, ADR 0016: emptying the Hat would carry the Turn over to the SAME Player, not rotate). Every
 	// Turn asserts the in-hand Entry reaches only its Describer (ADR 0002).
 	seenDescribers := make(map[string]bool)
 	for turn := 1; turn <= 3; turn++ {
-		describerID := registry.Get(gameID).DescriberID
+		describerID := reg.Get(gameID).DescriberID
 		if seenDescribers[describerID] {
 			t.Fatalf("turn %d: Describer %q repeated before all Players described", turn, describerID)
 		}
@@ -32,7 +33,7 @@ func TestWSTurnStartedScopesEntryFFAEachDescriber(t *testing.T) {
 		describer := conns[describerID]
 		sendCommand(t, describer, "startTurn", struct{}{})
 		assertWSTurnStartedEntryScoping(t, describer, all)
-		wsTimeoutTurnEntryScoping(t, registry, hub, gameID, turn, describer, all)
+		wsTimeoutTurnEntryScoping(t, reg, hub, gameID, turn, describer, all)
 	}
 	if len(seenDescribers) != 3 {
 		t.Fatalf("saw %d Describers, want 3", len(seenDescribers))
@@ -43,12 +44,12 @@ func TestWSTurnStartedScopesEntryFFAEachDescriber(t *testing.T) {
 // and returns to the Hat on confirm, advancing the rotation to the next Player without ending the
 // Round. It asserts the timeout recap keeps the Entry and log Describer-private (ADR 0002).
 func wsTimeoutTurnEntryScoping(
-	t *testing.T, registry *Registry, hub *Hub, gameID string, turn int,
+	t *testing.T, reg *registry.Registry, hub *Hub, gameID string, turn int,
 	describer *websocket.Conn, all []*websocket.Conn,
 ) {
 	t.Helper()
-	deadline := registry.Get(gameID).Deadline
-	clock := newTurnClockAt(registry, deadline.Add(time.Second))
+	deadline := reg.Get(gameID).Deadline
+	clock := newTurnClockAt(reg, deadline.Add(time.Second))
 	clock.OnTurnEnded(hub.events.TurnRecap)
 	clock.sweep()
 	assertWSTurnRecapEntryScoping(t, turn, describer, all)

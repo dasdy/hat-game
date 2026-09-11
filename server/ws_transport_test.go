@@ -8,24 +8,25 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
 func TestWSSendsSnapshotOnConnect(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	conn := dialGame(t, srv, game.ID)
 
 	payload := payloadMap(t, expect(t, conn, eventSnapshot))
 	if payload["id"] != game.ID {
 		t.Fatalf("snapshot id = %v, want %s", payload["id"], game.ID)
 	}
-	if payload["stage"] != StageConfiguration.String() {
-		t.Fatalf("snapshot stage = %v, want %s", payload["stage"], StageConfiguration)
+	if payload["stage"] != registry.StageConfiguration.String() {
+		t.Fatalf("snapshot stage = %v, want %s", payload["stage"], registry.StageConfiguration)
 	}
 	players, isArray := payload["players"].([]any)
 	if !isArray || len(players) != 0 {
@@ -35,11 +36,11 @@ func TestWSSendsSnapshotOnConnect(t *testing.T) {
 
 func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	// First client joins: drains its snapshot, then receives a private welcome (with a rejoin
 	// token) and the broadcast playerJoined.
@@ -69,11 +70,11 @@ func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
 
 func TestWSDisconnectHoldsSeat(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -95,16 +96,16 @@ func TestWSDisconnectHoldsSeat(t *testing.T) {
 	if gone := payloadMap(t, expect(t, host, eventPlayerDisconnected)); gone["playerId"] != guestID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], guestID)
 	}
-	assertSeatConnected(t, registry, game.ID, guestID, false)
+	assertSeatConnected(t, reg, game.ID, guestID, false)
 }
 
 func TestWSReconnectRestoresSeat(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -150,17 +151,17 @@ func TestWSReconnectRestoresSeat(t *testing.T) {
 // baseline.
 func TestWSReconnectRestoresSubmissionEntries(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
 	// Reach Submission at the registry level and fill one author's quota. lockedSubmission seats
 	// four players and returns their rejoin tokens; the first is our reconnecting author.
-	gameID, players := lockedSubmission(t, registry)
+	gameID, players := lockedSubmission(t, reg)
 	author := players[0]
-	quota := registry.Get(gameID).EntriesPerPlayer
+	quota := reg.Get(gameID).EntriesPerPlayer
 	for i := range quota {
-		submitEntryOK(t, registry, gameID, author.Player.ID, "word"+string(rune('A'+i)))
+		submitEntryOK(t, reg, gameID, author.Player.ID, "word"+string(rune('A'+i)))
 	}
 
 	// A brand-new socket first receives the WS-open snapshot, taken before the seat is bound, so it
@@ -187,12 +188,12 @@ func TestWSReconnectRestoresSubmissionEntries(t *testing.T) {
 func TestWSHostTransfersAfterGrace(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(dropped)
+	reg := withClock(dropped)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -216,7 +217,7 @@ func TestWSHostTransfersAfterGrace(t *testing.T) {
 
 	// A reaper sweep past the grace window, wired exactly as main.go does, finalizes the
 	// hand-off and pushes hostChanged to the remaining client.
-	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
+	reaper := newReaperAt(reg, dropped.Add(registry.GraceWindow+time.Second))
 	reaper.OnHostChanged(hub.events.HostChanged)
 	reaper.sweep()
 	if changed := payloadMap(t, expect(t, guest, eventHostChanged)); changed["hostId"] != guestID {
@@ -227,12 +228,12 @@ func TestWSHostTransfersAfterGrace(t *testing.T) {
 func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 	t.Parallel()
 	dropped := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(dropped)
+	reg := withClock(dropped)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	host := dialGame(t, srv, game.ID)
 	expect(t, host, eventSnapshot)
@@ -263,21 +264,21 @@ func TestWSHostRetainedOnFastReconnect(t *testing.T) {
 	expect(t, guest, eventPlayerJoined) // host's return, observed by guest
 
 	// Now a sweep past the grace window finds the Host connected again — no transfer.
-	reaper := newReaperAt(registry, dropped.Add(graceWindow+time.Second))
+	reaper := newReaperAt(reg, dropped.Add(registry.GraceWindow+time.Second))
 	reaper.OnHostChanged(hub.events.HostChanged)
 	reaper.sweep()
-	if registry.Get(game.ID).HostID != hostID {
-		t.Fatalf("host = %q after fast reconnect, want retained %q", registry.Get(game.ID).HostID, hostID)
+	if reg.Get(game.ID).HostID != hostID {
+		t.Fatalf("host = %q after fast reconnect, want retained %q", reg.Get(game.ID).HostID, hostID)
 	}
 }
 
 func TestWSRequestSnapshotReturnsCurrentRoster(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	conn := dialGame(t, srv, game.ID)
 	expect(t, conn, eventSnapshot)
 	sendCommand(t, conn, "join", joinCmd{Nickname: "Mara"})
@@ -298,12 +299,12 @@ func TestWSRequestSnapshotReturnsCurrentRoster(t *testing.T) {
 
 func TestWSRejectsOutOfStageJoin(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
-	registry.Get(game.ID).Stage = StagePlay
+	game := mustCreate(t, reg)
+	reg.Get(game.ID).Stage = registry.StagePlay
 
 	conn := dialGame(t, srv, game.ID)
 	expect(t, conn, eventSnapshot)
@@ -316,7 +317,7 @@ func TestWSRejectsOutOfStageJoin(t *testing.T) {
 
 func TestWSUnknownGameRejected(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer(testHandler(NewRegistry(), NewHub()))
+	srv := httptest.NewServer(testHandler(registry.NewRegistry(), NewHub()))
 	t.Cleanup(srv.Close)
 
 	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws?game=nope"
@@ -336,11 +337,11 @@ func TestWSUnknownGameRejected(t *testing.T) {
 // disconnect — while the rest of the process keeps serving.
 func TestWSOversizedFrameClosesConnectionWithoutPanic(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	// A watcher stays connected to observe the held-seat drop and keep serving afterward.
 	watcher := dialGame(t, srv, game.ID)
@@ -366,7 +367,7 @@ func TestWSOversizedFrameClosesConnectionWithoutPanic(t *testing.T) {
 	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
 	}
-	assertSeatConnected(t, registry, game.ID, victimID, false)
+	assertSeatConnected(t, reg, game.ID, victimID, false)
 
 	// The process is healthy: the watcher still works and a fresh client still gets a snapshot.
 	probe := dialGame(t, srv, game.ID)
@@ -382,16 +383,16 @@ func TestWSOversizedFrameClosesConnectionWithoutPanic(t *testing.T) {
 //nolint:paralleltest // mutates the package-global commandHandlers map; cannot run in parallel.
 func TestWSHandlerPanicTearsDownOneSocket(t *testing.T) {
 	const panicCmd = "__panic_test__"
-	commandHandlers[panicCmd] = func(*Hub, *Registry, string, *wsConn, json.RawMessage) {
+	commandHandlers[panicCmd] = func(*Hub, *registry.Registry, string, *wsConn, json.RawMessage) {
 		panic("boom from a command handler")
 	}
 	t.Cleanup(func() { delete(commandHandlers, panicCmd) })
 
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	watcher := dialGame(t, srv, game.ID)
 	expect(t, watcher, eventSnapshot)
@@ -410,7 +411,7 @@ func TestWSHandlerPanicTearsDownOneSocket(t *testing.T) {
 	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
 	}
-	assertSeatConnected(t, registry, game.ID, victimID, false)
+	assertSeatConnected(t, reg, game.ID, victimID, false)
 
 	// Other connections and the process keep running.
 	probe := dialGame(t, srv, game.ID)
@@ -420,12 +421,12 @@ func TestWSHandlerPanicTearsDownOneSocket(t *testing.T) {
 func TestWSGameEndedPushedOnReap(t *testing.T) {
 	t.Parallel()
 	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(created)
+	reg := withClock(created)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 	conn := dialGame(t, srv, game.ID)
 
 	// Drain the initial snapshot.
@@ -435,7 +436,7 @@ func TestWSGameEndedPushedOnReap(t *testing.T) {
 
 	// Run a reaper sweep past the pre-play TTL with OnReap wired to the hub, exactly as
 	// main.go wires it. The connected client must receive the terminal event.
-	reaper := newReaperAt(registry, created.Add(preplayTTL+time.Second))
+	reaper := newReaperAt(reg, created.Add(preplayTTL+time.Second))
 	reaper.OnReap(hub.events.GameEnded)
 	if n := reaper.sweep(); n != 1 {
 		t.Fatalf("reaped %d, want 1", n)
@@ -453,12 +454,12 @@ func TestWSGameEndedPushedOnReap(t *testing.T) {
 func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	registry := withClock(now)
+	reg := withClock(now)
 	hub := NewHub()
-	srv := httptest.NewServer(testHandler(registry, hub))
+	srv := httptest.NewServer(testHandler(reg, hub))
 	t.Cleanup(srv.Close)
 
-	gameID, players, teamA, teamB := reachPlay(t, registry, "Marie Curie", "Rubber duck")
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	_ = players
 	_ = teamA
 	_ = teamB
@@ -468,12 +469,12 @@ func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
 	if snap.Type != "snapshot" {
 		t.Fatalf("first message type = %q, want snapshot", snap.Type)
 	}
-	if stage := payloadMap(t, snap)["stage"]; stage != StagePlay.String() {
-		t.Fatalf("snapshot stage = %v, want %s", stage, StagePlay.String())
+	if stage := payloadMap(t, snap)["stage"]; stage != registry.StagePlay.String() {
+		t.Fatalf("snapshot stage = %v, want %s", stage, registry.StagePlay.String())
 	}
 
-	progressAt := registry.Get(gameID).LastProgressAt
-	reaper := newReaperAt(registry, progressAt.Add(noProgressTTL+time.Second))
+	progressAt := reg.Get(gameID).LastProgressAt
+	reaper := newReaperAt(reg, progressAt.Add(noProgressTTL+time.Second))
 	reaper.OnReap(hub.events.GameEnded)
 	if n := reaper.sweep(); n != 1 {
 		t.Fatalf("reaped %d, want 1", n)

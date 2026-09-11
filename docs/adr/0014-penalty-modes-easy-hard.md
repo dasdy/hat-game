@@ -57,7 +57,7 @@ via **Got it**.
   wire (`web/src/game/protocol.ts`), in the server config (`server/config.go`, `server/domain.go`),
   and in the Snapshot and `settingsChanged` payloads. The Host sets it via `updateSettings`, the
   server validates it (`SETTINGS_BOUNDS`), and it freezes at roster lock.
-- Implemented with parity in both engines. Go's `Registry.Penalty` (`server/play.go`) and TS's
+- Implemented with parity in both engines. Go's `Registry.Penalty` (`server/registry/play.go`) and TS's
   `handlePenalty` (`web/src/local/engine/playCommands.ts`) branch on the mode; Hard is unchanged.
 - UI: a lobby `PenaltyModeControl`, a mode-aware Describer button and hint (Discard versus
   Penalty −1), a badge reading "N discarded" or "N penalties", and recap outcome filtering plus

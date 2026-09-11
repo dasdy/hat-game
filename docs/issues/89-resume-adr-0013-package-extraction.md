@@ -13,7 +13,8 @@ turn/recap paths stabilize" — [39](done/39-play-state-refactor.md) is long don
 
 ## Problem
 
-The server is still one flat `package main`. By Go's own file classification
+As of phase 1 the server is `main` + `registry` + `internal/logging`. The measurements below
+are from before the split, when it was one flat `package main`. By Go's own file classification
 (`go list -f '{{.GoFiles}}' ./server`): 40 compiled files totalling 8,980 lines, of which 38
 files / 8,477 lines are production and 47 further `_test.go` files hold 11,954 lines.
 Consequences measured today:
@@ -29,9 +30,12 @@ Consequences measured today:
 
 ## Acceptance criteria
 
-- [ ] Phase 1 — extract `registry`: `Registry`, guarded mutation helpers
+- [x] Phase 1 — extract `registry`: `Registry`, guarded mutation helpers
       (`registry_mutate.go`), join/play command methods move to their own package; `main` and
-      tests import it; no behavior change, `go test ./... -race` clean.
+      tests import it; no behavior change, `go test ./... -race` clean. `Game` and the outbound
+      wire DTOs moved with it, as the ADR's status note predicted; phase 2 splits them out.
+      Logging became `server/internal/logging` to break a cycle, and the test-helper files were
+      renamed to `_test.go` (the binary no longer links `testing`).
 - [ ] Phase 2 — extract `domain`: `Game`, stage/format/phase enums, hat/turn/recap/rotation
       logic, with **no I/O or transport imports**. Fields the other packages don't need become
       unexported — the 21-file direct-mutation surface shrinks to the domain package plus

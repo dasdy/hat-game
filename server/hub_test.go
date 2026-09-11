@@ -3,6 +3,8 @@ package main
 import (
 	"sync"
 	"testing"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 func TestHubBroadcastIncrementsSeq(t *testing.T) {
@@ -34,11 +36,12 @@ func TestHubScopedBroadcastPerRecipient(t *testing.T) {
 	hub.register(gameID, author)
 	hub.register(gameID, other)
 
-	scope := &gameScope{stage: StageSubmission}
-	hub.scopedBroadcast(gameID, eventEntrySubmitted, scope, func(view RecipientView) any {
+	scopeValue := registry.NewGameScope(registry.StageSubmission, "", registry.PlayFormatTeams, "", nil)
+	scope := &scopeValue
+	hub.scopedBroadcast(gameID, eventEntrySubmitted, scope, func(view registry.RecipientView) any {
 		payload := map[string]any{"playerId": "author", "count": 1}
 		if view.RecipientPlayerID == "author" {
-			payload["entry"] = entryWire{ID: "e1", Text: "secret"}
+			payload["entry"] = registry.EntryWire{ID: "e1", Text: "secret"}
 		}
 		return payload
 	})

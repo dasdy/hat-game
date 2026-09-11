@@ -2,23 +2,24 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
 
-func (h *Hub) handleAddPlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleAddPlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body addPlayerCmd
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
 	h.mu.Lock()
-	result, err := registry.AddPlayer(gameID, body.Nickname)
+	result, err := reg.AddPlayer(gameID, body.Nickname)
 	if err == nil {
 		h.claimSeatLocked(gameID, conn, result.Player.ID)
 	}
 	h.mu.Unlock()
 	if err != nil {
-		if cmdErr, ok := errors.AsType[commandError](err); ok {
-			h.sendError(gameID, conn, cmdErr.Code)
+		if code, ok := registry.ErrorCode(err); ok {
+			h.sendError(gameID, conn, code)
 			return
 		}
 		h.sendError(gameID, conn, "COMMAND_FAILED")
@@ -42,9 +43,9 @@ func (h *Hub) removePlayerSeatsLocked(gameID string, conn *wsConn, playerID stri
 }
 
 func removePlayerAuthority(
-	registry *Registry, gameID string, conn *wsConn, playerID string,
+	reg *registry.Registry, gameID string, conn *wsConn, playerID string,
 ) (bool, string, bool) {
-	hostID, hasPlayer, gameOK := registry.HostAndPlayer(gameID, playerID)
+	hostID, hasPlayer, gameOK := reg.HostAndPlayer(gameID, playerID)
 	if !gameOK {
 		return false, "GAME_NOT_FOUND", false
 	}
@@ -59,7 +60,7 @@ func removePlayerAuthority(
 	return hostOK && !seatOK, "", true
 }
 
-func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleRemovePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -69,13 +70,13 @@ func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn
 		return
 	}
 	h.mu.Lock()
-	hostKick, errCode, ok := removePlayerAuthority(registry, gameID, conn, body.PlayerID)
+	hostKick, errCode, ok := removePlayerAuthority(reg, gameID, conn, body.PlayerID)
 	if !ok {
 		h.mu.Unlock()
 		h.sendError(gameID, conn, errCode)
 		return
 	}
-	err := registry.RemovePlayer(gameID, body.PlayerID)
+	err := reg.RemovePlayer(gameID, body.PlayerID)
 	if err == nil {
 		h.removePlayerSeatsLocked(gameID, conn, body.PlayerID, hostKick)
 	}
@@ -86,7 +87,7 @@ func (h *Hub) handleRemovePlayer(registry *Registry, gameID string, conn *wsConn
 	h.broadcast(gameID, eventPlayerRemoved, map[string]string{"playerId": body.PlayerID})
 }
 
-func (h *Hub) handleRenamePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleRenamePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -104,14 +105,14 @@ func (h *Hub) handleRenamePlayer(registry *Registry, gameID string, conn *wsConn
 		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
 		return
 	}
-	name, err := registry.RenamePlayer(gameID, body.PlayerID, body.Name)
+	name, err := reg.RenamePlayer(gameID, body.PlayerID, body.Name)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
 	h.broadcast(gameID, eventPlayerRenamed, map[string]string{"playerId": body.PlayerID, "nickname": name})
 }
 
-func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleActivatePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -128,7 +129,7 @@ func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsCo
 		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
 		return
 	}
-	safe, ok := registry.HandoffSafe(gameID)
+	safe, ok := reg.HandoffSafe(gameID)
 	if !ok {
 		h.mu.Unlock()
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
@@ -141,5 +142,5 @@ func (h *Hub) handleActivatePlayer(registry *Registry, gameID string, conn *wsCo
 	}
 	conn.setActivePlayer(body.PlayerID)
 	h.mu.Unlock()
-	h.sendSnapshot(registry, gameID, conn)
+	h.sendSnapshot(reg, gameID, conn)
 }

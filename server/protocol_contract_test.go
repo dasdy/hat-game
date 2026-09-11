@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +11,12 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
+
+// updateGolden regenerates the checked-in contract fixtures.
+var updateGolden = flag.Bool("update", false, "rewrite golden protocol fixtures")
 
 const (
 	protocolVocabPath         = "../testdata/protocol_vocab.json"
@@ -234,20 +240,20 @@ func lobbyProtocolFixture() protocolFixtureFile {
 			envelope{
 				Seq:  0,
 				Type: eventSnapshot,
-				Payload: snapshotPayload{
+				Payload: registry.SnapshotPayload{
 					ID:               "fixture-lobby-game",
 					JoinCode:         "HAT42",
-					Stage:            stageConfiguration,
+					Stage:            registry.StageConfiguration.String(),
 					HostID:           "player-host",
-					PlayFormat:       playFormatTeams,
-					Round2Mode:       round2ModeCharades,
+					PlayFormat:       registry.PlayFormatTeams.String(),
+					Round2Mode:       registry.Round2ModeCharades.String(),
 					TurnDurationSec:  60,
-					EntriesPerPlayer: defaultEntriesPerPlayer,
-					Teams: []teamWire{
+					EntriesPerPlayer: registry.DefaultEntriesPerPlayer,
+					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
 						{ID: "team-blue", Name: "Blues"},
 					},
-					Players: []rosterPlayer{
+					Players: []registry.RosterPlayer{
 						{
 							ID: "player-host", Nickname: "Mara", TeamID: "team-red",
 							IsHost: true, Connected: true,
@@ -258,7 +264,7 @@ func lobbyProtocolFixture() protocolFixtureFile {
 			envelope{
 				Seq:  1,
 				Type: eventTeamAdded,
-				Payload: map[string]teamWire{
+				Payload: map[string]registry.TeamWire{
 					"team": {ID: "team-green", Name: "Greens"},
 				},
 			},
@@ -293,28 +299,28 @@ func submissionFixtureSnapshot() envelope {
 	return envelope{
 		Seq:  4,
 		Type: eventSnapshot,
-		Payload: snapshotPayload{
+		Payload: registry.SnapshotPayload{
 			ID:               "fixture-submission-game",
 			JoinCode:         "SUB01",
-			Stage:            stageSubmission,
+			Stage:            registry.StageSubmission.String(),
 			HostID:           "player-host",
 			EntriesPerPlayer: 5,
-			MyEntries: []entryWire{
+			MyEntries: []registry.EntryWire{
 				{ID: "entry-1", Text: "orbit"},
 			},
-			SubmissionProgress: &submissionProgressWire{
+			SubmissionProgress: &registry.SubmissionProgressWire{
 				DoneCount:    0,
 				TotalPlayers: 2,
-				Players: []submissionPlayerWire{
+				Players: []registry.SubmissionPlayerWire{
 					{PlayerID: "player-host", Count: 1, Done: false},
 					{PlayerID: "player-guest", Count: 0, Done: false},
 				},
 			},
-			Teams: []teamWire{
+			Teams: []registry.TeamWire{
 				{ID: "team-red", Name: "Reds"},
 				{ID: "team-blue", Name: "Blues"},
 			},
-			Players: []rosterPlayer{
+			Players: []registry.RosterPlayer{
 				{
 					ID: "player-host", Nickname: "Mara", TeamID: "team-red",
 					IsHost: true, Connected: true,
@@ -337,7 +343,7 @@ func submissionEntryLifecycleEvents() []envelope {
 				"playerId": "player-host",
 				"count":    2,
 				"done":     false,
-				"entry":    entryWire{ID: "entry-2", Text: "comet"},
+				"entry":    registry.EntryWire{ID: "entry-2", Text: "comet"},
 			},
 		},
 		{
@@ -347,7 +353,7 @@ func submissionEntryLifecycleEvents() []envelope {
 				"playerId": "player-host",
 				"count":    2,
 				"done":     false,
-				"entry":    entryWire{ID: "entry-2", Text: "commet"},
+				"entry":    registry.EntryWire{ID: "entry-2", Text: "commet"},
 			},
 		},
 		{
@@ -373,12 +379,12 @@ func playTurnProtocolFixture() protocolFixtureFile {
 				Seq:  12,
 				Type: eventTurnStarted,
 				Payload: map[string]any{
-					"turn": turnWire{
+					"turn": registry.TurnWire{
 						Phase:       "inProgress",
 						TeamID:      "team-red",
 						DescriberID: "player-host",
 						Deadline:    deadline,
-						Entry:       &entryWire{ID: "entry-drawn", Text: "orbit"},
+						Entry:       &registry.EntryWire{ID: "entry-drawn", Text: "orbit"},
 					},
 					"hatSize":   7,
 					"turnScore": 0,
@@ -388,12 +394,12 @@ func playTurnProtocolFixture() protocolFixtureFile {
 				Seq:  13,
 				Type: eventEntryGuessed,
 				Payload: map[string]any{
-					"turn": turnWire{
+					"turn": registry.TurnWire{
 						Phase:       "inProgress",
 						TeamID:      "team-red",
 						DescriberID: "player-host",
 						Deadline:    deadline,
-						Entry:       &entryWire{ID: "entry-next", Text: "comet"},
+						Entry:       &registry.EntryWire{ID: "entry-next", Text: "comet"},
 					},
 					"hatSize":   6,
 					"scores":    map[string]int{"team-red": 1, "team-blue": 0},
@@ -427,18 +433,18 @@ func intermissionProtocolFixture() protocolFixtureFile {
 			envelope{
 				Seq:  19,
 				Type: eventSnapshot,
-				Payload: snapshotPayload{
+				Payload: registry.SnapshotPayload{
 					ID:         "fixture-intermission-game",
 					JoinCode:   "INT01",
-					Stage:      stagePlay,
+					Stage:      registry.StagePlay.String(),
 					HostID:     "player-host",
-					PlayFormat: playFormatTeams,
-					Round2Mode: round2ModeCharades,
-					Teams: []teamWire{
+					PlayFormat: registry.PlayFormatTeams.String(),
+					Round2Mode: registry.Round2ModeCharades.String(),
+					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
 						{ID: "team-blue", Name: "Blues"},
 					},
-					Players: []rosterPlayer{
+					Players: []registry.RosterPlayer{
 						{
 							ID: "player-host", Nickname: "Mara", TeamID: "team-red",
 							IsHost: true, Connected: true,
@@ -471,18 +477,18 @@ func finishedProtocolFixture() protocolFixtureFile {
 			envelope{
 				Seq:  24,
 				Type: eventSnapshot,
-				Payload: snapshotPayload{
+				Payload: registry.SnapshotPayload{
 					ID:         "fixture-finished-game",
 					JoinCode:   "FIN01",
-					Stage:      stageFinished,
+					Stage:      registry.StageFinished.String(),
 					HostID:     "player-host",
-					PlayFormat: playFormatTeams,
-					Round2Mode: round2ModeCharades,
-					Teams: []teamWire{
+					PlayFormat: registry.PlayFormatTeams.String(),
+					Round2Mode: registry.Round2ModeCharades.String(),
+					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
 						{ID: "team-blue", Name: "Blues"},
 					},
-					Players: []rosterPlayer{
+					Players: []registry.RosterPlayer{
 						{
 							ID: "player-host", Nickname: "Mara", TeamID: "team-red",
 							IsHost: true, Connected: true,
@@ -493,7 +499,7 @@ func finishedProtocolFixture() protocolFixtureFile {
 						},
 					},
 					Round: 3,
-					Scoreboard: &scoreboardWire{
+					Scoreboard: &registry.ScoreboardWire{
 						Cumulative: map[string]int{"team-red": 12, "team-blue": 9},
 						PerRound: []map[string]int{
 							{"team-red": 4, "team-blue": 2},

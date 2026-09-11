@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
 
@@ -43,11 +44,11 @@ func floodCommands(t *testing.T, conn *websocket.Conn, cmdType string, count int
 // the rest of the process keeps serving.
 func TestWSCommandFloodClosesConnectionWithoutLeak(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	// A watcher stays connected to observe the held-seat drop and to prove the process survives.
 	watcher := dialGame(t, srv, game.ID)
@@ -73,7 +74,7 @@ func TestWSCommandFloodClosesConnectionWithoutLeak(t *testing.T) {
 	if gone := payloadMap(t, expect(t, watcher, eventPlayerDisconnected)); gone["playerId"] != victimID {
 		t.Fatalf("playerDisconnected id = %v, want %v", gone["playerId"], victimID)
 	}
-	assertSeatConnected(t, registry, game.ID, victimID, false)
+	assertSeatConnected(t, reg, game.ID, victimID, false)
 
 	// The process is healthy: a fresh client still gets a snapshot.
 	probe := dialGame(t, srv, game.ID)
@@ -87,11 +88,11 @@ func TestWSCommandFloodClosesConnectionWithoutLeak(t *testing.T) {
 // close the socket (see TestWSCommandFloodClosesConnectionWithoutLeak).
 func TestWSStrokeCommandsExemptFromRateLimit(t *testing.T) {
 	t.Parallel()
-	registry := NewRegistry()
-	srv := httptest.NewServer(testHandler(registry, NewHub()))
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, NewHub()))
 	t.Cleanup(srv.Close)
 
-	game := mustCreate(t, registry)
+	game := mustCreate(t, reg)
 
 	conn := dialGame(t, srv, game.ID)
 	expect(t, conn, eventSnapshot)
@@ -105,5 +106,5 @@ func TestWSStrokeCommandsExemptFromRateLimit(t *testing.T) {
 	floodCommands(t, conn, "strokeStart", 20*(int(commandBurst)+commandStrikeLimit))
 
 	// A round-trip after the flood proves the socket is still alive: the seat is still connected.
-	assertSeatConnected(t, registry, game.ID, playerID, true)
+	assertSeatConnected(t, reg, game.ID, playerID, true)
 }

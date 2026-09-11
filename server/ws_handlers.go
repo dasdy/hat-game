@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 // commandHandler dispatches one inbound wire command after the envelope is parsed.
-type commandHandler func(h *Hub, registry *Registry, gameID string, conn *wsConn, payload json.RawMessage)
+type commandHandler func(h *Hub, reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage)
 
 var commandHandlers = map[string]commandHandler{
 	"join":               (*Hub).handleJoin,
@@ -46,7 +48,7 @@ var commandHandlers = map[string]commandHandler{
 
 // strokeCommands is the drawing command family exempt from the per-connection command rate limit
 // (issue 81): stroke messages are high-cadence during a drawing Round and already carry their own
-// per-Game point bucket (server/strokes.go). It is colocated with commandHandlers so the exemption
+// per-Game point bucket (server/registry/strokes.go). It is colocated with commandHandlers so the exemption
 // set stays in sync with the stroke handlers registered above.
 var strokeCommands = map[string]struct{}{
 	"strokeStart":  {},
@@ -65,7 +67,7 @@ func isStrokeCommand(commandType string) bool {
 
 // handleCommand validates and dispatches one inbound command. Unparseable frames and unknown
 // types are answered with a stable error code rather than dropping the connection.
-func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, data []byte) {
+func (h *Hub) handleCommand(reg *registry.Registry, gameID string, conn *wsConn, data []byte) {
 	var cmd command
 	if err := json.Unmarshal(data, &cmd); err != nil {
 		h.sendError(gameID, conn, "BAD_COMMAND")
@@ -78,17 +80,17 @@ func (h *Hub) handleCommand(registry *Registry, gameID string, conn *wsConn, dat
 		// any unknown type, so a normal deployment never advertises or honors them — no new
 		// production attack surface even if a client sends one.
 		if devHandler, isDev := devCommandHandlers[cmd.Type]; isDev && h.devEnabled {
-			devHandler(h, registry, gameID, conn, cmd.Payload)
+			devHandler(h, reg, gameID, conn, cmd.Payload)
 			return
 		}
 		h.sendError(gameID, conn, "UNKNOWN_COMMAND", cmd.Type)
 		return
 	}
-	handler(h, registry, gameID, conn, cmd.Payload)
+	handler(h, reg, gameID, conn, cmd.Payload)
 }
 
-func (h *Hub) handleRequestSnapshot(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	h.sendSnapshot(registry, gameID, conn)
+func (h *Hub) handleRequestSnapshot(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	h.sendSnapshot(reg, gameID, conn)
 }
 
 // sendError delivers a per-recipient error carrying a stable wire code (ADR 0004).
@@ -101,7 +103,7 @@ func (h *Hub) sendError(gameID string, conn *wsConn, code string, command ...str
 	if conn != nil {
 		playerID = conn.recipientPlayerID()
 	}
-	logCommandRejected(gameID, playerID, cmd, code)
+	logging.CommandRejected(gameID, playerID, cmd, code)
 	h.sendDirect(gameID, conn, eventError, map[string]string{"code": code})
 }
 
@@ -113,11 +115,11 @@ func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
 	return true
 }
 
-func (h *Hub) requireHost(registry *Registry, gameID string, conn *wsConn) bool {
+func (h *Hub) requireHost(reg *registry.Registry, gameID string, conn *wsConn) bool {
 	if !h.requireJoined(gameID, conn) {
 		return false
 	}
-	hostID, ok := registry.HostID(gameID)
+	hostID, ok := reg.HostID(gameID)
 	if !ok {
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
 		return false
@@ -133,11 +135,11 @@ func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
 	if err == nil {
 		return true
 	}
-	if cmdErr, ok := errors.AsType[commandError](err); ok {
-		h.sendError(gameID, conn, cmdErr.Code)
+	if code, ok := registry.ErrorCode(err); ok {
+		h.sendError(gameID, conn, code)
 		return false
 	}
-	logger.Error("unexpected command failure", "game_id", gameID, "err", err)
+	logging.Current().Error("unexpected command failure", "game_id", gameID, "err", err)
 	h.sendError(gameID, conn, "COMMAND_FAILED")
 	return false
 }
@@ -161,9 +163,9 @@ func (h *Hub) requireJoinedPayload(gameID string, conn *wsConn, payload json.Raw
 
 // requireHostPayload gates on requireHost, then unmarshals payload into dst; BAD_COMMAND on failure.
 func (h *Hub) requireHostPayload(
-	registry *Registry, gameID string, conn *wsConn, payload json.RawMessage, dst any,
+	reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage, dst any,
 ) bool {
-	if !h.requireHost(registry, gameID, conn) {
+	if !h.requireHost(reg, gameID, conn) {
 		return false
 	}
 	if !h.decodePayload(gameID, conn, payload, dst) {

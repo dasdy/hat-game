@@ -10,7 +10,7 @@ first; this file records only the constraints and pitfalls that the code does no
   event or command touches Go wire types, the TS contract, the client fold, the local engine,
   and the error translations. Two artifacts are generated, not hand-written: protocol fixtures
   (`go test ./server -run TestProtocol -update`) and the lobby bounds TS constants
-  (`go test ./server -run TestLobbyBoundsTSInSync -update`).
+  (`go test ./server/registry -run TestLobbyBoundsTSInSync -update`).
 - `docs/issues/` holds open slices; `docs/issues/done/` holds completed ones (all checkboxes checked).
 
 ## Stack
@@ -26,14 +26,15 @@ change must update both engines whenever the behavior applies to both.
 `web/src/game/protocol.ts` is the wire contract and the local engine's UI API at once, not a
 transport-only file.
 
-Online logic lives in `server/play.go`, `play_recap.go`, `turn_close.go`, and `telemetry.go`;
-local logic in `web/src/local/engine/`. The two are mirrored by hand, marked with `Mirrors ...`
-comments, and held together by the parity harness (issue 86): `testdata/parity/scripts/` are
-golden command sequences and `testdata/parity/expectations/` the single outcome both suites
-assert against (`server/parity_test.go` and `web/src/local/parity.test.ts`). A deliberate rule
-change means regenerating one expectation file from the Go engine, which is the authority:
-`HAT_PARITY_UPDATE=1 go test ./server/ -run TestParity`, then reviewing the diff and running
-both suites. See `testdata/parity/README.md`.
+Online logic lives in `server/registry/` (`play.go`, `play_recap.go`, `turn_close.go`,
+`telemetry.go`); local logic in `web/src/local/engine/`. The two are mirrored by hand, marked
+with `Mirrors ...` comments, and held together by the parity harness (issue 86):
+`testdata/parity/scripts/` are golden command sequences and `testdata/parity/expectations/`
+the single outcome both suites assert against (`server/registry/parity_test.go` and
+`web/src/local/parity.test.ts`). A deliberate rule change means regenerating one expectation
+file from the Go engine, which is the authority:
+`HAT_PARITY_UPDATE=1 go test ./server/registry -run TestParity`, then reviewing the diff and
+running both suites. See `testdata/parity/README.md`.
 
 `make dev` runs Vite HMR plus Go, `make test` runs Vitest and `go test`, `make e2e` runs the
 `@smoke` suite.
@@ -43,8 +44,11 @@ Run under `mise`. An ambient Go newer than the pinned golangci-lint makes `make 
 inside the linter's type checker while `go build` and `go test` stay green. Bump the pins
 together. `Dockerfile` and `.pre-commit-config.yaml` carry their own copies of the same versions.
 
-ADR 0013's `domain` / `registry` / `hub` package table is a target, not the current layout.
-Only phase 0 landed; `server/` is still one flat `package main` and the split is open issue 89.
+ADR 0013's `domain` / `registry` / `hub` package table is a target, not yet the whole layout.
+Phases 0 and 1 landed (issue 89): `server/registry` holds the store, the guarded mutation
+helpers and, until phase 2 splits it back out, the `Game` model; `server/internal/logging` sits
+below both. `server/` itself is still `package main` and holds the hub, HTTP and wire vocabulary.
+Phases 2 (`domain`) and 3 (`hub`) are open.
 
 ## Do not break these invariants
 

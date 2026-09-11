@@ -5,10 +5,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 // newReaperAt returns a reaper whose clock is pinned to now.
-func newReaperAt(r *Registry, now time.Time) *Reaper {
+func newReaperAt(r *registry.Registry, now time.Time) *Reaper {
 	rp := NewReaper(r)
 	rp.now = func() time.Time { return now }
 	return rp
@@ -53,7 +55,7 @@ func TestReaperReapsInPlayNoProgress(t *testing.T) {
 	// only the no-progress rule can reap it.
 	progress := created.Add(time.Hour)
 	stored := reg.Get(game.ID)
-	stored.Stage = StagePlay
+	stored.Stage = registry.StagePlay
 	stored.LastProgressAt = progress
 
 	// Recent progress: survives even though it is long past the pre-play TTL.
@@ -88,7 +90,7 @@ func TestReaperOnReapFiresForReapedGame(t *testing.T) {
 
 	var reaped []string
 	rp := newReaperAt(reg, created.Add(preplayTTL+time.Second))
-	rp.OnReap(func(g Game) { reaped = append(reaped, g.ID) })
+	rp.OnReap(func(g registry.Game) { reaped = append(reaped, g.ID) })
 
 	if n := rp.sweep(); n != 1 {
 		t.Fatalf("reaped %d, want 1", n)
@@ -109,7 +111,7 @@ func TestReaperLeavesFinishedWithinTTL(t *testing.T) {
 
 	old := mustCreate(t, reg)
 	stored := reg.Get(old.ID)
-	stored.Stage = StageFinished
+	stored.Stage = registry.StageFinished
 	// Finished recently enough to still be within finishedTTL at sweep time (independent of
 	// how preplayTTL compares to finishedTTL).
 	stored.FinishedAt = sweepAt.Add(-finishedTTL + time.Minute)
@@ -133,7 +135,7 @@ func TestReaperReapsFinishedPastTTL(t *testing.T) {
 	reg := withClock(now)
 	game := mustCreate(t, reg)
 	stored := reg.Get(game.ID)
-	stored.Stage = StageFinished
+	stored.Stage = registry.StageFinished
 	stored.FinishedAt = now
 
 	// One second before the deadline: survives.
@@ -150,7 +152,7 @@ func TestReaperReapsFinishedPastTTL(t *testing.T) {
 	defer restore()
 	var reaped []string
 	rpLate := newReaperAt(reg, now.Add(finishedTTL+time.Second))
-	rpLate.OnReap(func(g Game) { reaped = append(reaped, g.ID) })
+	rpLate.OnReap(func(g registry.Game) { reaped = append(reaped, g.ID) })
 	if n := rpLate.sweep(); n != 1 {
 		t.Fatalf("reaped %d past finished TTL, want 1", n)
 	}
@@ -173,7 +175,7 @@ func TestReaperManyFinishedGamesDoNotGrowRegistry(t *testing.T) {
 	for range count {
 		g := mustCreate(t, reg)
 		stored := reg.Get(g.ID)
-		stored.Stage = StageFinished
+		stored.Stage = registry.StageFinished
 		stored.FinishedAt = now
 	}
 	if reg.Len() != count {
@@ -192,13 +194,13 @@ func TestReaperManyFinishedGamesDoNotGrowRegistry(t *testing.T) {
 func TestReaperPlayProgressResetsClock(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
+	reg, clock := withMovingClock(now)
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	playStart := reg.Get(gameID).LastProgressAt
 
 	// Just under the no-progress window after Play: survives.
-	reg.now = func() time.Time { return playStart.Add(noProgressTTL - time.Second) }
-	if n := newReaperAt(reg, reg.now()).sweep(); n != 0 {
+	clock.Set(playStart.Add(noProgressTTL - time.Second))
+	if n := newReaperAt(reg, clock.Now()).sweep(); n != 0 {
 		t.Fatalf("reaped %d with recent play progress, want 0", n)
 	}
 	if reg.Get(gameID) == nil {
@@ -207,7 +209,7 @@ func TestReaperPlayProgressResetsClock(t *testing.T) {
 
 	// StartTurn bumps the clock; just under the window again: survives.
 	turnStart := playStart.Add(4 * time.Minute)
-	reg.now = func() time.Time { return turnStart }
+	clock.Set(turnStart)
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
@@ -215,8 +217,8 @@ func TestReaperPlayProgressResetsClock(t *testing.T) {
 		t.Fatalf("LastProgressAt after StartTurn = %v, want %v", got, turnStart)
 	}
 
-	reg.now = func() time.Time { return turnStart.Add(noProgressTTL - time.Second) }
-	if n := newReaperAt(reg, reg.now()).sweep(); n != 0 {
+	clock.Set(turnStart.Add(noProgressTTL - time.Second))
+	if n := newReaperAt(reg, clock.Now()).sweep(); n != 0 {
 		t.Fatalf("reaped %d with recent turn progress, want 0", n)
 	}
 	if reg.Get(gameID) == nil {
@@ -225,7 +227,7 @@ func TestReaperPlayProgressResetsClock(t *testing.T) {
 
 	// Past the window with no further progress: reaped.
 	stale := turnStart.Add(noProgressTTL + time.Second)
-	reg.now = func() time.Time { return stale }
+	clock.Set(stale)
 	if n := newReaperAt(reg, stale).sweep(); n != 1 {
 		t.Fatalf("reaped %d past no-progress TTL after StartTurn, want 1", n)
 	}
@@ -237,13 +239,13 @@ func TestReaperPlayProgressResetsClock(t *testing.T) {
 func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
+	reg, clock := withMovingClock(now)
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
 	guessedAt := now.Add(30 * time.Second)
-	reg.now = func() time.Time { return guessedAt }
+	clock.Set(guessedAt)
 	if _, err := reg.GotIt(gameID, players[0].Player.ID, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
@@ -263,13 +265,13 @@ func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
 func TestReaperPlayProgressResetsOnTurnEnd(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
+	reg, clock := withMovingClock(now)
 	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	endedAt := now.Add(defaultTurnDuration + time.Second)
-	reg.now = func() time.Time { return endedAt }
+	endedAt := now.Add(registry.DefaultTurnDuration + time.Second)
+	clock.Set(endedAt)
 	if got := reg.ExpireTurns(endedAt); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d transitions, want 1", len(got))
 	}
@@ -286,14 +288,16 @@ func TestReaperPlayProgressResetsOnTurnEnd(t *testing.T) {
 	}
 }
 
-func assertHeldTurnUnchanged(t *testing.T, reg *Registry, gameID string, beforeTeam int, beforeDescriber string) {
+func assertHeldTurnUnchanged(
+	t *testing.T, reg *registry.Registry, gameID string, beforeTeam int, beforeDescriber string,
+) {
 	t.Helper()
 	stored := reg.Get(gameID)
 	if stored.ActiveTeamIdx != beforeTeam || stored.DescriberID != beforeDescriber {
 		t.Fatalf("rotation changed on held Turn: team %d→%d describer %q→%q",
 			beforeTeam, stored.ActiveTeamIdx, beforeDescriber, stored.DescriberID)
 	}
-	if stored.Stage != StagePlay || stored.inTurnProgress() {
+	if stored.Stage != registry.StagePlay || stored.InTurnProgress() {
 		t.Fatalf("held Turn = stage %v phase %v, want play awaiting Start", stored.Stage, stored.Phase)
 	}
 }
@@ -307,9 +311,9 @@ func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
 	guest, _ := reg.Join(game.ID, "Theo", "", "")
 	reg.Disconnect(game.ID, host.Player.ID)
 
-	var changes []hostChange
-	rp := newReaperAt(reg, dropped.Add(graceWindow+time.Second))
-	rp.OnHostChanged(func(change hostChange) { changes = append(changes, change) })
+	var changes []registry.HostChange
+	rp := newReaperAt(reg, dropped.Add(registry.GraceWindow+time.Second))
+	rp.OnHostChanged(func(change registry.HostChange) { changes = append(changes, change) })
 
 	if n := rp.sweep(); n != 0 {
 		t.Fatalf("reaped %d during grace sweep, want 0", n)
@@ -321,7 +325,7 @@ func TestReaperOnHostChangedFiresOnGraceSweep(t *testing.T) {
 
 func TestReaperRunStopsOnCancel(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
+	reg := registry.NewRegistry()
 	reaper := NewReaper(reg)
 	reaper.interval = time.Millisecond
 
@@ -349,7 +353,7 @@ func TestHeldTurnWaitsUntilReaper(t *testing.T) {
 	_ = teamA
 	_ = teamB
 	stored := reg.Get(gameID)
-	if stored.Stage != StagePlay || stored.inTurnProgress() {
+	if stored.Stage != registry.StagePlay || stored.InTurnProgress() {
 		t.Fatalf("opening Turn = stage %v phase %v, want play awaiting Start", stored.Stage, stored.Phase)
 	}
 	beforeTeam := stored.ActiveTeamIdx

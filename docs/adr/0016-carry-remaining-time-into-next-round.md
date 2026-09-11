@@ -56,7 +56,7 @@ Guessers see the same splash, since the value is not secret.
 
 - Go: `Game.CarryRemaining` (`server/domain.go`), captured in `enterRecapPhase` and consumed in
   `startTurnProgress` (`server/turn_phase.go`); a new `gotItRoundCarry` boundary and a
-  `confirmRoundCarry` branch (`server/play.go`, `server/turn_close.go`); `turnWire` emits
+  `confirmRoundCarry` branch (`server/registry/play.go`, `server/registry/turn_close.go`); `turnWire` emits
   `carryRemainingMs`; `recapConfirmPayload` and `Hub.RecapConfirmed` carry the new Round without an
   intermission. Tests in `server/play_carry_test.go`, plus updated round-boundary tests, which now
   reach a genuine intermission through a new `reachRoundIntermission` timeout helper.

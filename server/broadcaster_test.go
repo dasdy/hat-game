@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 // fakeEventTransport records fan-out calls without a live WebSocket (issue 88).
@@ -20,8 +22,8 @@ type fakeBroadcast struct {
 type fakeScopedBroadcast struct {
 	gameID    string
 	eventType string
-	scope     *gameScope
-	build     func(RecipientView) any
+	scope     *registry.GameScope
+	build     func(registry.RecipientView) any
 }
 
 func (f *fakeEventTransport) broadcast(gameID, eventType string, payload any) {
@@ -29,7 +31,7 @@ func (f *fakeEventTransport) broadcast(gameID, eventType string, payload any) {
 }
 
 func (f *fakeEventTransport) scopedBroadcast(
-	gameID, eventType string, scope *gameScope, build func(RecipientView) any,
+	gameID, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
 ) {
 	f.scopedBroadcasts = append(f.scopedBroadcasts, fakeScopedBroadcast{gameID, eventType, scope, build})
 }
@@ -47,7 +49,7 @@ func TestBroadcasterRoundStarted(t *testing.T) {
 	t.Parallel()
 	b, transport := newTestBroadcaster()
 
-	b.RoundStarted(roundTransition{
+	b.RoundStarted(registry.RoundTransition{
 		GameID:  "g1",
 		Payload: map[string]any{"round": 2, "scores": map[string]int{"team-a": 1}},
 	})
@@ -76,30 +78,30 @@ func TestBroadcasterPenaltyScoredContinue(t *testing.T) {
 	hub.register(gameID, watcher)
 	b := NewBroadcaster(hub)
 
-	b.PenaltyScored(gameID, describerID, gotItResult{
-		Boundary:  gotItContinue,
+	b.PenaltyScored(gameID, describerID, registry.GotItResult{
+		Boundary:  registry.GotItContinue,
 		Scores:    map[string]int{"team-a": 0},
 		HatSize:   2,
-		Turn:      turnWire{Phase: "inProgress", TeamID: "team-a", DescriberID: describerID},
-		NextEntry: &entryWire{ID: "e2", Text: "secret"},
-	}, gameScope{
-		stage: StagePlay, describerID: describerID, playFormat: PlayFormatTeams,
-		activeUnitID: "team-a", playerTeams: map[string]string{describerID: "team-a"},
-	})
+		Turn:      registry.TurnWire{Phase: "inProgress", TeamID: "team-a", DescriberID: describerID},
+		NextEntry: &registry.EntryWire{ID: "e2", Text: "secret"},
+	}, registry.NewGameScope(
+		registry.StagePlay, describerID, registry.PlayFormatTeams, "team-a",
+		map[string]string{describerID: "team-a"},
+	))
 
 	describerMsg := payloadMap(t, <-describer.send)
 	watcherMsg := payloadMap(t, <-watcher.send)
 	if describerMsg["scores"] == nil {
 		t.Fatal("entryPenalized missing scores")
 	}
-	dTurn, isTurn := describerMsg["turn"].(turnWire)
+	dTurn, isTurn := describerMsg["turn"].(registry.TurnWire)
 	if !isTurn {
 		t.Fatalf("describer turn = %T, want turnWire", describerMsg["turn"])
 	}
 	if dTurn.Entry == nil {
 		t.Fatal("describer entryPenalized missing Entry")
 	}
-	wTurn, isTurn := watcherMsg["turn"].(turnWire)
+	wTurn, isTurn := watcherMsg["turn"].(registry.TurnWire)
 	if !isTurn {
 		t.Fatalf("watcher turn = %T, want turnWire", watcherMsg["turn"])
 	}
@@ -116,10 +118,10 @@ func TestBroadcasterTurnRecap(t *testing.T) {
 	hub.register(gameID, conn)
 	b := NewBroadcaster(hub)
 
-	b.TurnRecap(recapTransition{
+	b.TurnRecap(registry.RecapTransition{
 		GameID:      gameID,
 		DescriberID: "d1",
-		Payload:     map[string]any{"reason": recapReasonTimeout},
+		Payload:     map[string]any{"reason": registry.RecapReasonTimeout},
 	})
 
 	msg := <-conn.send
@@ -127,8 +129,8 @@ func TestBroadcasterTurnRecap(t *testing.T) {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnRecap)
 	}
 	payload := payloadMap(t, msg)
-	if payload["reason"] != recapReasonTimeout {
-		t.Fatalf("payload reason = %v, want %q", payload["reason"], recapReasonTimeout)
+	if payload["reason"] != registry.RecapReasonTimeout {
+		t.Fatalf("payload reason = %v, want %q", payload["reason"], registry.RecapReasonTimeout)
 	}
 	if _, leaked := payload["entry"]; leaked {
 		t.Fatal("turnRecap must not carry Entry text")
@@ -146,30 +148,30 @@ func TestBroadcasterGotItScoredContinue(t *testing.T) {
 	hub.register(gameID, watcher)
 	b := NewBroadcaster(hub)
 
-	b.GotItScored(gameID, describerID, gotItResult{
-		Boundary:  gotItContinue,
+	b.GotItScored(gameID, describerID, registry.GotItResult{
+		Boundary:  registry.GotItContinue,
 		Scores:    map[string]int{"team-a": 1},
 		HatSize:   2,
-		Turn:      turnWire{Phase: "inProgress", TeamID: "team-a", DescriberID: describerID},
-		NextEntry: &entryWire{ID: "e2", Text: "secret"},
-	}, gameScope{
-		stage: StagePlay, describerID: describerID, playFormat: PlayFormatTeams,
-		activeUnitID: "team-a", playerTeams: map[string]string{describerID: "team-a"},
-	})
+		Turn:      registry.TurnWire{Phase: "inProgress", TeamID: "team-a", DescriberID: describerID},
+		NextEntry: &registry.EntryWire{ID: "e2", Text: "secret"},
+	}, registry.NewGameScope(
+		registry.StagePlay, describerID, registry.PlayFormatTeams, "team-a",
+		map[string]string{describerID: "team-a"},
+	))
 
 	describerMsg := payloadMap(t, <-describer.send)
 	watcherMsg := payloadMap(t, <-watcher.send)
 	if describerMsg["scores"] == nil {
 		t.Fatal("entryGuessed missing scores")
 	}
-	dTurn, isTurn := describerMsg["turn"].(turnWire)
+	dTurn, isTurn := describerMsg["turn"].(registry.TurnWire)
 	if !isTurn {
 		t.Fatalf("describer turn = %T, want turnWire", describerMsg["turn"])
 	}
 	if dTurn.Entry == nil {
 		t.Fatal("describer entryGuessed missing Entry")
 	}
-	wTurn, isTurn := watcherMsg["turn"].(turnWire)
+	wTurn, isTurn := watcherMsg["turn"].(registry.TurnWire)
 	if !isTurn {
 		t.Fatalf("watcher turn = %T, want turnWire", watcherMsg["turn"])
 	}
@@ -186,20 +188,20 @@ func TestBroadcasterGotItScoredTurnEnded(t *testing.T) {
 	hub.register(gameID, conn)
 	b := NewBroadcaster(hub)
 
-	b.GotItScored(gameID, "d1", gotItResult{
-		Boundary: gotItTurnEnded,
+	b.GotItScored(gameID, "d1", registry.GotItResult{
+		Boundary: registry.GotItTurnEnded,
 		Scores:   map[string]int{"team-a": 0},
 		HatSize:  1,
-		Turn:     turnWire{Phase: "awaitingStart", TeamID: "team-b", DescriberID: "d2"},
-	}, gameScope{})
+		Turn:     registry.TurnWire{Phase: "awaitingStart", TeamID: "team-b", DescriberID: "d2"},
+	}, registry.GameScope{})
 
 	msg := <-conn.send
 	if msg.Type != eventTurnEnded {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventTurnEnded)
 	}
 	payload := payloadMap(t, msg)
-	if payload["reason"] != turnEndHatExhausted {
-		t.Fatalf("payload reason = %v, want %q", payload["reason"], turnEndHatExhausted)
+	if payload["reason"] != registry.TurnEndHatExhausted {
+		t.Fatalf("payload reason = %v, want %q", payload["reason"], registry.TurnEndHatExhausted)
 	}
 	if _, leaked := payload["entry"]; leaked {
 		t.Fatal("turnEnded must not carry Entry text")
@@ -214,13 +216,13 @@ func TestBroadcasterGotItScoredRoundEnded(t *testing.T) {
 	hub.register(gameID, conn)
 	b := NewBroadcaster(hub)
 
-	b.GotItScored(gameID, "d1", gotItResult{
-		Boundary:             gotItRoundEnded,
+	b.GotItScored(gameID, "d1", registry.GotItResult{
+		Boundary:             registry.GotItRoundEnded,
 		Scores:               map[string]int{"team-a": 2},
 		Round:                1,
 		RoundScores:          []map[string]int{{"team-a": 2}},
 		IntermissionDeadline: 1_700_000_000_000,
-	}, gameScope{})
+	}, registry.GameScope{})
 
 	msg := <-conn.send
 	if msg.Type != eventRoundEnded {
@@ -255,22 +257,22 @@ func TestBroadcasterGotItScoredFinished(t *testing.T) {
 	hub.register(gameID, conn)
 	b := NewBroadcaster(hub)
 
-	b.GotItScored(gameID, "d1", gotItResult{
-		Boundary: gotItFinished,
+	b.GotItScored(gameID, "d1", registry.GotItResult{
+		Boundary: registry.GotItFinished,
 		Scores:   map[string]int{"team-a": 6},
-		Scoreboard: &scoreboardWire{
+		Scoreboard: &registry.ScoreboardWire{
 			Cumulative: map[string]int{"team-a": 6},
 			PerRound:   []map[string]int{{"team-a": 2}, {"team-a": 2}, {"team-a": 2}},
 			Winners:    []string{"team-a"},
 		},
-	}, gameScope{})
+	}, registry.GameScope{})
 
 	msg := <-conn.send
 	if msg.Type != eventStageChanged {
 		t.Fatalf("event type = %q, want %q", msg.Type, eventStageChanged)
 	}
 	payload := payloadMap(t, msg)
-	if payload["stage"] != StageFinished.String() {
+	if payload["stage"] != registry.StageFinished.String() {
 		t.Fatalf("stage = %v, want finished", payload["stage"])
 	}
 	if payload["scoreboard"] == nil {
@@ -282,7 +284,7 @@ func TestBroadcasterGameEnded(t *testing.T) {
 	t.Parallel()
 	b, transport := newTestBroadcaster()
 
-	b.GameEnded(Game{ID: "g1"})
+	b.GameEnded(registry.Game{ID: "g1"})
 
 	if len(transport.broadcasts) != 1 {
 		t.Fatalf("broadcasts = %d, want 1", len(transport.broadcasts))
@@ -299,16 +301,16 @@ func TestBroadcasterRecapConfirmedRoundEnded(t *testing.T) {
 	t.Parallel()
 	b, transport := newTestBroadcaster()
 
-	b.RecapConfirmed(recapConfirmTransition{
+	b.RecapConfirmed(registry.RecapConfirmTransition{
 		GameID: "g1",
-		Result: confirmRecapResult{
-			Boundary:             gotItRoundEnded,
+		Result: registry.ConfirmRecapResult{
+			Boundary:             registry.GotItRoundEnded,
 			Round:                1,
 			Scores:               map[string]int{"team-a": 2},
 			RoundScores:          []map[string]int{{"team-a": 2}},
 			IntermissionDeadline: 1_700_000_000_000,
 		},
-		Payload: map[string]any{"turn": turnWire{Phase: "recap"}},
+		Payload: map[string]any{"turn": registry.TurnWire{Phase: "recap"}},
 	})
 
 	if len(transport.broadcasts) != 2 {

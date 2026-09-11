@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"time"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/registry"
 )
 
 // These windows are load-bearing, not nice-to-have: memory is the only resource a
@@ -17,10 +20,6 @@ const (
 	// finishedTTL is how long a Finished Game may remain in the registry before silent
 	// server-side cleanup (issue 43). Clients already saw the final board; no gameEnded push.
 	finishedTTL = 30 * time.Minute
-	// graceWindow is how long a disconnected seat is held before it affects the game: a
-	// dropped Host keeps the role this long, so a quick refresh retains it, and only then is
-	// the role handed to a connected Player. Finalized on the reaper's sweep (SweepGrace).
-	graceWindow = 30 * time.Second
 	// defaultReapInterval is how often the reaper sweeps the registry.
 	defaultReapInterval = 30 * time.Second
 )
@@ -28,22 +27,22 @@ const (
 // Reaper periodically removes dead Games from a Registry. The clock and tick interval are
 // injectable so tests drive expiry deterministically without sleeping.
 type Reaper struct {
-	registry *Registry
+	reg      *registry.Registry
 	now      func() time.Time
 	interval time.Duration
 	// onReap, if set, is called with each Game after it has been removed from the registry.
 	// It is the hook the WebSocket hub uses to push "game ended" to connected clients.
-	onReap func(Game)
+	onReap func(registry.Game)
 	// onHostChanged, if set, is called for each Host hand-off a sweep finalizes (grace window
 	// lapsed). It is the hook the hub uses to broadcast the new Host to connected clients.
-	onHostChanged func(hostChange)
+	onHostChanged func(registry.HostChange)
 }
 
 // NewReaper returns a Reaper for the given Registry using the wall clock and the default
 // sweep interval.
-func NewReaper(registry *Registry) *Reaper {
+func NewReaper(reg *registry.Registry) *Reaper {
 	return &Reaper{
-		registry: registry,
+		reg:      reg,
 		now:      time.Now,
 		interval: defaultReapInterval,
 	}
@@ -51,13 +50,13 @@ func NewReaper(registry *Registry) *Reaper {
 
 // OnReap registers a callback invoked with each Game just after it is reaped. Passing nil
 // clears it. The reaper itself stays unaware of the transport; the hub wires GameEnded here.
-func (rp *Reaper) OnReap(fn func(Game)) {
+func (rp *Reaper) OnReap(fn func(registry.Game)) {
 	rp.onReap = fn
 }
 
 // OnHostChanged registers a callback invoked for each Host hand-off a sweep finalizes. Passing
 // nil clears it. The hub wires HostChanged here so the transfer reaches connected clients.
-func (rp *Reaper) OnHostChanged(fn func(hostChange)) {
+func (rp *Reaper) OnHostChanged(fn func(registry.HostChange)) {
 	rp.onHostChanged = fn
 }
 
@@ -72,7 +71,7 @@ func (rp *Reaper) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			if reaped := rp.sweep(); reaped > 0 {
-				logReapSweep(reaped)
+				logging.ReapSweep(reaped)
 			}
 		}
 	}
@@ -86,22 +85,22 @@ func (rp *Reaper) sweep() int {
 	// Finalize lapsed grace windows first: a Host who never returned hands off to a connected
 	// Player rather than the game silently waiting out its TTL. This mutates live Games (unlike
 	// the reap pass below, which reads a snapshot) so it goes through the registry's lock.
-	for _, change := range rp.registry.SweepGrace(now) {
-		logHostTransfer(change.GameID, change.OldHostID, change.HostID)
+	for _, change := range rp.reg.SweepGrace(now) {
+		logging.HostTransfer(change.GameID, change.OldHostID, change.HostID)
 		if rp.onHostChanged != nil {
 			rp.onHostChanged(change)
 		}
 	}
 	reaped := 0
-	for _, game := range rp.registry.Snapshot() {
+	for _, game := range rp.reg.Snapshot() {
 		reason, age, ok := rp.expired(game, now)
 		if !ok {
 			continue
 		}
-		logGameReaped(game.ID, reason, game.Stage, age)
-		rp.registry.Delete(game.ID)
+		logging.GameReaped(game.ID, reason, game.Stage.String(), age)
+		rp.reg.Delete(game.ID)
 		// Finished games are silent cleanup — clients already saw the final board (issue 43).
-		if game.Stage != StageFinished && rp.onReap != nil {
+		if game.Stage != registry.StageFinished && rp.onReap != nil {
 			rp.onReap(game)
 		}
 		reaped++
@@ -109,19 +108,19 @@ func (rp *Reaper) sweep() int {
 	return reaped
 }
 
-func (rp *Reaper) expired(game Game, now time.Time) (string, time.Duration, bool) {
+func (rp *Reaper) expired(game registry.Game, now time.Time) (string, time.Duration, bool) {
 	switch {
-	case game.Stage < StagePlay:
+	case game.Stage < registry.StagePlay:
 		age := now.Sub(game.CreatedAt)
 		if age > preplayTTL {
 			return "preplay_expired", age, true
 		}
-	case game.Stage == StagePlay:
+	case game.Stage == registry.StagePlay:
 		age := now.Sub(game.LastProgressAt)
 		if age > noProgressTTL {
 			return "no_progress", age, true
 		}
-	case game.Stage == StageFinished:
+	case game.Stage == registry.StageFinished:
 		age := now.Sub(game.FinishedAt)
 		if age > finishedTTL {
 			return "finished_expired", age, true

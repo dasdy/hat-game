@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
+
+	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/registry"
 )
 
-func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleSubmitEntry(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -19,11 +21,11 @@ func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn,
 	if !h.decodePayload(gameID, conn, payload, &body) {
 		return
 	}
-	result, err := registry.SubmitEntry(gameID, playerID, body.Text)
+	result, err := reg.SubmitEntry(gameID, playerID, body.Text)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return // Game reaped between the submit and the broadcast; nothing to fan out.
 	}
@@ -34,12 +36,12 @@ func (h *Hub) handleSubmitEntry(registry *Registry, gameID string, conn *wsConn,
 		"playerId": playerID,
 		"count":    result.Count,
 		"done":     result.Done,
-		"entry":    entryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)},
+		"entry":    registry.EntryWire{ID: result.EntryID, Text: strings.TrimSpace(body.Text)},
 	}
-	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(RecipientView) any { return full })
+	h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(registry.RecipientView) any { return full })
 }
 
-func (h *Hub) handleEditEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleEditEntry(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -52,11 +54,11 @@ func (h *Hub) handleEditEntry(registry *Registry, gameID string, conn *wsConn, p
 	if !h.decodePayload(gameID, conn, payload, &body) {
 		return
 	}
-	result, err := registry.EditEntry(gameID, playerID, body.ID, body.Text)
+	result, err := reg.EditEntry(gameID, playerID, body.ID, body.Text)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return // Game reaped between the edit and the broadcast; nothing to fan out.
 	}
@@ -66,12 +68,12 @@ func (h *Hub) handleEditEntry(registry *Registry, gameID string, conn *wsConn, p
 		"playerId": playerID,
 		"count":    result.Count,
 		"done":     result.Done,
-		"entry":    entryWire{ID: result.EntryID, Text: result.Text},
+		"entry":    registry.EntryWire{ID: result.EntryID, Text: result.Text},
 	}
-	h.scopedBroadcast(gameID, eventEntryEdited, &scope, func(RecipientView) any { return full })
+	h.scopedBroadcast(gameID, eventEntryEdited, &scope, func(registry.RecipientView) any { return full })
 }
 
-func (h *Hub) handleRemoveEntry(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleRemoveEntry(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -84,11 +86,11 @@ func (h *Hub) handleRemoveEntry(registry *Registry, gameID string, conn *wsConn,
 	if !h.decodePayload(gameID, conn, payload, &body) {
 		return
 	}
-	result, err := registry.RemoveEntry(gameID, playerID, body.ID)
+	result, err := reg.RemoveEntry(gameID, playerID, body.ID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return // Game reaped between the remove and the broadcast; nothing to fan out.
 	}
@@ -99,14 +101,14 @@ func (h *Hub) handleRemoveEntry(registry *Registry, gameID string, conn *wsConn,
 		"count":    result.Count,
 		"done":     result.Done,
 	}
-	h.scopedBroadcast(gameID, eventEntryRemoved, &scope, func(RecipientView) any { return full })
+	h.scopedBroadcast(gameID, eventEntryRemoved, &scope, func(registry.RecipientView) any { return full })
 }
 
-func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(registry, gameID, conn) {
+func (h *Hub) handleStartPlay(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(reg, gameID, conn) {
 		return
 	}
-	result, err := registry.StartPlay(gameID)
+	result, err := reg.StartPlay(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -122,32 +124,32 @@ func (h *Hub) handleStartPlay(registry *Registry, gameID string, conn *wsConn, _
 
 // handleStartTurn begins the active Describer's Turn. The drawn Entry rides the turnStarted
 // event to the Describer alone (ADR 0002); every other recipient gets the Turn without it.
-func (h *Hub) handleStartNextRound(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+func (h *Hub) handleStartNextRound(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
-	payload, err := registry.StartNextRound(gameID)
+	payload, err := reg.StartNextRound(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.events.RoundStarted(roundTransition{GameID: gameID, Payload: payload})
+	h.events.RoundStarted(registry.RoundTransition{GameID: gameID, Payload: payload})
 }
 
-func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+func (h *Hub) handleStartTurn(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.StartTurn(gameID, playerID)
+	result, err := reg.StartTurn(gameID, playerID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return
 	}
-	h.scopedBroadcast(gameID, eventTurnStarted, &scope, func(view RecipientView) any {
-		var entry *entryWire
+	h.scopedBroadcast(gameID, eventTurnStarted, &scope, func(view registry.RecipientView) any {
+		var entry *registry.EntryWire
 		if result.Entry.ID != "" {
 			entry = &result.Entry
 		}
@@ -160,7 +162,7 @@ func (h *Hub) handleStartTurn(registry *Registry, gameID string, conn *wsConn, _
 // remains, the Turn ends immediately (turnEnded). When the Hat empties entirely the Round is
 // complete: a non-final Round fans out roundEnded (the scoreboard intermission); the final Round
 // finishes the Game and fans out the stage change with the final scoreboard.
-func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleGotIt(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -175,11 +177,11 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 		guesserID = body.GuesserID
 	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.GotIt(gameID, playerID, guesserID)
+	result, err := reg.GotIt(gameID, playerID, guesserID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return
 	}
@@ -190,53 +192,53 @@ func (h *Hub) handleGotIt(registry *Registry, gameID string, conn *wsConn, paylo
 // entryPenalized (the next Entry reaching the Describer only). When the Hat is empty but Penalty
 // hold remains, the Turn ends immediately (turnEnded). When the Hat empties entirely the Round is
 // complete: a non-final Round fans out roundEnded; the final Round finishes the Game.
-func (h *Hub) handlePenalty(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+func (h *Hub) handlePenalty(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
 	playerID := conn.recipientPlayerID()
 	hatSize := 0
 	hasEntry := false
-	if peekHat, peekEntry, ok := registry.PenaltyContext(gameID); ok {
+	if peekHat, peekEntry, ok := reg.PenaltyContext(gameID); ok {
 		hatSize = peekHat
 		hasEntry = peekEntry
 	}
-	logPenaltyReceived(gameID, playerID, hatSize, hasEntry)
-	result, err := registry.Penalty(gameID, playerID)
+	logging.PenaltyReceived(gameID, playerID, hatSize, hasEntry)
+	result, err := reg.Penalty(gameID, playerID)
 	if err != nil {
-		if cmdErr, ok := errors.AsType[commandError](err); ok {
-			h.sendError(gameID, conn, cmdErr.Code, "penalty")
+		if code, ok := registry.ErrorCode(err); ok {
+			h.sendError(gameID, conn, code, "penalty")
 			return
 		}
-		logger.Error("unexpected command failure", "game_id", gameID, "command", "penalty", "err", err)
+		logging.Current().Error("unexpected command failure", "game_id", gameID, "command", "penalty", "err", err)
 		h.sendError(gameID, conn, "COMMAND_FAILED", "penalty")
 		return
 	}
-	logPenaltyApplied(gameID, playerID, result.Boundary, result.HatSize, result.PenaltyHoldSize)
-	scope, ok := registry.ScopeOf(gameID)
+	logging.PenaltyApplied(gameID, playerID, result.Boundary.String(), result.HatSize, result.PenaltyHoldSize)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return
 	}
 	h.events.PenaltyScored(gameID, playerID, result, scope)
 }
 
-func (h *Hub) handleConfirmTurnRecap(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+func (h *Hub) handleConfirmTurnRecap(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.ConfirmTurnRecap(gameID, playerID)
+	result, err := reg.ConfirmTurnRecap(gameID, playerID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.events.RecapConfirmed(recapConfirmTransition{
+	h.events.RecapConfirmed(registry.RecapConfirmTransition{
 		GameID:  gameID,
 		Result:  result,
-		Payload: recapConfirmPayload(result),
+		Payload: registry.RecapConfirmPayload(result),
 	})
 }
 
-func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleReviseTurnOutcome(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
@@ -245,11 +247,11 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 		return
 	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.ReviseTurnOutcome(gameID, playerID, turnRevisionsFromWire(body.Revisions))
+	result, err := reg.ReviseTurnOutcome(gameID, playerID, turnRevisionsFromWire(body.Revisions))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return
 	}
@@ -268,7 +270,7 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 	if len(result.Log) > 0 {
 		full["log"] = result.Log
 	}
-	h.scopedBroadcast(gameID, eventTurnRecapRevised, &scope, func(RecipientView) any { return full })
+	h.scopedBroadcast(gameID, eventTurnRecapRevised, &scope, func(registry.RecipientView) any { return full })
 }
 
 // turnEventPayload builds a per-recipient Turn event body.
@@ -276,15 +278,15 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 // taken by value, so attaching the Entry mutates only this recipient's copy. A nil scores map
 // is omitted (turnStarted carries no score change).
 func turnEventPayload(
-	turn turnWire,
+	turn registry.TurnWire,
 	hatSize int,
 	scores map[string]int,
 	turnScore int,
-	entry *entryWire,
+	entry *registry.EntryWire,
 	guessedText string,
-	view RecipientView,
+	view registry.RecipientView,
 ) any {
-	if entry != nil && view.Perspective == PerspectiveDescriber {
+	if entry != nil && view.Perspective == registry.PerspectiveDescriber {
 		turn.Entry = entry
 	}
 	payload := map[string]any{"turn": turn, "hatSize": hatSize, "turnScore": turnScore}
@@ -303,18 +305,18 @@ func turnEventPayload(
 // the Describer to every other client and fold it into the per-Entry buffer (ADR 0005). A frame
 // the server rejects (not the active Drawing Describer, or a stale stroke id) is silently dropped:
 // the canvas is a high-frequency best-effort channel, so it never answers with an error code.
-func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleStrokeStart(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body strokeStartCmd
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	color := normalizeStrokeColor(body.Color)
-	width := clampStrokeWidth(body.Width)
-	stroke := canvasStroke{
+	color := registry.NormalizeStrokeColor(body.Color)
+	width := registry.ClampStrokeWidth(body.Width)
+	stroke := registry.CanvasStroke{
 		ID: body.ID, Tool: body.Tool, Color: color, Width: width,
-		Points: strokePointsFromWire([]strokePointWire{body.Point}),
+		Points: registry.StrokePointsFromWire([]registry.StrokePointWire{body.Point}),
 	}
-	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
+	if !reg.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
 		return
 	}
 	relay := map[string]any{
@@ -329,45 +331,45 @@ func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn,
 	h.relayStroke(gameID, conn, eventStrokeStarted, relay)
 }
 
-func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleStrokePoints(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body strokePointsCmd
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	logStrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
-	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, strokePointsFromWire(body.Points))
+	logging.StrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
+	relayPts := reg.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, registry.StrokePointsFromWire(body.Points))
 	if len(relayPts) == 0 {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{
 		"id":     body.ID,
-		"points": strokePointsToWire(relayPts),
+		"points": registry.StrokePointsToWire(relayPts),
 	})
 }
 
-func (h *Hub) handleStrokeEnd(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleStrokeEnd(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body strokeEndCmd
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	if !registry.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID) {
+	if !reg.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID) {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeEnded, map[string]any{"id": body.ID})
 }
 
-func (h *Hub) handleStrokeFill(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
+func (h *Hub) handleStrokeFill(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body strokeFillCmd
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	color := normalizeStrokeColor(body.Color)
-	stroke := canvasStroke{
+	color := registry.NormalizeStrokeColor(body.Color)
+	stroke := registry.CanvasStroke{
 		ID:     body.ID,
 		Color:  color,
-		Points: strokePointsFromWire([]strokePointWire{body.Point}),
+		Points: registry.StrokePointsFromWire([]registry.StrokePointWire{body.Point}),
 	}
-	if !registry.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
+	if !reg.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeFilled, map[string]any{
@@ -378,22 +380,22 @@ func (h *Hub) handleStrokeFill(registry *Registry, gameID string, conn *wsConn, 
 	})
 }
 
-func (h *Hub) handleStrokeUndo(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+func (h *Hub) handleStrokeUndo(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
-	strokeID, ok := registry.StrokeUndo(gameID, conn.recipientPlayerID())
+	strokeID, ok := reg.StrokeUndo(gameID, conn.recipientPlayerID())
 	if !ok {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeUndone, map[string]any{"id": strokeID})
 }
 
-func (h *Hub) handleStrokeClear(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+func (h *Hub) handleStrokeClear(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
-	if !registry.StrokeClear(gameID, conn.recipientPlayerID()) {
+	if !reg.StrokeClear(gameID, conn.recipientPlayerID()) {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeCleared, map[string]any{})

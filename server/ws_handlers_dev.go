@@ -1,6 +1,10 @@
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/dasdy/hat-game/server/registry"
+)
 
 // devCommandHandlers dispatches developer-mode commands (issue 78, ADR 0017). It is consulted by
 // handleCommand only when the Hub was started with dev mode enabled (HAT_DEV_MODE); otherwise these
@@ -14,59 +18,59 @@ var devCommandHandlers = map[string]commandHandler{
 	"devFillEntries":    (*Hub).handleDevFillEntries,
 }
 
-func (h *Hub) handleDevSkipTimer(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(registry, gameID, conn) {
+func (h *Hub) handleDevSkipTimer(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(reg, gameID, conn) {
 		return
 	}
-	transition, err := registry.DevSkipTurn(gameID)
+	transition, err := reg.DevSkipTurn(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
 	h.events.TurnRecap(transition)
 }
 
-func (h *Hub) handleDevJumpToRound(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(registry, gameID, conn) {
+func (h *Hub) handleDevJumpToRound(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(reg, gameID, conn) {
 		return
 	}
-	transition, err := registry.DevJumpToRound(gameID)
+	transition, err := reg.DevJumpToRound(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
 	h.events.RoundStarted(transition)
 }
 
-func (h *Hub) handleDevJumpToFinished(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(registry, gameID, conn) {
+func (h *Hub) handleDevJumpToFinished(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(reg, gameID, conn) {
 		return
 	}
-	result, err := registry.DevJumpToFinished(gameID)
+	result, err := reg.DevJumpToFinished(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
 	h.events.DevFinished(gameID, result)
 }
 
-func (h *Hub) handleDevDemoFinished(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(registry, gameID, conn) {
+func (h *Hub) handleDevDemoFinished(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(reg, gameID, conn) {
 		return
 	}
-	result, err := registry.DevDemoFinished(gameID)
+	result, err := reg.DevDemoFinished(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
 	h.events.DevFinished(gameID, result)
 }
 
-func (h *Hub) handleDevFillEntries(registry *Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(registry, gameID, conn) {
+func (h *Hub) handleDevFillEntries(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	if !h.requireHost(reg, gameID, conn) {
 		return
 	}
-	filled, err := registry.DevFillEntries(gameID)
+	filled, err := reg.DevFillEntries(gameID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := registry.ScopeOf(gameID)
+	scope, ok := reg.ScopeOf(gameID)
 	if !ok {
 		return // Game reaped between the fill and the broadcast; nothing to fan out.
 	}
@@ -78,8 +82,8 @@ func (h *Hub) handleDevFillEntries(registry *Registry, gameID string, conn *wsCo
 			"playerId": entry.PlayerID,
 			"count":    entry.Count,
 			"done":     entry.Done,
-			"entry":    entryWire{ID: entry.EntryID, Text: entry.Text},
+			"entry":    registry.EntryWire{ID: entry.EntryID, Text: entry.Text},
 		}
-		h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(RecipientView) any { return full })
+		h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(registry.RecipientView) any { return full })
 	}
 }
