@@ -3,7 +3,7 @@
 ## Context
 
 Hat is designed as a transient in-memory game (ADR 0001) but may be exposed on the public
-internet. Today `CheckOrigin` is permissive, there is no rate limiting on HTTP or WebSocket
+internet. Today `CheckOrigin` is permissive. There is no rate limiting on HTTP or WebSocket
 endpoints, and join codes are short enough to brute-force with unthrottled attempts. Game
 creation is similarly unrestricted.
 
@@ -15,16 +15,16 @@ but thin for production hosting without a reverse proxy doing the work manually.
 
 ## Proposed approach
 
-1. **Origin policy** — configurable allowed origins for WebSocket (and REST if applicable);
+1. **Origin policy.** Configurable allowed origins for WebSocket (and REST if applicable);
    strict default for production, permissive for dev.
-2. **Rate limits** — per-IP limits on join attempts, game create, and WS connect (token
+2. **Rate limits.** Per-IP limits on join attempts, game create, and WS connect (token
    bucket or sliding window); return standard error codes clients can translate.
-3. **Join-code hardening** — backoff or lockout after repeated failed joins; optional longer
-   codes or increased alphabet (product decision — document trade-off).
+3. **Join-code hardening.** Backoff or lockout after repeated failed joins; optional longer
+   codes or increased alphabet (product decision, document trade-off).
 4. Document deployment expectations when not using a reverse proxy (Cloudflare, nginx rate
    limits, etc.).
 
-Keep honor-system gameplay rules unchanged; this is transport/edge hardening only.
+Keep honor-system gameplay rules unchanged. This is transport/edge hardening only.
 
 ## Acceptance criteria
 
@@ -37,7 +37,7 @@ Keep honor-system gameplay rules unchanged; this is transport/edge hardening onl
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 

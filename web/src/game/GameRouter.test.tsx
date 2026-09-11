@@ -24,15 +24,26 @@ let mockStatus: GameStatus = 'joined'
 let mockView: GameView | null = readyView
 let mockEndedReason: 'reaped' | 'connectionLost' | null = null
 let mockCommandBlocked = false
+let mockErrorCode: string | null = null
 
 const mockTakeOver = vi.fn()
 const mockRetryConnection = vi.fn()
+const mockClearError = vi.fn()
+
+const { resolveCode } = vi.hoisted(() => ({
+  resolveCode: vi.fn(),
+}))
+
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api')
+  return { ...actual, resolveCode }
+})
 
 vi.mock('./useGame', () => ({
   useGame: () => ({
     status: mockStatus,
     view: mockView,
-    errorCode: null,
+    errorCode: mockErrorCode,
     endedReason: mockEndedReason,
     commandBlocked: mockCommandBlocked,
     actions: mockActions,
@@ -40,6 +51,7 @@ vi.mock('./useGame', () => ({
     strokeTraffic: {},
     takeOver: mockTakeOver,
     retryConnection: mockRetryConnection,
+    clearError: mockClearError,
   }),
 }))
 
@@ -65,6 +77,11 @@ beforeEach(async () => {
   mockView = readyView
   mockEndedReason = null
   mockCommandBlocked = false
+  mockErrorCode = null
+  resolveCode.mockResolvedValue({
+    id: 'g1',
+    link: 'http://localhost/?code=HATX7',
+  })
   await i18n.changeLanguage('en')
 })
 
@@ -152,5 +169,20 @@ describe('GameRouter', () => {
   it('renders the lobby during configuration', () => {
     renderRouter()
     expect(screen.getByRole('heading', { name: 'Lobby' })).toBeInTheDocument()
+  })
+
+  it('shows Retry and Leave on a fatal join error', async () => {
+    mockStatus = 'error'
+    mockErrorCode = 'REJOIN_REJECTED'
+    mockView = null
+    renderRouter()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "couldn't restore your seat",
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Retry now/ }))
+    expect(resolveCode).toHaveBeenCalledWith('HATX7')
+    await vi.waitFor(() => {
+      expect(mockRetryConnection).toHaveBeenCalledTimes(1)
+    })
   })
 })

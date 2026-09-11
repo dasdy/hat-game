@@ -10,7 +10,7 @@ canvas sync. Online and local modes need the same reducer input but different tr
 ## Problem
 
 Without a narrow transport interface, local-mode work will fork `useGame` or duplicate fold
-logic. `foldGameEvent` is not extractable or unit-testable in isolation — every new event
+logic. `foldGameEvent` is not extractable or unit-testable in isolation, every new event
 type requires editing the god module. `bindGameActions` uses `Reflect.apply` over action
 names, so renames between `GameConnection` methods and hook consumers fail silently at
 runtime.
@@ -26,12 +26,12 @@ runtime.
 4. Replace `Reflect.apply` action binding with an explicit, typed actions object derived from
    the transport.
 
-Leave `LocalEngineTransport` implementation to issue 14; this slice delivers the interface
+Leave `LocalEngineTransport` implementation to issue 14. This slice delivers the interface
 and fold extractor so 14 can plug in without further `useGame` surgery.
 
 ## Acceptance criteria
 
-- [x] `GameTransport` interface defined; `GameConnection` (or thin `WsTransport` wrapper) implements it
+- [x] `GameTransport` interface defined. `GameConnection` (or thin `WsTransport` wrapper) implements it
 - [x] `foldGameEvent` is a pure function in a dedicated module with no DOM, WebSocket, or `localStorage` imports
 - [x] `useGame` accepts a `GameTransport` factory or instance; existing online tests pass via mocked transport
 - [x] `bindGameActions` / action mirror no longer uses `Reflect.apply`; action names are compile-time checked
@@ -40,9 +40,9 @@ and fold extractor so 14 can plug in without further `useGame` surgery.
 
 ## Blocked by
 
-- None — unblocks issue 14
+- None, unblocks issue 14
 
 ## Notes
 
 - Coordinate with [41](41-split-connection-ts.md): fold extraction can land here first; connection file split can follow.
-- Penalty/recap fold branches (issues 37–38) should extend the extractor after this slice lands.
+- Penalty/recap fold branches (issues 37-38) should extend the extractor after this slice lands.

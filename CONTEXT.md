@@ -131,8 +131,8 @@ _Avoid_: points, tally
 
 **Host**:
 The Player who created the Game. The sole authority to change settings, assign teams,
-and start or advance play. In an Online game, if the Host disconnects past the grace
-window, the role passes automatically to another Player. On a **Shared device** or in a
+and start or advance play. In an Online game, if the Host disconnects past the **Grace
+window**, the role passes automatically to another Player. On a **Shared device** or in a
 **Local game**, Host authority is exercised at the client level: Host commands are
 accepted regardless of which seated Player is Active.
 _Avoid_: admin, owner, moderator
@@ -142,6 +142,25 @@ A participant seat in a Game, identified by a nickname. In the **Teams** Play fo
 belongs to one Team. In **Free-for-all**, has no Team. May be absent (disconnected)
 or present via a client; several Players may share one client (see **Handoff**).
 _Avoid_: user, client, connection
+
+**Rejoin token**:
+A secret credential bound to one Player seat in an Online game. Presenting it restores that
+same seat after a disconnect or refresh, in any Stage. It is distinct from the **Join code**,
+which names the Game, and from the **Client key**, which dedupes a browser before a token
+exists.
+_Avoid_: session token, auth token, cookie
+
+**Client key**:
+A per-browser identifier for one Online game, minted before the first join. When no **Rejoin
+token** matches, a join that presents the same Client key reclaims the seat that browser
+already created rather than minting a duplicate.
+_Avoid_: device id, browser id, fingerprint
+
+**Grace window**:
+The short interval after an Online seat disconnects during which the seat is held and the
+Host role is not yet transferred. A Host who reconnects inside it keeps the role. After it
+lapses, the role passes to another connected Player.
+_Avoid_: reconnect timeout, disconnect delay, host timeout
 
 **Handoff**:
 The switch from one seated Player to another as the physical device is passed. Required in

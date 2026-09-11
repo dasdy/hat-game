@@ -4,7 +4,7 @@
 
 Today a **Penalty** always deducts −1 and sends the Entry to **Penalty hold** with re-entry
 draw restrictions (ADR 0009). Casual groups don't want the point deduction, and they want
-"discard" to be frictionless — if you can't or don't want to describe an Entry, it should go
+"discard" to be frictionless, if you can't or don't want to describe an Entry. It should go
 straight back into the Hat and be immediately redrawable, even by the same Describer this Turn.
 
 ## Problem
@@ -21,7 +21,7 @@ A Game setting chosen in Configuration (Host, frozen at roster lock like other s
 
 | Mode           | Penalty points | Discard behavior                                                        |
 | -------------- | -------------- | ----------------------------------------------------------------------- |
-| **Easy** (default) | none       | Entry returns to the Hat **immediately**, no draw restriction — it may be drawn again this Turn (you can get the same Entry twice) |
+| **Easy** (default) | none       | Entry returns to the Hat **immediately**, no draw restriction, it may be drawn again this Turn (you can get the same Entry twice) |
 | **Hard**       | −1 per Penalty | Current behavior: Entry to **Penalty hold** until Turn closes, then re-enters with ADR 0009 draw restrictions |
 
 ## Acceptance criteria
@@ -38,9 +38,9 @@ A Game setting chosen in Configuration (Host, frozen at roster lock like other s
       settings-in-Play panel remains issue [72](72-surface-settings-and-roster-in-play.md).)
 - [x] UI copy makes the mode obvious (button reads "Discard" in Easy vs "Penalty −1" in Hard);
       Ukrainian per CONTEXT.md (Discard → «Пропустити»)
-- [x] Tests: Easy immediate re-entry + no deduction + same-Entry-redraw possible; Hard unchanged
-      (Go `play_penalty_easy_test.go`; TS `localEngine.test.ts` "easy penalty mode" block)
-- [x] Docs: added **ADR 0014** (Easy default / Hard) amending **ADR 0009** — Easy removes the −1,
+- [x] Tests: Easy immediate re-entry + no deduction + same-Entry-redraw possible. Hard unchanged
+      (Go `play_penalty_easy_test.go`. TS `localEngine.test.ts` "easy penalty mode" block)
+- [x] Docs: added **ADR 0014** (Easy default / Hard) amending **ADR 0009**. Easy removes the −1,
       the Penalty hold, and the draw restrictions; recorded that "penalty always deducts + holds"
       is no longer the default. Updated CONTEXT.md ("Penalty", "Penalty hold", "Turn", "Hat", plus
       new "Penalty mode" / Ukrainian "Пропустити") and CLAUDE.md so the behavior reads as
@@ -49,6 +49,6 @@ A Game setting chosen in Configuration (Host, frozen at roster lock like other s
 ## Relationships
 
 - Changes Hat-exhaustion dynamics for [75](75-carry-remaining-time-into-next-round.md): with
-  Easy mode there is no Penalty hold, so held Entries can't block emptying the Hat — a mistakenly
+  Easy mode there is no Penalty hold, so held Entries can't block emptying the Hat, a mistakenly
   discarded Entry just comes back and, if guessed, lets the Turn continue toward exhaustion.
 - Related to [67](67-neutral-outcome-correction.md) (neutralizing a misclicked outcome).

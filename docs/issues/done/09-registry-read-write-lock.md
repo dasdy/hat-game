@@ -3,8 +3,8 @@
 ## What to build
 
 Replace `Registry`'s `sync.Mutex` with `sync.RWMutex` so read-only lookups do not block each
-other. Today every path — including hot read paths like `Get`, `GetByJoinCode`, and
-`RosterSnapshot` (every WS connect and resnapshot) — takes an exclusive lock, so concurrent
+other. Today every path, including hot read paths like `Get`, `GetByJoinCode`, and
+`RosterSnapshot` (every WS connect and resnapshot), takes an exclusive lock, so concurrent
 readers serialize unnecessarily.
 
 **Read paths** (use `RLock` / `RUnlock`):
@@ -16,15 +16,15 @@ readers serialize unnecessarily.
 - `Create`, `Join`, `Leave`, `RecordProgress`, `Delete`, and any internal helpers that mutate
   the map or a stored `*Game` (e.g. `joinCodeTakenLocked`)
 
-`Snapshot` copies `Game` values under a read lock; the reaper already sweeps that copy without
+`Snapshot` copies `Game` values under a read lock. The reaper already sweeps that copy without
 holding the registry lock, so the existing reap pattern stays valid.
 
 **Pointer safety:** `Get` returns a live `*Game`. Callers that mutate Game fields must either
-hold the registry write lock for the mutation or acquire a per-Game lock — document whichever
+hold the registry write lock for the mutation or acquire a per-Game lock, document whichever
 convention this slice adopts so readers under `RLock` cannot race writers. Prefer keeping
 mutations on registry write-locked methods where possible.
 
-The Hub (`server/ws.go`) keeps its own mutex for now; this slice is scoped to the Game registry
+The Hub (`server/ws.go`) keeps its own mutex for now. This slice is scoped to the Game registry
 only.
 
 ## Acceptance criteria
@@ -36,5 +36,5 @@ only.
 
 ## Blocked by
 
-- None — can land any time; ideally after 01 stabilizes the registry API so the lock split
+- None, can land any time; ideally after 01 stabilizes the registry API so the lock split
   does not churn under active feature work

@@ -126,13 +126,26 @@ describe('useGame', () => {
     expect(result.current.status).toBe('joined')
   })
 
-  it('surfaces an error code and status on error', () => {
+  it('surfaces a fatal error before a seat is claimed', () => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
       handlers.onError?.('WRONG_STAGE')
     })
     expect(result.current.status).toBe('error')
+    expect(result.current.errorCode).toBe('WRONG_STAGE')
+  })
+
+  it('keeps joined status and surfaces inline error codes once seated', () => {
+    const { result } = renderHook(() => useGame('g1', 'Mara'))
+
+    act(() => {
+      handlers.onState(viewWith({ youId: 'p1' }))
+    })
+    act(() => {
+      handlers.onError?.('WRONG_STAGE')
+    })
+    expect(result.current.status).toBe('joined')
     expect(result.current.errorCode).toBe('WRONG_STAGE')
   })
 

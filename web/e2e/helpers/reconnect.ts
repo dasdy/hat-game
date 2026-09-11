@@ -12,6 +12,15 @@ export async function reloadLobbySession(
   options: { joinCode: string; nickname: string },
 ): Promise<void> {
   await page.reload()
+  // With ?code= and a saved nickname, hard refresh resumes into the lobby without the splash
+  // (ADR 0019).
+  const resumed = await page
+    .getByText(/\d+ in the lobby/)
+    .isVisible()
+    .catch(() => false)
+  if (resumed) {
+    return
+  }
   await page.getByLabel('Join with a code').fill(options.joinCode)
   await page.getByRole('button', { name: 'Join game' }).click()
   await enterLobby(page, options.nickname)

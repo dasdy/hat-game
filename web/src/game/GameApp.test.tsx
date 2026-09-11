@@ -77,6 +77,7 @@ describe('GameApp routing', () => {
       await screen.findByRole('heading', { name: "What's your name?" }),
     ).toBeInTheDocument()
     expect(screen.getByText('Joining game HATX7')).toBeInTheDocument()
+    expect(window.location.search).toBe('?code=HATX7')
 
     fireEvent.change(screen.getByLabelText('Your nickname'), {
       target: { value: 'Mara' },
@@ -84,6 +85,22 @@ describe('GameApp routing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enter lobby ▶' }))
 
     expect(screen.getByTestId('lobby')).toHaveTextContent('lobby g1 Mara')
+  })
+
+  it('writes ?code= on join resolve and strips it when leaving the nickname screen', async () => {
+    resolveCode.mockResolvedValue({ id: 'g2', link: 'http://h/?code=ABCDE' })
+    render(<GameApp />)
+
+    fireEvent.change(screen.getByLabelText('Join with a code'), {
+      target: { value: 'abcde' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Join game' }))
+
+    expect(await screen.findByText('Joining game ABCDE')).toBeInTheDocument()
+    expect(window.location.search).toBe('?code=ABCDE')
+
+    fireEvent.click(screen.getByRole('button', { name: '← Back' }))
+    expect(window.location.search).toBe('')
   })
 
   it('resolves a join code on the way to the Nickname screen', async () => {

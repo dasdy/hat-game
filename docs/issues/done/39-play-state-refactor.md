@@ -27,7 +27,7 @@ advance. Extract hat-draw and restriction filtering into one place so penalty re
 
 On the client, align `connection.ts` / `PlayView` routing with named phases so recap and
 penalty UI plug in without more mega-component conditionals. Keep wire shapes stable;
-this slice is structural only. Land before or in tight coordination with 37 — 38 remains
+this slice is structural only. Land before or in tight coordination with 37. 38 remains
 blocked on 37.
 
 ## Acceptance criteria
@@ -42,18 +42,18 @@ blocked on 37.
 
 ## Blocked by
 
-- None — should land before or alongside issue 37
+- None, should land before or alongside issue 37
 
 ## Notes
 
 - Do not change protocol event names in this slice unless required for phase visibility; prefer snapshot fields.
-- **Local game** engine (issues 14–15) should mirror the same phase model when Play lands locally.
+- **Local game** engine (issues 14-15) should mirror the same phase model when Play lands locally.
 
 ## Progress
 
 **Complete.** Merged in PR #65. Server: `TurnPhase` on `Game` (`server/domain.go`);
 phase helpers in `server/turn_phase.go`; hat draw/restrictions in `server/hat_draw.go`;
 shared close pipeline in `server/turn_close.go` (`closeTurnIntoRecap`, `confirmTurnClose`).
-Client: `turn.phase` folded in `web/src/game/foldGameEvent.ts`; `playRoute()` in
+Client: `turn.phase` folded in `web/src/game/foldGameEvent.ts`. `playRoute()` in
 `web/src/game/playPhase.ts` routes `PlayView` branches. Tests: `server/play_phase_test.go`,
 existing play-loop suites unchanged.

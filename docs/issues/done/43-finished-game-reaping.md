@@ -11,12 +11,12 @@ needed.
 
 Games that reach the **Finished** stage are never removed from the registry. Every completed
 match leaks memory until process restart. On a long-running public instance this is unbounded
-growth. Clients disconnect after **Finished**, so there is no connected audience to notify —
+growth. Clients disconnect after **Finished**, so there is no connected audience to notify
 reaping finished games is a silent server-side cleanup.
 
 ## Proposed approach
 
-Add a **post-finished reaper** (configurable TTL, e.g. 30–60 minutes after stage becomes
+Add a **post-finished reaper** (configurable TTL, e.g. 30-60 minutes after stage becomes
 Finished) or reap on a shorter delay once all clients have disconnected and grace periods
 expired. Reuse the existing reaper sweep in `server/reaper.go` and `Registry.Delete`
 pattern from issue 07. Do not emit `gameEnded` for finished-game cleanup (clients already
@@ -33,14 +33,14 @@ saw the final board); log at debug/info for observability.
 ## Progress
 
 **Complete.** Merged in PR #59. Post-finished reaper in `server/reaper.go` with
-`finishedTTL` (30 minutes); `Game.FinishedAt` set in `finish(now)` when the Game enters
-Finished. Silent cleanup — no `onReap` / `gameEnded` push. Tests: `server/reaper_test.go`
+`finishedTTL` (30 minutes). `Game.FinishedAt` set in `finish(now)` when the Game enters
+Finished. Silent cleanup, no `onReap` / `gameEnded` push. Tests: `server/reaper_test.go`
 (`TestReaperReapsFinishedPastTTL`, `TestReaperLeavesFinishedWithinTTL`,
 `TestReaperManyFinishedGamesDoNotGrowRegistry`; existing pre-play / in-play caps unchanged).
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 

@@ -7,20 +7,20 @@ drag. Resolving them first makes the larger `LobbyView` split (issue 26) cleaner
 
 1. **`Centered` wrapper** is defined verbatim three times (in `LobbyView`, `PlayView`,
    and `FinishedView`). Extract a single shared layout component and import it.
-2. **Command action mirror** — `GameConnection`'s command-sender methods are mirrored
+2. **Command action mirror**. `GameConnection`'s command-sender methods are mirrored
    1:1 by the `GameActions` object built in `useGame`, roughly 50 lines of mechanical
    duplication. Have `useGame` expose the connection's bound methods (or generate the
    actions from the connection) so the action surface is defined once.
 
 ## Acceptance criteria
 
-- [x] A single shared centered-layout component replaces the three duplicate `Centered` definitions; all three call sites use it with no visual change
+- [x] A single shared centered-layout component replaces the three duplicate `Centered` definitions. All three call sites use it with no visual change
 - [x] The `GameActions` surface is derived from `GameConnection` rather than re-listed by hand; adding a new command requires touching one place, not two
-- [x] `npm test` passes; no behavior change for any view
+- [x] `npm test` passes. No behavior change for any view
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 

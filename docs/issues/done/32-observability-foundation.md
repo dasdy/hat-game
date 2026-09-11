@@ -15,16 +15,16 @@ Key ADR decisions to pin down:
 - **Library:** stdlib `slog` only (no new deps; aligns with single-binary ADR 0001)
 - **Output:** stdout, JSON in production (`LOG_FORMAT=json`), text in dev (default)
 - **Level:** `LOG_LEVEL` env (`debug` / `info` / `warn` / `error`; default `info`)
-- **Context fields:** standard attrs — `game_id`, `player_id`, `command`, `error_code`,
-  `stage`, `reason` — never Entry text or submission content (ADR 0002 invariant)
+- **Context fields:** standard attrs. `game_id`, `player_id`, `command`, `error_code`,
+  `stage`, `reason`, never Entry text or submission content (ADR 0002 invariant)
 - **Metrics:** explicitly deferred; revisit when deployment needs counters
 - **Client errors:** server will accept and log them (feeds issue 34/35)
 
 Implementation sketch:
 
-- New `server/log.go` — `initLogger()`, package-level `logger *slog.Logger`, helper
+- New `server/log.go`: `initLogger()`, package-level `logger *slog.Logger`, helper
   `withGame(gameID string) *slog.Logger`
-- Wire in `server/main.go`: replace existing `log.*` calls; use package logger in
+- Wire in `server/main.go`: replace existing `log.*` calls. Use package logger in
   `Hub`/`Reaper`/`TurnClock`
 - Test helper: `slog.New(slog.NewTextHandler(&buf, …))` swap for assertions in later
   issues
@@ -38,10 +38,10 @@ Implementation sketch:
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 
-- Unblocks issues 33–35.
+- Unblocks issues 33-35.
 - Deployment story for v1: stdout JSON logs consumed by container runtime (see
   `docker-compose.yml`).

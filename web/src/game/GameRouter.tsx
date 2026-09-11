@@ -1,8 +1,12 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { resolveCode } from '../api'
 import Centered from '../components/Centered'
 import DevPanel from '../dev/DevPanel'
-import { translateErrorCode } from '../i18n/translateApiError'
+import {
+  translateApiError,
+  translateErrorCode,
+} from '../i18n/translateApiError'
 import { ChunkyButton } from '../ui/primitives'
 import ConnectionBanner from './ConnectionBanner'
 import { isOnline, isReconnecting } from './connectionUx'
@@ -29,6 +33,8 @@ function GameStageShell({
   onRetry,
   view,
   devActions,
+  inlineError,
+  onDismissError,
   children,
 }: {
   showBanner: boolean
@@ -37,6 +43,8 @@ function GameStageShell({
   onRetry: () => void
   view: GameView
   devActions: DevActions
+  inlineError: string | null
+  onDismissError: () => void
   children: ReactNode
 }) {
   return (
@@ -47,6 +55,21 @@ function GameStageShell({
           commandBlocked={commandBlocked}
           onRetry={onRetry}
         />
+      )}
+      {inlineError && (
+        <div
+          role="alert"
+          className="bg-toy-red/10 text-toy-red flex items-center justify-between gap-3 px-4 py-2 text-sm font-bold"
+        >
+          <span>{translateErrorCode(inlineError)}</span>
+          <button
+            type="button"
+            className="underline opacity-70 hover:opacity-100"
+            onClick={onDismissError}
+          >
+            ×
+          </button>
+        </div>
       )}
       {children}
       {import.meta.env.DEV && <DevPanel view={view} actions={devActions} />}
@@ -79,17 +102,42 @@ export default function GameRouter({
     strokeTraffic,
     takeOver,
     retryConnection,
+    clearError,
   } = useGame(gameId, nickname)
+  const [retryBusy, setRetryBusy] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
 
   const connectionOffline = !isOnline(status)
   const showBanner = isReconnecting(status, view)
+  const inlineError = status === 'joined' ? errorCode : null
+
+  async function handleFatalRetry() {
+    setRetryBusy(true)
+    setRetryError(null)
+    try {
+      await resolveCode(joinCode)
+      retryConnection()
+    } catch (err) {
+      setRetryError(translateApiError(err))
+    } finally {
+      setRetryBusy(false)
+    }
+  }
 
   if (status === 'error') {
     return (
       <Centered>
         <p role="alert" className="text-toy-red text-xl font-bold">
-          {translateErrorCode(errorCode ?? 'unknown')}
+          {retryError ?? translateErrorCode(errorCode ?? 'unknown')}
         </p>
+        <ChunkyButton
+          variant="green"
+          className="py-3"
+          disabled={retryBusy}
+          onClick={() => void handleFatalRetry()}
+        >
+          {t('flow.connection.retry')}
+        </ChunkyButton>
         <ChunkyButton variant="yellow" className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
@@ -147,8 +195,8 @@ export default function GameRouter({
     )
   }
 
-  if (view?.stage === 'submission') {
-    return (
+  const shell = (children: ReactNode) =>
+    view ? (
       <GameStageShell
         showBanner={showBanner}
         joinCode={joinCode}
@@ -156,52 +204,39 @@ export default function GameRouter({
         onRetry={retryConnection}
         view={view}
         devActions={devActions}
+        inlineError={inlineError}
+        onDismissError={clearError}
       >
-        <SubmissionView
-          view={view}
-          actions={actions}
-          connectionOffline={connectionOffline}
-          onLeave={onLeave}
-        />
+        {children}
       </GameStageShell>
+    ) : null
+
+  if (view?.stage === 'submission') {
+    return shell(
+      <SubmissionView
+        view={view}
+        actions={actions}
+        connectionOffline={connectionOffline}
+        onLeave={onLeave}
+      />,
     )
   }
 
   if (view?.stage === 'play') {
-    return (
-      <GameStageShell
-        showBanner={showBanner}
-        joinCode={joinCode}
-        commandBlocked={commandBlocked}
-        onRetry={retryConnection}
+    return shell(
+      <PlayView
         view={view}
-        devActions={devActions}
-      >
-        <PlayView
-          view={view}
-          actions={actions}
-          canvas={canvas}
-          strokeTraffic={strokeTraffic}
-          connectionOffline={connectionOffline}
-          onLeave={onLeave}
-        />
-      </GameStageShell>
+        actions={actions}
+        canvas={canvas}
+        strokeTraffic={strokeTraffic}
+        connectionOffline={connectionOffline}
+        onLeave={onLeave}
+      />,
     )
   }
 
   if (view?.stage === 'finished') {
-    return (
-      <GameStageShell
-        showBanner={showBanner}
-        joinCode={joinCode}
-        commandBlocked={commandBlocked}
-        onRetry={retryConnection}
-        view={view}
-        devActions={devActions}
-      >
-        <FinishedView view={view} onLeave={onLeave} />
-      </GameStageShell>
-    )
+    return shell(<FinishedView view={view} onLeave={onLeave} />)
   }
 
   if (!view) {
@@ -212,24 +247,15 @@ export default function GameRouter({
     )
   }
 
-  return (
-    <GameStageShell
-      showBanner={showBanner}
+  return shell(
+    <LobbyView
       joinCode={joinCode}
-      commandBlocked={commandBlocked}
-      onRetry={retryConnection}
+      link={link}
+      status={status}
       view={view}
-      devActions={devActions}
-    >
-      <LobbyView
-        joinCode={joinCode}
-        link={link}
-        status={status}
-        view={view}
-        actions={actions}
-        connectionOffline={connectionOffline}
-        onLeave={onLeave}
-      />
-    </GameStageShell>
+      actions={actions}
+      connectionOffline={connectionOffline}
+      onLeave={onLeave}
+    />,
   )
 }

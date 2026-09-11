@@ -18,9 +18,9 @@ device testing.
 
 Add Testing Library + canvas mock tests:
 
-- **`useDrawingSurface`** — pointer down/move/up produces stroke points; batching hooks fire.
-- **`DrawingBoard`** — renders strokes from props; readonly vs interactive modes.
-- **`DrawingSurface`** — wires hook to board; describer can draw, guesser view read-only.
+- **`useDrawingSurface`.** Pointer down/move/up produces stroke points; batching hooks fire.
+- **`DrawingBoard`.** Renders strokes from props; readonly vs interactive modes.
+- **`DrawingSurface`.** Wires hook to board; describer can draw, guesser view read-only.
 
 Use fixture stroke data from server compression tests where possible. No Playwright required
 in this slice (see [46](46-e2e-full-gameplay-path.md) for E2E).
@@ -35,7 +35,7 @@ in this slice (see [46](46-e2e-full-gameplay-path.md) for E2E).
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 

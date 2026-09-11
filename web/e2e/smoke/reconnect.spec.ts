@@ -36,6 +36,30 @@ test(
 )
 
 test(
+  'E2E-G01b: host create then refresh keeps Host seat',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: '+ Create game' }).click()
+    await enterLobby(page, 'Host')
+    await expect(page).toHaveURL(/\?code=[A-Z0-9]+/)
+    await expect(page.getByText('1 in the lobby')).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Lock & start/ }),
+    ).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByText('1 in the lobby')).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(page.getByText('Host', { exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Lock & start/ }),
+    ).toBeVisible()
+  },
+)
+
+test(
   'E2E-G02: guest reload mid-play restores turn HUD',
   { tag: '@smoke' },
   async ({ browser, request }) => {

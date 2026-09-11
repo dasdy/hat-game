@@ -3,7 +3,7 @@
 ## What to build
 
 The frontend has Vitest tests but **no coverage provider installed**, so
-`vitest run --coverage` cannot produce numbers — frontend coverage gaps can only be
+`vitest run --coverage` cannot produce numbers, frontend coverage gaps can only be
 guessed at by module-presence mapping. Install `@vitest/coverage-v8` and wire a
 `test:coverage` script so coverage is measurable. This is a prefactor that unblocks
 honest assessment of the frontend test slices.
@@ -18,10 +18,10 @@ honest assessment of the frontend test slices.
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 
-- No coverage threshold gate is required by this slice — just make coverage measurable.
+- No coverage threshold gate is required by this slice, just make coverage measurable.
 - Demo/prototype dirs may be excluded from the report (see issue 30).
-- **Baseline (2026-06-26):** Statements 64.06%, Branches 62.51%, Functions 60.56%, Lines 63.84% (74 tests, 10 files; `demos/` and `toybox/` excluded).
+- **Baseline (2026-06-26):** Statements 64.06%, Branches 62.51%, Functions 60.56%, Lines 63.84% (74 tests, 10 files. `demos/` and `toybox/` excluded).

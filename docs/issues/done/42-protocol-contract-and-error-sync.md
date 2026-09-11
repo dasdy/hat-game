@@ -4,9 +4,9 @@
 
 Go types in `server/protocol.go` and TypeScript in `web/src/game/protocol.ts` are maintained
 by hand. Issue [24](done/24-shared-lobby-bounds-source-of-truth.md) fixed lobby numeric
-bounds drift; the wire event/command vocabulary remains a dual manual copy. Server errors use
-string codes (ADR 0004); the client maps them in `translateApiError.ts`. Adding a protocol
-field today touches Go structs, TS types, fold branches, WS handlers, and often tests — four
+bounds drift. The wire event/command vocabulary remains a dual manual copy. Server errors use
+string codes (ADR 0004). The client maps them in `translateApiError.ts`. Adding a protocol
+field today touches Go structs, TS types, fold branches, WS handlers, and often tests, four
 or more touch points with no CI guard.
 
 ## Problem
@@ -18,11 +18,11 @@ error-prone and has no automated contract test. `handleMessage` trusts parsed JS
 
 ## Proposed approach
 
-1. **Contract tests** — golden JSON fixtures generated from Go (or checked in) asserted by
+1. **Contract tests.** Golden JSON fixtures generated from Go (or checked in) asserted by
    Vitest and/or Go tests so event/command envelopes stay aligned. Fail CI on shape mismatch.
-2. **Error-code sync** — single manifest (YAML/JSON) or generated enum consumed by Go and TS,
+2. **Error-code sync.** Single manifest (YAML/JSON) or generated enum consumed by Go and TS,
    or a test that diffs `server` error constants against `translateApiError` keys.
-3. **Extension checklist** — document required touch points in issue Notes or `CONTRIBUTING`
+3. **Extension checklist.** Document required touch points in issue Notes or `CONTRIBUTING`
    snippet; optional CI script lists files that must change when `protocol.go` edits.
 4. Prefer the smallest mechanism that prevents drift; full protobuf/OpenAPI codegen is out of
    scope unless cost is justified.
@@ -37,9 +37,9 @@ error-prone and has no automated contract test. `handleMessage` trusts parsed JS
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 
-- Lobby bounds codegen pattern from issue 24 is the precedent; this slice generalizes to the event vocabulary.
+- Lobby bounds codegen pattern from issue 24 is the precedent. This slice generalizes to the event vocabulary.
 - Coordinate envelope validation with [41](41-split-connection-ts.md).

@@ -3,8 +3,8 @@
 ## Context
 
 Issue [30](30-remove-unwired-prototypes.md) removes unwired `toybox/screens.tsx` and
-`/drawing-demo` prototypes. It explicitly **keeps** `toybox/ui.tsx` — `Sticker`,
-`ChunkyButton`, `Pill`, `Stepper` — because production views import them today. Several
+`/drawing-demo` prototypes. It explicitly **keeps** `toybox/ui.tsx`: `Sticker`,
+`ChunkyButton`, `Pill`, `Stepper`, because production views import them today. Several
 issues ([26](26-split-lobbyview.md), [37](37-penalty-fail-entry.md),
 [38](38-turn-recap-scoreboard-ux.md)) reference `toybox/ui` as the design system.
 
@@ -24,7 +24,7 @@ After or alongside issue 30:
 3. Leave `toybox/` empty or removed once screens and demo are gone.
 4. Optionally add a short comment in the new module that these are the shipped Hat primitives.
 
-No visual redesign — path and naming cleanup only.
+No visual redesign, path and naming cleanup only.
 
 ## Acceptance criteria
 
@@ -36,7 +36,7 @@ No visual redesign — path and naming cleanup only.
 
 ## Blocked by
 
-- 30 — Remove unwired prototypes (can land in same PR if coordinated)
+- 30. Remove unwired prototypes (can land in same PR if coordinated)
 
 ## Notes
 

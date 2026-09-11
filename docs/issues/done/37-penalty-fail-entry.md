@@ -3,12 +3,12 @@
 ## What to build
 
 Implement the **Penalty** mechanic end-to-end for **Online games** (server + client), per
-ADR 0009. Mirror in the **Local game** engine when issues 15/18 land — follow-up parity,
+ADR 0009. Mirror in the **Local game** engine when issues 15/18 land, follow-up parity,
 not a blocker for online delivery.
 
 During an active **Turn**, the **Describer** may tap **Penalty −1** instead of **Got it**
 when the active Team or Player broke the Round's rule. The active scoring unit loses 1
-**Score**; the Entry moves to **Penalty hold** outside the **Hat** for the rest of the
+**Score**. The Entry moves to **Penalty hold** outside the **Hat** for the rest of the
 **Turn** (not drawable). When the **Turn** closes, held Entries re-enter the **Hat**,
 are reshuffled, and carry draw restrictions:
 
@@ -24,7 +24,7 @@ immediately (no restriction). **Penalty hold** merges on **Turn** close.
 
 - Extend `hatEntry` with `RestrictedFromUnitID` (penalizing Team ID or Player ID).
 - Add `PenaltyHold []hatEntry` on `Game`; clear/merge on **Turn** close.
-- New `Penalty(gameID, playerID)` command — same guards as `GotIt` (active Describer,
+- New `Penalty(gameID, playerID)` command, same guards as `GotIt` (active Describer,
   **Turn** in progress, Entry in hand): debit −1, append Entry to hold, draw next Entry
   (or trigger round boundary if **Hat** empty).
 - Update `drawEntry` to skip Entries the active unit is restricted from drawing.
@@ -38,30 +38,30 @@ immediately (no restriction). **Penalty hold** merges on **Turn** close.
 
 - Add **Penalty −1** beside **Got it** (Teams `DescriberPanel`, FFA `FFADescriberPanel`,
   Drawing round Describer controls).
-- Show penalty count badge during **Turn** (toybox styling; add `flow.play.penalty*` i18n
+- Show penalty count badge during **Turn** (toybox styling. Add `flow.play.penalty*` i18n
   keys in en + uk).
 - Honor reminder: penalty sends Entry back to the **Hat** and costs a point.
 
-The demoable behavior: during Round 1 Alias, the Describer marks a rule-break as **Penalty**,
+Demo path: during Round 1 Alias, the Describer marks a rule-break as **Penalty**,
 the score drops by 1, the badge increments, and after the **Turn** ends the held Entry
-re-enters the **Hat** — drawable only by the other **Team** (or, in **FFA**, not on the
+re-enters the **Hat**, drawable only by the other **Team** (or, in **FFA**, not on the
 penalizer's future Describer **Turns**).
 
 ## Acceptance criteria
 
 - [x] Describer can mark the in-hand Entry as **Penalty** during an active **Turn** (**Teams** and **FFA**)
-- [x] **Penalty** applies −1 to the active scoring unit; Entry is held outside the **Hat** for the rest of the **Turn**
+- [x] **Penalty** applies −1 to the active scoring unit. Entry is held outside the **Hat** for the rest of the **Turn**
 - [x] On **Turn** close, held Entries re-enter the **Hat** and are reshuffled
 - [x] **Teams:** penalized Entries drawable only when an opposing **Team** is describing
 - [x] **FFA:** penalized Entries not drawable on **Turns** where the penalizing **Player** is **Describer**
-- [x] **Penalty** coexists with **Got it**, timeout, and **Hat**-empty round boundary; no skip control added
+- [x] **Penalty** coexists with **Got it**, timeout, and **Hat**-empty round boundary. No skip control added
 - [x] Entry text remains Describer-only on the wire (ADR 0002)
 - [x] Server tests cover scoring, hold/merge, draw restrictions, and round-boundary interaction
 - [x] Client tests cover **Penalty** button wiring and score/hatSize updates
 
 ## Blocked by
 
-- None for Online path (builds on completed play loop issues 05–06, 17)
+- None for Online path (builds on completed play loop issues 05-06, 17)
 
 ## Notes
 

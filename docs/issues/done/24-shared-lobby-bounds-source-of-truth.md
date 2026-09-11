@@ -10,7 +10,7 @@ disagree until both are updated by hand.
   min/max entries per player, turn-duration min/max/step, and min/max teams.
 - **Roster-readiness** (`lobbyStartBlockReason` on the client) reimplements the server's
   `canLockRoster` check ("≥2 per team, no unassigned players, FFA ≥2 players") to give
-  instant localized feedback. The server stays authoritative; the client copy exists only
+  instant localized feedback. The server stays authoritative. The client copy exists only
   for UX, but it must not silently diverge.
 
 Establish one authoritative source for the numeric bounds and make the client derive from
@@ -21,14 +21,14 @@ that asserts agreement).
 
 ## Acceptance criteria
 
-- [x] Lobby bound constants have a single authoritative definition; the client no longer hard-codes its own copies
+- [x] Lobby bound constants have a single authoritative definition. The client no longer hard-codes its own copies
 - [x] Changing a bound in one place propagates to both client and server (verified by test or by construction)
 - [x] Client roster-readiness reasons remain localized and instant, but a test asserts they agree with the server's accept/reject decision for representative rosters
 - [x] Existing lobby behavior (stepper limits, start-block messaging) is unchanged for the user
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 

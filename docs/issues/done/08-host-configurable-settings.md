@@ -8,9 +8,9 @@ locks (issue 04).
 
 | Setting             | Range                | Default |
 | ------------------- | -------------------- | ------- |
-| Entries per player (N) | 3–10              | 5       |
-| Turn length         | 30–120s (15s steps)  | 60      |
-| Team count          | 2–6                  | 2       |
+| Entries per player (N) | 3-10              | 5       |
+| Turn length         | 30-120s (15s steps)  | 60      |
+| Team count          | 2-6                  | 2       |
 
 The 3-Round structure is fixed and not configurable. **Round 2 mode** (Charades vs
 Drawing) is added in issue 11. Settings changes propagate to all clients as scoped events
@@ -18,7 +18,7 @@ and are validated server-side against the bounds. Submission
 (issue 04) reads N, and the play loop (issue 05) reads the Turn length, picking up the
 configured values instead of defaults.
 
-The demoable behavior: the Host raises N to 8 and Turn length to 90s; Submission then asks
+Demo path: the Host raises N to 8 and Turn length to 90s. Submission then asks
 each Player for 8 Entries and Turns run for 90 seconds.
 
 ## Acceptance criteria
@@ -32,4 +32,4 @@ each Player for 8 Entries and Turns run for 90 seconds.
 
 ## Blocked by
 
-- 03 — Teams & host controls in the lobby
+- 03. Teams & host controls in the lobby

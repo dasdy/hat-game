@@ -3,7 +3,7 @@
 ## Context
 
 The server has four lock domains: the registry `sync.RWMutex` (`registry.go:30`) guarding both
-the games map *and* every `Game`'s contents; `Hub.mu` (`hub.go:83`) for the connection registry;
+the games map *and* every `Game`'s contents. `Hub.mu` (`hub.go:83`) for the connection registry;
 and per-connection `wsConn.seatMu` / `wsConn.sendMu` (`hub.go:24,32`).
 [31](done/31-registry-guarded-mutation-helper.md) added the `mutateLocked[T]` /
 `drawingMutate[T]` helpers (`registry_mutate.go`) and
@@ -13,10 +13,10 @@ guarded.
 ## Problem
 
 Below the entry points, correctness rests on prose. Seventeen "caller must hold" comment
-contracts span nine files (`hat_draw.go:9,21,55`; `play.go:258,281,434,528`;
-`strokes.go:108,131,138,147,160`; `scoping.go:57`; `telemetry.go:95`; `snapshot.go:30`;
+contracts span nine files (`hat_draw.go:9,21,55`. `play.go:258,281,434,528`;
+`strokes.go:108,131,138,147,160`. `scoping.go:57`. `telemetry.go:95`. `snapshot.go:30`;
 `join.go:87`), and all 99 `Game` methods are safe only if called from inside a
-`mutateLocked`/`RLock` region — an invariant no tool checks. Naming is inconsistent: hub-side
+`mutateLocked`/`RLock` region, an invariant no tool checks. Naming is inconsistent: hub-side
 helpers use the `...Locked` suffix (`closeLocked`, `seatLocked`, `claimSeatLocked`,
 `evictKickedSeatLocked` at `hub.go:72,368-403`), registry-side domain helpers mostly don't
 (`drawEntry`, `resolveEntryOutcome`, …), so a reader can't tell from a call site whether a
@@ -27,7 +27,7 @@ and the hub locks, which [88](done/88-split-hub-fanout-from-transport.md) starte
 
 - [x] One convention, applied everywhere: every function/method that requires a lock already held
       carries the `...Locked` suffix (matching existing hub style), and the 17 prose contracts
-      are converted; a `grep -rn 'caller must hold' server/` afterwards should only hit the
+      are converted. A `grep -rn 'caller must hold' server/` afterwards should only hit the
       convention's own doc comment, if anything. Landed with
       [89](done/89-resume-adr-0013-package-extraction.md) phase-2 preparation, with one deviation: the
       suffix went on the five `Registry` helpers that expect the lock
@@ -47,27 +47,27 @@ and the hub locks, which [88](done/88-split-hub-fanout-from-transport.md) starte
 - [x] Structural enforcement where cheap: domain mutators reachable only via
       `mutateLocked`-style helpers (unexported methods on an unexported locked-view type, or
       equivalent) so calling a `...Locked` function without the lock is hard to write by
-      accident — pick the lightest mechanism that the ADR
+      accident, pick the lightest mechanism that the ADR
       [0013](../adr/0013-backend-package-boundaries.md) split ([89](done/89-resume-adr-0013-package-extraction.md))
       won't immediately invalidate. Landed as unexported `lockedGame` in
       `server/registry/registry_mutate.go`: the seven expect-lock Registry helpers take
       `lockedGame`, and `mutateLocked` / `drawingMutate` / direct lock sites construct it via
       `hold`. Accidental `resolveEntryOutcomeLocked(reg.Get(id), now)` does not compile. Domain
-      stays lock-unaware; `Get` / `Create` / `EditUnderLock` still return or take `*domain.Game`
+      stays lock-unaware. `Get` / `Create` / `EditUnderLock` still return or take `*domain.Game`
       for tests and the HTTP create path.
-- [x] Race CI from [44](done/44-registry-lock-safety-and-race-ci.md) still passes; add a stress
+- [x] Race CI from [44](done/44-registry-lock-safety-and-race-ci.md) still passes. Add a stress
       test (concurrent commands against one game) if one doesn't already cover the renamed
       paths. `TestConcurrentCommandsOneGame` in `server/registry/lock_contract_test.go` races
-      GotIt / Penalty / StartTurn / ConfirmTurnRecap and guarded reads against one Game; the
+      GotIt / Penalty / StartTurn / ConfirmTurnRecap and guarded reads against one Game. The
       same file pins the Locked helper signatures to `lockedGame`.
 - [x] No behavior change; rename-only commits kept separate from any mechanism commit. The
-      rename half rode with [89](done/89-resume-adr-0013-package-extraction.md); the mechanism
+      rename half rode with [89](done/89-resume-adr-0013-package-extraction.md). The mechanism
       and stress test are separate commits on this slice.
 
 ## Blocked by
 
 - None. Coordinate with [89](done/89-resume-adr-0013-package-extraction.md) phase 1 (both touch
-  `registry_mutate.go`) — land whichever goes first, rebase the other.
+  `registry_mutate.go`), land whichever goes first, rebase the other.
 
 ## Notes
 

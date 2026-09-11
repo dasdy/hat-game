@@ -13,18 +13,18 @@ This removes the lint suppression and substantially reduces the file.
 
 ## Acceptance criteria
 
-- [x] Command routing uses a dispatch table keyed by command name; the giant `switch` is gone
+- [x] Command routing uses a dispatch table keyed by command name. The giant `switch` is gone
 - [x] The `//nolint:cyclop,funlen` suppression on the dispatcher is removed and the linter passes
 - [x] The repeated unmarshal/permission/error preamble is extracted into a shared helper used by the handlers
 - [x] Optionally, lobby/team handlers and play handlers are split into separate files
-- [x] All existing WS tests pass unchanged; no protocol behavior change
+- [x] All existing WS tests pass unchanged. No protocol behavior change
 - [x] An unknown command still produces the same `BAD_COMMAND`-style rejection as before
 
 ## Blocked by
 
-- None — can start immediately
+- None, can start immediately
 
 ## Notes
 
-- Behavior-preserving; `go test ./... -race` green before/after is the bar.
+- Behavior-preserving. `go test ./... -race` green before/after is the bar.
 - Pairs naturally with issue 28 (the `GotIt` handler is one of the cases simplified here).

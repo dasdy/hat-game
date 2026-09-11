@@ -6,7 +6,7 @@ During **Configuration**, a **Shared device** client can undo mistaken `addPlaye
 `removePlayer { playerId }` permanently drops a non-Host Player seated on that client from
 the roster. The Host seat cannot be removed this way. After roster lock, removal is rejected.
 
-Other clients see a normal `playerRemoved` roster delta — no shared-device indicator (issue 10).
+Other clients see a normal `playerRemoved` roster delta, no shared-device indicator (issue 10).
 
 ## Acceptance criteria
 
@@ -27,9 +27,9 @@ Other clients see a normal `playerRemoved` roster delta — no shared-device ind
 ### Client UX
 
 - [x] Configuration lobby shows "On this device" panel when `seatedPlayerIds.length > 1`
-- [x] Non-Host device seats have a remove control; Host row has no remove control
+- [x] Non-Host device seats have a remove control. Host row has no remove control
 - [x] Single-seat device keeps existing add-only UI
-- [x] `removeSeatToken` clears local rejoin token; `youId` reassigned when needed
+- [x] `removeSeatToken` clears local rejoin token. `youId` reassigned when needed
 - [x] i18n for panel labels and `CANNOT_REMOVE_HOST` error
 
 ### Tests
@@ -39,7 +39,7 @@ Other clients see a normal `playerRemoved` roster delta — no shared-device ind
 
 ## Blocked by
 
-- 10 — Shared device (one phone, multiple Players)
+- 10. Shared device (one phone, multiple Players)
 
 ## Notes
 

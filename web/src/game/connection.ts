@@ -53,7 +53,7 @@ import {
 import {
   buildJoinCommand,
   buildReclaimCommand,
-  clearGameSeats,
+  clearGameCredentials,
   persistActivePlayer,
   persistSeatsReclaimed,
   persistWelcome,
@@ -438,7 +438,7 @@ export class GameConnection {
         }
         if (code === 'KICKED') {
           this.ws.stopReconnect()
-          clearGameSeats(this.gameId)
+          clearGameCredentials(this.gameId)
           this.handlers.onKicked()
           break
         }

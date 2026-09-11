@@ -22,4 +22,4 @@ Drawing slice.
 
 ## Blocked by
 
-- 11 — Drawing round (Round 2 variant)
+- 11. Drawing round (Round 2 variant)
