@@ -46,24 +46,25 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 	// server→client events out over /ws; wiring OnReap to it is what turns a reaped Game
 	// into a "game ended" push to connected clients.
 
-	registry := NewRegistry()
+	var registryOpts []RegistryOption
 	// Randomize the Turn-rotation order at Play start for real games (issue 71, ADR 0015); the
 	// registry defaults to a deterministic no-op so tests and the engine core stay stable. E2E
 	// runs the real binary but pins the identity order (HAT_DETERMINISTIC_ROTATION) so scoring and
 	// handoff assertions stay reproducible — the same "tests pin a known permutation" seam.
 	if os.Getenv("HAT_DETERMINISTIC_ROTATION") == "" {
-		registry.orderShuffle = rand.Shuffle
+		registryOpts = append(registryOpts, WithOrderShuffle(rand.Shuffle))
 	}
-	// Admission cap on concurrent live Games (issue 82). Unset keeps defaultMaxGames; a valid
+	// Admission cap on concurrent live Games (issue 82). Unset keeps DefaultMaxGames; a valid
 	// non-negative HAT_MAX_GAMES overrides it (0 disables the cap for dev modeling); an
 	// unparseable value is ignored with a warning so a typo fails safe on the default.
 	if raw := os.Getenv("HAT_MAX_GAMES"); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
-			registry.maxGames = n
+			registryOpts = append(registryOpts, WithMaxGames(n))
 		} else {
-			logger.Warn("ignoring invalid HAT_MAX_GAMES", "value", raw, "default", registry.maxGames)
+			logger.Warn("ignoring invalid HAT_MAX_GAMES", "value", raw, "default", DefaultMaxGames)
 		}
 	}
+	registry := NewRegistry(registryOpts...)
 	hub := NewHub()
 	// Developer-mode fast-forward commands are honored only when HAT_DEV_MODE is set (issue 78,
 	// ADR 0017). A normal deployment leaves it unset, so the dev commands are rejected as unknown —

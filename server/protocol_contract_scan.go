@@ -10,11 +10,16 @@ import (
 	"strings"
 )
 
-const protocolGoPath = "protocol.go"
+// serverSourceRoot is the directory the contract scanners walk, relative to the server test
+// working directory. It is walked recursively so the scans keep seeing every emission site once
+// the flat package main is split into sub-packages (ADR 0013 / issue 89); a non-recursive read
+// would silently shrink the discovered vocabulary instead of failing.
+const serverSourceRoot = "."
 
 var (
-	errNoProtocolEvents = errors.New("no event* constants found")
-	errNoWireErrorCodes = errors.New("no wire error codes found")
+	errNoProtocolEvents        = errors.New("no event* constants found")
+	errNoWireErrorCodes        = errors.New("no wire error codes found")
+	errMultipleProtocolSources = errors.New("event* constants must live in one file")
 
 	protocolEventConstRE  = regexp.MustCompile(`(?m)^\s*(event[A-Za-z0-9]+)\s*=\s*"([^"]+)"`)
 	wireCodeConstRE       = regexp.MustCompile(`(?m)^\s*(?:const\s+)?(\w*Code)\s*=\s*"([A-Z][A-Z0-9_]+)"`)
@@ -56,21 +61,17 @@ func parseProtocolGoServerEvents(path string) ([]string, error) {
 // scanEmittedWireErrorCodes collects stable error codes emitted on HTTP or /ws by scanning
 // non-test server sources (ADR 0004). Hand-maintained lists drift; this follows sendError,
 // commandError, and {"code": ...} emission sites.
-func scanEmittedWireErrorCodes(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
+func scanEmittedWireErrorCodes(root string) ([]string, error) {
+	paths, err := serverSourceFiles(root)
 	if err != nil {
-		return nil, fmt.Errorf("read dir %s: %w", dir, err)
+		return nil, err
 	}
 
 	codeConsts := make(map[string]string)
 	codes := make(map[string]bool)
 
-	for _, entry := range entries {
-		if !isScannableServerSource(entry) {
-			continue
-		}
-		path := filepath.Join(dir, entry.Name())
-		raw, err := os.ReadFile(path) //nolint:gosec // scanning this package's own .go sources
+	for _, path := range paths {
+		raw, err := os.ReadFile(path) //nolint:gosec // scanning the server's own .go sources
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", path, err)
 		}
@@ -78,16 +79,78 @@ func scanEmittedWireErrorCodes(dir string) ([]string, error) {
 	}
 
 	if len(codes) == 0 {
-		return nil, fmt.Errorf("scan %s: %w", dir, errNoWireErrorCodes)
+		return nil, fmt.Errorf("scan %s: %w", root, errNoWireErrorCodes)
 	}
 	return sortedStringKeys(codes), nil
 }
 
-func isScannableServerSource(entry os.DirEntry) bool {
-	if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") {
-		return false
+// serverSourceFiles lists every non-test .go file under root, recursively, sorted for
+// determinism. Directories holding no Go sources of ours (embedded assets, fixtures, tooling)
+// are skipped so the walk stays cheap and cannot pick up vendored or generated code.
+func serverSourceFiles(root string) ([]string, error) {
+	var paths []string
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if path != root && skipSourceDir(entry.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if isScannableServerSource(entry.Name()) {
+			paths = append(paths, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("walk %s: %w", root, err)
 	}
-	return !strings.HasSuffix(entry.Name(), "_test.go")
+	sort.Strings(paths)
+	return paths, nil
+}
+
+func skipSourceDir(name string) bool {
+	switch name {
+	case "static", "testdata", "node_modules", "vendor":
+		return true
+	}
+	// Go itself ignores "_"- and "."-prefixed directories; match that.
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
+}
+
+func isScannableServerSource(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
+}
+
+// locateProtocolSource finds the single non-test source declaring the event* wire vocabulary.
+// Requiring exactly one match keeps ADR 0002's "one home per direction" a checked invariant
+// rather than a convention encoded in a hardcoded filename, and it keeps working after the
+// event constants move packages.
+func locateProtocolSource(root string) (string, error) {
+	paths, err := serverSourceFiles(root)
+	if err != nil {
+		return "", err
+	}
+	var found []string
+	for _, path := range paths {
+		raw, err := os.ReadFile(path) //nolint:gosec // scanning the server's own .go sources
+		if err != nil {
+			return "", fmt.Errorf("read %s: %w", path, err)
+		}
+		if protocolEventConstRE.Match(raw) {
+			found = append(found, path)
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], nil
+	case 0:
+		return "", fmt.Errorf("locate protocol source under %s: %w", root, errNoProtocolEvents)
+	default:
+		return "", fmt.Errorf("%w: event constants split across %v", errMultipleProtocolSources, found)
+	}
 }
 
 func scanWireErrorCodesFromSource(source string, codeConsts map[string]string, codes map[string]bool) {

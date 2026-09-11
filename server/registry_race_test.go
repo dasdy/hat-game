@@ -33,7 +33,7 @@ func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
 	sendCommand(t, describer, "strokeStart", strokeStartCmd{
-		ID: "race", Color: "#000", Width: 2, Point: strokePoint{X: 0.1, Y: 0.1},
+		ID: "race", Color: "#000", Width: 2, Point: strokePointWire{X: 0.1, Y: 0.1},
 	})
 
 	workers := len(all)

@@ -74,7 +74,7 @@ func (g *Game) strokesForSnapshot() []strokeWire {
 	if len(g.Strokes) == 0 && g.LiveStroke == nil {
 		return nil
 	}
-	return g.canvasStrokes()
+	return strokesToWire(g.canvasStrokes())
 }
 
 // scoresForSnapshot returns the Score map during Play, or nil otherwise so the field is omitted.

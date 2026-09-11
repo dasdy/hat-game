@@ -20,9 +20,7 @@ const notDescriberCode = "NOT_DESCRIBER"
 
 // place games at a precise point in time.
 func withClock(now time.Time) *Registry {
-	r := NewRegistry()
-	r.now = func() time.Time { return now }
-	return r
+	return NewRegistry(WithClock(func() time.Time { return now }))
 }
 
 // mustCreate calls Registry.Create and fails the test on error.
@@ -38,28 +36,24 @@ func mustCreate(t *testing.T, reg *Registry, params ...GameParams) *Game {
 // withShuffle pins Hat draw order for tests. Each shuffle call runs the next function in order;
 // the last function repeats for any further shuffles.
 func withShuffle(shuffles ...func(n int, swap func(i, j int))) *Registry {
-	registry := NewRegistry()
 	if len(shuffles) == 0 {
-		return registry
+		return NewRegistry()
 	}
 	call := 0
-	registry.shuffle = func(n int, swap func(i, j int)) {
+	return NewRegistry(WithShuffle(func(n int, swap func(i, j int)) {
 		fn := shuffles[call]
 		if call < len(shuffles)-1 {
 			call++
 		}
 		fn(n, swap)
-	}
-	return registry
+	}))
 }
 
 // withOrderShuffle pins the Turn-rotation shuffle (issue 71) so tests can assert a known
 // permutation. The Hat shuffle keeps its own seam (rand.Shuffle by default); only the rotation
 // order is affected here.
 func withOrderShuffle(fn func(n int, swap func(i, j int))) *Registry {
-	registry := NewRegistry()
-	registry.orderShuffle = fn
-	return registry
+	return NewRegistry(WithOrderShuffle(fn))
 }
 
 func reverseShuffle(n int, swap func(i, j int)) {
@@ -221,8 +215,8 @@ func reachRoundIntermission(t *testing.T, reg *Registry, gameID, guesserID strin
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: guesserID}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: entryID, Outcome: turnOutcomeGot, GuesserID: guesserID}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	return confirmRecapOK(t, reg, gameID, describer)

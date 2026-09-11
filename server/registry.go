@@ -11,12 +11,12 @@ const (
 	// registryFullCode is returned by Create when the live-Game count is at the admission cap
 	// (issue 82). Stable wire code (ADR 0004); handleCreateGame maps it to HTTP 503.
 	registryFullCode = "REGISTRY_FULL"
-	// defaultMaxGames caps concurrent live Games so an attacker rotating IPs cannot create Games
+	// DefaultMaxGames caps concurrent live Games so an attacker rotating IPs cannot create Games
 	// faster than the reaper reclaims them and exhaust host memory (issue 82; every Game is
 	// resident heap, ADR 0001). High enough that dev modeling and any real party never reach it,
 	// yet protective for a small single-host deployment. Overridable via HAT_MAX_GAMES; a value of
 	// 0 disables the cap (unlimited escape hatch for dev).
-	defaultMaxGames = 1000
+	DefaultMaxGames = 1000
 )
 
 // Registry is the in-memory store of live Games. It is the single source of truth for
@@ -38,22 +38,57 @@ type Registry struct {
 	// existing test keeps a stable order without pinning. Production wires rand.Shuffle in main.
 	orderShuffle func(n int, swap func(i, j int))
 	// maxGames is the admission cap on concurrent live Games (issue 82); 0 disables it. Set from
-	// defaultMaxGames by NewRegistry; main overrides it from HAT_MAX_GAMES (mirrors orderShuffle's
+	// DefaultMaxGames by NewRegistry; main overrides it from HAT_MAX_GAMES (mirrors orderShuffle's
 	// post-construction injection). Enforced in Create under the write lock.
 	maxGames int
 }
 
+// RegistryOption configures a Registry at construction. The seams it covers -- the clock, the
+// two shuffles, and the admission cap -- are the Registry's whole injectable surface, and both
+// main and the tests need them. They were assigned as unexported fields after NewRegistry
+// returned, which only worked while everything shared package main; ADR 0013 (issue 89) splits
+// the registry out, so the seams need an exported way in.
+type RegistryOption func(*Registry)
+
+// WithClock pins the Registry clock, so tests place Games at a precise point in time and drive
+// deadline-sensitive paths without sleeping (ADR 0002: the server owns the clock).
+func WithClock(now func() time.Time) RegistryOption {
+	return func(r *Registry) { r.now = now }
+}
+
+// WithShuffle pins the Hat draw order (hat_draw.go). Tests pass identity to make the draw
+// sequence match submission order; the parity harness relies on this to compare engines.
+func WithShuffle(shuffle func(n int, swap func(i, j int))) RegistryOption {
+	return func(r *Registry) { r.shuffle = shuffle }
+}
+
+// WithOrderShuffle pins the Turn-rotation shuffle applied once at StartPlay (issue 71, ADR 0015):
+// the rotation-unit order and, in Teams, each Team's Describer order. Production passes
+// rand.Shuffle; leaving it unset keeps the deterministic identity order.
+func WithOrderShuffle(shuffle func(n int, swap func(i, j int))) RegistryOption {
+	return func(r *Registry) { r.orderShuffle = shuffle }
+}
+
+// WithMaxGames sets the admission cap on concurrent live Games (issue 82). Zero disables it.
+func WithMaxGames(maxGames int) RegistryOption {
+	return func(r *Registry) { r.maxGames = maxGames }
+}
+
 // NewRegistry returns an empty Registry using the wall clock. orderShuffle defaults to a no-op:
 // the caller (main) injects rand.Shuffle for real games; tests inject a known permutation.
-func NewRegistry() *Registry {
-	return &Registry{
+func NewRegistry(opts ...RegistryOption) *Registry {
+	registry := &Registry{
 		games:        make(map[string]*Game),
 		joinCodes:    make(map[string]string),
 		now:          time.Now,
 		shuffle:      rand.Shuffle,
 		orderShuffle: func(int, func(int, int)) {},
-		maxGames:     defaultMaxGames,
+		maxGames:     DefaultMaxGames,
 	}
+	for _, opt := range opts {
+		opt(registry)
+	}
+	return registry
 }
 
 // Create makes a new Game in the Configuration stage with a unique ID and short join

@@ -129,17 +129,17 @@ type updateSettingsCmd struct {
 // strokeStartCmd opens a drawing stroke (issue 11). It carries the first sample so a one-tap dot
 // renders immediately; subsequent samples ride strokePointsCmd.
 type strokeStartCmd struct {
-	ID    string      `json:"id"`
-	Tool  string      `json:"tool,omitempty"`
-	Color string      `json:"color"`
-	Width float64     `json:"width"`
-	Point strokePoint `json:"point"`
+	ID    string          `json:"id"`
+	Tool  string          `json:"tool,omitempty"`
+	Color string          `json:"color"`
+	Width float64         `json:"width"`
+	Point strokePointWire `json:"point"`
 }
 
 // strokePointsCmd appends samples to the open stroke named by ID (issue 11).
 type strokePointsCmd struct {
-	ID     string        `json:"id"`
-	Points []strokePoint `json:"points"`
+	ID     string            `json:"id"`
+	Points []strokePointWire `json:"points"`
 }
 
 // strokeEndCmd closes the open stroke named by ID (issue 11). The points are already buffered, so
@@ -149,9 +149,9 @@ type strokeEndCmd struct {
 }
 
 type strokeFillCmd struct {
-	ID    string      `json:"id"`
-	Color string      `json:"color"`
-	Point strokePoint `json:"point"`
+	ID    string          `json:"id"`
+	Color string          `json:"color"`
+	Point strokePointWire `json:"point"`
 }
 
 type setPlayFormatCmd struct {

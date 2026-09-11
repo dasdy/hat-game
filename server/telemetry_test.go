@@ -22,14 +22,14 @@ func telemetryClock(base time.Time) (*Registry, *time.Time) {
 }
 
 // strokesWithPointCounts builds committed strokes whose total point count equals the sum of counts.
-func strokesWithPointCounts(counts ...int) []strokeWire {
-	strokes := make([]strokeWire, len(counts))
+func strokesWithPointCounts(counts ...int) []canvasStroke {
+	strokes := make([]canvasStroke, len(counts))
 	for strokeIdx, pointCount := range counts {
 		points := make([]strokePoint, pointCount)
 		for pointIdx := range points {
 			points[pointIdx] = strokePoint{X: float64(pointIdx) * 0.01, Y: 0.5}
 		}
-		strokes[strokeIdx] = strokeWire{
+		strokes[strokeIdx] = canvasStroke{
 			ID: fmt.Sprintf("s%d", strokeIdx), Color: "#000000", Width: 5, Points: points,
 		}
 	}
@@ -129,8 +129,8 @@ func TestTelemetryFoldsConfirmedOutcomeNotLive(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: firstID, Outcome: turnOutcomeNeutral}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: firstID, Outcome: turnOutcomeNeutral}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
@@ -164,8 +164,8 @@ func TestTelemetryMissedToGotCorrection(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: entryID, Outcome: turnOutcomeGot}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: entryID, Outcome: turnOutcomeGot}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
@@ -240,8 +240,8 @@ func TestButterfingersHardPenaltyRevertedNotCounted(t *testing.T) {
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := turnLogRevisionCmd{EntryID: penalizedID, Outcome: turnOutcomeGot}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: penalizedID, Outcome: turnOutcomeGot}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)
@@ -595,8 +595,8 @@ func TestClutchExcludesRevertedGot(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt second: %v", err)
 	}
-	rev := turnLogRevisionCmd{EntryID: tightID, Outcome: turnOutcomeNeutral}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnLogRevisionCmd{rev}); err != nil {
+	rev := turnRevision{EntryID: tightID, Outcome: turnOutcomeNeutral}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []turnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	confirmRecapOK(t, reg, gameID, describer)

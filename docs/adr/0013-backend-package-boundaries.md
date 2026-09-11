@@ -36,6 +36,41 @@ private Game fields.
 Full domain extraction can wait until after the play-state refactor (issue 39), when the turn
 and recap paths have stabilized.
 
+## Status (2026-09-09, issue 89)
+
+Phase 0 landed with issue 51. Phases 1-3 have not run; issue 89 resumes them, and its
+preparation work has landed. Two corrections to the plan above, found by measuring the code:
+
+**The phases are not file moves.** Every candidate file is roughly half `func (g *Game)` and half
+`func (r *Registry)` -- `play.go` is 11 and 9, `config.go` 7 and 10, `play_recap.go` 16 and 4.
+Phase 1 as written therefore pulls `Game` into `registry` along with `Registry`, and phase 2
+splits it back out. Expect to split files, not relocate them; `gopls` move will not do this on
+its own. What the code does have is a correct dependency direction already: no `*Game` method
+references `Registry`, and `Registry` has no outbound edge to the hub at all, so phase 1 does not
+need to invent an interface boundary.
+
+**Packages nest under `server/`, not the repo root.** The import paths in the phase plan above
+(`github.com/dasdy/hat-game/registry`) become `.../server/registry` and so on. This keeps the
+`./server/...` globs in the Makefile, the lint config and CI working unchanged, and keeps the
+`go:embed` of `server/static` colocated with the package that serves it.
+
+Preparation landed ahead of phase 1 (issue 89):
+
+- The protocol-contract scanners walk the tree instead of reading one flat directory, and locate
+  the event vocabulary by content rather than by filename. A non-recursive scan would have failed
+  open once emission sites moved into a sub-package -- reporting fewer ADR 0004 codes rather than
+  erroring.
+- `Registry` gained exported construction options (`WithClock`, `WithShuffle`, `WithOrderShuffle`,
+  `WithMaxGames`). `main` and the shared test helpers were assigning unexported fields after
+  construction, which only compiles while everything is one package.
+- The two places a wire DTO was load-bearing in the domain are fixed: `Game` stored its drawing
+  canvas as `[]strokeWire` (the JSON DTO *was* the canvas state) and `Registry.ReviseTurnOutcome`
+  took the inbound `[]turnLogRevisionCmd`. Both now have a domain type with mapping at the hub
+  boundary.
+- Lock domains and their acquisition order are documented in one place
+  (`server/registry_mutate.go`), the ordering half of issue 90. The order is `Hub.mu` then
+  `Registry.mu`, which the code observed but stated only from one side in each of two files.
+
 ## Consequences
 
 - Each phase is a small PR. The wire JSON and error codes stay unchanged (ADR 0004).

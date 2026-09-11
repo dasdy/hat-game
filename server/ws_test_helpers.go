@@ -226,3 +226,20 @@ func assertWSRoundCarry(t *testing.T, round int, confirmed map[string]any) {
 		t.Fatalf("carry-over turn missing carryRemainingMs: %v", turn)
 	}
 }
+
+// assertSeatConnected asserts a seat's live connection flag through the lock-guarded accessor.
+// Tests must not read Player.Connected off a Registry.Get Game: the server clears it from the
+// read-pump goroutine when a socket drops (Registry.Disconnect, under the write lock), and a
+// direct Game read has no happens-before against that write. Where the test has already awaited
+// a playerDisconnected event the socket read orders the two, but relying on that is fragile —
+// PlayerConnected takes the lock the writer holds, so the assertion is ordered by construction.
+func assertSeatConnected(t *testing.T, registry *Registry, gameID, playerID string, want bool) {
+	t.Helper()
+	connected, found := registry.PlayerConnected(gameID, playerID)
+	if !found {
+		t.Fatalf("seat %s = not found, want a held seat", playerID)
+	}
+	if connected != want {
+		t.Fatalf("seat %s connected = %v, want %v", playerID, connected, want)
+	}
+}

@@ -286,6 +286,16 @@ func (r *Registry) clearRecap(game *Game) {
 	game.RoundScoresAtTurnStart = nil
 }
 
+// turnRevision is one Describer edit to a Turn recap row (ADR 0010). It is the domain input to
+// applyRevision; turnLogRevisionCmd (protocol.go) is its inbound JSON shape, mapped at the hub
+// boundary. They were one struct until issue 89 split them; sharing it meant a wire command was
+// the parameter type of a domain method.
+type turnRevision struct {
+	EntryID   string
+	Outcome   string
+	GuesserID string
+}
+
 // applyRevision validates one recap revision and applies it to the matching Turn log row.
 // Target outcomes are got | penalty | neutral. A missed row (the in-hand Entry at timeout, issue
 // 68) is editable to any of these; only missed itself is never a revision target, so a row that
@@ -293,7 +303,7 @@ func (r *Registry) clearRecap(game *Game) {
 // valid Guesser); Penalty and neutral clear it (issue 67).
 //
 //nolint:cyclop // validates each revision's outcome and FFA guesser rules in one place
-func (g *Game) applyRevision(rev turnLogRevisionCmd) error {
+func (g *Game) applyRevision(rev turnRevision) error {
 	if rev.Outcome != turnOutcomeGot && rev.Outcome != turnOutcomePenalty && rev.Outcome != turnOutcomeNeutral {
 		return commandError{Code: "INVALID_OUTCOME"}
 	}
@@ -326,7 +336,7 @@ func (g *Game) applyRevision(rev turnLogRevisionCmd) error {
 }
 
 // ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
-func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []turnLogRevisionCmd) (recapResult, error) {
+func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []turnRevision) (recapResult, error) {
 	return mutateLocked(r, gameID, func(game *Game) (recapResult, error) {
 		if !game.inRecap() {
 			return recapResult{}, commandError{Code: "NOT_IN_RECAP"}

@@ -166,3 +166,77 @@ func (g *Game) teamsWire() []teamWire {
 	}
 	return out
 }
+
+// strokePointWire is one drawing sample on the wire, in canvas-normalized [0,1] coordinates.
+type strokePointWire struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// strokeWire is the JSON projection of a canvasStroke (strokes.go) for the reconnect snapshot
+// and the stroke relay. Tool is omitted when empty (issue 11 snapshots omit it).
+type strokeWire struct {
+	ID     string            `json:"id"`
+	Tool   string            `json:"tool,omitempty"`
+	Color  string            `json:"color"`
+	Width  float64           `json:"width"`
+	Points []strokePointWire `json:"points"`
+}
+
+// strokePointsToWire and strokePointsFromWire map the drawing sample between the domain buffer
+// and the wire. The two structs carry the same fields, so the element conversion is free (Go
+// ignores struct tags when converting) and adding a field to one without the other stops
+// compiling here. Keeping them distinct is what stops the Game storing a JSON DTO again
+// (issue 89).
+func strokePointsToWire(points []strokePoint) []strokePointWire {
+	if points == nil {
+		return nil
+	}
+	out := make([]strokePointWire, len(points))
+	for i, point := range points {
+		out[i] = strokePointWire(point)
+	}
+	return out
+}
+
+func strokePointsFromWire(points []strokePointWire) []strokePoint {
+	if points == nil {
+		return nil
+	}
+	out := make([]strokePoint, len(points))
+	for i, point := range points {
+		out[i] = strokePoint(point)
+	}
+	return out
+}
+
+// strokesToWire projects the canvas buffer for the snapshot.
+func strokesToWire(strokes []canvasStroke) []strokeWire {
+	if strokes == nil {
+		return nil
+	}
+	out := make([]strokeWire, len(strokes))
+	for i, stroke := range strokes {
+		out[i] = strokeWire{
+			ID:     stroke.ID,
+			Tool:   stroke.Tool,
+			Color:  stroke.Color,
+			Width:  stroke.Width,
+			Points: strokePointsToWire(stroke.Points),
+		}
+	}
+	return out
+}
+
+// turnRevisionsFromWire maps inbound recap edits to their domain form, so the recap rules never
+// take a JSON command struct as a parameter (issue 89).
+func turnRevisionsFromWire(revisions []turnLogRevisionCmd) []turnRevision {
+	if revisions == nil {
+		return nil
+	}
+	out := make([]turnRevision, len(revisions))
+	for i, rev := range revisions {
+		out[i] = turnRevision(rev)
+	}
+	return out
+}

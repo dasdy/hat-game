@@ -245,7 +245,7 @@ func (h *Hub) handleReviseTurnOutcome(registry *Registry, gameID string, conn *w
 		return
 	}
 	playerID := conn.recipientPlayerID()
-	result, err := registry.ReviseTurnOutcome(gameID, playerID, body.Revisions)
+	result, err := registry.ReviseTurnOutcome(gameID, playerID, turnRevisionsFromWire(body.Revisions))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -310,9 +310,9 @@ func (h *Hub) handleStrokeStart(registry *Registry, gameID string, conn *wsConn,
 	}
 	color := normalizeStrokeColor(body.Color)
 	width := clampStrokeWidth(body.Width)
-	stroke := strokeWire{
+	stroke := canvasStroke{
 		ID: body.ID, Tool: body.Tool, Color: color, Width: width,
-		Points: []strokePoint{body.Point},
+		Points: strokePointsFromWire([]strokePointWire{body.Point}),
 	}
 	if !registry.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
 		return
@@ -335,11 +335,14 @@ func (h *Hub) handleStrokePoints(registry *Registry, gameID string, conn *wsConn
 		return
 	}
 	logStrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
-	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, body.Points)
+	relayPts := registry.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, strokePointsFromWire(body.Points))
 	if len(relayPts) == 0 {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{"id": body.ID, "points": relayPts})
+	h.relayStroke(gameID, conn, eventStrokePoints, map[string]any{
+		"id":     body.ID,
+		"points": strokePointsToWire(relayPts),
+	})
 }
 
 func (h *Hub) handleStrokeEnd(registry *Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -359,10 +362,10 @@ func (h *Hub) handleStrokeFill(registry *Registry, gameID string, conn *wsConn, 
 		return
 	}
 	color := normalizeStrokeColor(body.Color)
-	stroke := strokeWire{
+	stroke := canvasStroke{
 		ID:     body.ID,
 		Color:  color,
-		Points: []strokePoint{body.Point},
+		Points: strokePointsFromWire([]strokePointWire{body.Point}),
 	}
 	if !registry.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
 		return

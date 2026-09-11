@@ -13,15 +13,18 @@ turn/recap paths stabilize" — [39](done/39-play-state-refactor.md) is long don
 
 ## Problem
 
-The server is still one ~11.9k-line `package main` (37 non-test files). Consequences measured
-today:
+The server is still one flat `package main`. By Go's own file classification
+(`go list -f '{{.GoFiles}}' ./server`): 40 compiled files totalling 8,980 lines, of which 38
+files / 8,477 lines are production and 47 further `_test.go` files hold 11,954 lines.
+Consequences measured today:
 
 - No compiler-enforced boundary: `Game` internals are assigned directly from 21 files; any file
   can reach any field, so encapsulation exists only by diligence.
 - Wire/domain mixing: the domain object builds its own wire views (`turnWire`, `scoreboardWire`,
-  `settingsWire` in `config.go:254`, …), and `strokeWire` (`strokes.go:49`) doubles as a *domain
-  field* (`Game.Strokes []strokeWire`, `server/domain.go:273`) — the JSON DTO is the canvas
-  state.
+  `settingsWire` in `config.go:254`, …). `strokeWire` also doubled as a *domain field*
+  (`Game.Strokes []strokeWire`) — the JSON DTO was the canvas state — and
+  `Registry.ReviseTurnOutcome` took the inbound `turnLogRevisionCmd`. Both are fixed; see
+  Preparation below. The remaining wire views are still built by the domain object.
 - Targeted testing and review stay slow, which is the original ADR motivation.
 
 ## Acceptance criteria
@@ -41,8 +44,33 @@ today:
 - [ ] Each phase is its own PR (per the ADR); wire JSON, error codes (ADR
       [0004](../adr/0004-client-side-i18n.md)), and behavior are unchanged throughout — protocol
       contract tests and e2e `@smoke` stay green after every phase.
-- [ ] ADR 0013 gets a status note recording completion (and any deviations from the 2024-era
-      table).
+- [x] ADR 0013 gets a status note recording completion (and any deviations from the 2024-era
+      table). Landed with the preparation work below; extend it as each phase lands.
+
+## Preparation (landed)
+
+Phases 1-3 are still open. The groundwork they depend on is done:
+
+- [x] The flaky `Player.Connected` race in the WS tests, which read a live `Game` off-lock while
+      the server cleared the flag under the registry lock. Five call sites now go through
+      `Registry.PlayerConnected`.
+- [x] The protocol-contract scanners walk the tree and locate the event vocabulary by content,
+      not by a hardcoded `protocol.go` path. The old flat `os.ReadDir` skipped subdirectories, so
+      moving any `commandError{Code:...}` into a package would have quietly shrunk
+      `testdata/error_codes.json` instead of failing. Both behaviors have regression tests.
+- [x] `Registry` has exported construction options (`WithClock`, `WithShuffle`,
+      `WithOrderShuffle`, `WithMaxGames`). `main` and the shared test helpers set those seams by
+      assigning unexported fields, which stops compiling the moment the registry moves.
+- [x] `Game` no longer stores a JSON DTO: `[]strokeWire` became `[]canvasStroke`, with
+      `strokeWire`/`strokePointWire` as the projection and mapping at the hub boundary.
+- [x] `Registry.ReviseTurnOutcome` takes a domain `turnRevision` instead of the inbound
+      `turnLogRevisionCmd` -- the only place a wire command was a domain parameter type.
+- [x] Lock domains and their acquisition order documented in one place
+      (`server/registry_mutate.go`), the cheap half of [90](90-explicit-lock-contracts.md).
+
+Still open under the wire-DTO criterion: `settingsWire` lives in `config.go` rather than
+`wire.go`, and several event payloads are hand-rolled `map[string]any` in the handlers rather
+than typed outbound DTOs.
 
 ## Blocked by
 
@@ -53,6 +81,16 @@ today:
   the moves.
 
 ## Notes
+
+- **`game_test_helpers.go` and `ws_test_helpers.go` ship in the production binary.** They hold
+  only test fixtures and import `testing` / `net/http/httptest`, but they do not end in
+  `_test.go`, so Go compiles them into `package main` and the shipped binary links `testing`
+  (`go tool nm bin/hat | grep testing.` is non-empty). Phase 1/3 has to place them anyway --
+  ADR 0013 suggests `internal/testutil` -- so fix the suffix at the same time. Note the
+  interaction with the ADR 0004 scan: `game_test_helpers.go` declares
+  `notDescriberCode = "NOT_DESCRIBER"`, which the error-code scanner currently picks up, so
+  confirm `testdata/error_codes.json` is unchanged after the rename (the code is also emitted
+  from `registry_mutate.go`, so it should be).
 
 - Keep phases mechanical: `gopls` rename/move, no logic edits mixed in. The lock-discipline work
   ([90](90-explicit-lock-contracts.md)) can ride along with phase 1 since that's where
