@@ -48,12 +48,13 @@ fake words, so there is nothing to leak.
 
 ## Consequences
 
-- **Go**: `server/dev.go` (`DevSkipTurn`, `DevJumpToRound`, `DevJumpToFinished`, `DevFillEntries`),
-  `server/ws_handlers_dev.go` (Host-scoped Hub handlers plus `devCommandHandlers`), and
-  `server/devwords.go` (the themed list). Gating in `server/ws_handlers.go` (`handleCommand`) and
-  `Hub.devEnabled` (`server/hub.go`), set from `HAT_DEV_MODE` in `server/main.go`.
+- **Go**: `server/registry/dev.go` (`DevSkipTurn`, `DevJumpToRound`, `DevJumpToFinished`, `DevFillEntries`),
+  `server/hub/ws_handlers_dev.go` (Host-scoped Hub handlers plus `devCommandHandlers`), and
+  `server/registry/devwords.go` (the themed list). Gating in `server/hub/ws_handlers.go`
+  (`handleCommand`) and `Hub.devEnabled`, which `server/main.go` sets from `HAT_DEV_MODE` through
+  `hub.WithDevMode`.
   `DEV_AT_FINAL_ROUND` is registered as an intentionally untranslated code
-  (`server/protocol_contract.go`). Tests in `server/dev_test.go`, including the "rejected when
+  (`server/protocol_contract.go`). Tests in `server/registry/dev_test.go`, including the "rejected when
   disabled" production-boundary check.
 - **TS**: `web/src/local/engine/devCommands.ts` (mirror handlers), `devWords.ts`, and dispatch
   cases (`web/src/local/engine/dispatch.ts`); `DevCommandType` (`web/src/game/protocol.ts`);

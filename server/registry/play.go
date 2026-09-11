@@ -270,7 +270,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 			GameID:      game.ID,
 			DescriberID: describerID,
 			Scope:       scopeFromGame(game),
-			Payload:     buildTurnRecapPayload(game, true),
+			Payload:     buildTurnRecapPayload(game),
 		})
 	}
 	return transitions
@@ -281,7 +281,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 // opening Turn of the new Round is awaiting Start, so no Entry is in play).
 type RoundTransition struct {
 	GameID  string
-	Payload map[string]any
+	Payload RoundStartedWire
 }
 
 func guardInIntermission(g *domain.Game) error {
@@ -291,19 +291,19 @@ func guardInIntermission(g *domain.Game) error {
 	return nil
 }
 
-func roundStartedPayload(game *domain.Game) map[string]any {
-	return map[string]any{
-		"round":   game.Round,
-		"hatSize": len(game.Hat),
-		"scores":  game.ScoresCopy(),
-		"turn":    turnWire(game),
+func roundStartedPayload(game *domain.Game) RoundStartedWire {
+	return RoundStartedWire{
+		Round:   game.Round,
+		HatSize: len(game.Hat),
+		Scores:  game.ScoresCopy(),
+		Turn:    turnWire(game),
 	}
 }
 
 // StartNextRound ends the scoreboard intermission immediately and begins the next Round. Any joined
 // player may trigger it; the server clock auto-advance remains the backstop.
-func (r *Registry) StartNextRound(gameID string) (map[string]any, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (map[string]any, error) {
+func (r *Registry) StartNextRound(gameID string) (RoundStartedWire, error) {
+	return mutateLocked(r, gameID, func(game *domain.Game) (RoundStartedWire, error) {
 		r.startNextRoundLocked(game)
 		r.recordProgressLocked(game)
 		return roundStartedPayload(game), nil

@@ -6,7 +6,6 @@
       "seq": 12,
       "type": "turnStarted",
       "payload": {
-        "hatSize": 7,
         "turn": {
           "phase": "inProgress",
           "teamId": "team-red",
@@ -17,6 +16,7 @@
             "text": "orbit"
           }
         },
+        "hatSize": 7,
         "turnScore": 0
       }
     },
@@ -24,11 +24,6 @@
       "seq": 13,
       "type": "entryGuessed",
       "payload": {
-        "hatSize": 6,
-        "scores": {
-          "team-blue": 0,
-          "team-red": 1
-        },
         "turn": {
           "phase": "inProgress",
           "teamId": "team-red",
@@ -39,7 +34,12 @@
             "text": "comet"
           }
         },
-        "turnScore": 1
+        "hatSize": 6,
+        "turnScore": 1,
+        "scores": {
+          "team-blue": 0,
+          "team-red": 1
+        }
       }
     }
   ],

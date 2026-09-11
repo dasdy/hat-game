@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dasdy/hat-game/server/hub"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -43,6 +44,18 @@ func run() error {
 	return runUntilShutdown(ctx, addr)
 }
 
+// wireSweepers connects the two background sweepers to the transport's game-event fan-out. The
+// sweepers own the clock and the registry; the hub owns the sockets, and since ADR 0013 phase 3
+// they are different packages — so this is the one place that knows both, and the one place a
+// test can check that a sweeper's callback was actually plugged in rather than left nil.
+func wireSweepers(reaper *Reaper, turnClock *TurnClock, events *hub.Broadcaster) {
+	reaper.OnReap(events.GameEnded)
+	reaper.OnHostChanged(events.HostChanged)
+	turnClock.OnTurnEnded(events.TurnRecap)
+	turnClock.OnRecapConfirmed(events.RecapConfirmed)
+	turnClock.OnRoundStarted(events.RoundStarted)
+}
+
 func runUntilShutdown(ctx context.Context, addr string) error {
 	// All game state is in-memory and process-local (ADR 0001). The reaper is the only
 	// guard against memory leaks, so it runs for the lifetime of the process. The hub fans
@@ -68,28 +81,23 @@ func runUntilShutdown(ctx context.Context, addr string) error {
 		}
 	}
 	reg := registry.NewRegistry(registryOpts...)
-	hub := NewHub()
 	// Developer-mode fast-forward commands are honored only when HAT_DEV_MODE is set (issue 78,
 	// ADR 0017). A normal deployment leaves it unset, so the dev commands are rejected as unknown —
 	// no new production attack surface. Mirrors the HAT_DETERMINISTIC_ROTATION opt-in above.
-	hub.devEnabled = os.Getenv("HAT_DEV_MODE") != ""
+	transport := hub.New(hub.WithDevMode(os.Getenv("HAT_DEV_MODE") != ""))
+	events := transport.Events()
 	security := NewSecurity(LoadSecurityConfig())
 	reaper := NewReaper(reg)
-	reaper.OnReap(hub.events.GameEnded)
-	reaper.OnHostChanged(hub.events.HostChanged)
-	go reaper.Run(ctx)
-
 	// The server owns the Turn clock (ADR 0002): a Turn whose deadline lapses ends on its own,
 	// returning the in-hand Entry to the Hat and passing the Turn to the next Team.
 	turnClock := NewTurnClock(reg)
-	turnClock.OnTurnEnded(hub.events.TurnRecap)
-	turnClock.OnRecapConfirmed(hub.events.RecapConfirmed)
-	turnClock.OnRoundStarted(hub.events.RoundStarted)
+	wireSweepers(reaper, turnClock, events)
+	go reaper.Run(ctx)
 	go turnClock.Run(ctx)
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(reg, hub, security),
+		Handler:           newServer(reg, transport, security),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,

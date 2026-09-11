@@ -15,7 +15,7 @@ every server event type flows through one module regardless of stage or concern.
 largest non-test frontend module after the test files, it is the single hottest merge point for
 any wire change, and its test (`foldGameEvent.test.ts`, 852 lines) mirrors the monolith. The
 server side solved the same shape with a dispatch table
-([27](done/27-ws-handlers-dispatch-table.md), `server/ws_handlers.go:11-43`) split across focused
+([27](done/27-ws-handlers-dispatch-table.md), `server/hub/ws_handlers.go:11-43`) split across focused
 handler files.
 
 A related boundary wrinkle sits nearby: the *local engine* imports upward from UI-layer modules —

@@ -310,13 +310,19 @@ func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	if len(res.Log) == 0 || res.Log[0].Text == "" {
 		t.Fatal("Describer log should include Entry text")
 	}
-	describerPayload := buildTurnRecapPayload(reg.Get(gameID), true)
-	logRaw, ok := describerPayload["log"].([]TurnLogEntryWire)
-	if !ok || len(logRaw) == 0 || logRaw[0].Text == "" {
-		t.Fatal("Describer payload log should include Entry text")
+	// The payload always carries the log now; ScopeEventPayload is what withholds it, so the
+	// non-Describer half of this assertion moved onto the gate itself.
+	payload := buildTurnRecapPayload(reg.Get(gameID))
+	if len(payload.Log) == 0 || payload.Log[0].Text == "" {
+		t.Fatal("recap payload log should include Entry text")
 	}
-	payload := buildTurnRecapPayload(reg.Get(gameID), false)
-	if _, hasLog := payload["log"]; hasLog {
+	scope := PlayScopeFor(reg.Get(gameID).DescriberID)
+	guesser := RecipientView{RecipientPlayerID: "someone-else", Perspective: PerspectiveGuesser}
+	scoped, ok := ScopeEventPayload(payload, &scope, guesser).(TurnRecapWire)
+	if !ok {
+		t.Fatalf("ScopeEventPayload returned %T, want TurnRecapWire", scoped)
+	}
+	if scoped.Log != nil {
 		t.Fatal("non-describer payload must not include log")
 	}
 }

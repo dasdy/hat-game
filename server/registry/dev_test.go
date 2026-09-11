@@ -44,7 +44,7 @@ func TestDevSkipTurnEntersTimeoutRecap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DevSkipTurn: %v", err)
 	}
-	if got := transition.Payload["reason"]; got != domain.RecapReasonTimeout {
+	if got := transition.Payload.Reason; got != domain.RecapReasonTimeout {
 		t.Fatalf("recap reason = %v, want %q", got, domain.RecapReasonTimeout)
 	}
 

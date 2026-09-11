@@ -109,44 +109,42 @@ func TestScopeEventPayloadStripsEntryForNonAuthor(t *testing.T) {
 	scope := &GameScope{stage: domain.StageSubmission}
 	authorView := RecipientView{RecipientPlayerID: "author"}
 	otherView := RecipientView{RecipientPlayerID: "other"}
-	payload := map[string]any{
-		"playerId": "author",
-		"entry":    EntryWire{ID: "e1", Text: "secret"},
-	}
-	if result, ok := ScopeEventPayload(payload, scope, authorView).(map[string]any); !ok || result["entry"] == nil {
+	payload := EntryProgressWire{PlayerID: "author", Entry: &EntryWire{ID: "e1", Text: "secret"}}
+	if result, ok := ScopeEventPayload(payload, scope, authorView).(EntryProgressWire); !ok || result.Entry == nil {
 		t.Fatal("author should keep entry in event payload")
 	}
-	otherPayload := map[string]any{
-		"playerId": "author",
-		"entry":    EntryWire{ID: "e1", Text: "secret"},
-	}
-	if result, ok := ScopeEventPayload(otherPayload, scope, otherView).(map[string]any); !ok || result["entry"] != nil {
+	if result, ok := ScopeEventPayload(payload, scope, otherView).(EntryProgressWire); !ok || result.Entry != nil {
 		t.Fatalf("non-author event should strip entry, got %+v", result)
+	}
+	unseated := RecipientView{}
+	if result, ok := ScopeEventPayload(payload, scope, unseated).(EntryProgressWire); !ok || result.Entry != nil {
+		t.Fatalf("unseated recipient should strip entry, got %+v", result)
 	}
 }
 
+// One event is scoped once per recipient off the same value, so a strip for one must not be
+// visible to the next. The value receivers on scopeFor are what guarantee it; this pins that.
 func TestScopeEventPayloadDoubleScopeDoesNotMutateOriginal(t *testing.T) {
 	t.Parallel()
 	scope := &GameScope{stage: domain.StageSubmission}
-	payload := map[string]any{
-		"playerId": "author",
-		"entry":    EntryWire{ID: "e1", Text: "secret"},
-		"log":      []domain.TurnLogEntry{{EntryID: "e1", Outcome: "guessed"}},
-	}
+	entry := EntryProgressWire{PlayerID: "author", Entry: &EntryWire{ID: "e1", Text: "secret"}}
 	authorView := RecipientView{RecipientPlayerID: "author", Perspective: PerspectiveAuthor}
 	otherView := RecipientView{RecipientPlayerID: "other", Perspective: PerspectiveWatcher}
 
-	ScopeEventPayload(payload, scope, otherView)
-	if payload["entry"] == nil {
-		t.Fatal("first scope mutated the shared payload map")
+	ScopeEventPayload(entry, scope, otherView)
+	if entry.Entry == nil {
+		t.Fatal("first scope mutated the shared payload")
+	}
+	ScopeEventPayload(entry, scope, authorView)
+	if entry.Entry == nil {
+		t.Fatal("second scope mutated the shared payload")
 	}
 
-	ScopeEventPayload(payload, scope, authorView)
-	if payload["entry"] == nil {
-		t.Fatal("second scope mutated the shared payload map")
-	}
-	if payload["log"] == nil {
-		t.Fatal("second scope stripped log from the shared payload map")
+	recapScope := &GameScope{stage: domain.StagePlay, describerID: "d1"}
+	recap := TurnRecapWire{Log: []TurnLogEntryWire{{EntryID: "e1", Outcome: "guessed"}}}
+	ScopeEventPayload(recap, recapScope, otherView)
+	if recap.Log == nil {
+		t.Fatal("scoping stripped log from the shared payload")
 	}
 }
 
@@ -155,16 +153,18 @@ func TestScopeEventPayloadDoubleScopeDoesNotMutateOriginal(t *testing.T) {
 func TestScopeEventPayloadStripsLogForNonDescriber(t *testing.T) {
 	t.Parallel()
 	scope := &GameScope{stage: domain.StagePlay, describerID: "d1", playFormat: domain.PlayFormatFreeForAll}
-	payload := map[string]any{
-		"log": []domain.TurnLogEntry{{EntryID: "e1", Outcome: "guessed"}},
-	}
+	payload := TurnRecapWire{Log: []TurnLogEntryWire{{EntryID: "e1", Outcome: "guessed"}}}
 	describerView := RecipientView{RecipientPlayerID: "d1", Perspective: PerspectiveDescriber}
 	guesserView := RecipientView{RecipientPlayerID: "g1", Perspective: PerspectiveGuesser}
+	unseated := RecipientView{}
 
-	if result, ok := ScopeEventPayload(payload, scope, describerView).(map[string]any); !ok || result["log"] == nil {
+	if result, ok := ScopeEventPayload(payload, scope, describerView).(TurnRecapWire); !ok || result.Log == nil {
 		t.Fatal("describer should keep recap log in event payload")
 	}
-	if result, ok := ScopeEventPayload(payload, scope, guesserView).(map[string]any); !ok || result["log"] != nil {
+	if result, ok := ScopeEventPayload(payload, scope, guesserView).(TurnRecapWire); !ok || result.Log != nil {
 		t.Fatalf("guesser event should strip log, got %+v", result)
+	}
+	if result, ok := ScopeEventPayload(payload, scope, unseated).(TurnRecapWire); !ok || result.Log != nil {
+		t.Fatalf("unseated recipient should strip log, got %+v", result)
 	}
 }

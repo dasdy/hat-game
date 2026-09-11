@@ -13,7 +13,7 @@ $(DEPS_STAMP): $(WEB_DIR)/package-lock.json $(WEB_DIR)/package.json
 
 deps: $(DEPS_STAMP)
 
-# Logging (server/log.go): LOG_LEVEL = debug|info|warn|error, LOG_FORMAT = text|json.
+# Logging (server/internal/logging): LOG_LEVEL = debug|info|warn|error, LOG_FORMAT = text|json.
 # Dev defaults to human-readable text at debug; override on the command line, e.g.
 #   make run LOG_LEVEL=info LOG_FORMAT=json
 LOG_LEVEL ?= debug

@@ -6,18 +6,18 @@
       "seq": 18,
       "type": "roundEnded",
       "payload": {
-        "intermissionDeadline": 1700000120000,
         "round": 1,
+        "scores": {
+          "team-blue": 2,
+          "team-red": 4
+        },
         "roundScores": [
           {
             "team-blue": 2,
             "team-red": 4
           }
         ],
-        "scores": {
-          "team-blue": 2,
-          "team-red": 4
-        }
+        "intermissionDeadline": 1700000120000
       }
     },
     {

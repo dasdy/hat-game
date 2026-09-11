@@ -9,8 +9,8 @@ first; this file records only the constraints and pitfalls that the code does no
 - `docs/CONTRIBUTING.md` has the checklist for changing the wire protocol. Follow it: a new
   event or command touches Go wire types, the TS contract, the client fold, the local engine,
   and the error translations. Two artifacts are generated, not hand-written: protocol fixtures
-  (`go test ./server -run TestProtocol -update`) and the lobby bounds TS constants
-  (`go test ./server/domain -run TestLobbyBoundsTSInSync -update`).
+  (`go test ./server ./server/hub -run TestProtocol -update` -- two packages, see below) and the
+  lobby bounds TS constants (`go test ./server/domain -run TestLobbyBoundsTSInSync -update`).
 - `docs/issues/` holds open slices; `docs/issues/done/` holds completed ones (all checkboxes checked).
 
 ## Stack
@@ -45,20 +45,34 @@ Run under `mise`. An ambient Go newer than the pinned golangci-lint makes `make 
 inside the linter's type checker while `go build` and `go test` stay green. Bump the pins
 together. `Dockerfile` and `.pre-commit-config.yaml` carry their own copies of the same versions.
 
-ADR 0013's `domain` / `registry` / `hub` package table is a target, not yet the whole layout.
-Phases 0, 1 and 2 landed (issue 89). `server/domain` is the pure model -- `Game`, the enums, and
-the hat/rotation/scoring/recap/flow/canvas/telemetry rules -- and imports nothing but stdlib.
+ADR 0013's `domain` / `registry` / `hub` package table is the layout now: phases 0-3 all landed
+(issue 89). `server/domain` is the pure model -- `Game`, the enums, and the
+hat/rotation/scoring/recap/flow/canvas/telemetry rules -- and imports nothing but stdlib.
 `server/registry` is the store over it: the lock, the guarded mutation helpers, the command
-methods, and the outbound wire DTOs plus their projections (`wire.go`, `wire_views.go`), which
-deliberately stayed behind so `domain` needs no wire vocabulary. `server/internal/logging` sits
-below both, and every `logging` call site is a `*Registry` method. `server/` itself is still
-`package main` and holds the hub, HTTP and the inbound command vocabulary; `main` imports
-`domain` directly for the model, with no alias shim in `registry`. Phase 3 (`hub`) is open.
+methods, and the wire DTOs plus their projections (`wire.go`, `wire_events.go`, `wire_views.go`),
+which deliberately stayed there so `domain` needs no wire vocabulary. `server/hub` is the
+transport: the pumps, seat lifecycle, connection-side scoping, the stroke side-channel, the
+`Broadcaster` fan-out, and the inbound command vocabulary with its handlers. `server/` itself is
+`package main` and keeps only HTTP routes, `go:embed`, process wiring, the reaper and the turn
+clock. `server/internal/logging` sits below everything; `server/internal/testutil` holds the
+Registry-level fixtures `main` and `hub` tests share.
+
+Dependencies flow one way: `main` -> `hub` -> `registry` -> `domain`. Two seams keep it that way
+and are worth knowing before you add a cross-package call. `hub` takes a one-method `Upgrader`
+interface rather than main's `*Security`, so the HTTP rate limiters stay above it. And `main`
+wires the reaper and turn clock to `hub.Events()` in one place (`wireSweepers`), which is what
+`wiring_test.go` checks -- a sweeper hook left unwired is a broadcast players never receive.
 
 Two consequences of the phase 2 cut, both deliberate: `Game`'s fields and roughly fifty of its
 methods are exported because the wire projections and the command methods read them from the
 package above, and `go test -cover` reports `server/domain` low on its own -- the rules are
 exercised through `server/registry`'s tests, which is where the command surface lives.
+
+The protocol contract is split across two packages on purpose. The vocabulary and error-code
+scans live in `main` (`protocol_contract*.go`) because they walk the whole tree from `server/`;
+moving them into a sub-package would shrink both manifests silently rather than fail. The
+representative wire fixtures live in `server/hub`, built from the protocol DTOs themselves. So
+regeneration names both: `go test ./server ./server/hub -run TestProtocol -update`.
 
 ## Do not break these invariants
 

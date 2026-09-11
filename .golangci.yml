@@ -62,12 +62,13 @@ linters:
           disabled: true # skip mandatory doc comments on every export (for now)
   exclusions:
     rules:
-      # The domain and registry tests are deliberately white-box: they drive unexported rules
-      # (the wire spellings behind Stage.String, telemetry folding, the canvas token bucket) and
-      # the guarded mutation helpers, none of which those packages export. An external _test
-      # package could not reach them. Transport tests that only need the exported API live in
-      # package main.
-      - path: server/(domain|registry)/.*_test\.go
+      # The domain, registry and hub tests are deliberately white-box: they drive unexported
+      # rules (the wire spellings behind Stage.String, telemetry folding, the canvas token
+      # bucket), the guarded mutation helpers, and the transport's own vocabulary (envelope, the
+      # event* constants, wsConn, the inbound *Cmd structs) — none of which those packages
+      # export. An external _test package could not reach them. Tests that need only the exported
+      # HTTP surface live in package main.
+      - path: server/(domain|registry|hub)/.*_test\.go
         linters:
           - testpackage
 

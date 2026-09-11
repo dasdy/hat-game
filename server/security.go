@@ -90,6 +90,11 @@ func rightmostForwardedIP(forwarded string) string {
 	return ""
 }
 
+// WSUpgrader returns the WebSocket upgrader this Security configured, satisfying hub.Upgrader.
+// The hub needs the handshake and nothing else from Security, so it takes this narrow value and
+// the rate limiters stay here with the HTTP middleware that applies them (ADR 0013).
+func (s *Security) WSUpgrader() *websocket.Upgrader { return &s.wsUpgrader }
+
 // AllowOrigin reports whether the request Origin is permitted for WebSocket upgrades.
 func (s *Security) AllowOrigin(request *http.Request) bool {
 	if len(s.Config.AllowedOrigins) == 0 {

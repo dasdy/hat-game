@@ -1,6 +1,6 @@
 package main
 
-import "sort"
+import "github.com/dasdy/hat-game/server/hub"
 
 // serverEventTypes returns the server→client event vocabulary parsed from protocol.go.
 // Regenerate testdata/protocol_vocab.json after adding an event* constant.
@@ -16,15 +16,12 @@ func serverEventTypes() []string {
 	return events
 }
 
-// clientCommandTypes is the canonical client→server command vocabulary derived from
-// commandHandlers in ws_handlers.go.
+// clientCommandTypes is the canonical client→server command vocabulary, read off the hub's live
+// dispatch table (hub.CommandTypes). Unlike the event and error-code scans below it is a compile
+// -time dependency rather than a text scan, so moving the handlers to another package breaks the
+// build here instead of quietly shrinking testdata/protocol_vocab.json.
 func clientCommandTypes() []string {
-	keys := make([]string, 0, len(commandHandlers))
-	for key := range commandHandlers {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
+	return hub.CommandTypes()
 }
 
 // wireErrorCodes lists every stable error code the server may emit on HTTP or /ws (ADR 0004),

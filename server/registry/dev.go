@@ -32,7 +32,7 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 			GameID:      game.ID,
 			DescriberID: describerID,
 			Scope:       scopeFromGame(game),
-			Payload:     buildTurnRecapPayload(game, true),
+			Payload:     buildTurnRecapPayload(game),
 		}, nil
 	})
 }

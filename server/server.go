@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/dasdy/hat-game/server/domain"
+	"github.com/dasdy/hat-game/server/hub"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -22,13 +23,13 @@ var staticFS embed.FS
 // indexHTML is the SPA entry point; unmatched routes fall back to it.
 const indexHTML = "index.html"
 
-func newServer(reg *registry.Registry, hub *Hub, sec *Security) http.Handler {
+func newServer(reg *registry.Registry, events *hub.Hub, sec *Security) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", handleHealth)
 	mux.HandleFunc("POST /api/games", handleCreateGame(reg))
 	mux.HandleFunc("GET /api/games", handleResolveCode(reg, sec))
 	mux.HandleFunc("POST /api/client-error", handleClientError())
-	mux.HandleFunc("GET /ws", hub.handleWS(reg, sec))
+	mux.HandleFunc("GET /ws", events.HandleWS(reg, sec.WSUpgrader()))
 
 	static, err := fs.Sub(staticFS, "static")
 	if err != nil {

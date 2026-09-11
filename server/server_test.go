@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/hub"
+	"github.com/dasdy/hat-game/server/internal/testutil"
+
 	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -17,7 +20,7 @@ import (
 // newTestServer builds the HTTP handler with its own registry and hub for tests that only
 // need the static/JSON routes.
 func newTestServer() http.Handler {
-	return testHandler(registry.NewRegistry(), NewHub())
+	return testHandler(registry.NewRegistry(), hub.New())
 }
 
 func TestHealthEndpoint(t *testing.T) {
@@ -56,7 +59,7 @@ func TestIndexServed(t *testing.T) {
 func TestCreateGameEndpoint(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
-	handler := testHandler(reg, NewHub())
+	handler := testHandler(reg, hub.New())
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/games", nil)
 	rec := httptest.NewRecorder()
@@ -83,7 +86,7 @@ func TestCreateGameEndpoint(t *testing.T) {
 func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
-	handler := testHandler(reg, NewHub())
+	handler := testHandler(reg, hub.New())
 
 	req := httptest.NewRequestWithContext(
 		t.Context(),
@@ -112,7 +115,7 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 
 func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	t.Parallel()
-	handler := testHandler(registry.NewRegistry(), NewHub())
+	handler := testHandler(registry.NewRegistry(), hub.New())
 
 	req := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationSec":0}`),
@@ -135,8 +138,8 @@ func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 func TestResolveCodeEndpoint(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
-	handler := testHandler(reg, NewHub())
-	game := mustCreate(t, reg)
+	handler := testHandler(reg, hub.New())
+	game := testutil.MustCreate(t, reg)
 
 	// A known code (lowercased here to confirm case-insensitive lookup) resolves to its id.
 	req := httptest.NewRequestWithContext(
@@ -272,7 +275,7 @@ func TestETagServes304(t *testing.T) {
 
 //nolint:paralleltest // captures the package logger; parallel runs race on the global and lose log lines
 func TestClientErrorEndpoint(t *testing.T) {
-	buf, restore := testLogBuffer(t)
+	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 
 	handler := newTestServer()

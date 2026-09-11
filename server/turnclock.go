@@ -89,8 +89,7 @@ func (tc *TurnClock) sweep() {
 		}
 	}
 	for _, transition := range tc.reg.AdvanceIntermissions(now) {
-		round, _ := transition.Payload["round"].(int)
-		logging.RoundAutoStarted(transition.GameID, round)
+		logging.RoundAutoStarted(transition.GameID, transition.Payload.Round)
 		if tc.onRoundStarted != nil {
 			tc.onRoundStarted(transition)
 		}

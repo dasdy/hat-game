@@ -99,14 +99,14 @@ type RecapTransition struct {
 	GameID      string
 	DescriberID string
 	Scope       GameScope
-	Payload     map[string]any
+	Payload     TurnRecapWire
 }
 
 // RecapConfirmTransition is emitted after recap confirm.
 type RecapConfirmTransition struct {
 	GameID  string
 	Result  ConfirmRecapResult
-	Payload map[string]any
+	Payload RecapConfirmedWire
 }
 
 // ExpireRecaps auto-confirms every recap whose deadline has lapsed.
@@ -131,48 +131,45 @@ func (r *Registry) ExpireRecaps(now time.Time) []RecapConfirmTransition {
 	return transitions
 }
 
-func RecapConfirmPayload(result ConfirmRecapResult) map[string]any {
-	payload := map[string]any{
-		"scores":  result.Scores,
-		"hatSize": result.HatSize,
-		"turn":    result.Turn,
+func RecapConfirmPayload(result ConfirmRecapResult) RecapConfirmedWire {
+	payload := RecapConfirmedWire{
+		Scores:     result.Scores,
+		HatSize:    result.HatSize,
+		Turn:       result.Turn,
+		Scoreboard: result.Scoreboard,
 	}
-	if result.Scoreboard != nil {
-		payload["scoreboard"] = result.Scoreboard
-	}
-	if result.Boundary == domain.GotItRoundEnded {
-		payload["round"] = result.Round
-		payload["roundScores"] = result.RoundScores
-		payload["intermissionDeadline"] = result.IntermissionDeadline
-	}
-	// A Round carry-over lands on the next Round's opening Turn directly (no intermission): the
-	// same unit keeps describing, so the confirm event carries the new Round and its zeroed subtotal
-	// and the awaitingStart Turn (with carryRemainingMs) rather than an intermission deadline (issue 75).
-	if result.Boundary == domain.GotItRoundCarry {
-		payload["round"] = result.Round
-		payload["roundScores"] = result.RoundScores
-	}
-	if result.Boundary == domain.GotItFinished {
-		payload["stage"] = domain.StageFinished.String()
-		if result.Stats != nil {
-			payload["stats"] = result.Stats
-		}
+	switch result.Boundary {
+	case domain.GotItRoundEnded:
+		payload.Round = &result.Round
+		payload.RoundScores = result.RoundScores
+		payload.IntermissionDeadline = &result.IntermissionDeadline
+	case domain.GotItRoundCarry:
+		// A Round carry-over lands on the next Round's opening Turn directly (no intermission): the
+		// same unit keeps describing, so the confirm event carries the new Round and its zeroed
+		// subtotal and the awaitingStart Turn (with carryRemainingMs) rather than a deadline (issue 75).
+		payload.Round = &result.Round
+		payload.RoundScores = result.RoundScores
+	case domain.GotItFinished:
+		payload.Stage = domain.StageFinished.String()
+		payload.Stats = result.Stats
+	case domain.GotItContinue, domain.GotItEnterRecap, domain.GotItTurnEnded:
+		// A confirm never settles on these: they are live Turn outcomes, not recap boundaries.
 	}
 	return payload
 }
 
-func buildTurnRecapPayload(game *domain.Game, includeLogText bool) map[string]any {
-	payload := map[string]any{
-		"reason":         game.RecapReason,
-		"turn":           turnWire(game),
-		"scores":         game.ScoresCopy(),
-		"hatSize":        len(game.Hat),
-		"turnScore":      game.TurnScoreFromLog(),
-		"wordsReturning": game.WordsReturningFromLog(),
-		"recapDeadline":  game.RecapDeadline.UnixMilli(),
+// buildTurnRecapPayload projects a Game in recap. The Log is always included: ScopeEventPayload
+// is what withholds it from non-Describers (ADR 0010), so this no longer takes the "should the
+// log be in here" question the old includeLogText parameter asked at every call site.
+func buildTurnRecapPayload(game *domain.Game) TurnRecapWire {
+	return TurnRecapWire{
+		Reason:         game.RecapReason,
+		Turn:           turnWire(game),
+		Scores:         game.ScoresCopy(),
+		HatSize:        len(game.Hat),
+		TurnScore:      game.TurnScoreFromLog(),
+		WordsReturning: game.WordsReturningFromLog(),
+		RecapDeadline:  game.RecapDeadline.UnixMilli(),
+		Log:            turnLogWire(game),
 	}
-	if includeLogText {
-		payload["log"] = turnLogWire(game)
-	}
-	return payload
 }
