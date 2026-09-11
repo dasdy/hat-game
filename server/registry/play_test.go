@@ -546,8 +546,8 @@ func TestGotItVersusExpireTurnsOneWinner(t *testing.T) {
 	deadline := reg.Get(gameID).Deadline
 	inHand := reg.Get(gameID).CurrentEntry.ID
 	past := deadline.Add(time.Second)
-	// GotIt reads r.now() (at deadline → allowed); ExpireTurns uses the past argument.
-	reg.now = func() time.Time { return deadline }
+	// Both sides see the same post-deadline clock so they contend for one in-hand Entry.
+	reg.now = func() time.Time { return past }
 
 	start := make(chan struct{})
 	gotItErr := make(chan error, 1)
@@ -565,20 +565,60 @@ func TestGotItVersusExpireTurnsOneWinner(t *testing.T) {
 	assertExclusiveGotItOrExpire(t, reg.Get(gameID), inHand, <-gotItErr, <-expireCount)
 }
 
+func TestPenaltyVersusExpireTurnsOneWinner(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck", "Telescope")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	deadline := reg.Get(gameID).Deadline
+	inHand := reg.Get(gameID).CurrentEntry.ID
+	past := deadline.Add(time.Second)
+	reg.now = func() time.Time { return past }
+
+	start := make(chan struct{})
+	penaltyErr := make(chan error, 1)
+	expireCount := make(chan int, 1)
+	go func() {
+		<-start
+		_, err := reg.Penalty(gameID, describer)
+		penaltyErr <- err
+	}()
+	go func() {
+		<-start
+		expireCount <- len(reg.ExpireTurns(past))
+	}()
+	close(start)
+	assertExclusiveGotItOrExpire(t, reg.Get(gameID), inHand, <-penaltyErr, <-expireCount)
+}
+
 func assertExclusiveGotItOrExpire(
-	t *testing.T, stored *domain.Game, inHand string, gotItErr error, expires int,
+	t *testing.T, stored *domain.Game, inHand string, liveErr error, expires int,
 ) {
 	t.Helper()
-	gotCredited, missed := turnLogOutcomes(stored, inHand)
-	switch {
-	case gotCredited && missed:
+	credited, missed := turnLogOutcomes(stored, inHand)
+	if credited && missed {
 		t.Fatal("same in-hand Entry both Got it and missed")
-	case gotItErr == nil && expires == 0 && !gotCredited:
-		t.Fatal("GotIt reported success but did not credit the in-hand Entry")
-	case gotItErr != nil && expires == 0:
-		t.Fatalf("both failed: gotIt=%v expires=0", gotItErr)
-	case expires > 1:
+	}
+	assertSingleRaceWinner(t, liveErr, expires, credited)
+}
+
+func assertSingleRaceWinner(t *testing.T, liveErr error, expires int, credited bool) {
+	t.Helper()
+	if expires > 1 {
 		t.Fatalf("ExpireTurns returned %d, want at most 1", expires)
+	}
+	liveOK := liveErr == nil
+	switch {
+	case liveOK && expires == 1:
+		t.Fatal("live command and ExpireTurns both succeeded; want exactly one winner")
+	case liveOK && expires == 0 && !credited:
+		t.Fatal("live command reported success but did not credit the in-hand Entry")
+	case !liveOK && expires == 0:
+		t.Fatalf("both failed: live=%v expires=0", liveErr)
 	}
 }
 

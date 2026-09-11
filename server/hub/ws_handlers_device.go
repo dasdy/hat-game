@@ -15,7 +15,7 @@ func (h *Hub) handleAddPlayer(reg *registry.Registry, gameID string, conn *wsCon
 	h.mu.Lock()
 	result, err := reg.AddPlayer(gameID, body.Nickname)
 	if err == nil {
-		h.claimSeatLocked(gameID, conn, result.Player.ID)
+		h.claimSeatLocked(gameID, conn, result.Player.ID, result.SeatEpoch)
 	}
 	h.mu.Unlock()
 	if err != nil {

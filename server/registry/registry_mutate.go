@@ -41,6 +41,26 @@ type lockedGame struct{ *domain.Game }
 
 func hold(game *domain.Game) lockedGame { return lockedGame{game} }
 
+func optionalEpoch(seatEpoch []uint64) uint64 {
+	if len(seatEpoch) == 0 {
+		return 0
+	}
+	return seatEpoch[0]
+}
+
+type namedSeq struct {
+	name string
+	seq  uint64
+}
+
+func stampSeqs(game lockedGame, n int) []uint64 {
+	seqs := make([]uint64, n)
+	for i := range seqs {
+		seqs[i] = game.nextEventSeq()
+	}
+	return seqs
+}
+
 // nextEventSeq advances the Game's sequenced event counter. Call only under Registry.mu, and
 // only for mutations that will emit a sequenced wire event.
 func (g lockedGame) nextEventSeq() uint64 {
@@ -95,6 +115,22 @@ func guardHost(actorID string) gameGuard {
 	return func(g lockedGame) error {
 		if actorID == "" || actorID != g.HostID {
 			return domain.CommandError{Code: "NOT_HOST"}
+		}
+		return nil
+	}
+}
+
+// guardSeatEpoch re-checks the connection's claim under the registry lock. Epoch 0 skips the
+// check so registry tests that drive commands without a hub seat still compile; the hub always
+// passes the epoch stored on the connection at claim time.
+func guardSeatEpoch(playerID string, epoch uint64) gameGuard {
+	return func(g lockedGame) error {
+		if epoch == 0 {
+			return nil
+		}
+		player := g.PlayerByID(playerID)
+		if player == nil || player.SeatEpoch != epoch {
+			return domain.CommandError{Code: "NOT_JOINED"}
 		}
 		return nil
 	}

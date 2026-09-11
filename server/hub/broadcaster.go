@@ -35,9 +35,11 @@ func NewBroadcaster(transport gameEventTransport) *Broadcaster {
 // It is wired to Reaper.OnReap so reaping a Game pushes the terminal event. Uses the reaped
 // Game's EventSeq high-water (no further mutation is possible).
 func (b *Broadcaster) GameEnded(game domain.Game) {
-	// The Game is already deleted; stamp the next sequence number past its high-water mark so
-	// clients that only ever saw snapshot seq 0 still receive a non-zero terminal delta.
-	b.transport.broadcast(game.ID, game.EventSeq+1, eventGameEnded, nil)
+	// Finished TTL reap is silent cleanup (issue 43): clients already saw the final board, so
+	// skip gameEnded but still close Hub maps so they cannot outlive the Game.
+	if game.Stage != domain.StageFinished {
+		b.transport.broadcast(game.ID, game.EventSeq+1, eventGameEnded, nil)
+	}
 	b.transport.closeGameConnections(game.ID)
 }
 

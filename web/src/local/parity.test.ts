@@ -72,6 +72,7 @@ interface ParityCommand {
   at?: number
   do: string
   guesser?: string
+  expectError?: string
   rows?: { entry: string; outcome: string; guesser?: string }[]
 }
 
@@ -119,8 +120,20 @@ class ParityRig {
     this.state = this.setup()
   }
 
-  private apply(command: Parameters<typeof dispatch>[1]): void {
+  private apply(
+    command: Parameters<typeof dispatch>[1],
+    expectError?: string,
+  ): void {
     const result = dispatch(this.state, command, this.now, this.shuffle)
+    if (expectError) {
+      if (result.ok) {
+        throw new Error(`${command.type}: want ${expectError}, succeeded`)
+      }
+      if (result.code !== expectError) {
+        throw new Error(`${command.type}: ${result.code}, want ${expectError}`)
+      }
+      return
+    }
     if (!result.ok) {
       throw new Error(`${command.type}: ${result.code}`)
     }
@@ -229,12 +242,15 @@ class ParityRig {
         const guesserId = this.teams
           ? ''
           : this.nickToId.get(command.guesser ?? '')
-        this.apply({ type: 'gotIt', payload: { guesserId } })
+        this.apply(
+          { type: 'gotIt', payload: { guesserId } },
+          command.expectError,
+        )
         break
       }
       case 'penalty':
         this.activateDescriber()
-        this.apply({ type: 'penalty' })
+        this.apply({ type: 'penalty' }, command.expectError)
         break
       case 'timeout': {
         const result = expireTurns(this.state, this.now)

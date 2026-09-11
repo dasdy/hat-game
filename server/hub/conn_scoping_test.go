@@ -78,6 +78,17 @@ func TestMayExecuteAsPlayer(t *testing.T) {
 	}
 }
 
+func TestSeatPlayerDoesNotDuplicateIDs(t *testing.T) {
+	t.Parallel()
+	conn := &wsConn{}
+	conn.seatPlayer("alice")
+	conn.seatPlayer("alice")
+	got := conn.seatedPlayers()
+	if len(got) != 1 || got[0] != "alice" {
+		t.Fatalf("seatedPlayers = %v, want [alice]", got)
+	}
+}
+
 // The event vocabulary lives with the transport, so the gate's coverage of every scoped
 // event is asserted here rather than in the registry's own scoping tests.
 

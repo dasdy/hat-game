@@ -10,7 +10,7 @@
 // be findable under the same name on both sides. roster.go and canvas.go have no TS counterpart:
 // the Local game has no reconnect and folds its canvas into the command module.
 //
-// Lock contract: the Game aggregate is guarded by the store's single RWMutex (ADR 0009,
+// Lock contract: the Game aggregate is guarded by the store's single RWMutex (issue 09,
 // registry/registry_mutate.go), which lives in the package above. Every method on Game and
 // Player therefore requires that lock already held -- write for a mutator, at least read for
 // an accessor. See the Game doc comment.
@@ -188,7 +188,7 @@ func ParsePenaltyMode(s string) (PenaltyMode, error) {
 // (ADR 0001): a server restart drops every Game.
 //
 // Lock contract: this package declares no mutex. One RWMutex in the package above guards the
-// games map and every Game's contents alike (ADR 0009, registry/registry_mutate.go), so *every*
+// games map and every Game's contents alike (issue 09, registry/registry_mutate.go), so *every*
 // method on Game and Player requires that lock already held -- write for a mutator, at least read
 // for an accessor. Callers reach them from inside mutateLocked, drawingMutate, or an RLock
 // region, never through a *Game obtained from Registry.Get and read afterwards. The rule is
@@ -205,6 +205,11 @@ type Game struct {
 	// mutation time so broadcast order cannot invert mutation order (ADR 0002). Snapshots and
 	// stroke relays carry the current value without advancing it.
 	EventSeq uint64
+	// CanvasGen increments whenever the per-Entry drawing buffer is wiped (new Entry, timeout,
+	// recap, or an explicit clear). Stroke relays and snapshots carry it so a delayed frame
+	// after Got it / timeout cannot resurrect pixels, and a snapshot-plus-relay of the same
+	// generation can ignore already-loaded stroke ids.
+	CanvasGen uint64
 
 	// Players is the lobby roster, in join order. A seat survives a dropped WebSocket: the
 	// Player stays in the roster marked disconnected (identity, team, score held) and is
@@ -438,6 +443,10 @@ type Player struct {
 	TeamID         string // "" until the Player picks or is assigned a Team
 	Connected      bool
 	DisconnectedAt time.Time
+	// SeatEpoch increments on every join/reclaim of this seat. The hub stamps the epoch on the
+	// connection that claimed it; play commands re-check it under the registry lock so an
+	// already-dispatched old tab cannot act after supersession.
+	SeatEpoch uint64
 }
 
 // CommandError is a domain rejection carrying a stable, language-neutral wire code (ADR 0004).

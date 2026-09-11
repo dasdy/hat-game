@@ -69,6 +69,24 @@ func (c *wsConn) setActivePlayer(playerID string) {
 	c.seatMu.Unlock()
 }
 
+func (c *wsConn) setSeatEpoch(playerID string, epoch uint64) {
+	c.seatMu.Lock()
+	defer c.seatMu.Unlock()
+	if c.seatEpochs == nil {
+		c.seatEpochs = make(map[string]uint64)
+	}
+	c.seatEpochs[playerID] = epoch
+}
+
+func (c *wsConn) seatEpoch(playerID string) uint64 {
+	if c == nil {
+		return 0
+	}
+	c.seatMu.RLock()
+	defer c.seatMu.RUnlock()
+	return c.seatEpochs[playerID]
+}
+
 // seatPlayer records a Player on this connection and makes them Active when none is set.
 func (c *wsConn) seatPlayer(playerID string) {
 	c.seatMu.Lock()
@@ -76,7 +94,9 @@ func (c *wsConn) seatPlayer(playerID string) {
 	if c.playerID == "" {
 		c.playerID = playerID
 	}
-	c.seatedPlayerIDs = append(c.seatedPlayerIDs, playerID)
+	if !slices.Contains(c.seatedPlayerIDs, playerID) {
+		c.seatedPlayerIDs = append(c.seatedPlayerIDs, playerID)
+	}
 	if c.activePlayerID == "" {
 		c.activePlayerID = playerID
 	}

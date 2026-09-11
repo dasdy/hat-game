@@ -147,6 +147,9 @@ type SnapshotPayload struct {
 	// Turn so a reconnecting client rebuilds the live canvas (issue 11, ADR 0005). The canvas is
 	// public; the Describer-private Entry text is never part of it.
 	Strokes []StrokeWire `json:"strokes,omitempty"`
+	// CanvasGen is the drawing-buffer generation, present during a Round 2 Drawing Turn so a
+	// reconnecting client can drop delayed relays from a previous Entry.
+	CanvasGen uint64 `json:"canvasGen,omitempty"`
 }
 
 // TurnRecapSummaryWire is the aggregate Turn recap view (no Entry text) for reconnect snapshots.

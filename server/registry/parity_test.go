@@ -52,10 +52,11 @@ type parityEntry struct {
 }
 
 type parityCommand struct {
-	At      *int64            `json:"at"`
-	Do      string            `json:"do"`
-	Guesser string            `json:"guesser"`
-	Rows    []parityReviseRow `json:"rows"`
+	At          *int64            `json:"at"`
+	Do          string            `json:"do"`
+	Guesser     string            `json:"guesser"`
+	ExpectError string            `json:"expectError"`
+	Rows        []parityReviseRow `json:"rows"`
 }
 
 type parityReviseRow struct {
@@ -325,6 +326,19 @@ func (rig *parityRig) runCommand(t *testing.T, idx int, cmd parityCommand) {
 	}
 	if !handled {
 		t.Fatalf("cmd %d: unknown do %q", idx, cmd.Do)
+	}
+	if cmd.ExpectError != "" {
+		if err == nil {
+			t.Fatalf("cmd %d %s: want error %s, got nil", idx, cmd.Do, cmd.ExpectError)
+		}
+		code, ok := domain.ErrorCode(err)
+		if !ok {
+			code = err.Error()
+		}
+		if code != cmd.ExpectError {
+			t.Fatalf("cmd %d %s: error %q, want %s", idx, cmd.Do, code, cmd.ExpectError)
+		}
+		return
 	}
 	if err != nil {
 		t.Fatalf("cmd %d %s: %v", idx, cmd.Do, err)

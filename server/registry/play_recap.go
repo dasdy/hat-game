@@ -43,7 +43,9 @@ type ConfirmRecapResult struct {
 }
 
 // ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
-func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []domain.TurnRevision) (recapResult, error) {
+func (r *Registry) ReviseTurnOutcome(
+	gameID, playerID string, revisions []domain.TurnRevision, seatEpoch ...uint64,
+) (recapResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (recapResult, error) {
 		if !game.InRecap() {
 			return recapResult{}, domain.CommandError{Code: "NOT_IN_RECAP"}
@@ -66,11 +68,11 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []domain
 			RecapDeadline:  game.RecapDeadline.UnixMilli(),
 			Log:            turnLogWire(game.Game),
 		}, nil
-	}, guardDescriberRecap(playerID))
+	}, guardDescriberRecap(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
 
 // ConfirmTurnRecap finalizes Turn recap: recompute scores, merge Penalty hold, advance rotation.
-func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult, error) {
+func (r *Registry) ConfirmTurnRecap(gameID, playerID string, seatEpoch ...uint64) (ConfirmRecapResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (ConfirmRecapResult, error) {
 		if !game.InRecap() {
 			return ConfirmRecapResult{}, domain.CommandError{Code: "NOT_IN_RECAP"}
@@ -78,12 +80,8 @@ func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult
 		now := r.now()
 		r.recordProgressLocked(game)
 		result := r.confirmTurnCloseLocked(gameID, game, now)
-		result.Seq = game.nextEventSeq()
-		if result.Boundary == domain.GotItRoundEnded || result.Boundary == domain.GotItFinished {
-			result.FollowupSeq = game.nextEventSeq()
-		}
-		return result, nil
-	}, guardDescriberRecap(playerID))
+		return stampConfirmSeqs(game, result), nil
+	}, guardDescriberRecap(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
 
 func guardDescriberRecap(playerID string) gameGuard {
@@ -130,10 +128,7 @@ func (r *Registry) ExpireRecaps(now time.Time) []RecapConfirmTransition {
 		gameID := game.ID
 		result := r.confirmTurnCloseLocked(gameID, hold(game), now)
 		r.recordProgressLocked(hold(game))
-		result.Seq = hold(game).nextEventSeq()
-		if result.Boundary == domain.GotItRoundEnded || result.Boundary == domain.GotItFinished {
-			result.FollowupSeq = hold(game).nextEventSeq()
-		}
+		result = stampConfirmSeqs(hold(game), result)
 		transitions = append(transitions, RecapConfirmTransition{
 			GameID:  gameID,
 			Result:  result,
@@ -184,4 +179,12 @@ func buildTurnRecapPayload(game *domain.Game) TurnRecapWire {
 		RecapDeadline:  game.RecapDeadline.UnixMilli(),
 		Log:            turnLogWire(game),
 	}
+}
+
+func stampConfirmSeqs(game lockedGame, result ConfirmRecapResult) ConfirmRecapResult {
+	result.Seq = game.nextEventSeq()
+	if result.Boundary == domain.GotItRoundEnded || result.Boundary == domain.GotItFinished {
+		result.FollowupSeq = game.nextEventSeq()
+	}
+	return result
 }

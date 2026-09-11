@@ -16,6 +16,8 @@ type JoinResult struct {
 	Reconnected bool
 	// Seq is the EventSeq allocated under the registry lock for the playerJoined fan-out.
 	Seq uint64
+	// SeatEpoch is the connection-claim generation for this seat after this Join/reclaim.
+	SeatEpoch uint64
 }
 
 // Join seats a client in a Game's lobby. A rejoinToken that matches a held seat reclaims it —
@@ -63,16 +65,18 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 		RejoinToken: newRejoinToken(),
 		ClientKey:   clientKey,
 		Connected:   true,
+		SeatEpoch:   1,
 	}
 	game.Players = append(game.Players, player)
 	if game.HostID == "" {
 		game.HostID = player.ID
 	}
 	return JoinResult{
-		Player: rosterView(game, player),
-		Token:  player.RejoinToken,
-		HostID: game.HostID,
-		Seq:    hold(game).nextEventSeq(),
+		Player:    rosterView(game, player),
+		Token:     player.RejoinToken,
+		HostID:    game.HostID,
+		Seq:       hold(game).nextEventSeq(),
+		SeatEpoch: player.SeatEpoch,
 	}, nil
 }
 
@@ -81,12 +85,14 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 // comes back an ordinary connected Player.
 func (r *Registry) reclaimLocked(game lockedGame, player *domain.Player) JoinResult {
 	player.Reconnect()
+	player.SeatEpoch++
 	return JoinResult{
 		Player:      rosterView(game.Game, player),
 		Token:       player.RejoinToken,
 		HostID:      game.HostID,
 		Reconnected: true,
 		Seq:         game.nextEventSeq(),
+		SeatEpoch:   player.SeatEpoch,
 	}
 }
 

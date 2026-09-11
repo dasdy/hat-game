@@ -150,7 +150,7 @@ func TestReaperReapsFinishedPastTTL(t *testing.T) {
 		t.Fatalf("finished game reaped too early")
 	}
 
-	// Past the deadline: reaped silently (no onReap).
+	// Past the deadline: reaped, and onReap still fires so the hub can close leftover sockets.
 	buf, restore := testutil.LogBuffer(t)
 	defer restore()
 	var reaped []string
@@ -165,8 +165,8 @@ func TestReaperReapsFinishedPastTTL(t *testing.T) {
 	if reg.Get(game.ID) != nil {
 		t.Fatalf("finished game past TTL was not reaped")
 	}
-	if len(reaped) != 0 {
-		t.Fatalf("onReap fired for finished cleanup, want silent reap; got %v", reaped)
+	if len(reaped) != 1 || reaped[0] != game.ID {
+		t.Fatalf("onReap got %v, want [%s] (close sockets even for finished TTL)", reaped, game.ID)
 	}
 }
 
@@ -262,24 +262,58 @@ func TestReaperKeepsGameWhenProgressArrivesBetweenSnapshotAndDelete(t *testing.T
 		t.Fatal("stale snapshot should look expired")
 	}
 
-	// Progress arrives after the observation, before the conditional delete.
 	clock.Set(staleNow)
-	reg.RecordProgress(gameID)
-	deleted := reg.DeleteIf(gameID, func(live *domain.Game) bool {
-		_, _, still := reaperUnderTest.expired(*live, staleNow)
-		return still
-	})
-	if deleted {
-		t.Fatal("fresh progress must cancel the stale reap decision")
+	reaperUnderTest.afterExpireDecision = func(id string) {
+		if id == gameID {
+			reg.RecordProgress(gameID)
+		}
+	}
+	if n := reaperUnderTest.sweep(); n != 0 {
+		t.Fatalf("sweep deleted %d despite progress injected after the snapshot, want 0", n)
 	}
 	if reg.Get(gameID) == nil {
 		t.Fatal("game was deleted despite fresh progress")
 	}
 
-	// Without a progress bump the same check still reaps.
+	reaperUnderTest.afterExpireDecision = nil
 	reg.Get(gameID).LastProgressAt = progress
 	if n := reaperUnderTest.sweep(); n != 1 {
 		t.Fatalf("reaped %d for a truly stale game, want 1", n)
+	}
+}
+
+func TestReaperKeepsGameWhenStartPlayArrivesBetweenSnapshotAndDelete(t *testing.T) {
+	t.Parallel()
+	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg, clock := testutil.WithMovingClock(created)
+	game := testutil.MustCreate(t, reg)
+	players := testutil.JoinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+	testutil.AssignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+	testutil.LockRosterOK(t, reg, game.ID)
+	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
+		t.Fatalf("SubmitEntry: %v", err)
+	}
+
+	staleNow := created.Add(preplayTTL + time.Second)
+	reaper := newReaperAt(reg, staleNow)
+	reaper.afterExpireDecision = func(id string) {
+		// StartPlay stamps LastProgressAt from the registry clock. Advance that clock to the
+		// sweep instant so the Play-stage re-check sees fresh progress — production wall time
+		// is already past the snapshot `now` captured at the start of sweep.
+		clock.Set(staleNow)
+		if _, err := reg.StartPlay(id, testutil.AsHost(t, reg, id)); err != nil {
+			t.Errorf("StartPlay in reap window: %v", err)
+		}
+	}
+	if n := reaper.sweep(); n != 0 {
+		t.Fatalf("sweep deleted %d after StartPlay, want 0", n)
+	}
+	stored := reg.Get(game.ID)
+	if stored == nil {
+		t.Fatal("game was reaped despite StartPlay")
+	}
+	if stored.Stage != domain.StagePlay {
+		t.Fatalf("Stage = %v, want Play", stored.Stage)
 	}
 }
 

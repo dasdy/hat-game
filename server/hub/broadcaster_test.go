@@ -280,6 +280,20 @@ func TestBroadcasterGameEnded(t *testing.T) {
 	}
 }
 
+func TestBroadcasterGameEndedFinishedClosesWithoutEvent(t *testing.T) {
+	t.Parallel()
+	b, transport := newTestBroadcaster()
+
+	b.GameEnded(domain.Game{ID: "g1", Stage: domain.StageFinished})
+
+	if len(transport.broadcasts) != 0 {
+		t.Fatalf("finished reap broadcasts = %+v, want none", transport.broadcasts)
+	}
+	if len(transport.closedGames) != 1 || transport.closedGames[0] != "g1" {
+		t.Fatalf("closedGames = %v, want [g1]", transport.closedGames)
+	}
+}
+
 func TestBroadcasterRecapConfirmedRoundEnded(t *testing.T) {
 	t.Parallel()
 	b, transport := newTestBroadcaster()

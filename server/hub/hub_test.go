@@ -91,6 +91,71 @@ func TestEnqueueDropsWhenBufferFull(t *testing.T) {
 	}
 }
 
+func TestClaimSeatDeliversSupersededWhenBufferFull(t *testing.T) {
+	t.Parallel()
+	hub := New()
+	gameID := "g1"
+	old := &wsConn{send: make(chan envelope, 1)}
+	hub.register(gameID, old)
+	hub.mu.Lock()
+	hub.claimSeatLocked(gameID, old, "p1", 1)
+	hub.mu.Unlock()
+	old.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
+
+	next := &wsConn{send: make(chan envelope, 1)}
+	hub.register(gameID, next)
+	hub.mu.Lock()
+	hub.claimSeatLocked(gameID, next, "p1", 2)
+	hub.mu.Unlock()
+
+	msg := <-old.send
+	if msg.Type != eventError {
+		t.Fatalf("queued type = %q, want terminal error", msg.Type)
+	}
+	payload, ok := msg.Payload.(errorPayload)
+	if !ok || payload.Code != supersededCode {
+		t.Fatalf("payload = %+v, want SUPERSEDED", msg.Payload)
+	}
+}
+
+func TestEvictKickDeliversWhenBufferFull(t *testing.T) {
+	t.Parallel()
+	hub := New()
+	gameID := "g1"
+	victim := &wsConn{send: make(chan envelope, 1)}
+	hub.register(gameID, victim)
+	hub.mu.Lock()
+	hub.claimSeatLocked(gameID, victim, "p1", 1)
+	hub.mu.Unlock()
+	victim.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
+
+	hub.mu.Lock()
+	hub.evictKickedSeatLocked(gameID, "p1")
+	hub.mu.Unlock()
+
+	msg := <-victim.send
+	payload, ok := msg.Payload.(errorPayload)
+	if !ok || payload.Code != kickedCode {
+		t.Fatalf("payload = %+v, want KICKED", msg.Payload)
+	}
+}
+
+func TestGameEndedDeliversWhenBufferFull(t *testing.T) {
+	t.Parallel()
+	hub := New()
+	gameID := "g1"
+	conn := &wsConn{send: make(chan envelope, 1)}
+	hub.register(gameID, conn)
+	conn.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
+
+	NewBroadcaster(hub).GameEnded(domain.Game{ID: gameID, EventSeq: 1})
+
+	msg := <-conn.send
+	if msg.Type != eventGameEnded {
+		t.Fatalf("queued type = %q, want gameEnded", msg.Type)
+	}
+}
+
 func TestEnqueueTerminalDeliversWhenBufferFull(t *testing.T) {
 	t.Parallel()
 	conn := &wsConn{send: make(chan envelope, 1)}

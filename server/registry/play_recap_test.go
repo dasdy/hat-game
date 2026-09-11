@@ -656,3 +656,50 @@ func TestFFARecapReviseGotToNeutralReversesGuesserCredit(t *testing.T) {
 		t.Fatalf("hat after FFA neutral = %d, want 1", len(reg.Get(gameID).Hat))
 	}
 }
+
+func TestConfirmTurnRecapVersusExpireRecapsOneWinner(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if got := reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second)); len(got) != 1 {
+		t.Fatalf("ExpireTurns = %d, want 1", len(got))
+	}
+	deadline := reg.Get(gameID).RecapDeadline
+	past := deadline.Add(time.Second)
+	reg.now = func() time.Time { return past }
+
+	start := make(chan struct{})
+	confirmErr := make(chan error, 1)
+	expireCount := make(chan int, 1)
+	go func() {
+		<-start
+		_, err := reg.ConfirmTurnRecap(gameID, describer)
+		confirmErr <- err
+	}()
+	go func() {
+		<-start
+		expireCount <- len(reg.ExpireRecaps(past))
+	}()
+	close(start)
+
+	err := <-confirmErr
+	expires := <-expireCount
+	stored := reg.Get(gameID)
+	if stored.InRecap() {
+		t.Fatal("recap still open after confirm vs ExpireRecaps")
+	}
+	if err == nil && expires == 1 {
+		t.Fatal("ConfirmTurnRecap and ExpireRecaps both succeeded")
+	}
+	if err != nil && expires == 0 {
+		t.Fatalf("both failed: confirm=%v expires=0", err)
+	}
+	if expires > 1 {
+		t.Fatalf("ExpireRecaps returned %d, want at most 1", expires)
+	}
+}

@@ -106,4 +106,45 @@ describe('CanvasStore', () => {
     store.clear()
     expect(store.getView().clearNonce).toBe(0)
   })
+
+  it('ignores a delayed relay from a previous canvas generation', () => {
+    const store = new CanvasStore()
+    store.loadSnapshot([], 2)
+    expect(
+      store.applyStrokeStarted({
+        id: 'late',
+        color: '#000',
+        width: 5,
+        point: { x: 0.1, y: 0.1 },
+        canvasGen: 1,
+      }),
+    ).toBe(false)
+    expect(store.getView().liveStroke).toBeNull()
+  })
+
+  it('does not double-paint a stroke already present in a snapshot', () => {
+    const store = new CanvasStore()
+    store.loadSnapshot(
+      [
+        {
+          id: 's1',
+          color: '#000',
+          width: 5,
+          points: [{ x: 0.1, y: 0.1 }],
+        },
+      ],
+      3,
+    )
+    expect(
+      store.applyStrokeStarted({
+        id: 's1',
+        color: '#000',
+        width: 5,
+        point: { x: 0.1, y: 0.1 },
+        canvasGen: 3,
+      }),
+    ).toBe(false)
+    expect(store.getView().strokes).toHaveLength(1)
+    expect(store.getView().liveStroke).toBeNull()
+  })
 })

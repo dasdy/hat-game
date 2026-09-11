@@ -56,3 +56,6 @@ of the code.
   acceptable gaps — the target is *no untested production game-flow path*, not a number.
 - Keep integration-style facade tests: the split should preserve the existing behavioral
   coverage (95 tests) while adding seams, not replace black-box tests with white-box ones.
+- Complementary cleanup (dedup / table-drive / merge split assertions, no coverage drop) lives
+  in [97](97-test-suite-dedup.md). Chunk L there prefers this split first; do not redo 97's
+  merge work as a substitute for the architecture criteria above.

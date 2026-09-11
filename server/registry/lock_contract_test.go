@@ -58,8 +58,21 @@ func TestConcurrentCommandsOneGame(t *testing.T) {
 	}
 	waitGroup.Wait()
 
-	if !reg.Exists(gameID) {
+	stored := reg.Get(gameID)
+	if stored == nil {
 		t.Fatal("game missing after concurrent commands")
+	}
+	switch stored.Stage {
+	case domain.StagePlay, domain.StageFinished:
+	case domain.StageConfiguration, domain.StageSubmission:
+		t.Fatalf("Stage = %v after concurrent commands, want Play or Finished", stored.Stage)
+	}
+	if stored.Stage == domain.StagePlay {
+		switch stored.Phase {
+		case domain.PhaseAwaitingStart, domain.PhaseInProgress, domain.PhaseRecap:
+		default:
+			t.Fatalf("Phase = %v inconsistent with Play", stored.Phase)
+		}
 	}
 }
 

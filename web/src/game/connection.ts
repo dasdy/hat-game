@@ -70,6 +70,7 @@ import type {
   PlayerRemovedPayload,
   ReviseTurnOutcomePayload,
   Snapshot,
+  StrokeClearedPayload,
   StrokeEndedPayload,
   StrokeFilledPayload,
   StrokePointsPayload,
@@ -511,7 +512,9 @@ export class GameConnection {
         this.canvas.applyStrokeUndone(env.payload as StrokeUndonePayload)
         break
       case 'strokeCleared':
-        this.canvas.applyStrokeCleared()
+        this.canvas.applyStrokeCleared(
+          env.payload as StrokeClearedPayload | undefined,
+        )
         break
     }
   }
@@ -524,7 +527,7 @@ export class GameConnection {
     // resolved by server truth; drop their pending tracking (issue 81).
     this.clearPendingSubmits()
     this.view = foldSnapshot(this.view, snapshot)
-    this.canvas.loadSnapshot(snapshot.strokes ?? [])
+    this.canvas.loadSnapshot(snapshot.strokes ?? [], snapshot.canvasGen)
     this.emit()
   }
 

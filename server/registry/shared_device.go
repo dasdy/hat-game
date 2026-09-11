@@ -11,13 +11,17 @@ func (r *Registry) AddPlayer(gameID, nickname string) (JoinResult, error) {
 		if err != nil {
 			return JoinResult{}, err
 		}
-		player := &domain.Player{ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(), Connected: true}
+		player := &domain.Player{
+			ID: newPlayerID(), Nickname: name, RejoinToken: newRejoinToken(),
+			Connected: true, SeatEpoch: 1,
+		}
 		game.Players = append(game.Players, player)
 		return JoinResult{
-			Player: rosterView(game.Game, player),
-			Token:  player.RejoinToken,
-			HostID: game.HostID,
-			Seq:    game.nextEventSeq(),
+			Player:    rosterView(game.Game, player),
+			Token:     player.RejoinToken,
+			HostID:    game.HostID,
+			Seq:       game.nextEventSeq(),
+			SeatEpoch: player.SeatEpoch,
 		}, nil
 	}, guardConfigurationRoster)
 }
@@ -48,21 +52,17 @@ func (r *Registry) RemovePlayer(gameID, playerID string) (uint64, error) {
 // RenamePlayer changes a seated Player's display name during Configuration. Authority is
 // seat-scoped at the WS layer (self or an own-device seat, ADR 0007), not Host-only.
 func (r *Registry) RenamePlayer(gameID, playerID, nickname string) (string, uint64, error) {
-	type result struct {
-		name string
-		seq  uint64
-	}
-	out, err := mutateLocked(r, gameID, func(game lockedGame) (result, error) {
+	out, err := mutateLocked(r, gameID, func(game lockedGame) (namedSeq, error) {
 		player := game.PlayerByID(playerID)
 		if player == nil {
-			return result{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
+			return namedSeq{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
 		name, err := domain.ValidateNickname(nickname)
 		if err != nil {
-			return result{}, err
+			return namedSeq{}, err
 		}
 		player.Nickname = name
-		return result{name: name, seq: game.nextEventSeq()}, nil
+		return namedSeq{name: name, seq: game.nextEventSeq()}, nil
 	}, guardConfiguration)
 	return out.name, out.seq, err
 }
@@ -77,13 +77,6 @@ func (r *Registry) ReclaimByToken(gameID, rejoinToken string) (JoinResult, error
 		if player == nil {
 			return JoinResult{}, domain.CommandError{Code: "INVALID_TOKEN"}
 		}
-		player.Reconnect()
-		return JoinResult{
-			Player:      rosterView(game.Game, player),
-			Token:       player.RejoinToken,
-			HostID:      game.HostID,
-			Reconnected: true,
-			Seq:         game.nextEventSeq(),
-		}, nil
+		return r.reclaimLocked(game, player), nil
 	})
 }

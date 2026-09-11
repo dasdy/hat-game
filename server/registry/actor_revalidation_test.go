@@ -91,3 +91,35 @@ func TestLockRosterConcurrentWithSweepGrace(t *testing.T) {
 		}
 	}
 }
+
+func TestGotItRejectedWithStaleSeatEpoch(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Ada Lovelace")
+	describer := players[0].Player.ID
+	token := players[0].Token
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	oldEpoch := reg.Get(gameID).PlayerByID(describer).SeatEpoch
+	inHand := reg.Get(gameID).CurrentEntry.ID
+
+	reclaim, err := reg.Join(gameID, "Mara", token, "")
+	if err != nil {
+		t.Fatalf("reclaim: %v", err)
+	}
+	if reclaim.SeatEpoch == oldEpoch {
+		t.Fatal("reclaim must bump SeatEpoch")
+	}
+
+	_, err = reg.GotIt(gameID, describer, "", oldEpoch)
+	assertCommandError(t, err, "NOT_JOINED")
+	if entry := reg.Get(gameID).CurrentEntry; entry == nil || entry.ID != inHand {
+		t.Fatal("stale-epoch GotIt must leave the in-hand Entry")
+	}
+
+	if _, err := reg.GotIt(gameID, describer, "", reclaim.SeatEpoch); err != nil {
+		t.Fatalf("GotIt with live epoch: %v", err)
+	}
+}

@@ -27,6 +27,9 @@ type wsConn struct {
 	playerID        string
 	seatedPlayerIDs []string
 	activePlayerID  string
+	// seatEpochs records the SeatEpoch claimed for each seated Player so play commands can
+	// re-validate the connection under the registry lock after supersession.
+	seatEpochs map[string]uint64
 	// sendMu guards send and closed so enqueue and close are mutually exclusive: a flood that
 	// overflows the buffer closes the channel, and any later enqueue (a concurrent broadcast, or
 	// the disconnect broadcast in readPump's own teardown) must see closed and no-op instead of
@@ -282,8 +285,8 @@ func (h *Hub) relayStroke(gameID string, sender *wsConn, eventType string, paylo
 // reclaimed. The caller must hold the hub lock so the reclaim that produced playerID and this
 // ownership claim are atomic against a concurrent releaseSeat, and so the seat fields a fan-out
 // reads (via recipientView) are never written without that lock.
-func (h *Hub) seatLocked(gameID string, conn *wsConn, playerID string) {
-	h.claimSeatLocked(gameID, conn, playerID)
+func (h *Hub) seatLocked(gameID string, conn *wsConn, playerID string, epoch uint64) {
+	h.claimSeatLocked(gameID, conn, playerID, epoch)
 }
 
 // claimSeatLocked binds playerID to conn, evicting the seat from any other connection. The caller
@@ -298,7 +301,7 @@ func (h *Hub) seatLocked(gameID string, conn *wsConn, playerID string) {
 // SUPERSEDED enqueue precedes removing it from the broadcast set, and that removal precedes close,
 // so the message flushes (buffered sends drain before a closed channel is observed) and no later
 // broadcast can enqueue onto the now-closed send channel.
-func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
+func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string, epoch uint64) {
 	if old := h.seatOwner[playerID]; old != nil && old != conn {
 		old.removeSeatedPlayer(playerID)
 		if len(old.seatedPlayers()) == 0 {
@@ -308,6 +311,7 @@ func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
 		}
 	}
 	conn.seatPlayer(playerID)
+	conn.setSeatEpoch(playerID, epoch)
 	h.seatOwner[playerID] = conn
 }
 

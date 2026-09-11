@@ -393,6 +393,63 @@ describe('GameConnection', () => {
     expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
   })
 
+  it('requests a snapshot when mutation-stamped seqs arrive inverted', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.sent.length = 0
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: '',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [],
+      },
+    })
+    // Higher seq first is a gap: request a snapshot and do not fold the jump.
+    socket.receive({
+      seq: 2,
+      type: 'playerJoined',
+      payload: {
+        player: {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        hostId: 'p1',
+      },
+    })
+    expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players).toEqual([])
+    socket.sent.length = 0
+    // The late predecessor is still the next expected seq (lastSeq was not advanced on the gap),
+    // so it folds. A second requestSnapshot is already in flight and must stay deduped.
+    socket.receive({
+      seq: 1,
+      type: 'playerJoined',
+      payload: {
+        player: {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        hostId: 'p1',
+      },
+    })
+    expect(socket.sent).not.toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players.map((player) => player.id)).toEqual(['p1'])
+  })
+
   it('reopens the socket after an unexpected close and stops once closed deliberately', () => {
     vi.useFakeTimers()
     try {

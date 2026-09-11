@@ -28,7 +28,7 @@ func (h *Hub) handleJoin(reg *registry.Registry, gameID string, conn *wsConn, pa
 	h.mu.Lock()
 	result, err := reg.Join(gameID, body.Nickname, body.RejoinToken, body.ClientKey)
 	if err == nil {
-		h.seatLocked(gameID, conn, result.Player.ID)
+		h.seatLocked(gameID, conn, result.Player.ID, result.SeatEpoch)
 	}
 	h.mu.Unlock()
 	if err != nil {
@@ -226,11 +226,7 @@ func (h *Hub) handleShuffleAssignments(reg *registry.Registry, gameID string, co
 // event rather than adding a bulk one, so foldGameEvent and the snapshot are untouched.
 func (h *Hub) broadcastTeamAssignments(gameID string, changed []domain.TeamAssignment, seqs []uint64) {
 	for i, moved := range changed {
-		seq := uint64(0)
-		if i < len(seqs) {
-			seq = seqs[i]
-		}
-		h.broadcast(gameID, seq, eventPlayerTeamChanged,
+		h.broadcast(gameID, seqs[i], eventPlayerTeamChanged,
 			registry.PlayerTeamChangedWire{PlayerID: moved.PlayerID, TeamID: moved.TeamID})
 	}
 }
@@ -285,7 +281,7 @@ func (h *Hub) reclaimBatchLocked(reg *registry.Registry, gameID string, conn *ws
 			batch.failed = append(batch.failed, failedSeat{Token: token, Code: reclaimErrorCode(err)})
 			continue
 		}
-		h.claimSeatLocked(gameID, conn, result.Player.ID)
+		h.claimSeatLocked(gameID, conn, result.Player.ID, result.SeatEpoch)
 		batch.bound = append(batch.bound, boundSeat{PlayerID: result.Player.ID, RejoinToken: result.Token})
 		batch.reconnected = append(batch.reconnected, result)
 	}

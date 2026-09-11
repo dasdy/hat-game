@@ -142,7 +142,7 @@ func (h *Hub) handleStartTurn(reg *registry.Registry, gameID string, conn *wsCon
 	if !seated {
 		return
 	}
-	result, err := reg.StartTurn(gameID, playerID)
+	result, err := reg.StartTurn(gameID, playerID, conn.seatEpoch(playerID))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -179,7 +179,7 @@ func (h *Hub) handleGotIt(reg *registry.Registry, gameID string, conn *wsConn, p
 		}
 		guesserID = body.GuesserID
 	}
-	result, err := reg.GotIt(gameID, playerID, guesserID)
+	result, err := reg.GotIt(gameID, playerID, guesserID, conn.seatEpoch(playerID))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -206,7 +206,7 @@ func (h *Hub) handlePenalty(reg *registry.Registry, gameID string, conn *wsConn,
 		hasEntry = peekEntry
 	}
 	logging.PenaltyReceived(gameID, playerID, hatSize, hasEntry)
-	result, err := reg.Penalty(gameID, playerID)
+	result, err := reg.Penalty(gameID, playerID, conn.seatEpoch(playerID))
 	if err != nil {
 		if code, isDomain := domain.ErrorCode(err); isDomain {
 			h.sendError(gameID, conn, code, "penalty")
@@ -229,7 +229,7 @@ func (h *Hub) handleConfirmTurnRecap(reg *registry.Registry, gameID string, conn
 	if !seated {
 		return
 	}
-	result, err := reg.ConfirmTurnRecap(gameID, playerID)
+	result, err := reg.ConfirmTurnRecap(gameID, playerID, conn.seatEpoch(playerID))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -249,7 +249,7 @@ func (h *Hub) handleReviseTurnOutcome(reg *registry.Registry, gameID string, con
 	if !h.decodePayload(gameID, conn, payload, &body) {
 		return
 	}
-	result, err := reg.ReviseTurnOutcome(gameID, playerID, turnRevisionsFromWire(body.Revisions))
+	result, err := reg.ReviseTurnOutcome(gameID, playerID, turnRevisionsFromWire(body.Revisions), conn.seatEpoch(playerID))
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -288,11 +288,12 @@ func (h *Hub) handleStrokeStart(reg *registry.Registry, gameID string, conn *wsC
 		ID: body.ID, Tool: body.Tool, Color: color, Width: width,
 		Points: registry.StrokePointsFromWire([]registry.StrokePointWire{body.Point}),
 	}
-	if !reg.StrokeStart(gameID, conn.recipientPlayerID(), stroke) {
+	gen, ok := reg.StrokeStart(gameID, conn.recipientPlayerID(), stroke)
+	if !ok {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeStarted, strokeStartedPayload{
-		ID: body.ID, Tool: body.Tool, Color: color, Width: width, Point: body.Point,
+		ID: body.ID, Tool: body.Tool, Color: color, Width: width, Point: body.Point, CanvasGen: gen,
 	})
 }
 
@@ -302,12 +303,13 @@ func (h *Hub) handleStrokePoints(reg *registry.Registry, gameID string, conn *ws
 		return
 	}
 	logging.StrokeTraffic(gameID, "inbound", len(body.Points), len(payload))
-	relayPts := reg.StrokePoints(gameID, conn.recipientPlayerID(), body.ID, registry.StrokePointsFromWire(body.Points))
+	playerID := conn.recipientPlayerID()
+	relayPts, gen := reg.StrokePoints(gameID, playerID, body.ID, registry.StrokePointsFromWire(body.Points))
 	if len(relayPts) == 0 {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokePoints, strokePointsPayload{
-		ID: body.ID, Points: registry.StrokePointsToWire(relayPts),
+		ID: body.ID, Points: registry.StrokePointsToWire(relayPts), CanvasGen: gen,
 	})
 }
 
@@ -316,12 +318,13 @@ func (h *Hub) handleStrokeEnd(reg *registry.Registry, gameID string, conn *wsCon
 	if !h.requireJoinedPayload(gameID, conn, payload, &body) {
 		return
 	}
-	if !reg.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID) {
+	gen, ok := reg.StrokeEnd(gameID, conn.recipientPlayerID(), body.ID)
+	if !ok {
 		return
 	}
 	// Not a conversion from strokeEndCmd: the inbound command and the outbound relay share a
 	// shape today by coincidence, and they are free to diverge (ADR 0013, one home per direction).
-	h.relayStroke(gameID, conn, eventStrokeEnded, strokeRefPayload{ID: body.ID}) //nolint:staticcheck // see above
+	h.relayStroke(gameID, conn, eventStrokeEnded, strokeRefPayload{ID: body.ID, CanvasGen: gen})
 }
 
 func (h *Hub) handleStrokeFill(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -335,11 +338,12 @@ func (h *Hub) handleStrokeFill(reg *registry.Registry, gameID string, conn *wsCo
 		Color:  color,
 		Points: registry.StrokePointsFromWire([]registry.StrokePointWire{body.Point}),
 	}
-	if !reg.StrokeFill(gameID, conn.recipientPlayerID(), stroke) {
+	gen, ok := reg.StrokeFill(gameID, conn.recipientPlayerID(), stroke)
+	if !ok {
 		return
 	}
 	h.relayStroke(gameID, conn, eventStrokeFilled, strokeFilledPayload{
-		ID: body.ID, Color: color, Point: body.Point, Tool: "fill",
+		ID: body.ID, Color: color, Point: body.Point, Tool: "fill", CanvasGen: gen,
 	})
 }
 
@@ -347,19 +351,20 @@ func (h *Hub) handleStrokeUndo(reg *registry.Registry, gameID string, conn *wsCo
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
-	strokeID, ok := reg.StrokeUndo(gameID, conn.recipientPlayerID())
+	strokeID, gen, ok := reg.StrokeUndo(gameID, conn.recipientPlayerID())
 	if !ok {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeUndone, strokeRefPayload{ID: strokeID})
+	h.relayStroke(gameID, conn, eventStrokeUndone, strokeRefPayload{ID: strokeID, CanvasGen: gen})
 }
 
 func (h *Hub) handleStrokeClear(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
 	if !h.requireJoined(gameID, conn) {
 		return
 	}
-	if !reg.StrokeClear(gameID, conn.recipientPlayerID()) {
+	gen, ok := reg.StrokeClear(gameID, conn.recipientPlayerID())
+	if !ok {
 		return
 	}
-	h.relayStroke(gameID, conn, eventStrokeCleared, strokeClearedPayload{})
+	h.relayStroke(gameID, conn, eventStrokeCleared, strokeClearedPayload{CanvasGen: gen})
 }

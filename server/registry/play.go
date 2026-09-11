@@ -80,7 +80,7 @@ type startTurnResult struct {
 // StartTurn begins the Describer's Turn: it starts the server clock and draws the first Entry
 // into the Describer's hand. The Entry stays hidden from everyone else (ADR 0002). It rejects a
 // Turn already in progress and an empty Hat (nothing to describe).
-func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
+func (r *Registry) StartTurn(gameID, playerID string, seatEpoch ...uint64) (startTurnResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (startTurnResult, error) {
 		if game.Phase == domain.PhaseInProgress {
 			return startTurnResult{}, domain.CommandError{Code: "TURN_ALREADY_ACTIVE"}
@@ -102,7 +102,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 			Turn:    turnWire(game.Game),
 			Seq:     game.nextEventSeq(),
 		}, nil
-	}, guardDescriberTurn(playerID))
+	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
 
 // GotItResult carries the outcome of a scored Entry. Boundary says whether the Turn continues,
@@ -190,7 +190,7 @@ func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) Got
 // named Guesser. If the Hat empties, the Round is complete (CLAUDE.md round boundary): on Rounds 1–2
 // the Game enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
 // Otherwise the next Entry goes to the Describer alone and the clock keeps running.
-func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error) {
+func (r *Registry) GotIt(gameID, playerID, guesserID string, seatEpoch ...uint64) (GotItResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (GotItResult, error) {
 		if !game.InTurnProgress() || game.CurrentEntry == nil {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
@@ -198,7 +198,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 		now := r.now()
 		// The TurnClock owns Turn end (ADR 0010). After Deadline, live scoring is rejected; the
 		// Describer credits a last-second call-out via the missed recap row instead.
-		if !game.Deadline.IsZero() && now.After(game.Deadline) {
+		if turnDeadlinePassed(game.Game, now) {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		if err := game.CreditEntry(playerID, guesserID); err != nil {
@@ -215,7 +215,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 		result.GuessedText = guessedText
 		result.Seq = game.nextEventSeq()
 		return result, nil
-	}, guardDescriberTurn(playerID))
+	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
 
 // Penalty marks the in-hand Entry as a rule-break. Behavior depends on the Game's PenaltyMode
@@ -225,13 +225,13 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 // the Entry returns to the Hat immediately (reshuffled) and is redrawable this Turn, possibly the
 // same Entry twice. Live discards surface only as the running discard tally (the client folds it
 // from the entryPenalized event), never as a per-Entry recap row.
-func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
+func (r *Registry) Penalty(gameID, playerID string, seatEpoch ...uint64) (GotItResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (GotItResult, error) {
 		if !game.InTurnProgress() || game.CurrentEntry == nil {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		now := r.now()
-		if !game.Deadline.IsZero() && now.After(game.Deadline) {
+		if turnDeadlinePassed(game.Game, now) {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		if game.PenaltyMode == domain.PenaltyModeEasy {
@@ -259,7 +259,11 @@ func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
 		result := r.resolveEntryOutcomeLocked(game, now)
 		result.Seq = game.nextEventSeq()
 		return result, nil
-	}, guardDescriberTurn(playerID))
+	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
+}
+
+func turnDeadlinePassed(game *domain.Game, now time.Time) bool {
+	return !game.Deadline.IsZero() && now.After(game.Deadline)
 }
 
 // ExpireTurns ends every in-progress Turn whose deadline has lapsed: the in-hand Entry is logged

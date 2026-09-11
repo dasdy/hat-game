@@ -38,21 +38,17 @@ func (r *Registry) AssignTeam(gameID, playerID, teamID string) (uint64, error) {
 
 // RenameTeam changes a Team's display name during Configuration.
 func (r *Registry) RenameTeam(gameID, hostActorID, teamID, name string) (string, uint64, error) {
-	type result struct {
-		name string
-		seq  uint64
-	}
-	out, err := mutateLocked(r, gameID, func(game lockedGame) (result, error) {
+	out, err := mutateLocked(r, gameID, func(game lockedGame) (namedSeq, error) {
 		team := game.TeamByID(teamID)
 		if team == nil {
-			return result{}, domain.CommandError{Code: "TEAM_NOT_FOUND"}
+			return namedSeq{}, domain.CommandError{Code: "TEAM_NOT_FOUND"}
 		}
 		validName, err := domain.ValidateTeamName(name)
 		if err != nil {
-			return result{}, err
+			return namedSeq{}, err
 		}
 		team.Name = validName
-		return result{name: validName, seq: game.nextEventSeq()}, nil
+		return namedSeq{name: validName, seq: game.nextEventSeq()}, nil
 	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
 	return out.name, out.seq, err
 }
@@ -138,15 +134,11 @@ func (r *Registry) SetPlayFormat(gameID, hostActorID, format string) (setPlayFor
 		}
 		game.PlayFormat = next
 		settingsSeq := game.nextEventSeq()
-		clearedSeqs := make([]uint64, len(cleared))
-		for i := range cleared {
-			clearedSeqs[i] = game.nextEventSeq()
-		}
 		return setPlayFormatResult{
 			Settings:    settingsWire(game.Game),
 			SettingsSeq: settingsSeq,
 			Cleared:     cleared,
-			ClearedSeqs: clearedSeqs,
+			ClearedSeqs: stampSeqs(game, len(cleared)),
 		}, nil
 	}, guardHost(hostActorID), guardConfiguration)
 }
@@ -249,11 +241,7 @@ type assignmentBatch struct {
 func (r *Registry) ResetAssignments(gameID, hostActorID string) (assignmentBatch, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (assignmentBatch, error) {
 		changed := game.ClearAssignments()
-		seqs := make([]uint64, len(changed))
-		for i := range changed {
-			seqs[i] = game.nextEventSeq()
-		}
-		return assignmentBatch{Changed: changed, Seqs: seqs}, nil
+		return assignmentBatch{Changed: changed, Seqs: stampSeqs(game, len(changed))}, nil
 	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
 }
 
@@ -263,10 +251,6 @@ func (r *Registry) ResetAssignments(gameID, hostActorID string) (assignmentBatch
 func (r *Registry) ShuffleAssignments(gameID, hostActorID string) (assignmentBatch, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (assignmentBatch, error) {
 		changed := game.DealAssignments(r.orderShuffle)
-		seqs := make([]uint64, len(changed))
-		for i := range changed {
-			seqs[i] = game.nextEventSeq()
-		}
-		return assignmentBatch{Changed: changed, Seqs: seqs}, nil
+		return assignmentBatch{Changed: changed, Seqs: stampSeqs(game, len(changed))}, nil
 	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
 }
