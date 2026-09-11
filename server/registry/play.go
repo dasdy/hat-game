@@ -24,7 +24,7 @@ type startPlayResult struct {
 // the first Team's first member opens as Describer; in Free-for-all the units are the Players and
 // each Player describes their own Turn (ADR 0008, issue 17). The opening Turn awaits Start.
 func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (startPlayResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (startPlayResult, error) {
 		hat := make([]domain.HatEntry, 0)
 		for _, player := range game.Players {
 			for _, draft := range game.Submissions[player.ID] {
@@ -61,7 +61,7 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			HatSize: len(game.Hat),
 			Round:   game.Round,
 			Scores:  game.ScoresCopy(),
-			Turn:    turnWire(game),
+			Turn:    turnWire(game.Game),
 		}, nil
 	}, guardSubmission)
 }
@@ -78,7 +78,7 @@ type startTurnResult struct {
 // into the Describer's hand. The Entry stays hidden from everyone else (ADR 0002). It rejects a
 // Turn already in progress and an empty Hat (nothing to describe).
 func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (startTurnResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (startTurnResult, error) {
 		if game.Phase == domain.PhaseInProgress {
 			return startTurnResult{}, domain.CommandError{Code: "TURN_ALREADY_ACTIVE"}
 		}
@@ -96,7 +96,7 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 		return startTurnResult{
 			Entry:   entry,
 			HatSize: len(game.Hat),
-			Turn:    turnWire(game),
+			Turn:    turnWire(game.Game),
 		}, nil
 	}, guardDescriberTurn(playerID))
 }
@@ -133,7 +133,7 @@ type GotItResult struct {
 
 // resolveEntryOutcomeLocked classifies what happens after an Entry leaves the Describer's hand (Got it
 // or Penalty): the Turn continues, the Round ends, or the Game finishes.
-func (r *Registry) resolveEntryOutcomeLocked(game *domain.Game, now time.Time) (GotItResult, error) {
+func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) (GotItResult, error) {
 	game.DrawEntry(now)
 	if game.CurrentEntry != nil {
 		return GotItResult{
@@ -143,7 +143,7 @@ func (r *Registry) resolveEntryOutcomeLocked(game *domain.Game, now time.Time) (
 			PenaltyHoldSize: len(game.PenaltyHold),
 			TurnScore:       game.TurnScoreFromLog(),
 			NextEntry:       &EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
-			Turn:            turnWire(game),
+			Turn:            turnWire(game.Game),
 		}, nil
 	}
 	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap
@@ -175,7 +175,7 @@ func (r *Registry) resolveEntryOutcomeLocked(game *domain.Game, now time.Time) (
 		WordsReturning:  recap.WordsReturning,
 		RecapDeadline:   recap.RecapDeadline,
 		PendingBoundary: pending,
-		Log:             turnLogWire(game),
+		Log:             turnLogWire(game.Game),
 	}, nil
 }
 
@@ -185,7 +185,7 @@ func (r *Registry) resolveEntryOutcomeLocked(game *domain.Game, now time.Time) (
 // the Game enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
 // Otherwise the next Entry goes to the Describer alone and the clock keeps running.
 func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (GotItResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (GotItResult, error) {
 		if !game.InTurnProgress() || game.CurrentEntry == nil {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
@@ -217,7 +217,7 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 // same Entry twice. Live discards surface only as the running discard tally (the client folds it
 // from the entryPenalized event), never as a per-Entry recap row.
 func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (GotItResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (GotItResult, error) {
 		if !game.InTurnProgress() || game.CurrentEntry == nil {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
@@ -265,7 +265,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 			game.AppendTurnLogMissed(*game.CurrentEntry, game.InHandMs(now))
 		}
 		describerID := game.DescriberID
-		r.closeTurnIntoRecapLocked(game, now, domain.RecapReasonTimeout, domain.GotItContinue)
+		r.closeTurnIntoRecapLocked(hold(game), now, domain.RecapReasonTimeout, domain.GotItContinue)
 		transitions = append(transitions, RecapTransition{
 			GameID:      game.ID,
 			DescriberID: describerID,
@@ -284,7 +284,7 @@ type RoundTransition struct {
 	Payload RoundStartedWire
 }
 
-func guardInIntermission(g *domain.Game) error {
+func guardInIntermission(g lockedGame) error {
 	if g.Stage != domain.StagePlay || g.IntermissionUntil.IsZero() {
 		return domain.CommandError{Code: "NOT_IN_INTERMISSION"}
 	}
@@ -303,10 +303,10 @@ func roundStartedPayload(game *domain.Game) RoundStartedWire {
 // StartNextRound ends the scoreboard intermission immediately and begins the next Round. Any joined
 // player may trigger it; the server clock auto-advance remains the backstop.
 func (r *Registry) StartNextRound(gameID string) (RoundStartedWire, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (RoundStartedWire, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (RoundStartedWire, error) {
 		r.startNextRoundLocked(game)
 		r.recordProgressLocked(game)
-		return roundStartedPayload(game), nil
+		return roundStartedPayload(game.Game), nil
 	}, guardInIntermission)
 }
 
@@ -322,8 +322,8 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []RoundTransition {
 		if game.Stage != domain.StagePlay || game.IntermissionUntil.IsZero() || !now.After(game.IntermissionUntil) {
 			continue
 		}
-		r.startNextRoundLocked(game)
-		r.recordProgressLocked(game)
+		r.startNextRoundLocked(hold(game))
+		r.recordProgressLocked(hold(game))
 		transitions = append(transitions, RoundTransition{
 			GameID:  game.ID,
 			Payload: roundStartedPayload(game),
@@ -336,7 +336,7 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []RoundTransition {
 // Team/Describer pointers (so the next Team opens the Round and Turn counts even out across
 // Rounds), refills the Hat from the sealed Entries in a fresh random order, ticks the Round, seeds
 // its subtotal, and clears the intermission.
-func (r *Registry) startNextRoundLocked(game *domain.Game) {
+func (r *Registry) startNextRoundLocked(game lockedGame) {
 	game.MergePenaltyHold(r.shuffle)
 	game.EndTurn() // pointer carry: next Team up, its Describer armed awaiting Start
 	game.Round++

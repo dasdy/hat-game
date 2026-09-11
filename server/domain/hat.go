@@ -13,8 +13,7 @@ import (
 
 // MergePenaltyHold moves held penalized Entries back into the Hat and reshuffles. The Hat order
 // is an injected seam (Registry.shuffle), so the shuffle arrives as a parameter rather than being
-// read off the store -- the same shape as dealAssignments and shuffledMemberOrder. The caller must
-// hold the registry lock.
+// read off the store -- the same shape as dealAssignments and shuffledMemberOrder.
 func (g *Game) MergePenaltyHold(shuffle func(n int, swap func(i, j int))) {
 	if len(g.PenaltyHold) == 0 {
 		return

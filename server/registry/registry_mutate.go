@@ -9,8 +9,8 @@ import (
 // The server has four lock domains. This is the one place the whole picture is written down;
 // the rules used to live as prose spread across the files that happen to observe them
 // (broadcaster.go, hub.go's wsConn fields, releaseSeat), stated from one side each, which made
-// the global order guesswork. Issue 90 tracks converting the remaining per-function contracts
-// to the ...Locked naming convention; this header is the ordering half.
+// the global order guesswork. Issue 90's naming and lock-order halves have landed. lockedGame
+// is the type that expects-lock helpers take; this view is the structural half.
 //
 //  1. Hub.mu         — the connection registry: conns, seq, seatOwner (hub.go).
 //  2. Registry.mu    — the games map AND every live Game's contents. One RWMutex covers both by
@@ -35,17 +35,23 @@ import (
 // lock races the server's own goroutines; use the guarded accessors (e.g. PlayerConnected)
 // instead.
 
-// gameGuard is a stage/format check run after lock and lookup, before mutation.
-type gameGuard func(*domain.Game) error
+// lockedGame is a live Game whose registry lock is already held.
+// hold is the only production constructor. Call it only with r.mu held.
+type lockedGame struct{ *domain.Game }
 
-func guardConfiguration(g *domain.Game) error {
+func hold(game *domain.Game) lockedGame { return lockedGame{game} }
+
+// gameGuard is a stage/format check run after lock and lookup, before mutation.
+type gameGuard func(lockedGame) error
+
+func guardConfiguration(g lockedGame) error {
 	if g.Stage != domain.StageConfiguration {
 		return domain.CommandError{Code: "WRONG_STAGE"}
 	}
 	return nil
 }
 
-func guardSubmission(g *domain.Game) error {
+func guardSubmission(g lockedGame) error {
 	if g.Stage != domain.StageSubmission {
 		return domain.CommandError{Code: "WRONG_STAGE"}
 	}
@@ -53,19 +59,19 @@ func guardSubmission(g *domain.Game) error {
 }
 
 // guardConfigurationRoster rejects roster edits after Configuration (shared-device path).
-func guardConfigurationRoster(g *domain.Game) error {
+func guardConfigurationRoster(g lockedGame) error {
 	if g.Stage != domain.StageConfiguration {
 		return domain.CommandError{Code: "ROSTER_LOCKED"}
 	}
 	return nil
 }
 
-func guardTeamsFormat(g *domain.Game) error {
+func guardTeamsFormat(g lockedGame) error {
 	return g.RequireTeamsFormat()
 }
 
 func guardDescriberTurn(playerID string) gameGuard {
-	return func(g *domain.Game) error {
+	return func(g lockedGame) error {
 		if g.Stage != domain.StagePlay {
 			return domain.CommandError{Code: "WRONG_STAGE"}
 		}
@@ -82,7 +88,7 @@ func guardDescriberTurn(playerID string) gameGuard {
 func mutateLocked[T any](
 	registry *Registry,
 	gameID string,
-	mutate func(*domain.Game) (T, error),
+	mutate func(lockedGame) (T, error),
 	guards ...gameGuard,
 ) (T, error) {
 	registry.mu.Lock()
@@ -92,21 +98,22 @@ func mutateLocked[T any](
 		var zero T
 		return zero, domain.CommandError{Code: "GAME_NOT_FOUND"}
 	}
+	held := hold(game)
 	for _, guard := range guards {
-		if err := guard(game); err != nil {
+		if err := guard(held); err != nil {
 			var zero T
 			return zero, err
 		}
 	}
-	return mutate(game)
+	return mutate(held)
 }
 
 func (r *Registry) mutateLockedVoid(
 	gameID string,
-	mutate func(*domain.Game) error,
+	mutate func(lockedGame) error,
 	guards ...gameGuard,
 ) error {
-	_, err := mutateLocked(r, gameID, func(g *domain.Game) (struct{}, error) {
+	_, err := mutateLocked(r, gameID, func(g lockedGame) (struct{}, error) {
 		return struct{}{}, mutate(g)
 	}, guards...)
 	return err
@@ -119,7 +126,7 @@ func (r *Registry) mutateLockedVoid(
 func drawingMutate[T any](
 	registry *Registry,
 	gameID, playerID string,
-	mutate func(*domain.Game) (T, bool),
+	mutate func(lockedGame) (T, bool),
 ) (T, bool) {
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
@@ -128,7 +135,7 @@ func drawingMutate[T any](
 		var zero T
 		return zero, false
 	}
-	return mutate(game)
+	return mutate(hold(game))
 }
 
 // EditUnderLock runs edit against the live Game under the registry write lock, returning false

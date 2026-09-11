@@ -136,7 +136,6 @@ func (t *gameTelemetry) creditDiscard(describerID string) {
 // issue 85) as the max committed point count seen for that word and its Describer. Called at each
 // word boundary just BEFORE clearStrokes wipes the per-Entry buffer (drawEntry, Turn end), so it
 // snapshots the finished picture. A no-op when round/mode/pointCount indicate nothing to record.
-// Online-only; the caller holds the registry lock.
 func (t *gameTelemetry) captureDrawingPoints(
 	round int,
 	round2Mode Round2Mode,
