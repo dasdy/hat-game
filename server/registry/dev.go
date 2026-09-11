@@ -18,7 +18,7 @@ import (
 // the single-game analogue of ExpireTurns with the same reason and boundary, so clients see an
 // identical timeout recap.
 func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (RecapTransition, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (RecapTransition, error) {
 		if game.Stage != domain.StagePlay || !game.InTurnProgress() {
 			return RecapTransition{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
@@ -31,8 +31,8 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 		return RecapTransition{
 			GameID:      game.ID,
 			DescriberID: describerID,
-			Scope:       scopeFromGame(game),
-			Payload:     buildTurnRecapPayload(game),
+			Scope:       scopeFromGame(game.Game),
+			Payload:     buildTurnRecapPayload(game.Game),
 		}, nil
 	})
 }
@@ -43,7 +43,7 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 // Penalty-hold, and recap state are cleared first so the next Round starts clean. It is a no-op
 // error on the final Round (use DevJumpToFinished to end the Game).
 func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (RoundTransition, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (RoundTransition, error) {
 		if game.Stage != domain.StagePlay {
 			return RoundTransition{}, domain.CommandError{Code: "WRONG_STAGE"}
 		}
@@ -61,7 +61,7 @@ func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
 		r.recordProgressLocked(game)
 		return RoundTransition{
 			GameID:  game.ID,
-			Payload: roundStartedPayload(game),
+			Payload: roundStartedPayload(game.Game),
 		}, nil
 	})
 }
@@ -78,7 +78,7 @@ type DevFinishResult struct {
 // ScoreboardWire so the Finished state matches a real Game-over. Stats reflect whatever real
 // telemetry accrued (usually none on a jump) — DevDemoFinished seeds representative fake stats.
 func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (DevFinishResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (DevFinishResult, error) {
 		if game.Stage != domain.StagePlay {
 			return DevFinishResult{}, domain.CommandError{Code: "WRONG_STAGE"}
 		}
@@ -88,7 +88,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
 		r.recordProgressLocked(game)
 		return DevFinishResult{
 			Scores:     game.ScoresCopy(),
-			Scoreboard: scoreboardWire(game),
+			Scoreboard: scoreboardWire(game.Game),
 			Stats:      gameStatsWire(game.BuildStats()),
 		}, nil
 	})
@@ -99,7 +99,7 @@ func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
 // words are clearly invented; the Describer awards are keyed on real roster Player IDs so their
 // subjects resolve to real nicknames. Dev-gated (HAT_DEV_MODE) — never reachable by real players.
 func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (DevFinishResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (DevFinishResult, error) {
 		if game.Stage != domain.StagePlay {
 			return DevFinishResult{}, domain.CommandError{Code: "WRONG_STAGE"}
 		}
@@ -110,7 +110,7 @@ func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
 		r.recordProgressLocked(game)
 		return DevFinishResult{
 			Scores:     game.ScoresCopy(),
-			Scoreboard: scoreboardWire(game),
+			Scoreboard: scoreboardWire(game.Game),
 			Stats:      gameStatsWire(game.BuildStats()),
 		}, nil
 	})
@@ -131,7 +131,7 @@ type devFilledEntry struct {
 // left untouched). Generated Entries use the same draft shape as SubmitEntry, so seal-on-Start is
 // unchanged and partial seal still works. Submission stage only.
 func (r *Registry) DevFillEntries(gameID string) ([]devFilledEntry, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) ([]devFilledEntry, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) ([]devFilledEntry, error) {
 		filled := make([]devFilledEntry, 0)
 		for _, player := range game.Players {
 			for len(game.Submissions[player.ID]) < game.EntriesPerPlayer {

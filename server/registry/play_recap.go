@@ -41,7 +41,7 @@ type ConfirmRecapResult struct {
 
 // ReviseTurnOutcome updates Turn log rows during recap before confirm (ADR 0010).
 func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []domain.TurnRevision) (recapResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (recapResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (recapResult, error) {
 		if !game.InRecap() {
 			return recapResult{}, domain.CommandError{Code: "NOT_IN_RECAP"}
 		}
@@ -58,18 +58,18 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []domain
 			Reason:         game.RecapReason,
 			Scores:         game.ScoresCopy(),
 			HatSize:        len(game.Hat),
-			Turn:           turnWire(game),
+			Turn:           turnWire(game.Game),
 			TurnScore:      game.TurnScoreFromLog(),
 			WordsReturning: game.WordsReturningFromLog(),
 			RecapDeadline:  game.RecapDeadline.UnixMilli(),
-			Log:            turnLogWire(game),
+			Log:            turnLogWire(game.Game),
 		}, nil
 	}, guardDescriberRecap(playerID))
 }
 
 // ConfirmTurnRecap finalizes Turn recap: recompute scores, merge Penalty hold, advance rotation.
 func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (ConfirmRecapResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (ConfirmRecapResult, error) {
 		if !game.InRecap() {
 			return ConfirmRecapResult{}, domain.CommandError{Code: "NOT_IN_RECAP"}
 		}
@@ -80,7 +80,7 @@ func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult
 }
 
 func guardDescriberRecap(playerID string) gameGuard {
-	return func(game *domain.Game) error {
+	return func(game lockedGame) error {
 		if game.Stage != domain.StagePlay {
 			return domain.CommandError{Code: "WRONG_STAGE"}
 		}
@@ -120,8 +120,8 @@ func (r *Registry) ExpireRecaps(now time.Time) []RecapConfirmTransition {
 			continue
 		}
 		gameID := game.ID
-		result := r.confirmTurnCloseLocked(gameID, game, now)
-		r.recordProgressLocked(game)
+		result := r.confirmTurnCloseLocked(gameID, hold(game), now)
+		r.recordProgressLocked(hold(game))
 		transitions = append(transitions, RecapConfirmTransition{
 			GameID:  gameID,
 			Result:  result,

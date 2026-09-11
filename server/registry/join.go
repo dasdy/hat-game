@@ -35,7 +35,7 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 	// has already lost it to SweepGrace, and comes back as an ordinary connected Player.
 	if rejoinToken != "" {
 		if player := game.PlayerByToken(rejoinToken); player != nil {
-			return r.reclaimLocked(game, player), nil
+			return r.reclaimLocked(hold(game), player), nil
 		}
 		// Fall through to the client-key / fresh-seat path when the token does not match (ignored).
 	}
@@ -44,7 +44,7 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 	// only its ClientKey. A second tab presenting the same key reclaims the seat the first tab made
 	// rather than minting a duplicate roster seat.
 	if player := game.PlayerByClientKey(clientKey); player != nil {
-		return r.reclaimLocked(game, player), nil
+		return r.reclaimLocked(hold(game), player), nil
 	}
 
 	name, err := domain.ValidateNickname(nickname)
@@ -75,11 +75,11 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 
 // reclaimLocked restores a held seat to connected and builds its JoinResult. The Host title is
 // left untouched — a Host who returns after the grace window already lost it to SweepGrace and
-// comes back an ordinary connected Player. The caller holds the registry lock.
-func (r *Registry) reclaimLocked(game *domain.Game, player *domain.Player) JoinResult {
+// comes back an ordinary connected Player.
+func (r *Registry) reclaimLocked(game lockedGame, player *domain.Player) JoinResult {
 	player.Reconnect()
 	return JoinResult{
-		Player:      rosterView(game, player),
+		Player:      rosterView(game.Game, player),
 		Token:       player.RejoinToken,
 		HostID:      game.HostID,
 		Reconnected: true,

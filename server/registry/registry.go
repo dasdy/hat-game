@@ -255,7 +255,7 @@ func (r *Registry) RecordProgress(id string) bool {
 	if !ok {
 		return false
 	}
-	r.recordProgressLocked(g)
+	r.recordProgressLocked(hold(g))
 	return true
 }
 
@@ -288,9 +288,9 @@ func (r *Registry) Snapshot() []domain.Game {
 	return out
 }
 
-// recordProgressLocked bumps a Game's no-progress clock to now. The caller must hold r.mu for write.
+// recordProgressLocked bumps a Game's no-progress clock to now.
 // Gameplay progress paths call this on turn started, Entry guessed, turn ended, and round
 // advanced so the in-play reaper only fires on a genuinely stalled Game.
-func (r *Registry) recordProgressLocked(game *domain.Game) {
+func (r *Registry) recordProgressLocked(game lockedGame) {
 	game.RecordProgress(r.now())
 }

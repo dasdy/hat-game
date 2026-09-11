@@ -29,7 +29,7 @@ type removeEntryResult struct {
 
 // SubmitEntry appends one author-private Entry during Submission.
 func (r *Registry) SubmitEntry(gameID, playerID, text string) (SubmitEntryResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (SubmitEntryResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (SubmitEntryResult, error) {
 		if game.PlayerByID(playerID) == nil {
 			return SubmitEntryResult{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
@@ -56,7 +56,7 @@ func (r *Registry) SubmitEntry(gameID, playerID, text string) (SubmitEntryResult
 // keeping its list position and stable ID (issue 70). The Entry count is unchanged, so a
 // fully-submitted author stays "done".
 func (r *Registry) EditEntry(gameID, playerID, entryID, text string) (editEntryResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (editEntryResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (editEntryResult, error) {
 		if game.PlayerByID(playerID) == nil {
 			return editEntryResult{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
@@ -83,7 +83,7 @@ func (r *Registry) EditEntry(gameID, playerID, entryID, text string) (editEntryR
 // RemoveEntry deletes one of the author's own not-yet-sealed Entries (issue 70). Dropping below
 // the quota re-opens the author's "done" state, which is derived from the count.
 func (r *Registry) RemoveEntry(gameID, playerID, entryID string) (removeEntryResult, error) {
-	return mutateLocked(r, gameID, func(game *domain.Game) (removeEntryResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (removeEntryResult, error) {
 		if game.PlayerByID(playerID) == nil {
 			return removeEntryResult{}, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}

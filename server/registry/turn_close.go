@@ -10,7 +10,7 @@ import (
 // closeTurnIntoRecapLocked is the single entry path for ending an in-progress Turn into recap
 // (timeout or drawable-empty Hat). Rotation does not advance until confirmTurnCloseLocked.
 func (r *Registry) closeTurnIntoRecapLocked(
-	game *domain.Game, now time.Time, reason string, pending domain.GotItBoundary,
+	game lockedGame, now time.Time, reason string, pending domain.GotItBoundary,
 ) recapResult {
 	game.EnterRecapPhase(now, reason, pending)
 	r.recordProgressLocked(game)
@@ -19,7 +19,7 @@ func (r *Registry) closeTurnIntoRecapLocked(
 		Reason:         reason,
 		Scores:         game.ScoresCopy(),
 		HatSize:        len(game.Hat),
-		Turn:           turnWire(game),
+		Turn:           turnWire(game.Game),
 		TurnScore:      game.TurnScoreFromLog(),
 		WordsReturning: game.WordsReturningFromLog(),
 		RecapDeadline:  game.RecapDeadline.UnixMilli(),
@@ -29,7 +29,7 @@ func (r *Registry) closeTurnIntoRecapLocked(
 // confirmTurnCloseLocked finalizes recap: recompute scores, merge Penalty hold, then carry over,
 // intermission, finish, or advance rotation per the settled Hat. Used by manual confirm and recap
 // expiry.
-func (r *Registry) confirmTurnCloseLocked(gameID string, game *domain.Game, now time.Time) ConfirmRecapResult {
+func (r *Registry) confirmTurnCloseLocked(gameID string, game lockedGame, now time.Time) ConfirmRecapResult {
 	// Capture before clearRecap wipes RecapReason: a Round boundary reached because the unit
 	// emptied the Hat while the clock was still running (reason hatEmpty) carries the leftover time
 	// into the next Round for the same unit (issue 75, ADR 0016). A Round that ends via timeout —
@@ -53,7 +53,7 @@ func (r *Registry) confirmTurnCloseLocked(gameID string, game *domain.Game, now 
 	// in-hand Entry marked Got it in recap leaves the Hat for good (issue 68). Recompute the
 	// boundary from the settled Hat so the Round ends exactly when nothing remains to draw —
 	// including a timeout whose last Entry was credited in recap instead of returned.
-	pending := domain.RecapBoundaryFromHat(game)
+	pending := domain.RecapBoundaryFromHat(game.Game)
 
 	// A mid-Turn Hat exhaustion on a non-final Round carries over instead of opening an
 	// intermission (issue 75, ADR 0016). CarryRemaining was captured at recap entry; keep it so the
@@ -74,7 +74,7 @@ func (r *Registry) confirmTurnCloseLocked(gameID string, game *domain.Game, now 
 		return ConfirmRecapResult{
 			Boundary:   domain.GotItFinished,
 			Scores:     game.ScoresCopy(),
-			Scoreboard: scoreboardWire(game),
+			Scoreboard: scoreboardWire(game.Game),
 			Stats:      gameStatsWire(game.BuildStats()),
 		}
 	case domain.GotItRoundEnded:
@@ -85,7 +85,7 @@ func (r *Registry) confirmTurnCloseLocked(gameID string, game *domain.Game, now 
 			Boundary:             domain.GotItRoundEnded,
 			Scores:               game.ScoresCopy(),
 			HatSize:              len(game.Hat),
-			Turn:                 turnWire(game),
+			Turn:                 turnWire(game.Game),
 			Round:                game.Round,
 			RoundScores:          game.RoundScoresCopy(),
 			IntermissionDeadline: game.IntermissionUntil.UnixMilli(),
@@ -98,7 +98,7 @@ func (r *Registry) confirmTurnCloseLocked(gameID string, game *domain.Game, now 
 			Boundary: domain.GotItContinue,
 			Scores:   game.ScoresCopy(),
 			HatSize:  len(game.Hat),
-			Turn:     turnWire(game),
+			Turn:     turnWire(game.Game),
 		}
 	}
 }
@@ -107,7 +107,7 @@ func (r *Registry) confirmTurnCloseLocked(gameID string, game *domain.Game, now 
 // the Turn, the Hat refills, and the Turn re-arms awaiting Start so the Describer resumes under the
 // new Round's rules with the leftover time (CarryRemaining, consumed by the next startTurnProgress).
 // No scoreboard intermission — the clock is continuous across the boundary (issue 75, ADR 0016).
-func (r *Registry) confirmRoundCarryLocked(game *domain.Game) ConfirmRecapResult {
+func (r *Registry) confirmRoundCarryLocked(game lockedGame) ConfirmRecapResult {
 	// Record any Entries still unguessed as this Round closes, before the Hat refills (issue 79).
 	game.CaptureUnguessedAtRoundEnd()
 	game.Round++
@@ -119,7 +119,7 @@ func (r *Registry) confirmRoundCarryLocked(game *domain.Game) ConfirmRecapResult
 		Boundary:    domain.GotItRoundCarry,
 		Scores:      game.ScoresCopy(),
 		HatSize:     len(game.Hat),
-		Turn:        turnWire(game),
+		Turn:        turnWire(game.Game),
 		Round:       game.Round,
 		RoundScores: game.RoundScoresCopy(),
 	}
