@@ -38,6 +38,7 @@ const errorKeys: Record<string, string> = {
   NOT_YOUR_SEAT: 'errors:notYourSeat',
   NOT_HANDOFF_SAFE: 'errors:notHandoffSafe',
   INVALID_TOKEN: 'errors:invalidToken',
+  REJOIN_REJECTED: 'errors:rejoinRejected',
   NOT_IN_INTERMISSION: 'errors:notInIntermission',
   NOT_IN_RECAP: 'errors:notInRecap',
   INVALID_OUTCOME: 'errors:invalidOutcome',

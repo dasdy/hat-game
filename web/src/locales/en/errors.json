@@ -32,6 +32,7 @@
   "notYourSeat": "that seat isn't yours",
   "notHandoffSafe": "finish your turn before handing off",
   "invalidToken": "that rejoin link isn't valid",
+  "rejoinRejected": "couldn't restore your seat — leave and join again, or retry",
   "notInIntermission": "wait for the round break to continue",
   "notInRecap": "there's no turn recap right now",
   "invalidOutcome": "that outcome isn't allowed",

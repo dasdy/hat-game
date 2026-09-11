@@ -46,6 +46,7 @@ export interface UseGameResult {
   strokeTraffic: StrokeTrafficSnapshot
   takeOver: () => void
   retryConnection: () => void
+  clearError: () => void
 }
 
 export type GameTransportFactory = (
@@ -138,7 +139,8 @@ export function useGame(
       },
       onError: (code) => {
         setErrorCode(code)
-        setStatus('error')
+        // Fatal only before a seat is claimed; mid-game command errors stay inline (ADR 0019).
+        setStatus((prev) => (prev === 'joined' ? prev : 'error'))
       },
       onEnded: (reason) => {
         setEndedReason(reason)
@@ -208,8 +210,16 @@ export function useGame(
 
   const retryConnection = useMemo(
     () => () => {
+      setErrorCode(null)
       setStatus('connecting')
       transportRef.current?.retryConnection()
+    },
+    [],
+  )
+
+  const clearError = useMemo(
+    () => () => {
+      setErrorCode(null)
     },
     [],
   )
@@ -226,5 +236,6 @@ export function useGame(
     strokeTraffic,
     takeOver,
     retryConnection,
+    clearError,
   }
 }

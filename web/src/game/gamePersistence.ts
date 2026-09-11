@@ -3,6 +3,7 @@ import {
   readSeatTokens,
   removeSeatToken,
   clearSeatTokens,
+  clearClientKey,
   writeActivePlayerId,
   writeSeatToken,
 } from '../storage'
@@ -71,4 +72,10 @@ export function removePlayerSeat(gameId: string, playerId: string): void {
 
 export function clearGameSeats(gameId: string): void {
   clearSeatTokens(gameId)
+}
+
+/** Leave: forget every reclaim credential for this Game on this browser (ADR 0019). */
+export function clearGameCredentials(gameId: string): void {
+  clearSeatTokens(gameId)
+  clearClientKey(gameId)
 }

@@ -151,3 +151,11 @@ export function clearSeatTokens(gameId: string): void {
   }
   localStorage.removeItem(rejoinKey(gameId))
 }
+
+/** Drops this browser's Client key for a Game (ADR 0019 — Leave forgets the seat). */
+export function clearClientKey(gameId: string): void {
+  if (!hasLocalStorage()) {
+    return
+  }
+  localStorage.removeItem(clientKeyKey(gameId))
+}

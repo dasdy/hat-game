@@ -8,7 +8,9 @@ import { clearLocalGame } from '../local/localGameStorage'
 import LocalGameRouter from '../local/LocalGameRouter'
 import { readResumableLocalGame } from '../local/readResumableLocalGame'
 import { readNickname, writeNickname } from '../storage'
+import { clearGameCredentials } from './gamePersistence'
 import GameRouter from './GameRouter'
+import { codeFromUrl, stripCodeFromUrl, writeCodeToUrl } from './joinCodeUrl'
 import NicknameView from './NicknameView'
 import SplashView from './SplashView'
 
@@ -23,12 +25,6 @@ type Phase =
       nickname: string
     }
   | { name: 'local'; resume: boolean }
-
-function codeFromUrl(): string {
-  return (
-    new URLSearchParams(window.location.search).get('code')?.toUpperCase() ?? ''
-  )
-}
 
 function defaultHostNickname(): string {
   const saved = readNickname().trim()
@@ -89,6 +85,12 @@ export default function GameApp() {
     [t],
   )
 
+  function leaveOnlineGame(gameId: string) {
+    clearGameCredentials(gameId)
+    stripCodeFromUrl()
+    refreshSplash()
+  }
+
   function handlePlayLocal() {
     clearLocalGame()
     writeNickname(defaultHostNickname())
@@ -116,6 +118,7 @@ export default function GameApp() {
     setError(null)
     try {
       const game = await createGame()
+      writeCodeToUrl(game.joinCode)
       setPhase({
         name: 'nickname',
         gameId: game.id,
@@ -135,6 +138,7 @@ export default function GameApp() {
     try {
       const joinCode = code.toUpperCase()
       const resolved = await resolveCode(joinCode)
+      writeCodeToUrl(joinCode)
       setPhase({
         name: 'nickname',
         gameId: resolved.id,
@@ -162,7 +166,11 @@ export default function GameApp() {
     })
   }
 
-  function backToSplash() {
+  function backToSplashFromNickname() {
+    if (phase.name === 'nickname') {
+      clearGameCredentials(phase.gameId)
+    }
+    stripCodeFromUrl()
     refreshSplash()
   }
 
@@ -200,7 +208,7 @@ export default function GameApp() {
           joinCode={phase.joinCode}
           initialNickname={readNickname()}
           onConfirm={handleConfirm}
-          onBack={backToSplash}
+          onBack={backToSplashFromNickname}
         />
       )}
 
@@ -210,7 +218,9 @@ export default function GameApp() {
           joinCode={phase.joinCode}
           link={phase.link}
           nickname={phase.nickname}
-          onLeave={backToSplash}
+          onLeave={() => {
+            leaveOnlineGame(phase.gameId)
+          }}
         />
       )}
 
@@ -218,7 +228,9 @@ export default function GameApp() {
         <LocalGameRouter
           hostNickname={defaultHostNickname()}
           resume={phase.resume}
-          onLeave={backToSplash}
+          onLeave={() => {
+            refreshSplash()
+          }}
           onDiscarded={handleLocalDiscarded}
         />
       )}

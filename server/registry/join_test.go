@@ -135,9 +135,53 @@ func TestJoinReclaimsSeatByToken(t *testing.T) {
 		t.Fatalf("reclaim created a duplicate seat: roster = %d", len(reg.Get(game.ID).Players))
 	}
 
-	// An unknown token in Play falls through to the new-seat path and is rejected by stage.
+	// An unknown token with no client key must not mint a seat (ADR 0019).
 	if _, err := reg.Join(game.ID, "Theo", "stale-token", ""); err == nil {
-		t.Fatalf("stale token mid-Play should fall through to a rejected new join")
+		t.Fatalf("stale token mid-Play should reject reclaim")
+	} else {
+		assertCommandError(t, err, "REJOIN_REJECTED")
+	}
+}
+
+func TestJoinStaleTokenReclaimsViaClientKey(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	host, err := reg.Join(game.ID, "Mara", "", "browser-1")
+	if err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	reg.Disconnect(game.ID, host.Player.ID)
+
+	again, err := reg.Join(game.ID, "Mara", "stale-token", "browser-1")
+	if err != nil {
+		t.Fatalf("stale token with client key: %v", err)
+	}
+	if !again.Reconnected || again.Player.ID != host.Player.ID {
+		t.Fatalf("reclaim = %+v, want seat %q", again, host.Player.ID)
+	}
+	if got := len(reg.Get(game.ID).Players); got != 1 {
+		t.Fatalf("roster = %d, want 1", got)
+	}
+}
+
+func TestJoinStaleTokenWithoutClientKeyRejects(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	host, err := reg.Join(game.ID, "Mara", "", "browser-1")
+	if err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	before := len(reg.Get(game.ID).Players)
+
+	_, err = reg.Join(game.ID, "Ghost", "stale-token", "other-browser")
+	assertCommandError(t, err, "REJOIN_REJECTED")
+	if got := len(reg.Get(game.ID).Players); got != before {
+		t.Fatalf("roster grew to %d after rejected reclaim", got)
+	}
+	if p := reg.Get(game.ID).PlayerByID(host.Player.ID); p == nil {
+		t.Fatalf("original seat missing")
 	}
 }
 
