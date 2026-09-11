@@ -680,7 +680,8 @@ export class GameConnection {
       env.type === 'roundEnded' ||
       env.type === 'roundStarted'
     ) {
-      this.canvas.clearCanvas()
+      const payload = env.payload as { canvasGen?: number } | undefined
+      this.canvas.clearCanvas(payload?.canvasGen)
     }
     this.emit()
   }

@@ -404,6 +404,78 @@ describe('GameConnection drawing canvas', () => {
     expect(last(canvases).strokes).toHaveLength(0)
   })
 
+  it('applies stamped strokes after turnStarted adopts canvasGen (live guesser path)', () => {
+    const { socket, canvases } = connect()
+    // E2E path: no drawing snapshot with canvasGen — only the turnStarted delta.
+    socket.receive({
+      seq: 1,
+      type: 'turnStarted',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 'p1', describerId: 'p1' },
+        hatSize: 5,
+        turnScore: 0,
+        canvasGen: 7,
+      },
+    })
+    socket.receive({
+      seq: 2,
+      type: 'strokeStarted',
+      payload: {
+        id: 's1',
+        color: '#1a1a2e',
+        width: 5,
+        point: { x: 0.3, y: 0.3 },
+        canvasGen: 7,
+      },
+    })
+    expect(last(canvases).liveStroke?.id).toBe('s1')
+  })
+
+  it('applies stamped strokes after entryGuessed adopts the next canvasGen', () => {
+    const { socket, canvases } = connect()
+    socket.receive(drawingSnapshot(undefined, 4))
+    socket.receive({
+      seq: 5,
+      type: 'strokeStarted',
+      payload: {
+        id: 'old',
+        color: '#000',
+        width: 5,
+        point: { x: 0.1, y: 0.1 },
+        canvasGen: 4,
+      },
+    })
+    socket.receive({
+      seq: 5,
+      type: 'strokeEnded',
+      payload: { id: 'old', canvasGen: 4 },
+    })
+    socket.receive({
+      seq: 6,
+      type: 'entryGuessed',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 'p1', describerId: 'p1' },
+        hatSize: 2,
+        scores: { p1: 1 },
+        turnScore: 1,
+        canvasGen: 5,
+      },
+    })
+    expect(last(canvases).strokes).toHaveLength(0)
+    socket.receive({
+      seq: 7,
+      type: 'strokeStarted',
+      payload: {
+        id: 'next',
+        color: '#ff5a5f',
+        width: 5,
+        point: { x: 0.2, y: 0.2 },
+        canvasGen: 5,
+      },
+    })
+    expect(last(canvases).liveStroke?.id).toBe('next')
+  })
+
   it('does not duplicate ink when a snapshot already contains the relayed stroke', () => {
     const { socket, canvases } = connect()
     socket.receive(

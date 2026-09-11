@@ -155,7 +155,7 @@ func (h *Hub) handleStartTurn(reg *registry.Registry, gameID string, conn *wsCon
 		if result.Entry.ID != "" {
 			entry = &result.Entry
 		}
-		return registry.TurnEventPayload(result.Turn, result.HatSize, nil, 0, entry, "", view)
+		return registry.TurnEventPayload(result.Turn, result.HatSize, nil, 0, entry, "", result.CanvasGen, view)
 	})
 }
 

@@ -169,7 +169,7 @@ func (b *Broadcaster) fanOutScoredEntry(
 		b.transport.scopedBroadcast(gameID, result.Seq, continueEvent, &scope, func(view registry.RecipientView) any {
 			return registry.TurnEventPayload(
 				result.Turn, result.HatSize, result.Scores, result.TurnScore,
-				result.NextEntry, result.GuessedText, view,
+				result.NextEntry, result.GuessedText, result.CanvasGen, view,
 			)
 		})
 	case domain.GotItRoundCarry:

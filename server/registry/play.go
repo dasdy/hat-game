@@ -71,10 +71,11 @@ func (r *Registry) StartPlay(gameID, hostActorID string) (startPlayResult, error
 // startTurnResult carries the started Turn: the drawn Entry (for the Describer) and the Turn
 // view (in-progress, with the deadline) for the broadcast.
 type startTurnResult struct {
-	Entry   EntryWire
-	HatSize int
-	Turn    TurnWire
-	Seq     uint64
+	Entry     EntryWire
+	HatSize   int
+	Turn      TurnWire
+	CanvasGen uint64
+	Seq       uint64
 }
 
 // StartTurn begins the Describer's Turn: it starts the server clock and draws the first Entry
@@ -97,10 +98,11 @@ func (r *Registry) StartTurn(gameID, playerID string, seatEpoch ...uint64) (star
 			entry = EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text}
 		}
 		return startTurnResult{
-			Entry:   entry,
-			HatSize: len(game.Hat),
-			Turn:    turnWire(game.Game),
-			Seq:     game.nextEventSeq(),
+			Entry:     entry,
+			HatSize:   len(game.Hat),
+			Turn:      turnWire(game.Game),
+			CanvasGen: game.CanvasGen,
+			Seq:       game.nextEventSeq(),
 		}, nil
 	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
@@ -122,6 +124,8 @@ type GotItResult struct {
 	GuessedText string
 	// Turn-continues only:
 	NextEntry *EntryWire // the next in-hand Entry (Describer-private)
+	// CanvasGen is the post-DrawEntry buffer generation while the Turn continues (stroke relay gate).
+	CanvasGen uint64
 	// Recap-entered (GotItEnterRecap):
 	Reason          string
 	TurnScore       int
@@ -150,6 +154,7 @@ func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) Got
 			TurnScore:       game.TurnScoreFromLog(),
 			NextEntry:       &EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
 			Turn:            turnWire(game.Game),
+			CanvasGen:       game.CanvasGen,
 		}
 	}
 	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap

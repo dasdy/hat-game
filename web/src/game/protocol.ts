@@ -359,6 +359,8 @@ export interface TurnStartedPayload {
   hatSize: number
   /** Running net Score earned this Turn so far (issue: live turn HUD); 0 at Start. */
   turnScore: number
+  /** Drawing-buffer generation after the Entry draw wipe; live clients adopt it before stroke relays. */
+  canvasGen?: number
 }
 
 /** "Got it": +1 to the active Team and the next Entry drawn (Describer-only) while the Turn runs. */
@@ -373,6 +375,8 @@ export interface EntryGuessedPayload {
    * (ADR 0002); clients append it to the Turn's guessed list.
    */
   guessedText?: string
+  /** Drawing-buffer generation after the next-Entry wipe. */
+  canvasGen?: number
 }
 
 /** Penalty: −1 to the active scoring unit; the next Entry drawn (Describer-only) while the Turn runs. */
@@ -382,6 +386,8 @@ export interface EntryPenalizedPayload {
   scores: Record<string, number>
   /** Running net Score earned this Turn so far. */
   turnScore: number
+  /** Drawing-buffer generation after the next-Entry wipe. */
+  canvasGen?: number
 }
 
 /** The Turn ended: clock expired or the Hat had no drawable Entries (only Penalty hold remained). */

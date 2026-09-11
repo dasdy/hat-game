@@ -122,6 +122,38 @@ describe('CanvasStore', () => {
     expect(store.getView().liveStroke).toBeNull()
   })
 
+  it('adopts canvasGen on clear so a live relay can paint after an Entry boundary', () => {
+    const store = new CanvasStore()
+    // Empty canvas + generation adopt (turnStarted / entryGuessed path): gen must stick
+    // even when clear is otherwise a no-op, or stamped relays stay rejected forever.
+    expect(store.clear(7)).toBe(false)
+    expect(
+      store.applyStrokeStarted({
+        id: 's1',
+        color: '#1a1a2e',
+        width: 5,
+        point: { x: 0.3, y: 0.3 },
+        canvasGen: 7,
+      }),
+    ).toBe(true)
+    expect(store.getView().liveStroke?.id).toBe('s1')
+  })
+
+  it('rejects stamped relays after a clear with no canvasGen until the next adopt', () => {
+    const store = new CanvasStore()
+    store.loadSnapshot([], 3)
+    store.clear()
+    expect(
+      store.applyStrokeStarted({
+        id: 'stale',
+        color: '#000',
+        width: 5,
+        point: { x: 0.1, y: 0.1 },
+        canvasGen: 3,
+      }),
+    ).toBe(false)
+  })
+
   it('does not double-paint a stroke already present in a snapshot', () => {
     const store = new CanvasStore()
     store.loadSnapshot(

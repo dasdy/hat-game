@@ -193,19 +193,23 @@ export class CanvasSync {
     this.emitCanvas()
   }
 
-  /** Wipes the canvas when the in-hand Entry leaves play (server buffer boundary). */
-  clearCanvas(): void {
+  /**
+   * Wipes the canvas when the in-hand Entry leaves play (server buffer boundary).
+   * `canvasGen` is the post-wipe server generation from turnStarted / entryGuessed / …
+   */
+  clearCanvas(canvasGen?: number): void {
     if (
       this.strokeTraffic.actual.messages > 0 ||
       this.strokeTraffic.baseline.messages > 0
     ) {
       logStrokeTraffic('outbound', this.strokeTraffic)
     }
-    if (!this.store.clear()) {
-      return
-    }
+    // Always run clear so an empty canvas still adopts / invalidates canvasGen.
+    const wiped = this.store.clear(canvasGen)
     this.resetStrokeTraffic()
-    this.emitCanvas()
+    if (wiped) {
+      this.emitCanvas()
+    }
   }
 
   private recordActualOutbound(
