@@ -19,6 +19,8 @@ const SERVER_EVENT_TYPES = new Set<ServerEventType>([
   'settingsChanged',
   'stageChanged',
   'entrySubmitted',
+  'entryEdited',
+  'entryRemoved',
   'turnStarted',
   'entryGuessed',
   'entryPenalized',

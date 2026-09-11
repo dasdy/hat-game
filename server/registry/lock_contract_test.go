@@ -11,7 +11,7 @@ import (
 // Compile-time assertions: expect-lock helpers take lockedGame, not *domain.Game.
 // Reverting a signature to *domain.Game fails this file's compile.
 type (
-	resolveOutcomeFn = func(*Registry, lockedGame, time.Time) (GotItResult, error)
+	resolveOutcomeFn = func(*Registry, lockedGame, time.Time) GotItResult
 	startRoundFn     = func(*Registry, lockedGame)
 	recordProgressFn = func(*Registry, lockedGame)
 	confirmCarryFn   = func(*Registry, lockedGame) ConfirmRecapResult
@@ -76,7 +76,7 @@ func hammerOneGameCommand(reg *Registry, gameID, describer, other string, n int)
 	case 4:
 		_, _ = reg.GotIt(gameID, other, "")
 	case 5:
-		_, _ = reg.ScopedSnapshot(gameID, describer)
+		_, _, _ = reg.ScopedSnapshot(gameID, describer)
 	case 6:
 		_, _ = reg.HostID(gameID)
 		_, _ = reg.HandoffSafe(gameID)

@@ -28,20 +28,20 @@ export class FakeWebSocket {
 
   close(): void {
     this.readyState = FakeWebSocket.CLOSED
-    this.emit('close', {})
+    this.emit('close', { target: this })
   }
 
   open(): void {
     this.readyState = FakeWebSocket.OPEN
-    this.emit('open', {})
+    this.emit('open', { target: this })
   }
 
   receive(envelope: unknown): void {
-    this.emit('message', { data: JSON.stringify(envelope) })
+    this.emit('message', { data: JSON.stringify(envelope), target: this })
   }
 
   receiveRaw(data: string): void {
-    this.emit('message', { data })
+    this.emit('message', { data, target: this })
   }
 
   private emit(type: string, event: unknown): void {

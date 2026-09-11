@@ -59,6 +59,29 @@ func TestRegistryGetAndDelete(t *testing.T) {
 	reg.Delete(game.ID) // second delete is a no-op
 }
 
+func TestDeleteIfConditional(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+
+	if deleted := reg.DeleteIf(game.ID, func(*domain.Game) bool { return false }); deleted {
+		t.Fatal("DeleteIf must not delete when the predicate is false")
+	}
+	if reg.Get(game.ID) == nil {
+		t.Fatal("game vanished after rejected DeleteIf")
+	}
+
+	if deleted := reg.DeleteIf(game.ID, func(*domain.Game) bool { return true }); !deleted {
+		t.Fatal("DeleteIf must delete when the predicate is true")
+	}
+	if reg.Get(game.ID) != nil {
+		t.Fatal("game survived after accepted DeleteIf")
+	}
+	if deleted := reg.DeleteIf(game.ID, func(*domain.Game) bool { return true }); deleted {
+		t.Fatal("DeleteIf on a missing game must return false")
+	}
+}
+
 func TestRegistrySnapshotIsACopy(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -170,7 +193,7 @@ func assertRegistryReads(t *testing.T, reg *Registry, games []*domain.Game) {
 		if _, ok := reg.GetByJoinCode(game.JoinCode); !ok {
 			t.Errorf("GetByJoinCode(%q) = false, want true", game.JoinCode)
 		}
-		if _, ok := reg.ScopedSnapshot(game.ID, ""); !ok {
+		if _, _, ok := reg.ScopedSnapshot(game.ID, ""); !ok {
 			t.Errorf("ScopedSnapshot(%q) = false, want true", game.ID)
 		}
 		if _, ok := reg.ScopeOf(game.ID); !ok {

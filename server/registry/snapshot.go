@@ -4,14 +4,14 @@ package registry
 // live Game (Stage, Submissions) is never read while another command mutates it. Building the base
 // roster (buildSnapshot) and applying the per-recipient overlay (ScopeSnapshot) must share one
 // lock hold; doing them separately reintroduces the race a hub-side ScopeSnapshot would create.
-func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (SnapshotPayload, bool) {
+func (r *Registry) ScopedSnapshot(gameID, recipientPlayerID string) (SnapshotPayload, uint64, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	game, exists := r.games[gameID]
 	if !exists {
-		return SnapshotPayload{}, false
+		return SnapshotPayload{}, 0, false
 	}
-	return scopeSnapshot(buildSnapshot(game), game, recipientPlayerID), true
+	return scopeSnapshot(buildSnapshot(game), game, recipientPlayerID), game.EventSeq, true
 }
 
 // ScopeOf captures the immutable scoping state an event fan-out needs, under the registry lock,

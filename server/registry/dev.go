@@ -17,7 +17,7 @@ import (
 // Entry becomes an editable missed recap row and the Turn enters recap (issue 68, ADR 0010). It is
 // the single-game analogue of ExpireTurns with the same reason and boundary, so clients see an
 // identical timeout recap.
-func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
+func (r *Registry) DevSkipTurn(gameID, hostActorID string) (RecapTransition, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (RecapTransition, error) {
 		if game.Stage != domain.StagePlay || !game.InTurnProgress() {
 			return RecapTransition{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
@@ -33,8 +33,9 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 			DescriberID: describerID,
 			Scope:       scopeFromGame(game.Game),
 			Payload:     buildTurnRecapPayload(game.Game),
+			Seq:         game.nextEventSeq(),
 		}, nil
-	})
+	}, guardHost(hostActorID))
 }
 
 // DevJumpToRound discards the current Round's in-progress state and advances to the start of the
@@ -42,7 +43,7 @@ func (r *Registry) DevSkipTurn(gameID string) (RecapTransition, error) {
 // rotation pointers carry forward exactly like a real Round boundary (startNextRoundLocked). In-hand,
 // Penalty-hold, and recap state are cleared first so the next Round starts clean. It is a no-op
 // error on the final Round (use DevJumpToFinished to end the Game).
-func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
+func (r *Registry) DevJumpToRound(gameID, hostActorID string) (RoundTransition, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (RoundTransition, error) {
 		if game.Stage != domain.StagePlay {
 			return RoundTransition{}, domain.CommandError{Code: "WRONG_STAGE"}
@@ -62,8 +63,9 @@ func (r *Registry) DevJumpToRound(gameID string) (RoundTransition, error) {
 		return RoundTransition{
 			GameID:  game.ID,
 			Payload: roundStartedPayload(game.Game),
+			Seq:     game.nextEventSeq(),
 		}, nil
-	})
+	}, guardHost(hostActorID))
 }
 
 // DevFinishResult carries the final tally for the dev Jump-to-Finished broadcast.
@@ -71,13 +73,14 @@ type DevFinishResult struct {
 	Scores     map[string]int
 	Scoreboard *ScoreboardWire
 	Stats      *GameStatsWire
+	Seq        uint64
 }
 
 // DevJumpToFinished ends the Game immediately with the current Scores, for testing the end screen.
 // Only meaningful during Play (that is where cumulative Scores exist); it reuses game.finish and
 // ScoreboardWire so the Finished state matches a real Game-over. Stats reflect whatever real
 // telemetry accrued (usually none on a jump) — DevDemoFinished seeds representative fake stats.
-func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
+func (r *Registry) DevJumpToFinished(gameID, hostActorID string) (DevFinishResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (DevFinishResult, error) {
 		if game.Stage != domain.StagePlay {
 			return DevFinishResult{}, domain.CommandError{Code: "WRONG_STAGE"}
@@ -90,15 +93,16 @@ func (r *Registry) DevJumpToFinished(gameID string) (DevFinishResult, error) {
 			Scores:     game.ScoresCopy(),
 			Scoreboard: scoreboardWire(game.Game),
 			Stats:      gameStatsWire(game.BuildStats()),
+			Seq:        game.nextEventSeq(),
 		}, nil
-	})
+	}, guardHost(hostActorID))
 }
 
 // DevDemoFinished ends the Game with representative FAKE fun-stats seeded, so the Finished-screen
 // stats/awards surface (issues 79, 80) can be previewed without playing a full Game. The fake
 // words are clearly invented; the Describer awards are keyed on real roster Player IDs so their
 // subjects resolve to real nicknames. Dev-gated (HAT_DEV_MODE) — never reachable by real players.
-func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
+func (r *Registry) DevDemoFinished(gameID, hostActorID string) (DevFinishResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (DevFinishResult, error) {
 		if game.Stage != domain.StagePlay {
 			return DevFinishResult{}, domain.CommandError{Code: "WRONG_STAGE"}
@@ -112,8 +116,9 @@ func (r *Registry) DevDemoFinished(gameID string) (DevFinishResult, error) {
 			Scores:     game.ScoresCopy(),
 			Scoreboard: scoreboardWire(game.Game),
 			Stats:      gameStatsWire(game.BuildStats()),
+			Seq:        game.nextEventSeq(),
 		}, nil
-	})
+	}, guardHost(hostActorID))
 }
 
 // devFilledEntry is one generated Entry produced by DevFillEntries, shaped like a normal
@@ -124,13 +129,14 @@ type devFilledEntry struct {
 	Text     string
 	Count    int
 	Done     bool
+	Seq      uint64
 }
 
 // DevFillEntries tops up every roster Player's Submissions to EntriesPerPlayer with generated
 // themed words, filling only the missing Entries (any real Entries a Player already typed are
 // left untouched). Generated Entries use the same draft shape as SubmitEntry, so seal-on-Start is
 // unchanged and partial seal still works. Submission stage only.
-func (r *Registry) DevFillEntries(gameID string) ([]devFilledEntry, error) {
+func (r *Registry) DevFillEntries(gameID, hostActorID string) ([]devFilledEntry, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) ([]devFilledEntry, error) {
 		filled := make([]devFilledEntry, 0)
 		for _, player := range game.Players {
@@ -144,9 +150,10 @@ func (r *Registry) DevFillEntries(gameID string) ([]devFilledEntry, error) {
 					Text:     entry.Text,
 					Count:    count,
 					Done:     count >= game.EntriesPerPlayer,
+					Seq:      game.nextEventSeq(),
 				})
 			}
 		}
 		return filled, nil
-	}, guardSubmission)
+	}, guardHost(hostActorID), guardSubmission)
 }

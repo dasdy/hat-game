@@ -15,7 +15,7 @@ func reachFFAPlay(t *testing.T, reg *Registry, names []string, entries ...string
 	t.Helper()
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, names...)
-	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	lockRosterOK(t, reg, game.ID)
@@ -24,7 +24,7 @@ func reachFFAPlay(t *testing.T, reg *Registry, names []string, entries ...string
 			t.Fatalf("SubmitEntry %q: %v", text, err)
 		}
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	return game.ID, players

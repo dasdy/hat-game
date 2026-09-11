@@ -44,7 +44,7 @@ func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
 	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
@@ -60,17 +60,17 @@ func TestStartTurnHonorsLobbyConfiguredTurnDuration(t *testing.T) {
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
 	reg := withClock(now)
 	game := mustCreate(t, reg)
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	wantTurn := 90
-	if _, err := reg.UpdateSettings(game.ID, nil, &wantTurn, nil, nil); err != nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &wantTurn, nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
@@ -383,12 +383,12 @@ func TestStartNextRoundSkipsIntermission(t *testing.T) {
 		t.Fatalf("intermission advanced before skip: %d transitions", len(got))
 	}
 
-	payload, err := reg.StartNextRound(gameID)
+	transition, err := reg.StartNextRound(gameID)
 	if err != nil {
 		t.Fatalf("StartNextRound: %v", err)
 	}
-	if payload.Round != 2 {
-		t.Fatalf("payload round = %v, want 2", payload.Round)
+	if transition.Payload.Round != 2 {
+		t.Fatalf("payload round = %v, want 2", transition.Payload.Round)
 	}
 	stored := reg.Get(gameID)
 	if stored.Round != 2 {
@@ -457,6 +457,148 @@ func TestStartNextRoundRaceWithAdvanceIntermissions(t *testing.T) {
 	}
 }
 
+// Concurrent skip versus auto-advance must advance the Round exactly once.
+func TestStartNextRoundConcurrentWithAdvanceIntermissions(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	_ = players
+	_ = teamA
+	_ = teamB
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != domain.GotItRoundEnded {
+		t.Fatalf("boundary = %q, want roundEnded", res.Boundary)
+	}
+
+	start := make(chan struct{})
+	startErr := make(chan error, 1)
+	advanceCount := make(chan int, 1)
+	go func() {
+		<-start
+		_, err := reg.StartNextRound(gameID)
+		startErr <- err
+	}()
+	go func() {
+		<-start
+		advanceCount <- len(reg.AdvanceIntermissions(now.Add(domain.DefaultIntermissionDuration + time.Second)))
+	}()
+	close(start)
+	err := <-startErr
+	advances := <-advanceCount
+	if reg.Get(gameID).Round != 2 {
+		t.Fatalf("round = %d, want 2 (exactly one advance)", reg.Get(gameID).Round)
+	}
+	if advances > 1 {
+		t.Fatalf("AdvanceIntermissions returned %d, want at most 1", advances)
+	}
+	if err != nil {
+		assertCommandError(t, err, "NOT_IN_INTERMISSION")
+		if advances != 1 {
+			t.Fatalf("when StartNextRound lost, AdvanceIntermissions = %d, want 1", advances)
+		}
+	} else if advances != 0 {
+		t.Fatalf("when StartNextRound won, AdvanceIntermissions = %d, want 0", advances)
+	}
+}
+
+// Live Got it / Penalty after the Turn deadline are rejected; recap missed remains the correction path.
+func TestGotItRejectedAfterDeadline(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck", "Telescope")
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	deadline := reg.Get(gameID).Deadline
+
+	// Equality still allows live scoring (ExpireTurns uses After).
+	reg.now = func() time.Time { return deadline }
+	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
+		t.Fatalf("GotIt at deadline: %v", err)
+	}
+	if reg.Get(gameID).Phase != domain.PhaseInProgress {
+		t.Fatalf("expected Turn still in progress after non-final GotIt, got %v", reg.Get(gameID).Phase)
+	}
+
+	reg.now = func() time.Time { return deadline.Add(time.Second) }
+	_, err := reg.GotIt(gameID, describer, "")
+	assertCommandError(t, err, "TURN_NOT_ACTIVE")
+	_, err = reg.Penalty(gameID, describer)
+	assertCommandError(t, err, "TURN_NOT_ACTIVE")
+	if reg.Get(gameID).Phase != domain.PhaseInProgress {
+		t.Fatal("rejected post-deadline commands must leave the Turn in progress for ExpireTurns")
+	}
+}
+
+func TestGotItVersusExpireTurnsOneWinner(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck", "Telescope")
+	_ = teamA
+	_ = teamB
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	deadline := reg.Get(gameID).Deadline
+	inHand := reg.Get(gameID).CurrentEntry.ID
+	past := deadline.Add(time.Second)
+	// GotIt reads r.now() (at deadline → allowed); ExpireTurns uses the past argument.
+	reg.now = func() time.Time { return deadline }
+
+	start := make(chan struct{})
+	gotItErr := make(chan error, 1)
+	expireCount := make(chan int, 1)
+	go func() {
+		<-start
+		_, err := reg.GotIt(gameID, describer, "")
+		gotItErr <- err
+	}()
+	go func() {
+		<-start
+		expireCount <- len(reg.ExpireTurns(past))
+	}()
+	close(start)
+	assertExclusiveGotItOrExpire(t, reg.Get(gameID), inHand, <-gotItErr, <-expireCount)
+}
+
+func assertExclusiveGotItOrExpire(
+	t *testing.T, stored *domain.Game, inHand string, gotItErr error, expires int,
+) {
+	t.Helper()
+	gotCredited, missed := turnLogOutcomes(stored, inHand)
+	switch {
+	case gotCredited && missed:
+		t.Fatal("same in-hand Entry both Got it and missed")
+	case gotItErr == nil && expires == 0 && !gotCredited:
+		t.Fatal("GotIt reported success but did not credit the in-hand Entry")
+	case gotItErr != nil && expires == 0:
+		t.Fatalf("both failed: gotIt=%v expires=0", gotItErr)
+	case expires > 1:
+		t.Fatalf("ExpireTurns returned %d, want at most 1", expires)
+	}
+}
+
+func turnLogOutcomes(stored *domain.Game, inHand string) (bool, bool) {
+	gotCredited := false
+	missed := false
+	for _, row := range stored.TurnLog {
+		if row.EntryID != inHand {
+			continue
+		}
+		switch row.Outcome {
+		case domain.TurnOutcomeGot:
+			gotCredited = true
+		case domain.TurnOutcomeMissed:
+			missed = true
+		}
+	}
+	return gotCredited, missed
+}
+
 func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
@@ -470,7 +612,7 @@ func TestRoundIntermissionHonorsConfiguredDuration(t *testing.T) {
 			t.Fatalf("SubmitEntry %q: %v", text, err)
 		}
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	if res := reachRoundIntermission(t, reg, game.ID, ""); res.Boundary != domain.GotItRoundEnded {

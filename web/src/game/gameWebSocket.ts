@@ -90,16 +90,28 @@ export class GameWebSocket {
   private openSocket(): void {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = `${proto}//${window.location.host}/ws?game=${encodeURIComponent(this.gameId)}`
+    // Assign the new socket before closing the previous one so a late close from the old
+    // instance cannot null the live socket or schedule a duplicate reconnect.
+    const previous = this.socket
     const socket = new WebSocket(url)
     this.socket = socket
-    socket.addEventListener('open', () => {
+    socket.addEventListener('open', (event) => {
+      if (event.target !== this.socket) {
+        return
+      }
       logConnection('open', { gameId: this.gameId })
       this.handlers.onOpen((cmd) => this.send(cmd))
     })
     socket.addEventListener('message', (event) => {
+      if (event.target !== this.socket) {
+        return
+      }
       this.handlers.onMessage(event.data as string)
     })
-    socket.addEventListener('close', () => {
+    socket.addEventListener('close', (event) => {
+      if (event.target !== this.socket) {
+        return
+      }
       logConnection('close', { gameId: this.gameId })
       this.socket = null
       this.handlers.onClose()
@@ -107,6 +119,9 @@ export class GameWebSocket {
         this.scheduleReconnect()
       }
     })
+    if (previous !== null && previous !== socket) {
+      previous.close()
+    }
   }
 
   private scheduleReconnect(): void {

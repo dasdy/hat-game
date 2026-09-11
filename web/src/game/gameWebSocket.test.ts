@@ -88,4 +88,34 @@ describe('GameWebSocket', () => {
       vi.useRealTimers()
     }
   })
+
+  it('ignores a stale close from a superseded socket after retryNow', () => {
+    vi.useFakeTimers()
+    try {
+      const onClose = vi.fn()
+      const ws = new GameWebSocket('game-1', {
+        onOpen: vi.fn(),
+        onMessage: vi.fn(),
+        onClose,
+        onReconnectGiveUp: vi.fn(),
+      })
+      ws.connect()
+      const first = FakeWebSocket.instances[0]
+      first.open()
+      first.close() // schedules reconnect
+      onClose.mockClear()
+
+      ws.retryNow()
+      const second = FakeWebSocket.instances[1]
+      second.open()
+      expect(ws.isOpen()).toBe(true)
+
+      // A delayed close from the first socket must not null the live one.
+      first.close()
+      expect(ws.isOpen()).toBe(true)
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

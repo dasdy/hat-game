@@ -427,6 +427,48 @@ func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
 	assertCommandError(t, err, "ENTRY_NOT_FOUND")
 }
 
+// A mixed revision batch must leave earlier rows untouched when a later revision fails.
+func TestReviseTurnOutcomeMixedBatchIsAtomic(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
+	useHardPenalty(t, reg, gameID)
+	describer := players[0].Player.ID
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
+		t.Fatalf("GotIt first: %v", err)
+	}
+	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
+		t.Fatalf("GotIt second: %v", err)
+	}
+	stored := reg.Get(gameID)
+	if stored.Phase != domain.PhaseRecap || len(stored.TurnLog) != 2 {
+		t.Fatalf("expected recap with 2 rows, got phase=%v log=%v", stored.Phase, stored.TurnLog)
+	}
+	firstID := stored.TurnLog[0].EntryID
+	secondID := stored.TurnLog[1].EntryID
+	beforeOutcomes := []string{stored.TurnLog[0].Outcome, stored.TurnLog[1].Outcome}
+	beforeScores := stored.ScoresCopy()
+
+	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
+		{EntryID: firstID, Outcome: domain.TurnOutcomePenalty},
+		{EntryID: secondID, Outcome: "bogus"},
+	})
+	assertCommandError(t, err, "INVALID_OUTCOME")
+
+	after := reg.Get(gameID)
+	if after.TurnLog[0].Outcome != beforeOutcomes[0] || after.TurnLog[1].Outcome != beforeOutcomes[1] {
+		t.Fatalf("log outcomes = %v/%v after rejected batch, want %v/%v",
+			after.TurnLog[0].Outcome, after.TurnLog[1].Outcome, beforeOutcomes[0], beforeOutcomes[1])
+	}
+	if after.Scores[after.ActiveTeamID()] != beforeScores[after.ActiveTeamID()] {
+		t.Fatalf("score changed after rejected batch: got %d want %d",
+			after.Scores[after.ActiveTeamID()], beforeScores[after.ActiveTeamID()])
+	}
+}
+
 // The in-hand Entry at Turn timeout is a "missed" row the Describer may reclassify in recap
 // (issue 68): the Guessers may have called it out right as the clock hit zero. Marking it Got it
 // credits the score and keeps the Entry out of the Hat (it was guessed, not returned).

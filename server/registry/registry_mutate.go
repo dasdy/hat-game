@@ -41,6 +41,13 @@ type lockedGame struct{ *domain.Game }
 
 func hold(game *domain.Game) lockedGame { return lockedGame{game} }
 
+// nextEventSeq advances the Game's sequenced event counter. Call only under Registry.mu, and
+// only for mutations that will emit a sequenced wire event.
+func (g lockedGame) nextEventSeq() uint64 {
+	g.EventSeq++
+	return g.EventSeq
+}
+
 // gameGuard is a stage/format check run after lock and lookup, before mutation.
 type gameGuard func(lockedGame) error
 
@@ -82,6 +89,17 @@ func guardDescriberTurn(playerID string) gameGuard {
 	}
 }
 
+// guardHost re-checks Host authority under the registry write lock so an in-flight command
+// cannot complete after a grace transfer changed HostID (check-then-act at the hub gate).
+func guardHost(actorID string) gameGuard {
+	return func(g lockedGame) error {
+		if actorID == "" || actorID != g.HostID {
+			return domain.CommandError{Code: "NOT_HOST"}
+		}
+		return nil
+	}
+}
+
 // mutateLocked acquires the registry write lock, looks up the Game, runs guards, then mutate.
 //
 //nolint:ireturn // generic helper forwards the mutation closure's result type.
@@ -106,17 +124,6 @@ func mutateLocked[T any](
 		}
 	}
 	return mutate(held)
-}
-
-func (r *Registry) mutateLockedVoid(
-	gameID string,
-	mutate func(lockedGame) error,
-	guards ...gameGuard,
-) error {
-	_, err := mutateLocked(r, gameID, func(g lockedGame) (struct{}, error) {
-		return struct{}{}, mutate(g)
-	}, guards...)
-	return err
 }
 
 // drawingMutate runs a Drawing Describer-only mutation under the registry write lock. It returns

@@ -98,8 +98,16 @@ func (rp *Reaper) sweep() int {
 		if !ok {
 			continue
 		}
+		// Re-check under the write lock: a command may have bumped LastProgressAt or advanced
+		// Stage between the snapshot and here. Unconditional Delete would drop that live Game.
+		deleted := rp.reg.DeleteIf(game.ID, func(live *domain.Game) bool {
+			_, _, still := rp.expired(*live, now)
+			return still
+		})
+		if !deleted {
+			continue
+		}
 		logging.GameReaped(game.ID, reason, game.Stage.String(), age)
-		rp.reg.Delete(game.ID)
 		// Finished games are silent cleanup — clients already saw the final board (issue 43).
 		if game.Stage != domain.StageFinished && rp.onReap != nil {
 			rp.onReap(game)

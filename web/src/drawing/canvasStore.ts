@@ -31,6 +31,9 @@ export class CanvasStore {
   loadSnapshot(strokes: Stroke[]): void {
     this.strokes = strokes
     this.liveStroke = null
+    // Force DrawingSurface to full-replay even when the replacement is equal-or-longer:
+    // otherwise old pixels can remain after a reconnect snapshot (concurrency hardening).
+    this.clearNonce += 1
   }
 
   /** Wipes strokes and bumps clearNonce (Entry boundary, local clear, or relayed clear). Returns whether state changed. */

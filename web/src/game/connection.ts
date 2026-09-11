@@ -464,6 +464,8 @@ export class GameConnection {
       case 'settingsChanged':
       case 'stageChanged':
       case 'entrySubmitted':
+      case 'entryEdited':
+      case 'entryRemoved':
       case 'turnStarted':
       case 'entryGuessed':
       case 'entryPenalized':

@@ -212,35 +212,47 @@ func (h *Hub) closeGameConnections(gameID string) {
 	}
 }
 
-// broadcast stamps the next per-Game sequence number onto an event and queues it for every
+// broadcast stamps a mutation-time sequence number onto an event and queues it for every
 // connection watching that Game with identical payloads. Prefer scopedBroadcast when secret
-// state requires per-recipient views (ADR 0002).
-func (h *Hub) broadcast(gameID, eventType string, payload any) {
-	h.scopedBroadcast(gameID, eventType, nil, func(registry.RecipientView) any { return payload })
+// state requires per-recipient views (ADR 0002). seq must come from the Game's EventSeq bump
+// under the registry lock at mutation time — this method never allocates sequence numbers.
+func (h *Hub) broadcast(gameID string, seq uint64, eventType string, payload any) {
+	h.scopedBroadcast(gameID, seq, eventType, nil, func(registry.RecipientView) any { return payload })
 }
 
 // scopedBroadcast builds a per-connection payload from each recipient's Active Player and
 // perspective before fan-out (ADR 0002). Pass a scope (captured under the registry lock via
 // Registry.ScopeOf) when scoping depends on turn/submission state; nil is safe for roster-only
 // events. The scope is an immutable copy so this fan-out never reads the live Game.
+// seq is the EventSeq allocated under the registry lock with the mutation; broadcast order may
+// still invert, but clients then see a gap and resync rather than silently folding inverted state.
 func (h *Hub) scopedBroadcast(
-	gameID, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
+	gameID string, seq uint64, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
 ) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	set := h.conns[gameID]
 	if len(set) == 0 {
+		if seq > h.seq[gameID] {
+			h.seq[gameID] = seq // keep high-water even with no listeners
+		}
 		return
 	}
-	h.seq[gameID]++
-	seq := h.seq[gameID]
+	if seq > h.seq[gameID] {
+		h.seq[gameID] = seq
+	}
 	for conn := range set {
 		view := recipientView(conn, scope)
 		payload := build(view)
 		if scope != nil {
 			payload = registry.ScopeEventPayload(payload, scope, view)
 		}
-		conn.enqueue(envelope{Seq: seq, Type: eventType, Payload: payload})
+		env := envelope{Seq: seq, Type: eventType, Payload: payload}
+		if eventType == eventGameEnded {
+			conn.enqueueTerminal(env)
+		} else {
+			conn.enqueue(env)
+		}
 	}
 }
 
@@ -290,7 +302,7 @@ func (h *Hub) claimSeatLocked(gameID string, conn *wsConn, playerID string) {
 	if old := h.seatOwner[playerID]; old != nil && old != conn {
 		old.removeSeatedPlayer(playerID)
 		if len(old.seatedPlayers()) == 0 {
-			old.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: errorPayload{Code: supersededCode}})
+			old.enqueueTerminal(envelope{Seq: h.seq[gameID], Type: eventError, Payload: errorPayload{Code: supersededCode}})
 			delete(h.conns[gameID], old)
 			old.close()
 		}
@@ -310,7 +322,7 @@ func (h *Hub) evictKickedSeatLocked(gameID, playerID string) {
 	}
 	victim.removeSeatedPlayer(playerID)
 	if len(victim.seatedPlayers()) == 0 {
-		victim.enqueue(envelope{Seq: h.seq[gameID], Type: eventError, Payload: errorPayload{Code: kickedCode}})
+		victim.enqueueTerminal(envelope{Seq: h.seq[gameID], Type: eventError, Payload: errorPayload{Code: kickedCode}})
 		delete(h.conns[gameID], victim)
 		victim.close()
 	}
@@ -332,6 +344,32 @@ func (c *wsConn) enqueue(msg envelope) {
 	}
 }
 
+// enqueueTerminal queues a must-deliver frame (SUPERSEDED, KICKED, gameEnded). When the ordinary
+// buffer is full it drops one queued frame to make room rather than closing without inserting the
+// terminal code — otherwise a slow tab misses supersession and keeps reconnecting.
+func (c *wsConn) enqueueTerminal(msg envelope) {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if c.closed {
+		return
+	}
+	select {
+	case c.send <- msg:
+		return
+	default:
+	}
+	// Make room: discard one buffered frame, then insert the terminal message.
+	select {
+	case <-c.send:
+	default:
+	}
+	select {
+	case c.send <- msg:
+	default:
+		c.closeLocked()
+	}
+}
+
 // sendSnapshot delivers a full scoped snapshot to one connection stamped with the Game's
 // current sequence high-water mark. Unlike broadcast it does not advance the counter: a
 // snapshot is a resync baseline, not a new ordered event. It is used on connect and to answer
@@ -345,11 +383,14 @@ func (c *wsConn) enqueue(msg envelope) {
 func (h *Hub) sendSnapshot(reg *registry.Registry, gameID string, conn *wsConn) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	scoped, ok := reg.ScopedSnapshot(gameID, conn.recipientPlayerID())
+	scoped, seq, ok := reg.ScopedSnapshot(gameID, conn.recipientPlayerID())
 	if !ok {
 		return false
 	}
-	conn.enqueue(envelope{Seq: h.seq[gameID], Type: eventSnapshot, Payload: scoped})
+	if seq > h.seq[gameID] {
+		h.seq[gameID] = seq
+	}
+	conn.enqueue(envelope{Seq: seq, Type: eventSnapshot, Payload: scoped})
 	return true
 }
 
@@ -446,20 +487,24 @@ func (h *Hub) admitCommand(gameID string, conn *wsConn, data []byte) (bool, bool
 // matching sendSnapshot; broadcasts run after the lock to avoid re-entering it.
 func (h *Hub) releaseSeat(reg *registry.Registry, gameID string, conn *wsConn) {
 	h.mu.Lock()
-	var dropped []string
+	type drop struct {
+		playerID string
+		seq      uint64
+	}
+	var dropped []drop
 	for _, playerID := range conn.seatedPlayers() {
 		if h.seatOwner[playerID] != conn {
 			continue
 		}
 		delete(h.seatOwner, playerID)
-		if reg.Disconnect(gameID, playerID) {
-			dropped = append(dropped, playerID)
+		if seq, ok := reg.Disconnect(gameID, playerID); ok {
+			dropped = append(dropped, drop{playerID: playerID, seq: seq})
 		}
 	}
 	h.mu.Unlock()
-	for _, playerID := range dropped {
-		logging.WithGame(gameID).Info("ws disconnected", "player_id", playerID)
-		h.broadcast(gameID, eventPlayerDisconnected, registry.PlayerRefWire{PlayerID: playerID})
+	for _, d := range dropped {
+		logging.WithGame(gameID).Info("ws disconnected", "player_id", d.playerID)
+		h.broadcast(gameID, d.seq, eventPlayerDisconnected, registry.PlayerRefWire{PlayerID: d.playerID})
 	}
 }
 

@@ -11,6 +11,7 @@ type SubmitEntryResult struct {
 	EntryID string
 	Count   int
 	Done    bool
+	Seq     uint64
 }
 
 // editEntryResult is returned after a successful EditEntry.
@@ -19,12 +20,14 @@ type editEntryResult struct {
 	Text    string
 	Count   int
 	Done    bool
+	Seq     uint64
 }
 
 // removeEntryResult is returned after a successful RemoveEntry.
 type removeEntryResult struct {
 	Count int
 	Done  bool
+	Seq   uint64
 }
 
 // SubmitEntry appends one author-private Entry during Submission.
@@ -48,6 +51,7 @@ func (r *Registry) SubmitEntry(gameID, playerID, text string) (SubmitEntryResult
 			EntryID: entry.ID,
 			Count:   count,
 			Done:    count >= game.EntriesPerPlayer,
+			Seq:     game.nextEventSeq(),
 		}, nil
 	}, guardSubmission)
 }
@@ -76,6 +80,7 @@ func (r *Registry) EditEntry(gameID, playerID, entryID, text string) (editEntryR
 			Text:    trimmed,
 			Count:   count,
 			Done:    count >= game.EntriesPerPlayer,
+			Seq:     game.nextEventSeq(),
 		}, nil
 	}, guardSubmission)
 }
@@ -97,6 +102,7 @@ func (r *Registry) RemoveEntry(gameID, playerID, entryID string) (removeEntryRes
 		return removeEntryResult{
 			Count: count,
 			Done:  count >= game.EntriesPerPlayer,
+			Seq:   game.nextEventSeq(),
 		}, nil
 	}, guardSubmission)
 }

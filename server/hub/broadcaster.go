@@ -12,8 +12,11 @@ import (
 // lock internally and never re-enters the registry from a fan-out (matching releaseSeat and
 // sendSnapshot — hub lock only, then enqueue under sendMu).
 type gameEventTransport interface {
-	broadcast(gameID, eventType string, payload any)
-	scopedBroadcast(gameID, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any)
+	broadcast(gameID string, seq uint64, eventType string, payload any)
+	scopedBroadcast(
+		gameID string, seq uint64, eventType string, scope *registry.GameScope,
+		build func(registry.RecipientView) any,
+	)
 	closeGameConnections(gameID string)
 }
 
@@ -29,16 +32,19 @@ func NewBroadcaster(transport gameEventTransport) *Broadcaster {
 }
 
 // GameEnded tells every client watching g that the Game is gone, then closes their connections.
-// It is wired to Reaper.OnReap so reaping a Game pushes the terminal event.
+// It is wired to Reaper.OnReap so reaping a Game pushes the terminal event. Uses the reaped
+// Game's EventSeq high-water (no further mutation is possible).
 func (b *Broadcaster) GameEnded(game domain.Game) {
-	b.transport.broadcast(game.ID, eventGameEnded, nil)
+	// The Game is already deleted; stamp the next sequence number past its high-water mark so
+	// clients that only ever saw snapshot seq 0 still receive a non-zero terminal delta.
+	b.transport.broadcast(game.ID, game.EventSeq+1, eventGameEnded, nil)
 	b.transport.closeGameConnections(game.ID)
 }
 
 // HostChanged broadcasts a finalized Host hand-off (the grace window lapsed) to everyone watching
 // the Game. It is wired to Reaper.OnHostChanged.
 func (b *Broadcaster) HostChanged(change registry.HostChange) {
-	b.transport.broadcast(change.GameID, eventHostChanged, registry.HostChangedWire{HostID: change.HostID})
+	b.transport.broadcast(change.GameID, change.Seq, eventHostChanged, registry.HostChangedWire{HostID: change.HostID})
 }
 
 // TurnRecap broadcasts a Turn entering recap to everyone watching the Game. The log with Entry
@@ -50,9 +56,12 @@ func (b *Broadcaster) TurnRecap(transition registry.RecapTransition) {
 	}
 	// scopeEventPayload is the single authoritative gate: it strips the recap `log` for every
 	// non-Describer recipient (ADR 0002/0010), so this fan-out carries the payload unchanged.
-	b.transport.scopedBroadcast(transition.GameID, eventTurnRecap, &scope, func(registry.RecipientView) any {
-		return transition.Payload
-	})
+	b.transport.scopedBroadcast(
+		transition.GameID, transition.Seq, eventTurnRecap, &scope,
+		func(registry.RecipientView) any {
+			return transition.Payload
+		},
+	)
 }
 
 // RecapConfirmed broadcasts the outcome of a confirmed (or timed-out) Turn recap.
@@ -60,21 +69,24 @@ func (b *Broadcaster) RecapConfirmed(transition registry.RecapConfirmTransition)
 	result := transition.Result
 	switch result.Boundary {
 	case domain.GotItFinished:
-		b.transport.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-		b.finished(transition.GameID, result.Scores, result.Scoreboard, nil)
+		b.transport.broadcast(transition.GameID, result.Seq, eventTurnRecapConfirmed, transition.Payload)
+		b.finished(transition.GameID, result.FollowupSeq, result.Scores, result.Scoreboard, nil)
 	case domain.GotItRoundEnded:
 		// Carry the intermission fields on the confirm event itself (RecapConfirmPayload includes
 		// round/roundScores/intermissionDeadline) so clients land on the scoreboard directly and
 		// never flash the next Describer's awaitingStart handoff between the two events.
-		b.transport.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
-		b.roundEnded(transition.GameID, result.Round, result.Scores, result.RoundScores, result.IntermissionDeadline)
+		b.transport.broadcast(transition.GameID, result.Seq, eventTurnRecapConfirmed, transition.Payload)
+		b.roundEnded(
+			transition.GameID, result.FollowupSeq, result.Round, result.Scores,
+			result.RoundScores, result.IntermissionDeadline,
+		)
 	case domain.GotItRoundCarry, domain.GotItContinue, domain.GotItEnterRecap, domain.GotItTurnEnded:
 		fallthrough
 	default:
 		// gotItRoundCarry lands here too: the single turnRecapConfirmed carries the new Round, its
 		// zeroed subtotal, and the same unit's awaitingStart Turn (carryRemainingMs), so clients move
 		// straight to the resume splash with no intermission and no rotation (issue 75, ADR 0016).
-		b.transport.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
+		b.transport.broadcast(transition.GameID, result.Seq, eventTurnRecapConfirmed, transition.Payload)
 	}
 }
 
@@ -82,7 +94,7 @@ func (b *Broadcaster) RecapConfirmed(transition registry.RecapConfirmTransition)
 // to everyone watching the Game. The payload is Entry-free (the opening Turn awaits Start), so it
 // fans out unscoped. It is wired to the turn clock (main.go).
 func (b *Broadcaster) RoundStarted(transition registry.RoundTransition) {
-	b.transport.broadcast(transition.GameID, eventRoundStarted, transition.Payload)
+	b.transport.broadcast(transition.GameID, transition.Seq, eventRoundStarted, transition.Payload)
 }
 
 // GotItScored fans out the outcome of a scored Entry to every client watching the Game.
@@ -98,23 +110,23 @@ func (b *Broadcaster) PenaltyScored(gameID, describerID string, result registry.
 // DevFinished fans out the Finished stageChanged for dev jump/demo commands, carrying the
 // scoreboard and (when present) the fun-stats payload (issues 79, 80).
 func (b *Broadcaster) DevFinished(gameID string, result registry.DevFinishResult) {
-	b.finished(gameID, result.Scores, result.Scoreboard, result.Stats)
+	b.finished(gameID, result.Seq, result.Scores, result.Scoreboard, result.Stats)
 }
 
 // finished is the one Finished stageChanged, shared by the three paths that end a Game: a recap
 // confirm, a live Got it that empties the final Hat, and the dev jump. They built it separately
 // before, which is how the dev path came to carry stats the other two silently dropped.
 func (b *Broadcaster) finished(
-	gameID string, scores map[string]int, scoreboard *registry.ScoreboardWire, stats *registry.GameStatsWire,
+	gameID string, seq uint64, scores map[string]int, scoreboard *registry.ScoreboardWire, stats *registry.GameStatsWire,
 ) {
-	b.transport.broadcast(gameID, eventStageChanged, registry.FinishedStagePayload(scores, scoreboard, stats))
+	b.transport.broadcast(gameID, seq, eventStageChanged, registry.FinishedStagePayload(scores, scoreboard, stats))
 }
 
 // roundEnded is the one roundEnded, shared by the recap-confirm and live Got it paths.
 func (b *Broadcaster) roundEnded(
-	gameID string, round int, scores map[string]int, roundScores []map[string]int, deadline int64,
+	gameID string, seq uint64, round int, scores map[string]int, roundScores []map[string]int, deadline int64,
 ) {
-	b.transport.broadcast(gameID, eventRoundEnded, registry.RoundEndedWire{
+	b.transport.broadcast(gameID, seq, eventRoundEnded, registry.RoundEndedWire{
 		Round:                round,
 		Scores:               scores,
 		RoundScores:          roundScores,
@@ -135,23 +147,24 @@ func (b *Broadcaster) fanOutScoredEntry(
 			DescriberID: describerID,
 			Scope:       scope,
 			Payload:     gotItRecapPayload(result),
+			Seq:         result.Seq,
 		})
 	case domain.GotItFinished:
-		b.finished(gameID, result.Scores, result.Scoreboard, nil)
+		b.finished(gameID, result.Seq, result.Scores, result.Scoreboard, nil)
 	case domain.GotItTurnEnded:
-		b.transport.broadcast(gameID, eventTurnEnded, registry.TurnEndedWire{
+		b.transport.broadcast(gameID, result.Seq, eventTurnEnded, registry.TurnEndedWire{
 			Reason:  domain.TurnEndHatExhausted,
 			Scores:  result.Scores,
 			HatSize: result.HatSize,
 			Turn:    result.Turn,
 		})
 	case domain.GotItRoundEnded:
-		b.roundEnded(gameID, result.Round, result.Scores, result.RoundScores, result.IntermissionDeadline)
+		b.roundEnded(gameID, result.Seq, result.Round, result.Scores, result.RoundScores, result.IntermissionDeadline)
 	case domain.GotItContinue:
 		if scope.DescriberID() == "" {
 			scope = registry.PlayScopeFor(describerID)
 		}
-		b.transport.scopedBroadcast(gameID, continueEvent, &scope, func(view registry.RecipientView) any {
+		b.transport.scopedBroadcast(gameID, result.Seq, continueEvent, &scope, func(view registry.RecipientView) any {
 			return registry.TurnEventPayload(
 				result.Turn, result.HatSize, result.Scores, result.TurnScore,
 				result.NextEntry, result.GuessedText, view,

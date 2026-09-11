@@ -239,6 +239,50 @@ func TestReaperPlayProgressResetsClock(t *testing.T) {
 	}
 }
 
+// A stale snapshot may look expired while a concurrent command bumps progress. DeleteIf must
+// re-check under the write lock so that Game survives.
+func TestReaperKeepsGameWhenProgressArrivesBetweenSnapshotAndDelete(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg, clock := testutil.WithMovingClock(now)
+	gameID, players, teamA, teamB := testutil.ReachPlay(t, reg, "Marie Curie")
+	_ = players
+	_ = teamA
+	_ = teamB
+	progress := now
+	reg.Get(gameID).LastProgressAt = progress
+
+	staleNow := progress.Add(noProgressTTL + time.Second)
+	reaperUnderTest := newReaperAt(reg, staleNow)
+	snap := reg.Snapshot()
+	if len(snap) != 1 {
+		t.Fatalf("snapshot len = %d, want 1", len(snap))
+	}
+	if _, _, ok := reaperUnderTest.expired(snap[0], staleNow); !ok {
+		t.Fatal("stale snapshot should look expired")
+	}
+
+	// Progress arrives after the observation, before the conditional delete.
+	clock.Set(staleNow)
+	reg.RecordProgress(gameID)
+	deleted := reg.DeleteIf(gameID, func(live *domain.Game) bool {
+		_, _, still := reaperUnderTest.expired(*live, staleNow)
+		return still
+	})
+	if deleted {
+		t.Fatal("fresh progress must cancel the stale reap decision")
+	}
+	if reg.Get(gameID) == nil {
+		t.Fatal("game was deleted despite fresh progress")
+	}
+
+	// Without a progress bump the same check still reaps.
+	reg.Get(gameID).LastProgressAt = progress
+	if n := reaperUnderTest.sweep(); n != 1 {
+		t.Fatalf("reaped %d for a truly stale game, want 1", n)
+	}
+}
+
 func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)

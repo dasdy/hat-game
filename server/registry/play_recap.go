@@ -8,6 +8,7 @@ import (
 
 // recapResult carries the outcome of entering or updating Turn recap.
 type recapResult struct {
+	Seq            uint64
 	Boundary       domain.GotItBoundary
 	Reason         string
 	Scores         map[string]int
@@ -26,6 +27,8 @@ type recapResult struct {
 
 // ConfirmRecapResult is what confirmTurnRecap produces for hub fan-out.
 type ConfirmRecapResult struct {
+	Seq                  uint64
+	FollowupSeq          uint64 // stageChanged/roundEnded after confirm; 0 when none
 	Boundary             domain.GotItBoundary
 	Scores               map[string]int
 	HatSize              int
@@ -45,15 +48,14 @@ func (r *Registry) ReviseTurnOutcome(gameID, playerID string, revisions []domain
 		if !game.InRecap() {
 			return recapResult{}, domain.CommandError{Code: "NOT_IN_RECAP"}
 		}
-		for _, rev := range revisions {
-			if err := game.ApplyRevision(rev); err != nil {
-				return recapResult{}, err
-			}
+		if err := game.ApplyRevisions(revisions); err != nil {
+			return recapResult{}, err
 		}
 		// Keep the live cumulative Scores in step with the revised log so the running
 		// scoreboard matches the turn-score preview before confirm (final recompute on confirm).
 		game.RecomputeScoresFromLog()
 		return recapResult{
+			Seq:            game.nextEventSeq(),
 			Boundary:       domain.GotItEnterRecap,
 			Reason:         game.RecapReason,
 			Scores:         game.ScoresCopy(),
@@ -75,7 +77,12 @@ func (r *Registry) ConfirmTurnRecap(gameID, playerID string) (ConfirmRecapResult
 		}
 		now := r.now()
 		r.recordProgressLocked(game)
-		return r.confirmTurnCloseLocked(gameID, game, now), nil
+		result := r.confirmTurnCloseLocked(gameID, game, now)
+		result.Seq = game.nextEventSeq()
+		if result.Boundary == domain.GotItRoundEnded || result.Boundary == domain.GotItFinished {
+			result.FollowupSeq = game.nextEventSeq()
+		}
+		return result, nil
 	}, guardDescriberRecap(playerID))
 }
 
@@ -100,6 +107,7 @@ type RecapTransition struct {
 	DescriberID string
 	Scope       GameScope
 	Payload     TurnRecapWire
+	Seq         uint64
 }
 
 // RecapConfirmTransition is emitted after recap confirm.
@@ -122,6 +130,10 @@ func (r *Registry) ExpireRecaps(now time.Time) []RecapConfirmTransition {
 		gameID := game.ID
 		result := r.confirmTurnCloseLocked(gameID, hold(game), now)
 		r.recordProgressLocked(hold(game))
+		result.Seq = hold(game).nextEventSeq()
+		if result.Boundary == domain.GotItRoundEnded || result.Boundary == domain.GotItFinished {
+			result.FollowupSeq = hold(game).nextEventSeq()
+		}
 		transitions = append(transitions, RecapConfirmTransition{
 			GameID:  gameID,
 			Result:  result,

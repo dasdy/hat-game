@@ -8,15 +8,15 @@ import (
 	"github.com/dasdy/hat-game/server/registry"
 )
 
-func TestHubBroadcastIncrementsSeq(t *testing.T) {
+func TestHubBroadcastUsesProvidedSeq(t *testing.T) {
 	t.Parallel()
 	hub := New()
 	gameID := "g1"
 	conn := &wsConn{send: make(chan envelope, 4)}
 	hub.register(gameID, conn)
 
-	hub.broadcast(gameID, eventPlayerJoined, map[string]string{"playerId": "p1"})
-	hub.broadcast(gameID, eventPlayerJoined, map[string]string{"playerId": "p2"})
+	hub.broadcast(gameID, 1, eventPlayerJoined, map[string]string{"playerId": "p1"})
+	hub.broadcast(gameID, 2, eventPlayerJoined, map[string]string{"playerId": "p2"})
 
 	first := <-conn.send
 	second := <-conn.send
@@ -25,6 +25,25 @@ func TestHubBroadcastIncrementsSeq(t *testing.T) {
 	}
 	if first.Type != eventPlayerJoined || second.Type != eventPlayerJoined {
 		t.Fatalf("unexpected event types: %q, %q", first.Type, second.Type)
+	}
+}
+
+// Out-of-order delivery of mutation-stamped seqs must surface as a gap to clients, not as a
+// continuous stream of inverted state. The hub itself stamps whatever seq it is given.
+func TestHubBroadcastPreservesCallerSeqOrder(t *testing.T) {
+	t.Parallel()
+	hub := New()
+	gameID := "g1"
+	conn := &wsConn{send: make(chan envelope, 4)}
+	hub.register(gameID, conn)
+
+	hub.broadcast(gameID, 2, eventPlayerJoined, map[string]string{"playerId": "p2"})
+	hub.broadcast(gameID, 1, eventPlayerJoined, map[string]string{"playerId": "p1"})
+
+	first := <-conn.send
+	second := <-conn.send
+	if first.Seq != 2 || second.Seq != 1 {
+		t.Fatalf("seq = %d then %d, want caller order 2 then 1", first.Seq, second.Seq)
 	}
 }
 
@@ -39,7 +58,7 @@ func TestHubScopedBroadcastPerRecipient(t *testing.T) {
 
 	scopeValue := registry.NewGameScope(domain.StageSubmission, "", domain.PlayFormatTeams, "", nil)
 	scope := &scopeValue
-	hub.scopedBroadcast(gameID, eventEntrySubmitted, scope, func(view registry.RecipientView) any {
+	hub.scopedBroadcast(gameID, 1, eventEntrySubmitted, scope, func(view registry.RecipientView) any {
 		payload := map[string]any{"playerId": "author", "count": 1}
 		if view.RecipientPlayerID == "author" {
 			payload["entry"] = registry.EntryWire{ID: "e1", Text: "secret"}
@@ -72,6 +91,22 @@ func TestEnqueueDropsWhenBufferFull(t *testing.T) {
 	}
 }
 
+func TestEnqueueTerminalDeliversWhenBufferFull(t *testing.T) {
+	t.Parallel()
+	conn := &wsConn{send: make(chan envelope, 1)}
+	conn.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
+	conn.enqueueTerminal(envelope{Seq: 2, Type: eventError, Payload: errorPayload{Code: supersededCode}})
+
+	msg := <-conn.send
+	if msg.Type != eventError {
+		t.Fatalf("queued type = %q, want terminal error (dropped the ordinary frame)", msg.Type)
+	}
+	payload, ok := msg.Payload.(errorPayload)
+	if !ok || payload.Code != supersededCode {
+		t.Fatalf("payload = %+v, want SUPERSEDED", msg.Payload)
+	}
+}
+
 func TestHubConcurrentRegisterAndBroadcast(t *testing.T) {
 	t.Parallel()
 	hub := New()
@@ -93,8 +128,8 @@ func TestHubConcurrentRegisterAndBroadcast(t *testing.T) {
 	}
 	registerWait.Wait()
 
-	for range 8 {
-		hub.broadcast(gameID, eventPlayerJoined, map[string]string{"playerId": "p1"})
+	for i := range 8 {
+		hub.broadcast(gameID, uint64(i+1), eventPlayerJoined, map[string]string{"playerId": "p1"})
 	}
 
 	for _, conn := range conns {

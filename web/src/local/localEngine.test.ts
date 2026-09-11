@@ -1995,6 +1995,13 @@ describe('localEngine unhappy paths', () => {
       'TURN_ALREADY_ACTIVE',
       BASE_NOW + 1,
     )
+
+    // Past the Turn deadline: live scoring is rejected; expireTurns owns the close.
+    const pastDeadline = (state.deadline ?? BASE_NOW) + 1
+    expectReject(state, { type: 'gotIt' }, 'TURN_NOT_ACTIVE', pastDeadline)
+    expectReject(state, { type: 'penalty' }, 'TURN_NOT_ACTIVE', pastDeadline)
+    expect(state.turnActive).toBe(true)
+    expect(state.currentEntry).not.toBeNull()
   })
 
   it('rejects startTurn when the hat is empty', () => {

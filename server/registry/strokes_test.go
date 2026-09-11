@@ -180,7 +180,7 @@ func TestStrokesInScopedSnapshot(t *testing.T) {
 			break
 		}
 	}
-	snap, ok := reg.ScopedSnapshot(gameID, other)
+	snap, _, ok := reg.ScopedSnapshot(gameID, other)
 	if !ok {
 		t.Fatalf("ScopedSnapshot missing")
 	}
@@ -207,13 +207,14 @@ func TestUpdateSettingsRound2Mode(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 	drawing := domain.Round2ModeDrawing.String()
-	settings, err := reg.UpdateSettings(game.ID, nil, nil, &drawing, nil)
+	settings, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, nil, &drawing, nil)
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	if settings.Round2Mode != domain.Round2ModeDrawing.String() {
-		t.Fatalf("wire round2Mode = %q, want %q", settings.Round2Mode, domain.Round2ModeDrawing)
+	if settings.Settings.Round2Mode != domain.Round2ModeDrawing.String() {
+		t.Fatalf("wire round2Mode = %q, want %q", settings.Settings.Round2Mode, domain.Round2ModeDrawing)
 	}
 	if reg.Get(game.ID).Round2Mode != domain.Round2ModeDrawing {
 		t.Fatalf("stored round2Mode not Drawing")
@@ -224,8 +225,9 @@ func TestUpdateSettingsRound2ModeOutOfRange(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 	bad := "scribble"
-	_, err := reg.UpdateSettings(game.ID, nil, nil, &bad, nil)
+	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, nil, &bad, nil)
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
 		t.Fatalf("UpdateSettings out-of-range = %v, want %s", err, domain.SettingsBoundsCode)
@@ -240,7 +242,7 @@ func TestUpdateSettingsRound2ModeFrozenAfterLock(t *testing.T) {
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 	drawing := domain.Round2ModeDrawing.String()
-	_, err := reg.UpdateSettings(game.ID, nil, nil, &drawing, nil)
+	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, nil, &drawing, nil)
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
@@ -565,7 +567,7 @@ func TestStrokeFillUndoSnapshotExcludesEntry(t *testing.T) {
 			break
 		}
 	}
-	snap, ok := reg.ScopedSnapshot(gameID, other)
+	snap, _, ok := reg.ScopedSnapshot(gameID, other)
 	if !ok {
 		t.Fatalf("ScopedSnapshot missing")
 	}

@@ -16,25 +16,27 @@ type fakeEventTransport struct {
 
 type fakeBroadcast struct {
 	gameID    string
+	seq       uint64
 	eventType string
 	payload   any
 }
 
 type fakeScopedBroadcast struct {
 	gameID    string
+	seq       uint64
 	eventType string
 	scope     *registry.GameScope
 	build     func(registry.RecipientView) any
 }
 
-func (f *fakeEventTransport) broadcast(gameID, eventType string, payload any) {
-	f.broadcasts = append(f.broadcasts, fakeBroadcast{gameID, eventType, payload})
+func (f *fakeEventTransport) broadcast(gameID string, seq uint64, eventType string, payload any) {
+	f.broadcasts = append(f.broadcasts, fakeBroadcast{gameID, seq, eventType, payload})
 }
 
 func (f *fakeEventTransport) scopedBroadcast(
-	gameID, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
+	gameID string, seq uint64, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
 ) {
-	f.scopedBroadcasts = append(f.scopedBroadcasts, fakeScopedBroadcast{gameID, eventType, scope, build})
+	f.scopedBroadcasts = append(f.scopedBroadcasts, fakeScopedBroadcast{gameID, seq, eventType, scope, build})
 }
 
 func (f *fakeEventTransport) closeGameConnections(gameID string) {

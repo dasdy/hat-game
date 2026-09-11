@@ -201,6 +201,11 @@ type Game struct {
 	JoinCode string
 	Stage    Stage
 
+	// EventSeq is the per-Game sequenced event counter. It advances under Registry.mu at
+	// mutation time so broadcast order cannot invert mutation order (ADR 0002). Snapshots and
+	// stroke relays carry the current value without advancing it.
+	EventSeq uint64
+
 	// Players is the lobby roster, in join order. A seat survives a dropped WebSocket: the
 	// Player stays in the roster marked disconnected (identity, team, score held) and is
 	// reclaimed by its rejoin token, or — for the Host — handed off once the grace window

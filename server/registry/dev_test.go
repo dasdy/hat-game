@@ -40,7 +40,7 @@ func TestDevSkipTurnEntersTimeoutRecap(t *testing.T) {
 	gameID, describer := devReachPlay(t, reg, "alpha", "bravo", "charlie")
 	mustStartTurn(t, reg, gameID, describer)
 
-	transition, err := reg.DevSkipTurn(gameID)
+	transition, err := reg.DevSkipTurn(gameID, asHost(t, reg, gameID))
 	if err != nil {
 		t.Fatalf("DevSkipTurn: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestDevSkipTurnRejectedWhenNoTurnActive(t *testing.T) {
 	reg := NewRegistry()
 	gameID, _ := devReachPlay(t, reg, "alpha", "bravo")
 	// No StartTurn: the Turn is awaiting Start, not in progress.
-	_, err := reg.DevSkipTurn(gameID)
+	_, err := reg.DevSkipTurn(gameID, asHost(t, reg, gameID))
 	assertCommandError(t, err, "TURN_NOT_ACTIVE")
 }
 
@@ -85,7 +85,7 @@ func TestDevJumpToRoundCarriesScoresAndRefills(t *testing.T) {
 		t.Fatalf("total score before jump = %d, want 1", scoreBefore)
 	}
 
-	if _, err := reg.DevJumpToRound(gameID); err != nil {
+	if _, err := reg.DevJumpToRound(gameID, asHost(t, reg, gameID)); err != nil {
 		t.Fatalf("DevJumpToRound: %v", err)
 	}
 
@@ -116,7 +116,7 @@ func TestDevJumpToRoundClearsPenaltyState(t *testing.T) {
 		t.Fatalf("Penalty: %v", err)
 	}
 
-	if _, err := reg.DevJumpToRound(gameID); err != nil {
+	if _, err := reg.DevJumpToRound(gameID, asHost(t, reg, gameID)); err != nil {
 		t.Fatalf("DevJumpToRound: %v", err)
 	}
 
@@ -134,7 +134,7 @@ func TestDevJumpToRoundRejectedOnFinalRound(t *testing.T) {
 	reg := NewRegistry()
 	gameID, _ := devReachPlay(t, reg, "alpha", "bravo")
 	reg.Get(gameID).Round = domain.TotalRounds
-	_, err := reg.DevJumpToRound(gameID)
+	_, err := reg.DevJumpToRound(gameID, asHost(t, reg, gameID))
 	assertCommandError(t, err, "DEV_AT_FINAL_ROUND")
 }
 
@@ -146,7 +146,7 @@ func TestDevJumpToFinished(t *testing.T) {
 	mustStartTurn(t, reg, gameID, describer)
 	mustGotIt(t, reg, gameID, describer)
 
-	result, err := reg.DevJumpToFinished(gameID)
+	result, err := reg.DevJumpToFinished(gameID, asHost(t, reg, gameID))
 	if err != nil {
 		t.Fatalf("DevJumpToFinished: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestDevJumpToFinishedRejectedOutsidePlay(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, _ := lockedSubmission(t, reg)
-	_, err := reg.DevJumpToFinished(gameID)
+	_, err := reg.DevJumpToFinished(gameID, asHost(t, reg, gameID))
 	assertCommandError(t, err, "WRONG_STAGE")
 }
 
@@ -181,7 +181,7 @@ func TestDevFillEntriesTopsUpOnlyMissing(t *testing.T) {
 	submitEntryOK(t, reg, gameID, players[0].Player.ID, "real one")
 	submitEntryOK(t, reg, gameID, players[0].Player.ID, "real two")
 
-	filled, err := reg.DevFillEntries(gameID)
+	filled, err := reg.DevFillEntries(gameID, asHost(t, reg, gameID))
 	if err != nil {
 		t.Fatalf("DevFillEntries: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestDevFillEntriesRejectedOutsideSubmission(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, _ := devReachPlay(t, reg, "alpha")
-	_, err := reg.DevFillEntries(gameID)
+	_, err := reg.DevFillEntries(gameID, asHost(t, reg, gameID))
 	assertCommandError(t, err, "WRONG_STAGE")
 }
 

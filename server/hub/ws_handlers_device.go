@@ -29,7 +29,9 @@ func (h *Hub) handleAddPlayer(reg *registry.Registry, gameID string, conn *wsCon
 	h.sendDirect(gameID, conn, eventWelcome, welcomePayload{
 		PlayerID: result.Player.ID, RejoinToken: result.Token,
 	})
-	h.broadcast(gameID, eventPlayerJoined, registry.PlayerJoinedWire{Player: result.Player, HostID: result.HostID})
+	h.broadcast(gameID, result.Seq, eventPlayerJoined, registry.PlayerJoinedWire{
+		Player: result.Player, HostID: result.HostID,
+	})
 }
 
 // removePlayerSeatsLocked unbinds a removed Player from seatOwner. Host kicks evict the victim
@@ -77,7 +79,7 @@ func (h *Hub) handleRemovePlayer(reg *registry.Registry, gameID string, conn *ws
 		h.sendError(gameID, conn, errCode)
 		return
 	}
-	err := reg.RemovePlayer(gameID, body.PlayerID)
+	seq, err := reg.RemovePlayer(gameID, body.PlayerID)
 	if err == nil {
 		h.removePlayerSeatsLocked(gameID, conn, body.PlayerID, hostKick)
 	}
@@ -85,7 +87,7 @@ func (h *Hub) handleRemovePlayer(reg *registry.Registry, gameID string, conn *ws
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerRemoved, registry.PlayerRefWire{PlayerID: body.PlayerID})
+	h.broadcast(gameID, seq, eventPlayerRemoved, registry.PlayerRefWire{PlayerID: body.PlayerID})
 }
 
 func (h *Hub) handleRenamePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -106,11 +108,11 @@ func (h *Hub) handleRenamePlayer(reg *registry.Registry, gameID string, conn *ws
 		h.sendError(gameID, conn, "NOT_YOUR_SEAT")
 		return
 	}
-	name, err := reg.RenamePlayer(gameID, body.PlayerID, body.Name)
+	name, seq, err := reg.RenamePlayer(gameID, body.PlayerID, body.Name)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerRenamed, registry.PlayerRenamedWire{PlayerID: body.PlayerID, Nickname: name})
+	h.broadcast(gameID, seq, eventPlayerRenamed, registry.PlayerRenamedWire{PlayerID: body.PlayerID, Nickname: name})
 }
 
 func (h *Hub) handleActivatePlayer(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {

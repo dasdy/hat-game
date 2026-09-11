@@ -22,14 +22,14 @@ func TestGotItRevealsGuessedTextPublicly(t *testing.T) {
 	}
 
 	// The in-hand Entry is visible only in the Describer's scoped snapshot (ADR 0002).
-	dSnap, ok := reg.ScopedSnapshot(gameID, describer)
+	dSnap, _, ok := reg.ScopedSnapshot(gameID, describer)
 	if !ok || dSnap.Turn == nil || dSnap.Turn.Entry == nil {
 		t.Fatalf("describer snapshot missing in-hand Entry")
 	}
 	inHand := dSnap.Turn.Entry.Text
 
 	// Before any Got it, no guessed words are exposed to anyone.
-	gSnap, _ := reg.ScopedSnapshot(gameID, guesser)
+	gSnap, _, _ := reg.ScopedSnapshot(gameID, guesser)
 	if len(gSnap.TurnGuessed) != 0 {
 		t.Fatalf("guesser TurnGuessed = %v, want empty before Got it", gSnap.TurnGuessed)
 	}
@@ -43,7 +43,7 @@ func TestGotItRevealsGuessedTextPublicly(t *testing.T) {
 	}
 
 	// The guessed word is public: a guesser's snapshot carries it, but never the new in-hand Entry.
-	gSnap, _ = reg.ScopedSnapshot(gameID, guesser)
+	gSnap, _, _ = reg.ScopedSnapshot(gameID, guesser)
 	if len(gSnap.TurnGuessed) != 1 || gSnap.TurnGuessed[0] != inHand {
 		t.Fatalf("guesser TurnGuessed = %v, want [%q]", gSnap.TurnGuessed, inHand)
 	}
@@ -55,7 +55,7 @@ func TestGotItRevealsGuessedTextPublicly(t *testing.T) {
 	if _, err := reg.Penalty(gameID, describer); err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	gSnap, _ = reg.ScopedSnapshot(gameID, guesser)
+	gSnap, _, _ = reg.ScopedSnapshot(gameID, guesser)
 	if len(gSnap.TurnGuessed) != 1 {
 		t.Fatalf("after Penalty guesser TurnGuessed = %v, want unchanged len 1", gSnap.TurnGuessed)
 	}

@@ -263,10 +263,24 @@ func (r *Registry) RecordProgress(id string) bool {
 func (r *Registry) Delete(gameID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if game, ok := r.games[gameID]; ok {
-		delete(r.joinCodes, game.JoinCode)
+	r.deleteLocked(gameID)
+}
+
+// DeleteIf removes the Game only when stillPresent returns true for the live Game under the
+// write lock. Use this for compare-and-delete reaps so a progress bump or stage change between
+// a snapshot observation and delete cannot drop a still-alive Game. Returns true when deleted.
+func (r *Registry) DeleteIf(gameID string, stillExpired func(*domain.Game) bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, ok := r.games[gameID]
+	if !ok {
+		return false
 	}
-	delete(r.games, gameID)
+	if !stillExpired(game) {
+		return false
+	}
+	r.deleteLocked(gameID)
+	return true
 }
 
 // Len reports how many Games are currently live.
@@ -286,6 +300,13 @@ func (r *Registry) Snapshot() []domain.Game {
 		out = append(out, *g)
 	}
 	return out
+}
+
+func (r *Registry) deleteLocked(gameID string) {
+	if game, ok := r.games[gameID]; ok {
+		delete(r.joinCodes, game.JoinCode)
+	}
+	delete(r.games, gameID)
 }
 
 // recordProgressLocked bumps a Game's no-progress clock to now.
