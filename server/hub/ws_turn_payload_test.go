@@ -20,7 +20,7 @@ func TestTurnEventPayloadGuessedTextPublic(t *testing.T) {
 	turn := registry.TurnWire{Phase: "inProgress", TeamID: "t1", DescriberID: "p1"}
 	next := &registry.EntryWire{ID: "e2", Text: "secret-next"}
 
-	guesser := registry.TurnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed",
+	guesser := registry.TurnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed", 0,
 		registry.RecipientView{Perspective: registry.PerspectiveGuesser})
 	if guesser.GuessedText != "revealed" {
 		t.Fatalf("guesser guessedText = %q, want \"revealed\"", guesser.GuessedText)
@@ -29,14 +29,14 @@ func TestTurnEventPayloadGuessedTextPublic(t *testing.T) {
 		t.Fatalf("guesser payload leaked in-hand Entry: %+v", guesser.Turn.Entry)
 	}
 
-	describer := registry.TurnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed",
+	describer := registry.TurnEventPayload(turn, 3, map[string]int{"t1": 1}, 1, next, "revealed", 0,
 		registry.RecipientView{Perspective: registry.PerspectiveDescriber})
 	if describer.Turn.Entry == nil || describer.Turn.Entry.Text != "secret-next" {
 		t.Fatalf("describer payload missing in-hand Entry")
 	}
 
 	// guessedText and scores are omitempty, so turnStarted still sends neither key.
-	empty := registry.TurnEventPayload(turn, 3, nil, 0, nil, "",
+	empty := registry.TurnEventPayload(turn, 3, nil, 0, nil, "", 0,
 		registry.RecipientView{Perspective: registry.PerspectiveGuesser})
 	if empty.GuessedText != "" {
 		t.Fatalf("empty guessedText should stay empty, got %q", empty.GuessedText)

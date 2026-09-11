@@ -28,7 +28,7 @@ func (h *Hub) handleJoin(reg *registry.Registry, gameID string, conn *wsConn, pa
 	h.mu.Lock()
 	result, err := reg.Join(gameID, body.Nickname, body.RejoinToken, body.ClientKey)
 	if err == nil {
-		h.seatLocked(gameID, conn, result.Player.ID)
+		h.seatLocked(gameID, conn, result.Player.ID, result.SeatEpoch)
 	}
 	h.mu.Unlock()
 	if err != nil {
@@ -46,7 +46,9 @@ func (h *Hub) handleJoin(reg *registry.Registry, gameID string, conn *wsConn, pa
 	// The welcome carries the secret rejoin token, so it goes only to this connection — never
 	// through broadcast (ADR 0002: scoping is the protocol's job, not an edge filter).
 	h.sendDirect(gameID, conn, eventWelcome, welcomePayload{PlayerID: result.Player.ID, RejoinToken: result.Token})
-	h.broadcast(gameID, eventPlayerJoined, registry.PlayerJoinedWire{Player: result.Player, HostID: result.HostID})
+	h.broadcast(gameID, result.Seq, eventPlayerJoined, registry.PlayerJoinedWire{
+		Player: result.Player, HostID: result.HostID,
+	})
 	// On a reconnect the WS-open snapshot was taken before this seat was bound (empty recipient),
 	// so it lacked this Player's author-private state (e.g. Submission MyEntries — scoping.go). Now
 	// that the seat is re-bound, re-issue a scoped snapshot so the client resyncs deterministically
@@ -72,10 +74,13 @@ func (h *Hub) handlePickTeam(reg *registry.Registry, gameID string, conn *wsConn
 	if !h.decodePayload(gameID, conn, payload, &body) {
 		return
 	}
-	if !h.handleDomainError(gameID, conn, reg.PickTeam(gameID, playerID, body.TeamID)) {
+	seq, err := reg.PickTeam(gameID, playerID, body.TeamID)
+	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerTeamChanged, registry.PlayerTeamChangedWire{PlayerID: playerID, TeamID: body.TeamID})
+	h.broadcast(gameID, seq, eventPlayerTeamChanged, registry.PlayerTeamChangedWire{
+		PlayerID: playerID, TeamID: body.TeamID,
+	})
 }
 
 func (h *Hub) handleAssignTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
@@ -98,59 +103,66 @@ func (h *Hub) handleAssignTeam(reg *registry.Registry, gameID string, conn *wsCo
 		h.sendError(gameID, conn, "NOT_YOUR_PLAYER")
 		return
 	}
-	if !h.handleDomainError(gameID, conn, reg.AssignTeam(gameID, body.PlayerID, body.TeamID)) {
+	seq, err := reg.AssignTeam(gameID, body.PlayerID, body.TeamID)
+	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventPlayerTeamChanged,
+	h.broadcast(gameID, seq, eventPlayerTeamChanged,
 		registry.PlayerTeamChangedWire{PlayerID: body.PlayerID, TeamID: body.TeamID})
 }
 
 func (h *Hub) handleRenameTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body renameTeamCmd
-	if !h.requireHostPayload(reg, gameID, conn, payload, &body) {
+	hostID, ok := h.requireHostPayload(reg, gameID, conn, payload, &body)
+	if !ok {
 		return
 	}
-	name, err := reg.RenameTeam(gameID, body.TeamID, body.Name)
+	name, seq, err := reg.RenameTeam(gameID, hostID, body.TeamID, body.Name)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventTeamRenamed, registry.TeamRenamedWire{TeamID: body.TeamID, Name: name})
+	h.broadcast(gameID, seq, eventTeamRenamed, registry.TeamRenamedWire{TeamID: body.TeamID, Name: name})
 }
 
 func (h *Hub) handleAddTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body addTeamCmd
-	if !h.requireHostPayload(reg, gameID, conn, payload, &body) {
+	hostID, ok := h.requireHostPayload(reg, gameID, conn, payload, &body)
+	if !ok {
 		return
 	}
-	team, err := reg.AddTeam(gameID, body.Name)
+	team, seq, err := reg.AddTeam(gameID, hostID, body.Name)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventTeamAdded, registry.TeamAddedWire{Team: team})
+	h.broadcast(gameID, seq, eventTeamAdded, registry.TeamAddedWire{Team: team})
 }
 
 func (h *Hub) handleRemoveTeam(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body removeTeamCmd
-	if !h.requireHostPayload(reg, gameID, conn, payload, &body) {
+	hostID, ok := h.requireHostPayload(reg, gameID, conn, payload, &body)
+	if !ok {
 		return
 	}
-	if !h.handleDomainError(gameID, conn, reg.RemoveTeam(gameID, body.TeamID)) {
+	seq, err := reg.RemoveTeam(gameID, hostID, body.TeamID)
+	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventTeamRemoved, registry.TeamRemovedWire{TeamID: body.TeamID})
+	h.broadcast(gameID, seq, eventTeamRemoved, registry.TeamRemovedWire{TeamID: body.TeamID})
 }
 
 func (h *Hub) handleUpdateSettings(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body updateSettingsCmd
-	if !h.requireHostPayload(reg, gameID, conn, payload, &body) {
+	hostID, ok := h.requireHostPayload(reg, gameID, conn, payload, &body)
+	if !ok {
 		return
 	}
 	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil && body.Round2Mode == nil && body.PenaltyMode == nil {
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	settings, err := reg.UpdateSettings(
+	result, err := reg.UpdateSettings(
 		gameID,
+		hostID,
 		body.EntriesPerPlayer,
 		body.TurnDurationSec,
 		body.Round2Mode,
@@ -159,24 +171,25 @@ func (h *Hub) handleUpdateSettings(reg *registry.Registry, gameID string, conn *
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventSettingsChanged, settings)
+	h.broadcast(gameID, result.Seq, eventSettingsChanged, result.Settings)
 }
 
 func (h *Hub) handleSetPlayFormat(reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage) {
 	var body setPlayFormatCmd
-	if !h.requireHostPayload(reg, gameID, conn, payload, &body) {
+	hostID, ok := h.requireHostPayload(reg, gameID, conn, payload, &body)
+	if !ok {
 		return
 	}
 	if body.PlayFormat == "" {
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
-	result, err := reg.SetPlayFormat(gameID, body.PlayFormat)
+	result, err := reg.SetPlayFormat(gameID, hostID, body.PlayFormat)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventSettingsChanged, result.Settings)
-	h.broadcastTeamAssignments(gameID, result.Cleared)
+	h.broadcast(gameID, result.SettingsSeq, eventSettingsChanged, result.Settings)
+	h.broadcastTeamAssignments(gameID, result.Cleared, result.ClearedSeqs)
 }
 
 // handleResetAssignments returns every Player to the Bench (issue 96). Host-only and, via the
@@ -184,47 +197,52 @@ func (h *Hub) handleSetPlayFormat(reg *registry.Registry, gameID string, conn *w
 // fans out one playerTeamChanged per Player who actually moved, so no new event type is needed
 // and an already-empty roster broadcasts nothing.
 func (h *Hub) handleResetAssignments(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	changed, err := reg.ResetAssignments(gameID)
+	batch, err := reg.ResetAssignments(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcastTeamAssignments(gameID, changed)
+	h.broadcastTeamAssignments(gameID, batch.Changed, batch.Seqs)
 }
 
 // handleShuffleAssignments re-rolls all Players onto Teams (issue 96), same gates and same
 // per-Player fan-out as handleResetAssignments.
 func (h *Hub) handleShuffleAssignments(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	changed, err := reg.ShuffleAssignments(gameID)
+	batch, err := reg.ShuffleAssignments(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcastTeamAssignments(gameID, changed)
+	h.broadcastTeamAssignments(gameID, batch.Changed, batch.Seqs)
 }
 
 // broadcastTeamAssignments fans out one playerTeamChanged per moved Player, reusing the existing
 // event rather than adding a bulk one, so foldGameEvent and the snapshot are untouched.
-func (h *Hub) broadcastTeamAssignments(gameID string, changed []domain.TeamAssignment) {
-	for _, moved := range changed {
-		h.broadcast(gameID, eventPlayerTeamChanged,
+func (h *Hub) broadcastTeamAssignments(gameID string, changed []domain.TeamAssignment, seqs []uint64) {
+	for i, moved := range changed {
+		h.broadcast(gameID, seqs[i], eventPlayerTeamChanged,
 			registry.PlayerTeamChangedWire{PlayerID: moved.PlayerID, TeamID: moved.TeamID})
 	}
 }
 
 func (h *Hub) handleLockRoster(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	stage, entriesPerPlayer, err := reg.LockRoster(gameID)
+	stage, entriesPerPlayer, seq, err := reg.LockRoster(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	h.broadcast(gameID, eventStageChanged, registry.StageChangedWire{Stage: stage, EntriesPerPlayer: &entriesPerPlayer})
+	h.broadcast(gameID, seq, eventStageChanged, registry.StageChangedWire{
+		Stage: stage, EntriesPerPlayer: &entriesPerPlayer,
+	})
 }
 
 type boundSeat struct {
@@ -263,7 +281,7 @@ func (h *Hub) reclaimBatchLocked(reg *registry.Registry, gameID string, conn *ws
 			batch.failed = append(batch.failed, failedSeat{Token: token, Code: reclaimErrorCode(err)})
 			continue
 		}
-		h.claimSeatLocked(gameID, conn, result.Player.ID)
+		h.claimSeatLocked(gameID, conn, result.Player.ID, result.SeatEpoch)
 		batch.bound = append(batch.bound, boundSeat{PlayerID: result.Player.ID, RejoinToken: result.Token})
 		batch.reconnected = append(batch.reconnected, result)
 	}
@@ -291,7 +309,9 @@ func (h *Hub) handleReclaimSeats(reg *registry.Registry, gameID string, conn *ws
 		Bound: batch.bound, Failed: batch.failed, ActivePlayerID: activePlayerID,
 	})
 	for _, result := range batch.reconnected {
-		h.broadcast(gameID, eventPlayerJoined, registry.PlayerJoinedWire{Player: result.Player, HostID: result.HostID})
+		h.broadcast(gameID, result.Seq, eventPlayerJoined, registry.PlayerJoinedWire{
+			Player: result.Player, HostID: result.HostID,
+		})
 	}
 	if len(batch.bound) > 0 {
 		h.sendSnapshot(reg, gameID, conn)

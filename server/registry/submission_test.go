@@ -25,7 +25,7 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
 
-	result, err := reg.StartPlay(game.ID)
+	result, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID))
 	if err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestEditAndRemoveRejectedAfterSeal(t *testing.T) {
 	author := players[0].Player.ID
 
 	entry := submitEntryOK(t, reg, gameID, author, "before seal")
-	if _, err := reg.StartPlay(gameID); err != nil {
+	if _, err := reg.StartPlay(gameID, asHost(t, reg, gameID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 
@@ -219,8 +219,9 @@ func TestStartPlayRejectsWrongStage(t *testing.T) {
 	// A freshly created Game is still in Configuration, so StartPlay (a Submission-stage command)
 	// is out of stage.
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 
-	_, err := reg.StartPlay(game.ID)
+	_, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID))
 	assertCommandError(t, err, "WRONG_STAGE")
 
 	if reg.Get(game.ID).Stage != domain.StageConfiguration {
@@ -240,7 +241,7 @@ func TestStartPlayPartialSeal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
-	result, err := reg.StartPlay(game.ID)
+	result, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID))
 	if err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
@@ -261,7 +262,7 @@ func TestScopedSnapshotSubmissionFields(t *testing.T) {
 		t.Fatalf("SubmitEntry: %v", err)
 	}
 
-	snap, ok := reg.ScopedSnapshot(game.ID, players[0].Player.ID)
+	snap, _, ok := reg.ScopedSnapshot(game.ID, players[0].Player.ID)
 	if !ok {
 		t.Fatal("ScopedSnapshot returned false")
 	}

@@ -11,7 +11,7 @@ import (
 // Compile-time assertions: expect-lock helpers take lockedGame, not *domain.Game.
 // Reverting a signature to *domain.Game fails this file's compile.
 type (
-	resolveOutcomeFn = func(*Registry, lockedGame, time.Time) (GotItResult, error)
+	resolveOutcomeFn = func(*Registry, lockedGame, time.Time) GotItResult
 	startRoundFn     = func(*Registry, lockedGame)
 	recordProgressFn = func(*Registry, lockedGame)
 	confirmCarryFn   = func(*Registry, lockedGame) ConfirmRecapResult
@@ -58,8 +58,21 @@ func TestConcurrentCommandsOneGame(t *testing.T) {
 	}
 	waitGroup.Wait()
 
-	if !reg.Exists(gameID) {
+	stored := reg.Get(gameID)
+	if stored == nil {
 		t.Fatal("game missing after concurrent commands")
+	}
+	switch stored.Stage {
+	case domain.StagePlay, domain.StageFinished:
+	case domain.StageConfiguration, domain.StageSubmission:
+		t.Fatalf("Stage = %v after concurrent commands, want Play or Finished", stored.Stage)
+	}
+	if stored.Stage == domain.StagePlay {
+		switch stored.Phase {
+		case domain.PhaseAwaitingStart, domain.PhaseInProgress, domain.PhaseRecap:
+		default:
+			t.Fatalf("Phase = %v inconsistent with Play", stored.Phase)
+		}
 	}
 }
 
@@ -76,7 +89,7 @@ func hammerOneGameCommand(reg *Registry, gameID, describer, other string, n int)
 	case 4:
 		_, _ = reg.GotIt(gameID, other, "")
 	case 5:
-		_, _ = reg.ScopedSnapshot(gameID, describer)
+		_, _, _ = reg.ScopedSnapshot(gameID, describer)
 	case 6:
 		_, _ = reg.HostID(gameID)
 		_, _ = reg.HandoffSafe(gameID)

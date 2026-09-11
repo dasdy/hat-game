@@ -77,7 +77,7 @@ func TestDisconnectHoldsSeat(t *testing.T) {
 
 	// Disconnect marks the seat held, not removed: the Player stays in the roster, the Host
 	// title is untouched, and the drop is timestamped.
-	if !reg.Disconnect(game.ID, host.Player.ID) {
+	if _, ok := reg.Disconnect(game.ID, host.Player.ID); !ok {
 		t.Fatalf("Disconnect reported no change for a connected seat")
 	}
 	stored := reg.Get(game.ID)
@@ -95,10 +95,10 @@ func TestDisconnectHoldsSeat(t *testing.T) {
 		t.Fatalf("Host title moved on a bare disconnect: hostID=%q", stored.HostID)
 	}
 	// A second disconnect of the same seat is a no-op; an unknown seat reports no change.
-	if reg.Disconnect(game.ID, host.Player.ID) {
+	if _, ok := reg.Disconnect(game.ID, host.Player.ID); ok {
 		t.Fatalf("second Disconnect of a held seat reported a change")
 	}
-	if reg.Disconnect(game.ID, "ghost") {
+	if _, ok := reg.Disconnect(game.ID, "ghost"); ok {
 		t.Fatalf("Disconnect of an absent seat reported a change")
 	}
 }

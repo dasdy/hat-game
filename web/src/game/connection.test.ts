@@ -393,6 +393,63 @@ describe('GameConnection', () => {
     expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
   })
 
+  it('requests a snapshot when mutation-stamped seqs arrive inverted', () => {
+    const { socket, states } = connect()
+    socket.open()
+    socket.sent.length = 0
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'configuration',
+        hostId: '',
+        teams: [
+          { id: 't1', name: 'Team 1' },
+          { id: 't2', name: 'Team 2' },
+        ],
+        players: [],
+      },
+    })
+    // Higher seq first is a gap: request a snapshot and do not fold the jump.
+    socket.receive({
+      seq: 2,
+      type: 'playerJoined',
+      payload: {
+        player: {
+          id: 'p2',
+          nickname: 'Theo',
+          teamId: '',
+          isHost: false,
+          connected: true,
+        },
+        hostId: 'p1',
+      },
+    })
+    expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players).toEqual([])
+    socket.sent.length = 0
+    // The late predecessor is still the next expected seq (lastSeq was not advanced on the gap),
+    // so it folds. A second requestSnapshot is already in flight and must stay deduped.
+    socket.receive({
+      seq: 1,
+      type: 'playerJoined',
+      payload: {
+        player: {
+          id: 'p1',
+          nickname: 'Mara',
+          teamId: '',
+          isHost: true,
+          connected: true,
+        },
+        hostId: 'p1',
+      },
+    })
+    expect(socket.sent).not.toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players.map((player) => player.id)).toEqual(['p1'])
+  })
+
   it('reopens the socket after an unexpected close and stops once closed deliberately', () => {
     vi.useFakeTimers()
     try {
@@ -729,6 +786,15 @@ describe('GameConnection', () => {
       },
     })
     expect(states.at(-1)?.myEntries).toEqual([{ id: 'e1', text: 'Marie' }])
+    // The echo must advance lastSeq so the next sequenced frame is not a gap.
+    socket.sent.length = 0
+    socket.receive({
+      seq: 2,
+      type: 'playerRenamed',
+      payload: { playerId: 'p1', nickname: 'Mara2' },
+    })
+    expect(socket.sent).not.toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players[0]?.nickname).toBe('Mara2')
   })
 
   it('applies an optimistic remove instantly and converges on the echo', () => {
@@ -745,6 +811,83 @@ describe('GameConnection', () => {
       payload: { playerId: 'p1', id: 'e1', count: 0, done: false },
     })
     expect(states.at(-1)?.myEntries).toEqual([])
+    socket.sent.length = 0
+    socket.receive({
+      seq: 2,
+      type: 'playerRenamed',
+      payload: { playerId: 'p1', nickname: 'Mara2' },
+    })
+    expect(socket.sent).not.toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players[0]?.nickname).toBe('Mara2')
+  })
+
+  it('folds a remote author entryEdited and advances lastSeq', () => {
+    const { socket, states } = submissionSeated()
+    // Re-seat with a second author so progress changes are visible without own myEntries.
+    socket.receive({
+      seq: 0,
+      type: 'snapshot',
+      payload: {
+        id: 'game-1',
+        joinCode: 'HATX7',
+        stage: 'submission',
+        hostId: 'p1',
+        teams: [{ id: 't1', name: 'Team 1' }],
+        players: [
+          {
+            id: 'p1',
+            nickname: 'Mara',
+            teamId: 't1',
+            isHost: true,
+            connected: true,
+          },
+          {
+            id: 'p2',
+            nickname: 'Niko',
+            teamId: 't1',
+            isHost: false,
+            connected: true,
+          },
+        ],
+        entriesPerPlayer: 5,
+        myEntries: [{ id: 'e1', text: 'Marie Curie' }],
+        submissionProgress: {
+          doneCount: 0,
+          totalPlayers: 2,
+          players: [
+            { playerId: 'p1', count: 1, done: false },
+            { playerId: 'p2', count: 2, done: false },
+          ],
+        },
+      },
+    })
+    socket.sent.length = 0
+    socket.receive({
+      seq: 1,
+      type: 'entryEdited',
+      payload: {
+        playerId: 'p2',
+        count: 3,
+        done: false,
+      },
+    })
+    expect(states.at(-1)?.submissionProgress?.players[1]).toMatchObject({
+      playerId: 'p2',
+      count: 3,
+    })
+    expect(states.at(-1)?.myEntries).toEqual([
+      { id: 'e1', text: 'Marie Curie' },
+    ])
+    socket.receive({
+      seq: 2,
+      type: 'entryRemoved',
+      payload: { playerId: 'p2', id: 'e9', count: 2, done: false },
+    })
+    expect(states.at(-1)?.submissionProgress?.players[1]).toMatchObject({
+      playerId: 'p2',
+      count: 2,
+    })
+    expect(socket.sent).not.toContainEqual({ type: 'requestSnapshot' })
   })
 
   it('resnapshots and clears pending submits when an entry mutation is rejected', () => {

@@ -1,9 +1,9 @@
 // Package registry is the in-memory store of live Games and the guarded shell over the rules.
 //
 // It owns the single RWMutex that guards both the games map and every domain.Game's contents
-// (ADR 0009), so all mutation enters through a Registry method and runs inside mutateLocked or
-// drawingMutate. Nothing here imports the hub or net/http: the dependency runs
-// main -> hub -> registry -> domain, never back (ADR 0013).
+// (issue 09, registry_mutate.go), so all mutation enters through a Registry method and runs
+// inside mutateLocked or drawingMutate. Nothing here imports the hub or net/http: the
+// dependency runs main -> hub -> registry -> domain, never back (ADR 0013).
 //
 // The split with domain is by responsibility, not by subject. domain owns what the rules do to a
 // Game; this package owns everything that needs the lock, the clock, the shuffle, identity
@@ -263,10 +263,25 @@ func (r *Registry) RecordProgress(id string) bool {
 func (r *Registry) Delete(gameID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if game, ok := r.games[gameID]; ok {
-		delete(r.joinCodes, game.JoinCode)
+	r.deleteLocked(gameID)
+}
+
+// DeleteIf removes the Game only when stillExpired returns true for the live Game under the
+// write lock. Use this for compare-and-delete reaps so a progress bump or stage change between
+// a snapshot observation and delete cannot drop a still-alive Game. Returns true when deleted.
+// stillExpired is true when the live Game is still past its TTL (delete); false keeps it.
+func (r *Registry) DeleteIf(gameID string, stillExpired func(*domain.Game) bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	game, ok := r.games[gameID]
+	if !ok {
+		return false
 	}
-	delete(r.games, gameID)
+	if !stillExpired(game) {
+		return false
+	}
+	r.deleteLocked(gameID)
+	return true
 }
 
 // Len reports how many Games are currently live.
@@ -286,6 +301,13 @@ func (r *Registry) Snapshot() []domain.Game {
 		out = append(out, *g)
 	}
 	return out
+}
+
+func (r *Registry) deleteLocked(gameID string) {
+	if game, ok := r.games[gameID]; ok {
+		delete(r.joinCodes, game.JoinCode)
+	}
+	delete(r.games, gameID)
 }
 
 // recordProgressLocked bumps a Game's no-progress clock to now.

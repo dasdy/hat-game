@@ -71,7 +71,7 @@ func TestPickTeamUpdatesPlayer(t *testing.T) {
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara")
 	teamID := game.Teams[0].ID
-	if err := reg.PickTeam(game.ID, players[0].Player.ID, teamID); err != nil {
+	if _, err := reg.PickTeam(game.ID, players[0].Player.ID, teamID); err != nil {
 		t.Fatalf("PickTeam: %v", err)
 	}
 	if got := reg.Get(game.ID).PlayerByID(players[0].Player.ID).TeamID; got != teamID {
@@ -85,7 +85,10 @@ func TestLockRosterRejectedWhenNotReady(t *testing.T) {
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
 
-	_, _, err := reg.LockRoster(game.ID)
+	stage, quota, seq, err := reg.LockRoster(game.ID, asHost(t, reg, game.ID))
+	_ = stage
+	_ = quota
+	_ = seq
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "ROSTER_NOT_READY" {
 		t.Fatalf("LockRoster error = %v, want ROSTER_NOT_READY", err)
@@ -99,7 +102,7 @@ func TestLockRosterAdvancesToSubmission(t *testing.T) {
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 
-	stage, entriesPerPlayer, err := reg.LockRoster(game.ID)
+	stage, entriesPerPlayer, _, err := reg.LockRoster(game.ID, asHost(t, reg, game.ID))
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
@@ -118,25 +121,26 @@ func TestAddRemoveTeamBounds(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 
 	for range domain.MaxTeams - 2 {
-		if _, err := reg.AddTeam(game.ID, ""); err != nil {
+		if _, _, err := reg.AddTeam(game.ID, asHost(t, reg, game.ID), ""); err != nil {
 			t.Fatalf("AddTeam: %v", err)
 		}
 	}
-	if _, err := reg.AddTeam(game.ID, ""); err == nil {
+	if _, _, err := reg.AddTeam(game.ID, asHost(t, reg, game.ID), ""); err == nil {
 		t.Fatal("AddTeam past max should fail")
 	}
 
 	stored := reg.Get(game.ID)
 	for len(stored.Teams) > domain.MinTeams {
 		last := stored.Teams[len(stored.Teams)-1].ID
-		if err := reg.RemoveTeam(game.ID, last); err != nil {
+		if _, err := reg.RemoveTeam(game.ID, asHost(t, reg, game.ID), last); err != nil {
 			t.Fatalf("RemoveTeam empty team: %v", err)
 		}
 		stored = reg.Get(game.ID)
 	}
-	if err := reg.RemoveTeam(game.ID, stored.Teams[0].ID); err == nil {
+	if _, err := reg.RemoveTeam(game.ID, asHost(t, reg, game.ID), stored.Teams[0].ID); err == nil {
 		t.Fatal("RemoveTeam below min should fail")
 	}
 }
@@ -146,8 +150,10 @@ func TestRemoveNonemptyTeamRejected(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara")
-	_ = reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID)
-	if err := reg.RemoveTeam(game.ID, game.Teams[0].ID); err == nil {
+	if _, err := reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID); err != nil {
+		t.Fatalf("PickTeam: %v", err)
+	}
+	if _, err := reg.RemoveTeam(game.ID, asHost(t, reg, game.ID), game.Teams[0].ID); err == nil {
 		t.Fatal("RemoveTeam on nonempty team should fail")
 	}
 }
@@ -156,7 +162,8 @@ func TestRenameTeam(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
-	name, err := reg.RenameTeam(game.ID, game.Teams[0].ID, "  "+renamedTeamName+"  ")
+	_ = joinPlayers(t, reg, game.ID, "Host")
+	name, _, err := reg.RenameTeam(game.ID, asHost(t, reg, game.ID), game.Teams[0].ID, "  "+renamedTeamName+"  ")
 	if err != nil {
 		t.Fatalf("RenameTeam: %v", err)
 	}
@@ -172,8 +179,9 @@ func TestRenameTeamRejectsUnknownTeam(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 
-	_, err := reg.RenameTeam(game.ID, "no-such-team", renamedTeamName)
+	_, _, err := reg.RenameTeam(game.ID, asHost(t, reg, game.ID), "no-such-team", renamedTeamName)
 	assertCommandError(t, err, "TEAM_NOT_FOUND")
 }
 
@@ -181,11 +189,12 @@ func TestRenameTeamRejectsInvalidName(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 	teamID := game.Teams[0].ID
 	original := game.Teams[0].Name
 
 	for _, name := range []string{"", "   ", strings.Repeat("x", domain.MaxTeamNameLen+1)} {
-		_, err := reg.RenameTeam(game.ID, teamID, name)
+		_, _, err := reg.RenameTeam(game.ID, asHost(t, reg, game.ID), teamID, name)
 		assertCommandError(t, err, "NAME_INVALID")
 	}
 	if reg.Get(game.ID).Teams[0].Name != original {
@@ -199,7 +208,7 @@ func TestPickTeamRejectsUnknownTeam(t *testing.T) {
 	game := mustCreate(t, reg)
 	player := joinPlayers(t, reg, game.ID, "Mara")[0].Player.ID
 
-	err := reg.PickTeam(game.ID, player, "no-such-team")
+	_, err := reg.PickTeam(game.ID, player, "no-such-team")
 	assertCommandError(t, err, "TEAM_NOT_FOUND")
 }
 
@@ -208,7 +217,7 @@ func TestPickTeamRejectsUnknownPlayer(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 
-	err := reg.PickTeam(game.ID, "no-such-player", game.Teams[0].ID)
+	_, err := reg.PickTeam(game.ID, "no-such-player", game.Teams[0].ID)
 	assertCommandError(t, err, "PLAYER_NOT_FOUND")
 }
 
@@ -216,16 +225,17 @@ func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg) // defaults: "Team 1", "Team 2"
+	_ = joinPlayers(t, reg, game.ID, "Host")
 
 	// Grow to three so a removal is allowed, drop "Team 1", then auto-add: the freed name is
 	// reused rather than producing a second "Team 3" (which a naive len()+1 default would).
-	if _, err := reg.AddTeam(game.ID, ""); err != nil {
+	if _, _, err := reg.AddTeam(game.ID, asHost(t, reg, game.ID), ""); err != nil {
 		t.Fatalf("AddTeam grow: %v", err)
 	}
-	if err := reg.RemoveTeam(game.ID, game.Teams[0].ID); err != nil {
+	if _, err := reg.RemoveTeam(game.ID, asHost(t, reg, game.ID), game.Teams[0].ID); err != nil {
 		t.Fatalf("RemoveTeam: %v", err)
 	}
-	added, err := reg.AddTeam(game.ID, "")
+	added, _, err := reg.AddTeam(game.ID, asHost(t, reg, game.ID), "")
 	if err != nil {
 		t.Fatalf("AddTeam: %v", err)
 	}
@@ -247,24 +257,25 @@ func TestUpdateSettingsHonorsBounds(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 	low := domain.MinEntriesPerPlayer - 1
 	high := domain.MaxEntriesPerPlayer + 1
-	if _, err := reg.UpdateSettings(game.ID, &low, nil, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &low, nil, nil, nil); err == nil {
 		t.Fatal("entries below min should fail")
 	}
-	if _, err := reg.UpdateSettings(game.ID, &high, nil, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &high, nil, nil, nil); err == nil {
 		t.Fatal("entries above max should fail")
 	}
 	badTurn := 35 // within range but off the 15s step
-	if _, err := reg.UpdateSettings(game.ID, nil, &badTurn, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &badTurn, nil, nil); err == nil {
 		t.Fatal("turn off step should fail")
 	}
 	shortTurn := domain.LobbyMinTurnDurationSec - 1
-	if _, err := reg.UpdateSettings(game.ID, nil, &shortTurn, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &shortTurn, nil, nil); err == nil {
 		t.Fatal("turn below lobby min should fail")
 	}
 	longTurn := domain.LobbyMaxTurnDurationSec + 1
-	if _, err := reg.UpdateSettings(game.ID, nil, &longTurn, nil, nil); err == nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &longTurn, nil, nil); err == nil {
 		t.Fatal("turn above lobby max should fail")
 	}
 }
@@ -273,17 +284,18 @@ func TestUpdateSettingsAppliesValues(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
 	wantN := 8
 	wantTurn := 90
-	settings, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil, nil)
+	settings, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, &wantTurn, nil, nil)
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	if settings.EntriesPerPlayer != wantN {
-		t.Fatalf("wire entries = %d, want %d", settings.EntriesPerPlayer, wantN)
+	if settings.Settings.EntriesPerPlayer != wantN {
+		t.Fatalf("wire entries = %d, want %d", settings.Settings.EntriesPerPlayer, wantN)
 	}
-	if settings.TurnDurationSec != wantTurn {
-		t.Fatalf("wire turn = %d, want %d", settings.TurnDurationSec, wantTurn)
+	if settings.Settings.TurnDurationSec != wantTurn {
+		t.Fatalf("wire turn = %d, want %d", settings.Settings.TurnDurationSec, wantTurn)
 	}
 	stored := reg.Get(game.ID)
 	if stored.EntriesPerPlayer != wantN {
@@ -291,6 +303,27 @@ func TestUpdateSettingsAppliesValues(t *testing.T) {
 	}
 	if stored.TurnDuration != time.Duration(wantTurn)*time.Second {
 		t.Fatalf("stored turn = %v, want %ds", stored.TurnDuration, wantTurn)
+	}
+}
+
+// A mixed batch must not apply the valid field when a later field fails validation.
+func TestUpdateSettingsMixedBatchIsAtomic(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game := mustCreate(t, reg)
+	_ = joinPlayers(t, reg, game.ID, "Host")
+	beforeEntries := game.EntriesPerPlayer
+	beforeTurn := game.TurnDuration
+	wantN := 8
+	badTurn := 35 // within numeric range but off the 15s step
+	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, &badTurn, nil, nil)
+	assertCommandError(t, err, domain.SettingsBoundsCode)
+	stored := reg.Get(game.ID)
+	if stored.EntriesPerPlayer != beforeEntries {
+		t.Fatalf("entries = %d after rejected batch, want unchanged %d", stored.EntriesPerPlayer, beforeEntries)
+	}
+	if stored.TurnDuration != beforeTurn {
+		t.Fatalf("turn = %v after rejected batch, want unchanged %v", stored.TurnDuration, beforeTurn)
 	}
 }
 
@@ -302,7 +335,7 @@ func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 	wantN := 8
-	_, err := reg.UpdateSettings(game.ID, &wantN, nil, nil, nil)
+	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, nil, nil, nil)
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
@@ -313,14 +346,14 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	wantN := 8
 	wantTurn := 90
-	if _, err := reg.UpdateSettings(game.ID, &wantN, &wantTurn, nil, nil); err != nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, &wantTurn, nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	stage, entriesPerPlayer, err := reg.LockRoster(game.ID)
+	stage, entriesPerPlayer, _, err := reg.LockRoster(game.ID, asHost(t, reg, game.ID))
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
@@ -337,11 +370,11 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
+	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	wantN := 8
-	if _, err := reg.UpdateSettings(game.ID, &wantN, nil, nil, nil); err != nil {
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, nil, nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 	playerID := players[0].Player.ID
@@ -369,7 +402,7 @@ func TestSetPlayFormatClearsAssignments(t *testing.T) {
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	result, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String())
+	result, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String())
 	if err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
@@ -400,10 +433,10 @@ func TestPickTeamRejectedInFFA(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
-	err := reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID)
+	_, err := reg.PickTeam(game.ID, players[0].Player.ID, game.Teams[0].ID)
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.NotTeamsFormatCode {
 		t.Fatalf("PickTeam in FFA = %v, want %s", err, domain.NotTeamsFormatCode)
@@ -415,10 +448,13 @@ func TestLockRosterFFARequiresTwoPlayers(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara")
-	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
-	_, _, err := reg.LockRoster(game.ID)
+	stage, quota, seq, err := reg.LockRoster(game.ID, asHost(t, reg, game.ID))
+	_ = stage
+	_ = quota
+	_ = seq
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "ROSTER_NOT_READY" {
 		t.Fatalf("LockRoster with 1 player = %v, want ROSTER_NOT_READY", err)
@@ -430,10 +466,10 @@ func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
-	stage, _, err := reg.LockRoster(game.ID)
+	stage, _, _, err := reg.LockRoster(game.ID, asHost(t, reg, game.ID))
 	if err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
@@ -447,11 +483,11 @@ func TestSetPlayFormatFrozenAfterLock(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, domain.PlayFormatFreeForAll.String()); err != nil {
+	if _, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String()); err != nil {
 		t.Fatalf("SetPlayFormat: %v", err)
 	}
 	lockRosterOK(t, reg, game.ID)
-	_, err := reg.SetPlayFormat(game.ID, domain.PlayFormatTeams.String())
+	_, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatTeams.String())
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
 		t.Fatalf("SetPlayFormat after lock = %v, want %s", err, wrongStageCode)

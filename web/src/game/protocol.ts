@@ -188,6 +188,8 @@ export interface Snapshot {
   stats?: GameStats
   /** The Drawing-canvas buffer for the in-hand Entry, present only during a Round 2 Drawing Turn (ADR 0005). */
   strokes?: Stroke[]
+  /** Drawing-buffer generation; delayed relays from a previous Entry are ignored when this changes. */
+  canvasGen?: number
 }
 
 /** Every server→client message. `seq` is the per-Game monotonic sequence for gap detection. */
@@ -303,17 +305,20 @@ export interface StrokeStartedPayload {
   color: string
   width: number
   point: StrokePoint
+  canvasGen?: number
 }
 
 /** Appended samples for an open relayed stroke (issue 11). */
 export interface StrokePointsPayload {
   id: string
   points: StrokePoint[]
+  canvasGen?: number
 }
 
 /** A relayed stroke close (issue 11). The samples are already applied, so only the id is sent. */
 export interface StrokeEndedPayload {
   id: string
+  canvasGen?: number
 }
 
 export interface StrokeFilledPayload {
@@ -321,10 +326,16 @@ export interface StrokeFilledPayload {
   tool: 'fill'
   color: string
   point: StrokePoint
+  canvasGen?: number
 }
 
 export interface StrokeUndonePayload {
   id: string
+  canvasGen?: number
+}
+
+export interface StrokeClearedPayload {
+  canvasGen?: number
 }
 
 export interface StageChangedPayload {
@@ -348,6 +359,8 @@ export interface TurnStartedPayload {
   hatSize: number
   /** Running net Score earned this Turn so far (issue: live turn HUD); 0 at Start. */
   turnScore: number
+  /** Drawing-buffer generation after the Entry draw wipe; live clients adopt it before stroke relays. */
+  canvasGen?: number
 }
 
 /** "Got it": +1 to the active Team and the next Entry drawn (Describer-only) while the Turn runs. */
@@ -362,6 +375,8 @@ export interface EntryGuessedPayload {
    * (ADR 0002); clients append it to the Turn's guessed list.
    */
   guessedText?: string
+  /** Drawing-buffer generation after the next-Entry wipe. */
+  canvasGen?: number
 }
 
 /** Penalty: −1 to the active scoring unit; the next Entry drawn (Describer-only) while the Turn runs. */
@@ -371,6 +386,8 @@ export interface EntryPenalizedPayload {
   scores: Record<string, number>
   /** Running net Score earned this Turn so far. */
   turnScore: number
+  /** Drawing-buffer generation after the next-Entry wipe. */
+  canvasGen?: number
 }
 
 /** The Turn ended: clock expired or the Hat had no drawable Entries (only Penalty hold remained). */

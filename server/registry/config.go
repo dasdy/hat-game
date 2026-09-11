@@ -18,45 +18,50 @@ func defaultTeams() []domain.Team {
 }
 
 // PickTeam moves a Player onto a Team during Configuration (self-pick).
-func (r *Registry) PickTeam(gameID, playerID, teamID string) error {
-	return r.mutateLockedVoid(gameID, func(game lockedGame) error {
+func (r *Registry) PickTeam(gameID, playerID, teamID string) (uint64, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (uint64, error) {
 		if game.PlayerByID(playerID) == nil {
-			return domain.CommandError{Code: "PLAYER_NOT_FOUND"}
+			return 0, domain.CommandError{Code: "PLAYER_NOT_FOUND"}
 		}
 		if err := game.RequireTeam(teamID); err != nil {
-			return err
+			return 0, err
 		}
 		game.PlayerByID(playerID).TeamID = teamID
-		return nil
+		return game.nextEventSeq(), nil
 	}, guardConfiguration, guardTeamsFormat)
 }
 
 // AssignTeam moves any Player onto a Team during Configuration (Host override).
-func (r *Registry) AssignTeam(gameID, playerID, teamID string) error {
+func (r *Registry) AssignTeam(gameID, playerID, teamID string) (uint64, error) {
 	return r.PickTeam(gameID, playerID, teamID)
 }
 
 // RenameTeam changes a Team's display name during Configuration.
-func (r *Registry) RenameTeam(gameID, teamID, name string) (string, error) {
-	return mutateLocked(r, gameID, func(game lockedGame) (string, error) {
+func (r *Registry) RenameTeam(gameID, hostActorID, teamID, name string) (string, uint64, error) {
+	out, err := mutateLocked(r, gameID, func(game lockedGame) (namedSeq, error) {
 		team := game.TeamByID(teamID)
 		if team == nil {
-			return "", domain.CommandError{Code: "TEAM_NOT_FOUND"}
+			return namedSeq{}, domain.CommandError{Code: "TEAM_NOT_FOUND"}
 		}
 		validName, err := domain.ValidateTeamName(name)
 		if err != nil {
-			return "", err
+			return namedSeq{}, err
 		}
 		team.Name = validName
-		return validName, nil
-	}, guardConfiguration, guardTeamsFormat)
+		return namedSeq{name: validName, seq: game.nextEventSeq()}, nil
+	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
+	return out.name, out.seq, err
 }
 
 // AddTeam appends an empty Team during Configuration.
-func (r *Registry) AddTeam(gameID, name string) (TeamWire, error) {
-	return mutateLocked(r, gameID, func(game lockedGame) (TeamWire, error) {
+func (r *Registry) AddTeam(gameID, hostActorID, name string) (TeamWire, uint64, error) {
+	type result struct {
+		team TeamWire
+		seq  uint64
+	}
+	out, err := mutateLocked(r, gameID, func(game lockedGame) (result, error) {
 		if len(game.Teams) >= domain.MaxTeams {
-			return TeamWire{}, domain.CommandError{Code: "TEAM_BOUNDS"}
+			return result{}, domain.CommandError{Code: "TEAM_BOUNDS"}
 		}
 		teamName := strings.TrimSpace(name)
 		if teamName == "" {
@@ -64,27 +69,28 @@ func (r *Registry) AddTeam(gameID, name string) (TeamWire, error) {
 		} else {
 			validName, err := domain.ValidateTeamName(name)
 			if err != nil {
-				return TeamWire{}, err
+				return result{}, err
 			}
 			teamName = validName
 		}
 		team := domain.Team{ID: newTeamID(), Name: teamName}
 		game.Teams = append(game.Teams, team)
-		return teamWire(team), nil
-	}, guardConfiguration, guardTeamsFormat)
+		return result{team: teamWire(team), seq: game.nextEventSeq()}, nil
+	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
+	return out.team, out.seq, err
 }
 
 // RemoveTeam deletes an empty Team during Configuration.
-func (r *Registry) RemoveTeam(gameID, teamID string) error {
-	return r.mutateLockedVoid(gameID, func(game lockedGame) error {
+func (r *Registry) RemoveTeam(gameID, hostActorID, teamID string) (uint64, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (uint64, error) {
 		if len(game.Teams) <= domain.MinTeams {
-			return domain.CommandError{Code: "TEAM_BOUNDS"}
+			return 0, domain.CommandError{Code: "TEAM_BOUNDS"}
 		}
 		if game.TeamByID(teamID) == nil {
-			return domain.CommandError{Code: "TEAM_NOT_FOUND"}
+			return 0, domain.CommandError{Code: "TEAM_NOT_FOUND"}
 		}
 		if game.TeamPlayerCount(teamID) > 0 {
-			return domain.CommandError{Code: "TEAM_NOT_EMPTY"}
+			return 0, domain.CommandError{Code: "TEAM_NOT_EMPTY"}
 		}
 		filtered := game.Teams[:0]
 		for _, team := range game.Teams {
@@ -93,26 +99,31 @@ func (r *Registry) RemoveTeam(gameID, teamID string) error {
 			}
 		}
 		game.Teams = filtered
-		return nil
-	}, guardConfiguration, guardTeamsFormat)
+		return game.nextEventSeq(), nil
+	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
 }
 
 // setPlayFormatResult carries the updated settings and any Players whose Team assignment was
 // cleared when switching to Free-for-all (for playerTeamChanged fan-out).
 type setPlayFormatResult struct {
-	Settings SettingsWire
-	Cleared  []domain.TeamAssignment
+	Settings    SettingsWire
+	SettingsSeq uint64
+	Cleared     []domain.TeamAssignment
+	ClearedSeqs []uint64
 }
 
 // SetPlayFormat changes the Play format during Configuration (issue 16, ADR 0008).
-func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, error) {
+func (r *Registry) SetPlayFormat(gameID, hostActorID, format string) (setPlayFormatResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (setPlayFormatResult, error) {
 		next, err := domain.ParsePlayFormat(format)
 		if err != nil {
 			return setPlayFormatResult{}, err
 		}
 		if next == game.PlayFormat {
-			return setPlayFormatResult{Settings: settingsWire(game.Game)}, nil
+			return setPlayFormatResult{
+				Settings:    settingsWire(game.Game),
+				SettingsSeq: game.nextEventSeq(),
+			}, nil
 		}
 		// Switching to Free-for-all clears Team assignments so the flat roster carries no stale Teams;
 		// the Teams themselves survive (RemoveTeam keeps the roster at >= MinTeams), so switching back
@@ -122,63 +133,83 @@ func (r *Registry) SetPlayFormat(gameID, format string) (setPlayFormatResult, er
 			cleared = game.ClearAssignments()
 		}
 		game.PlayFormat = next
+		settingsSeq := game.nextEventSeq()
 		return setPlayFormatResult{
-			Settings: settingsWire(game.Game),
-			Cleared:  cleared,
+			Settings:    settingsWire(game.Game),
+			SettingsSeq: settingsSeq,
+			Cleared:     cleared,
+			ClearedSeqs: stampSeqs(game, len(cleared)),
 		}, nil
-	}, guardConfiguration)
+	}, guardHost(hostActorID), guardConfiguration)
+}
+
+// settingsResult pairs the wire settings with the EventSeq for settingsChanged.
+type settingsResult struct {
+	Settings SettingsWire
+	Seq      uint64
 }
 
 // UpdateSettings changes Host-configurable lobby knobs during Configuration (issues 08, 11).
+// All fields are validated before any Game field is written, so a mixed valid+invalid batch
+// leaves the prior settings untouched.
 func (r *Registry) UpdateSettings(
-	gameID string,
+	gameID, hostActorID string,
 	entriesPerPlayer *int,
 	turnDurationSec *int,
 	round2Mode *string,
 	penaltyMode *string,
-) (SettingsWire, error) {
-	return mutateLocked(r, gameID, func(game lockedGame) (SettingsWire, error) {
+) (settingsResult, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (settingsResult, error) {
+		nextEntries := game.EntriesPerPlayer
+		nextTurn := game.TurnDuration
+		nextRound2 := game.Round2Mode
+		nextPenalty := game.PenaltyMode
 		if entriesPerPlayer != nil {
 			if err := domain.ValidateEntriesPerPlayer(*entriesPerPlayer); err != nil {
-				return SettingsWire{}, err
+				return settingsResult{}, err
 			}
-			game.EntriesPerPlayer = *entriesPerPlayer
+			nextEntries = *entriesPerPlayer
 		}
 		if turnDurationSec != nil {
 			if *turnDurationSec <= 0 {
-				return SettingsWire{}, domain.CommandError{Code: domain.SettingsBoundsCode}
+				return settingsResult{}, domain.CommandError{Code: domain.SettingsBoundsCode}
 			}
 			d := time.Duration(*turnDurationSec) * time.Second
 			if err := domain.ValidateLobbyTurnDuration(d); err != nil {
-				return SettingsWire{}, err
+				return settingsResult{}, err
 			}
-			game.TurnDuration = d
+			nextTurn = d
 		}
 		if round2Mode != nil {
 			mode, err := domain.ParseRound2Mode(*round2Mode)
 			if err != nil {
-				return SettingsWire{}, err
+				return settingsResult{}, err
 			}
-			game.Round2Mode = mode
+			nextRound2 = mode
 		}
 		if penaltyMode != nil {
 			mode, err := domain.ParsePenaltyMode(*penaltyMode)
 			if err != nil {
-				return SettingsWire{}, err
+				return settingsResult{}, err
 			}
-			game.PenaltyMode = mode
+			nextPenalty = mode
 		}
-		return settingsWire(game.Game), nil
-	}, guardConfiguration)
+		game.EntriesPerPlayer = nextEntries
+		game.TurnDuration = nextTurn
+		game.Round2Mode = nextRound2
+		game.PenaltyMode = nextPenalty
+		return settingsResult{Settings: settingsWire(game.Game), Seq: game.nextEventSeq()}, nil
+	}, guardHost(hostActorID), guardConfiguration)
 }
 
 // LockRoster advances a Game from Configuration to Submission when every Team is ready. It
 // returns the new stage and the per-player Entry quota so the stageChanged broadcast can carry
 // the quota immediately, sparing clients a transient "0 entries" view until the next snapshot.
-func (r *Registry) LockRoster(gameID string) (string, int, error) {
+func (r *Registry) LockRoster(gameID, hostActorID string) (string, int, uint64, error) {
 	type result struct {
 		stage string
 		quota int
+		seq   uint64
 	}
 	out, err := mutateLocked(r, gameID, func(game lockedGame) (result, error) {
 		if !game.CanLockRoster() {
@@ -194,24 +225,32 @@ func (r *Registry) LockRoster(gameID string) (string, int, error) {
 			game.Submissions = make(map[string][]domain.EntryDraft)
 		}
 		r.recordProgressLocked(game)
-		return result{stage: game.Stage.String(), quota: game.EntriesPerPlayer}, nil
-	}, guardConfiguration)
-	return out.stage, out.quota, err
+		return result{stage: game.Stage.String(), quota: game.EntriesPerPlayer, seq: game.nextEventSeq()}, nil
+	}, guardHost(hostActorID), guardConfiguration)
+	return out.stage, out.quota, out.seq, err
+}
+
+// assignmentBatch is a set of Team moves with one EventSeq per broadcast row.
+type assignmentBatch struct {
+	Changed []domain.TeamAssignment
+	Seqs    []uint64
 }
 
 // ResetAssignments clears every Player's Team during Configuration, returning where each landed
 // so the caller can broadcast after releasing the registry lock.
-func (r *Registry) ResetAssignments(gameID string) ([]domain.TeamAssignment, error) {
-	return mutateLocked(r, gameID, func(game lockedGame) ([]domain.TeamAssignment, error) {
-		return game.ClearAssignments(), nil
-	}, guardConfiguration, guardTeamsFormat)
+func (r *Registry) ResetAssignments(gameID, hostActorID string) (assignmentBatch, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (assignmentBatch, error) {
+		changed := game.ClearAssignments()
+		return assignmentBatch{Changed: changed, Seqs: stampSeqs(game, len(changed))}, nil
+	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
 }
 
 // ShuffleAssignments re-rolls all Players onto Teams during Configuration (issue 96), returning
 // the Players who moved. It re-rolls everyone, not just the Bench: filling only the gaps cannot
 // repair a pre-existing imbalance.
-func (r *Registry) ShuffleAssignments(gameID string) ([]domain.TeamAssignment, error) {
-	return mutateLocked(r, gameID, func(game lockedGame) ([]domain.TeamAssignment, error) {
-		return game.DealAssignments(r.orderShuffle), nil
-	}, guardConfiguration, guardTeamsFormat)
+func (r *Registry) ShuffleAssignments(gameID, hostActorID string) (assignmentBatch, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (assignmentBatch, error) {
+		changed := game.DealAssignments(r.orderShuffle)
+		return assignmentBatch{Changed: changed, Seqs: stampSeqs(game, len(changed))}, nil
+	}, guardHost(hostActorID), guardConfiguration, guardTeamsFormat)
 }

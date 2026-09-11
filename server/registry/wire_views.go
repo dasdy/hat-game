@@ -193,6 +193,7 @@ func buildSnapshot(game *domain.Game) SnapshotPayload {
 		Scoreboard:              scoreboardForSnapshot(game),
 		Stats:                   statsForSnapshot(game),
 		Strokes:                 strokesForSnapshot(game),
+		CanvasGen:               canvasGenForSnapshot(game),
 	}
 }
 
@@ -207,6 +208,13 @@ func strokesForSnapshot(game *domain.Game) []StrokeWire {
 		return nil
 	}
 	return strokesToWire(game.CanvasStrokes())
+}
+
+func canvasGenForSnapshot(game *domain.Game) uint64 {
+	if game.Stage != domain.StagePlay || game.Round != domain.DrawingRound || game.Round2Mode != domain.Round2ModeDrawing {
+		return 0
+	}
+	return game.CanvasGen
 }
 
 // scoresForSnapshot returns the Score map during Play, or nil otherwise so the field is omitted.

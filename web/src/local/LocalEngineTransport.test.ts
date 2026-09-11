@@ -33,6 +33,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -188,6 +189,11 @@ describe('LocalEngineTransport drawing canvas', () => {
   })
 
   it('clears the canvas when the entry is guessed', () => {
+    // Transport dispatches with Date.now(); pin wall clock to the turn's start
+    // so live scoring is not rejected as past-deadline.
+    vi.useFakeTimers()
+    vi.setSystemTime(BASE_NOW + 3000)
+
     let state = reachRound2Drawing()
     const describer = state.describerId
     state = apply(
@@ -222,6 +228,8 @@ describe('LocalEngineTransport drawing canvas', () => {
     actions.gotIt()
     expect(last(canvases).strokes).toHaveLength(0)
     expect(last(canvases).liveStroke).toBeNull()
+
+    vi.useRealTimers()
   })
 
   it('clears the canvas when the turn times out', () => {
@@ -266,6 +274,10 @@ describe('LocalEngineTransport drawing canvas', () => {
   })
 
   it('applies penalty through the transport without wrongStage error', () => {
+    // Same clock pin as the gotIt canvas test: transport uses Date.now().
+    vi.useFakeTimers()
+    vi.setSystemTime(BASE_NOW)
+
     let state = setupFourPlayers()
     state = apply(state, { type: 'lockRoster' })
     for (const text of ['Marie Curie', 'Rubber duck']) {
@@ -293,6 +305,8 @@ describe('LocalEngineTransport drawing canvas', () => {
     const latest = views[views.length - 1]
     expect(latest?.turnPenaltyCount).toBe(1)
     expect(latest?.scores[state.teams[0].id]).toBe(-1)
+
+    vi.useRealTimers()
   })
 
   it('routes a developer-mode command through transport.send to the view (issue 78)', () => {

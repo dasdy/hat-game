@@ -15,5 +15,8 @@ frontend deploy removes the largest sources of operational and CORS complexity.
 - A server restart drops all in-flight games. That is acceptable for a transient party game.
 - Memory is the only resource that can leak, so the two reaper timers are required, not
   a nicety.
+- The reaper classifies from a `Snapshot()` so it does not hold the registry lock while
+  deciding; delete is compare-and-delete (`DeleteIf`) so a progress bump or stage change
+  between snapshot and delete cannot drop a live Game.
 - Multiple server instances are not possible without revisiting this, since game state is
   process-local. We accept that trade until load demands otherwise.

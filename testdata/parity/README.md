@@ -52,6 +52,7 @@ behavior changes):
     { "at": 3000, "do": "gotIt", "guesser": "Bea" },   // guesser required in FFA, ignored in teams
     { "at": 5000, "do": "penalty" },
     { "at": 61000, "do": "timeout" },
+    { "at": 61001, "do": "gotIt", "expectError": "TURN_NOT_ACTIVE" },
     { "do": "revise", "rows": [ { "entry": "Delta", "outcome": "got", "guesser": "Bea" } ] },
     { "do": "confirmRecap" },
     { "at": 90000, "do": "advanceIntermission" },       // scoreboard pause -> next round
@@ -72,6 +73,8 @@ Command `do` verbs (both drivers understand all of them):
 | `confirmRecap` | Describer confirms the recap; rotation/round advances |
 | `advanceIntermission` | lapse the scoreboard intermission so the next Round auto-starts |
 | `startNextRound` | skip the intermission and start the next Round immediately |
+
+Optional `expectError` on a command asserts that the verb is rejected with that code (used for post-deadline live scoring) and leaves state unchanged.
 
 ## Expectation schema
 

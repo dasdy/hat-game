@@ -143,6 +143,7 @@ func (g *Game) BufferAtCap() bool {
 // Entry changes or leaves play (drawEntry, readyNextDescriber, finish), so the buffer lifecycle
 // rides the Entry lifecycle with no separate bookkeeping.
 func (g *Game) ClearStrokes() {
+	g.CanvasGen++
 	g.Strokes = nil
 	g.LiveStroke = nil
 	g.StrokePointTokens = strokePointBurst

@@ -227,6 +227,11 @@ export function handleGotIt(
   if (!state.turnActive || state.currentEntry == null) {
     return err('TURN_NOT_ACTIVE')
   }
+  // The client clock owns Turn end locally (ADR 0006). After deadline, live scoring is
+  // rejected; the Describer credits a last-second call-out via the missed recap row instead.
+  if (state.deadline != null && now > state.deadline) {
+    return err('TURN_NOT_ACTIVE')
+  }
   const entry = state.currentEntry
   const credit = creditEntry(state, state.describerId, guesserId)
   if ('error' in credit) {
@@ -292,6 +297,9 @@ export function handlePenalty(
     return err(describerErr)
   }
   if (!state.turnActive || state.currentEntry == null) {
+    return err('TURN_NOT_ACTIVE')
+  }
+  if (state.deadline != null && now > state.deadline) {
     return err('TURN_NOT_ACTIVE')
   }
   let next: LocalEngineState

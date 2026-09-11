@@ -174,4 +174,11 @@ describe('fold vocabulary guard', () => {
       expect(covered.has(eventType)).toBe(true)
     }
   })
+
+  it('every ServerEventType is accepted by the envelope validator', async () => {
+    const { isServerEventType } = await import('./envelopeValidator')
+    for (const eventType of unionMembers(protocolSource, 'ServerEventType')) {
+      expect(isServerEventType(eventType)).toBe(true)
+    }
+  })
 })

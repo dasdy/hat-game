@@ -16,6 +16,19 @@ func assertCommandError(t *testing.T, err error, wantCode string) {
 	}
 }
 
+// asHost returns the current Host ID for Host-gated registry calls in tests.
+func asHost(t *testing.T, reg *Registry, gameID string) string {
+	t.Helper()
+	hostID, ok := reg.HostID(gameID)
+	if !ok {
+		t.Fatalf("asHost: game %s not found", gameID)
+	}
+	if hostID == "" {
+		t.Fatalf("asHost: game %s has no Host yet; Join before Host-gated calls", gameID)
+	}
+	return hostID
+}
+
 const renamedTeamName = "Blues"
 const notDescriberCode = "NOT_DESCRIBER"
 
@@ -88,14 +101,14 @@ func assignAllToTeams(t *testing.T, reg *Registry, gameID string, teamA, teamB s
 		if i >= domain.MinPlayersPerTeam {
 			teamID = teamB
 		}
-		if err := reg.PickTeam(gameID, player.Player.ID, teamID); err != nil {
+		if _, err := reg.PickTeam(gameID, player.Player.ID, teamID); err != nil {
 			t.Fatalf("pick team for %q: %v", player.Player.Nickname, err)
 		}
 	}
 }
 func lockRosterOK(t *testing.T, reg *Registry, gameID string) {
 	t.Helper()
-	if _, _, err := reg.LockRoster(gameID); err != nil {
+	if _, _, _, err := reg.LockRoster(gameID, asHost(t, reg, gameID)); err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
 }
@@ -134,7 +147,7 @@ func reachPlay(t *testing.T, reg *Registry, entries ...string) (string, []JoinRe
 			t.Fatalf("SubmitEntry %q: %v", text, err)
 		}
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	return game.ID, players, teamA, teamB

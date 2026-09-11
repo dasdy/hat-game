@@ -16,25 +16,27 @@ type fakeEventTransport struct {
 
 type fakeBroadcast struct {
 	gameID    string
+	seq       uint64
 	eventType string
 	payload   any
 }
 
 type fakeScopedBroadcast struct {
 	gameID    string
+	seq       uint64
 	eventType string
 	scope     *registry.GameScope
 	build     func(registry.RecipientView) any
 }
 
-func (f *fakeEventTransport) broadcast(gameID, eventType string, payload any) {
-	f.broadcasts = append(f.broadcasts, fakeBroadcast{gameID, eventType, payload})
+func (f *fakeEventTransport) broadcast(gameID string, seq uint64, eventType string, payload any) {
+	f.broadcasts = append(f.broadcasts, fakeBroadcast{gameID, seq, eventType, payload})
 }
 
 func (f *fakeEventTransport) scopedBroadcast(
-	gameID, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
+	gameID string, seq uint64, eventType string, scope *registry.GameScope, build func(registry.RecipientView) any,
 ) {
-	f.scopedBroadcasts = append(f.scopedBroadcasts, fakeScopedBroadcast{gameID, eventType, scope, build})
+	f.scopedBroadcasts = append(f.scopedBroadcasts, fakeScopedBroadcast{gameID, seq, eventType, scope, build})
 }
 
 func (f *fakeEventTransport) closeGameConnections(gameID string) {
@@ -272,6 +274,20 @@ func TestBroadcasterGameEnded(t *testing.T) {
 	}
 	if transport.broadcasts[0].eventType != eventGameEnded {
 		t.Fatalf("event type = %q, want %q", transport.broadcasts[0].eventType, eventGameEnded)
+	}
+	if len(transport.closedGames) != 1 || transport.closedGames[0] != "g1" {
+		t.Fatalf("closedGames = %v, want [g1]", transport.closedGames)
+	}
+}
+
+func TestBroadcasterGameEndedFinishedClosesWithoutEvent(t *testing.T) {
+	t.Parallel()
+	b, transport := newTestBroadcaster()
+
+	b.GameEnded(domain.Game{ID: "g1", Stage: domain.StageFinished})
+
+	if len(transport.broadcasts) != 0 {
+		t.Fatalf("finished reap broadcasts = %+v, want none", transport.broadcasts)
 	}
 	if len(transport.closedGames) != 1 || transport.closedGames[0] != "g1" {
 		t.Fatalf("closedGames = %v, want [g1]", transport.closedGames)

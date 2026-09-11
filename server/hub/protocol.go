@@ -116,32 +116,38 @@ type seatsReclaimedPayload struct {
 
 // The drawing-canvas relay bodies (ADR 0005). Tool is omitted when empty, matching StrokeWire.
 type strokeStartedPayload struct {
-	ID    string                   `json:"id"`
-	Tool  string                   `json:"tool,omitempty"`
-	Color string                   `json:"color"`
-	Width float64                  `json:"width"`
-	Point registry.StrokePointWire `json:"point"`
+	ID        string                   `json:"id"`
+	Tool      string                   `json:"tool,omitempty"`
+	Color     string                   `json:"color"`
+	Width     float64                  `json:"width"`
+	Point     registry.StrokePointWire `json:"point"`
+	CanvasGen uint64                   `json:"canvasGen,omitempty"`
 }
 
 type strokePointsPayload struct {
-	ID     string                     `json:"id"`
-	Points []registry.StrokePointWire `json:"points"`
+	ID        string                     `json:"id"`
+	Points    []registry.StrokePointWire `json:"points"`
+	CanvasGen uint64                     `json:"canvasGen,omitempty"`
 }
 
 // strokeRefPayload names an existing stroke: strokeEnded and strokeUndone.
 type strokeRefPayload struct {
-	ID string `json:"id"`
+	ID        string `json:"id"`
+	CanvasGen uint64 `json:"canvasGen,omitempty"`
 }
 
 type strokeFilledPayload struct {
-	ID    string                   `json:"id"`
-	Color string                   `json:"color"`
-	Point registry.StrokePointWire `json:"point"`
-	Tool  string                   `json:"tool"`
+	ID        string                   `json:"id"`
+	Color     string                   `json:"color"`
+	Point     registry.StrokePointWire `json:"point"`
+	Tool      string                   `json:"tool"`
+	CanvasGen uint64                   `json:"canvasGen,omitempty"`
 }
 
 // strokeClearedPayload is the empty body of strokeCleared; the event type carries the meaning.
-type strokeClearedPayload struct{}
+type strokeClearedPayload struct {
+	CanvasGen uint64 `json:"canvasGen,omitempty"`
+}
 
 // command is the wire format for every client→server message. Type selects the handler;
 // Payload is the type-specific body, decoded per command. Each command is validated against

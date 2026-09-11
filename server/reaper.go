@@ -37,6 +37,9 @@ type Reaper struct {
 	// onHostChanged, if set, is called for each Host hand-off a sweep finalizes (grace window
 	// lapsed). It is the hook the hub uses to broadcast the new Host to connected clients.
 	onHostChanged func(registry.HostChange)
+	// afterExpireDecision, if set, runs after a snapshot Game looks expired and before DeleteIf.
+	// Tests use it to inject progress between observation and the compare-and-delete.
+	afterExpireDecision func(gameID string)
 }
 
 // NewReaper returns a Reaper for the given Registry using the wall clock and the default
@@ -98,10 +101,20 @@ func (rp *Reaper) sweep() int {
 		if !ok {
 			continue
 		}
+		if rp.afterExpireDecision != nil {
+			rp.afterExpireDecision(game.ID)
+		}
+		// Re-check under the write lock: a command may have bumped LastProgressAt or advanced
+		// Stage between the snapshot and here. Unconditional Delete would drop that live Game.
+		deleted := rp.reg.DeleteIf(game.ID, func(live *domain.Game) bool {
+			_, _, still := rp.expired(*live, now)
+			return still
+		})
+		if !deleted {
+			continue
+		}
 		logging.GameReaped(game.ID, reason, game.Stage.String(), age)
-		rp.reg.Delete(game.ID)
-		// Finished games are silent cleanup — clients already saw the final board (issue 43).
-		if game.Stage != domain.StageFinished && rp.onReap != nil {
+		if rp.onReap != nil {
 			rp.onReap(game)
 		}
 		reaped++

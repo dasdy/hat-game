@@ -11,85 +11,92 @@ import (
 
 // StrokeStart opens a new stroke in the canvas buffer. It returns false (no relay) when the sender
 // is not the active Drawing Describer.
-func (r *Registry) StrokeStart(gameID, playerID string, incoming domain.CanvasStroke) bool {
-	accepted, _ := drawingMutate(r, gameID, playerID, func(game lockedGame) (bool, bool) {
+func (r *Registry) StrokeStart(gameID, playerID string, incoming domain.CanvasStroke) (uint64, bool) {
+	return drawingMutate(r, gameID, playerID, func(game lockedGame) (uint64, bool) {
 		if game.BufferAtCap() {
-			return false, false
+			return 0, false
 		}
 		incoming.Tool = domain.StrokeToolOrPen(incoming.Tool)
 		next := incoming
 		game.LiveStroke = &next
-		return true, true
+		return game.CanvasGen, true
 	})
-	return accepted
 }
 
 // StrokePoints appends samples to the in-progress stroke under flood protection. It returns the
 // points to relay (nil when rejected or nothing new after coalescing).
-func (r *Registry) StrokePoints(gameID, playerID, strokeID string, points []domain.StrokePoint) []domain.StrokePoint {
-	relay, accepted := drawingMutate(r, gameID, playerID, func(game lockedGame) ([]domain.StrokePoint, bool) {
+func (r *Registry) StrokePoints(
+	gameID, playerID, strokeID string, points []domain.StrokePoint,
+) ([]domain.StrokePoint, uint64) {
+	type relay struct {
+		points []domain.StrokePoint
+		gen    uint64
+	}
+	out, accepted := drawingMutate(r, gameID, playerID, func(game lockedGame) (relay, bool) {
 		if game.LiveStroke == nil || game.LiveStroke.ID != strokeID {
-			return nil, false
+			return relay{}, false
 		}
-		return game.AppendStrokePoints(points, r.now()), true
+		return relay{points: game.AppendStrokePoints(points, r.now()), gen: game.CanvasGen}, true
 	})
 	if !accepted {
-		return nil
+		return nil, 0
 	}
-	return relay
+	return out.points, out.gen
 }
 
 // StrokeEnd commits the in-progress stroke to the completed buffer. It returns false when the
 // sender is not the active Drawing Describer or no matching stroke is open.
-func (r *Registry) StrokeEnd(gameID, playerID, strokeID string) bool {
-	accepted, _ := drawingMutate(r, gameID, playerID, func(game lockedGame) (bool, bool) {
+func (r *Registry) StrokeEnd(gameID, playerID, strokeID string) (uint64, bool) {
+	return drawingMutate(r, gameID, playerID, func(game lockedGame) (uint64, bool) {
 		if game.LiveStroke == nil || game.LiveStroke.ID != strokeID {
-			return false, false
+			return 0, false
 		}
 		game.Strokes = append(game.Strokes, *game.LiveStroke)
 		game.LiveStroke = nil
-		return true, true
+		return game.CanvasGen, true
 	})
-	return accepted
 }
 
 // StrokeFill commits an atomic fill stroke directly to the buffer. It returns false when the
 // sender is not the active Drawing Describer or a stroke is still in progress.
-func (r *Registry) StrokeFill(gameID, playerID string, incoming domain.CanvasStroke) bool {
-	accepted, _ := drawingMutate(r, gameID, playerID, func(game lockedGame) (bool, bool) {
+func (r *Registry) StrokeFill(gameID, playerID string, incoming domain.CanvasStroke) (uint64, bool) {
+	return drawingMutate(r, gameID, playerID, func(game lockedGame) (uint64, bool) {
 		if game.LiveStroke != nil || game.BufferAtCap() {
-			return false, false
+			return 0, false
 		}
 		incoming.Tool = "fill"
 		game.Strokes = append(game.Strokes, incoming)
-		return true, true
+		return game.CanvasGen, true
 	})
-	return accepted
 }
 
 // StrokeClear wipes the canvas buffer for the current Entry. It returns false when the sender is
 // not the active Drawing Describer or the buffer is already empty.
-func (r *Registry) StrokeClear(gameID, playerID string) bool {
-	accepted, _ := drawingMutate(r, gameID, playerID, func(game lockedGame) (bool, bool) {
+func (r *Registry) StrokeClear(gameID, playerID string) (uint64, bool) {
+	return drawingMutate(r, gameID, playerID, func(game lockedGame) (uint64, bool) {
 		if len(game.Strokes) == 0 && game.LiveStroke == nil {
-			return false, false
+			return 0, false
 		}
 		game.ClearStrokes()
-		return true, true
+		return game.CanvasGen, true
 	})
-	return accepted
 }
 
 // StrokeUndo removes the last committed stroke. It returns the removed stroke id and false when
 // the sender is not the active Drawing Describer, a stroke is in progress, or the buffer is empty.
-func (r *Registry) StrokeUndo(gameID, playerID string) (string, bool) {
-	return drawingMutate(r, gameID, playerID, func(game lockedGame) (string, bool) {
+func (r *Registry) StrokeUndo(gameID, playerID string) (string, uint64, bool) {
+	type undone struct {
+		id  string
+		gen uint64
+	}
+	out, accepted := drawingMutate(r, gameID, playerID, func(game lockedGame) (undone, bool) {
 		if game.LiveStroke != nil || len(game.Strokes) == 0 {
-			return "", false
+			return undone{}, false
 		}
 		last := len(game.Strokes) - 1
 		id := game.Strokes[last].ID
 		game.Strokes = game.Strokes[:last]
-		return id, true
+		return undone{id: id, gen: game.CanvasGen}, true
 	})
+	return out.id, out.gen, accepted
 }

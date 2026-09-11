@@ -30,11 +30,15 @@ by rejoin token still takes precedence; the client key is consulted only when no
 - There is exactly one live socket per seat, so closing it is an unambiguous disconnect. The
   Host grace clock (issue 02) then only ever starts when the user truly has no live tab, and the
   limbo and spurious-Host-transfer failure modes are gone by construction.
-- No per-command `seatOwner` check is needed. Superseding closes the old socket, and the existing
-  seat eviction (`claimSeatLocked` in `server/hub/hub.go`) already un-seats it, so it cannot send
-  commands as the Player.
-- `SUPERSEDED` and the client key live on the `join` and error wire contract. The client key
-  carries the same seat-control power as a rejoin token, so it is minted with
-  `crypto.getRandomValues` and shares the token's `localStorage` exposure.
+- Supersession un-seats the old connection via `claimSeatLocked`, but a command can still be
+  in flight between the hub join gate and the registry mutation. The hub re-checks that the
+  acting seat is still bound to this connection immediately before the command
+  (`requireActingPlayer`). Host commands also re-check `HostID` under the registry write lock
+  (`guardHost`) so a grace transfer cannot complete an in-flight write from the previous Host.
+- `SUPERSEDED` and `KICKED` are must-deliver terminal frames (`enqueueTerminal`): if the send
+  buffer is full, one queued frame is dropped to make room rather than closing without the
+  code. The client key lives on the `join` wire contract alongside them; it carries the same
+  seat-control power as a rejoin token, so it is minted with `crypto.getRandomValues` and
+  shares the token's `localStorage` exposure.
 - A normal single-tab reconnect, where the old socket is already closed, never surfaces a
   takeover screen: the `SUPERSEDED` message lands on a socket the client has already abandoned.

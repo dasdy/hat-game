@@ -54,9 +54,9 @@ func TestConcurrentWSHandlersAndRegistryReads(t *testing.T) {
 				case 2:
 					_, _ = reg.HandoffSafe(gameID)
 				case 3:
-					_, _ = reg.ScopedSnapshot(gameID, describerID)
+					_, _, _ = reg.ScopedSnapshot(gameID, describerID)
 				case 4:
-					_ = reg.StrokePoints(gameID, describerID, "race", []domain.StrokePoint{{X: 0.1, Y: 0.2}})
+					_, _ = reg.StrokePoints(gameID, describerID, "race", []domain.StrokePoint{{X: 0.1, Y: 0.2}})
 				default:
 					_ = writeCommand(conn, "requestSnapshot", struct{}{})
 				}

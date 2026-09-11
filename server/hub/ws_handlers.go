@@ -131,20 +131,20 @@ func (h *Hub) requireJoined(gameID string, conn *wsConn) bool {
 	return true
 }
 
-func (h *Hub) requireHost(reg *registry.Registry, gameID string, conn *wsConn) bool {
+func (h *Hub) requireHost(reg *registry.Registry, gameID string, conn *wsConn) (string, bool) {
 	if !h.requireJoined(gameID, conn) {
-		return false
+		return "", false
 	}
-	hostID, ok := reg.HostID(gameID)
-	if !ok {
+	hostID, found := reg.HostID(gameID)
+	if !found {
 		h.sendError(gameID, conn, "GAME_NOT_FOUND")
-		return false
+		return "", false
 	}
 	if !mayExecuteHostCommand(conn, hostID) {
 		h.sendError(gameID, conn, "NOT_HOST")
-		return false
+		return "", false
 	}
-	return true
+	return hostID, true
 }
 
 func (h *Hub) handleDomainError(gameID string, conn *wsConn, err error) bool {
@@ -180,12 +180,28 @@ func (h *Hub) requireJoinedPayload(gameID string, conn *wsConn, payload json.Raw
 // requireHostPayload gates on requireHost, then unmarshals payload into dst; BAD_COMMAND on failure.
 func (h *Hub) requireHostPayload(
 	reg *registry.Registry, gameID string, conn *wsConn, payload json.RawMessage, dst any,
-) bool {
-	if !h.requireHost(reg, gameID, conn) {
-		return false
+) (string, bool) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
+		return "", false
 	}
 	if !h.decodePayload(gameID, conn, payload, dst) {
-		return false
+		return "", false
 	}
-	return true
+	return hostID, true
+}
+
+// requireActingPlayer returns the Active Player only when that seat is still bound to conn.
+// Re-checking after requireJoined closes the supersession window where an old tab captured a
+// playerID and then lost the seat before the registry mutation ran.
+func (h *Hub) requireActingPlayer(gameID string, conn *wsConn) (string, bool) {
+	if !h.requireJoined(gameID, conn) {
+		return "", false
+	}
+	playerID := conn.recipientPlayerID()
+	if playerID == "" || !conn.hasSeatedPlayer(playerID) {
+		h.sendError(gameID, conn, "NOT_JOINED")
+		return "", false
+	}
+	return playerID, true
 }

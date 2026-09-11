@@ -36,6 +36,19 @@ func WithOrderShuffle(fn func(n int, swap func(i, j int))) *registry.Registry {
 // IdentityOrderShuffle is the no-op permutation: rotation order stays roster order.
 func IdentityOrderShuffle(int, func(int, int)) {}
 
+// AsHost returns the current Host ID for Host-gated registry calls in tests.
+func AsHost(t *testing.T, reg *registry.Registry, gameID string) string {
+	t.Helper()
+	hostID, ok := reg.HostID(gameID)
+	if !ok {
+		t.Fatalf("AsHost: game %s not found", gameID)
+	}
+	if hostID == "" {
+		t.Fatalf("AsHost: game %s has no Host yet; Join before Host-gated calls", gameID)
+	}
+	return hostID
+}
+
 // MustCreate calls Registry.Create and fails the test on error.
 func MustCreate(t *testing.T, reg *registry.Registry) *domain.Game {
 	t.Helper()
@@ -70,7 +83,7 @@ func AssignAllToTeams(
 		if i >= domain.MinPlayersPerTeam {
 			teamID = teamB
 		}
-		if err := reg.PickTeam(gameID, player.Player.ID, teamID); err != nil {
+		if _, err := reg.PickTeam(gameID, player.Player.ID, teamID); err != nil {
 			t.Fatalf("pick team for %q: %v", player.Player.Nickname, err)
 		}
 	}
@@ -79,7 +92,7 @@ func AssignAllToTeams(
 // LockRosterOK locks the roster and fails the test on error.
 func LockRosterOK(t *testing.T, reg *registry.Registry, gameID string) {
 	t.Helper()
-	if _, _, err := reg.LockRoster(gameID); err != nil {
+	if _, _, _, err := reg.LockRoster(gameID, AsHost(t, reg, gameID)); err != nil {
 		t.Fatalf("LockRoster: %v", err)
 	}
 }
@@ -122,7 +135,7 @@ func ReachPlay(
 			t.Fatalf("SubmitEntry %q: %v", text, err)
 		}
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, AsHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	return game.ID, players, teamA, teamB

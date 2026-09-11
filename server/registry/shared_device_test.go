@@ -39,7 +39,7 @@ func TestRemovePlayerFromRegistry(t *testing.T) {
 	host := joinPlayers(t, reg, game.ID, "Mara")[0]
 	theo := joinPlayers(t, reg, game.ID, "Theo")[0]
 
-	if err := reg.RemovePlayer(game.ID, theo.Player.ID); err != nil {
+	if _, err := reg.RemovePlayer(game.ID, theo.Player.ID); err != nil {
 		t.Fatalf("RemovePlayer: %v", err)
 	}
 	stored := reg.Get(game.ID)
@@ -50,7 +50,7 @@ func TestRemovePlayerFromRegistry(t *testing.T) {
 		t.Fatal("host should remain")
 	}
 
-	if err := reg.RemovePlayer(game.ID, host.Player.ID); err == nil {
+	if _, err := reg.RemovePlayer(game.ID, host.Player.ID); err == nil {
 		t.Fatal("RemovePlayer host should fail")
 	} else {
 		var cmdErr domain.CommandError
@@ -67,7 +67,7 @@ func TestRenamePlayerFromRegistry(t *testing.T) {
 	game := mustCreate(t, reg)
 	theo := joinPlayers(t, reg, game.ID, "Theo")[0]
 
-	name, err := reg.RenamePlayer(game.ID, theo.Player.ID, "  Theodore  ")
+	name, _, err := reg.RenamePlayer(game.ID, theo.Player.ID, "  Theodore  ")
 	if err != nil {
 		t.Fatalf("RenamePlayer: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestRenamePlayerFromRegistry(t *testing.T) {
 		t.Fatalf("stored nickname = %q, want %q", stored.Nickname, trimmedName)
 	}
 
-	if _, err := reg.RenamePlayer(game.ID, "ghost", "X"); err == nil {
+	if _, _, err := reg.RenamePlayer(game.ID, "ghost", "X"); err == nil {
 		t.Fatal("RenamePlayer unknown player should fail")
 	} else {
 		var cmdErr domain.CommandError
@@ -87,7 +87,7 @@ func TestRenamePlayerFromRegistry(t *testing.T) {
 		}
 	}
 
-	if _, err := reg.RenamePlayer(game.ID, theo.Player.ID, "   "); err == nil {
+	if _, _, err := reg.RenamePlayer(game.ID, theo.Player.ID, "   "); err == nil {
 		t.Fatal("RenamePlayer blank name should fail")
 	} else {
 		var cmdErr domain.CommandError

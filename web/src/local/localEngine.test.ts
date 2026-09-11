@@ -19,6 +19,7 @@ import {
   toSnapshot,
   type LocalEngineState,
 } from './localEngine'
+import { sweepPlay } from './localTurnClock'
 import { buildGameStats } from './engine/telemetry'
 import { clearLocalGame, readLocalGame } from './localGameStorage'
 import { readResumableLocalGame } from './readResumableLocalGame'
@@ -1994,6 +1995,32 @@ describe('localEngine unhappy paths', () => {
       { type: 'startTurn' },
       'TURN_ALREADY_ACTIVE',
       BASE_NOW + 1,
+    )
+
+    // Past the Turn deadline: live scoring is rejected; expireTurns owns the close.
+    const pastDeadline = (state.deadline ?? BASE_NOW) + 1
+    expectReject(state, { type: 'gotIt' }, 'TURN_NOT_ACTIVE', pastDeadline)
+    expectReject(state, { type: 'penalty' }, 'TURN_NOT_ACTIVE', pastDeadline)
+    expect(state.turnActive).toBe(true)
+    expect(state.currentEntry).not.toBeNull()
+  })
+
+  it('rejects gotIt after sweepPlay has expired the Turn', () => {
+    let state = reachPlay()
+    state = apply(
+      state,
+      { type: 'activatePlayer', payload: { playerId: state.describerId } },
+      BASE_NOW,
+    )
+    state = apply(state, { type: 'startTurn' }, BASE_NOW)
+    const pastDeadline = (state.deadline ?? BASE_NOW) + 1
+    const swept = sweepPlay(state, pastDeadline)
+    expect(swept.changed).toBe(true)
+    expectReject(
+      swept.state,
+      { type: 'gotIt' },
+      'TURN_NOT_ACTIVE',
+      pastDeadline,
     )
   })
 

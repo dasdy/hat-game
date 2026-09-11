@@ -79,20 +79,23 @@ type TurnEventWire struct {
 	// GuessedText is the just-guessed Entry text on entryGuessed -- public, since a guessed Entry
 	// is no longer secret (issue 73, ADR 0002). Empty on turnStarted and entryPenalized.
 	GuessedText string `json:"guessedText,omitempty"`
+	// CanvasGen is the post-wipe drawing-buffer generation so live clients can adopt it before
+	// stroke relays arrive (omit when 0 — never cleared).
+	CanvasGen uint64 `json:"canvasGen,omitempty"`
 }
 
 // TurnEventPayload builds one recipient's Turn event body, attaching the in-hand Entry for the
 // Describer alone (ADR 0002). turn is taken by value, so the overlay touches only this copy.
 func TurnEventPayload(
 	turn TurnWire, hatSize int, scores map[string]int, turnScore int,
-	entry *EntryWire, guessedText string, view RecipientView,
+	entry *EntryWire, guessedText string, canvasGen uint64, view RecipientView,
 ) TurnEventWire {
 	if entry != nil && view.Perspective == PerspectiveDescriber {
 		turn.Entry = entry
 	}
 	return TurnEventWire{
 		Turn: turn, HatSize: hatSize, TurnScore: turnScore,
-		Scores: scores, GuessedText: guessedText,
+		Scores: scores, GuessedText: guessedText, CanvasGen: canvasGen,
 	}
 }
 

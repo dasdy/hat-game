@@ -1,9 +1,4 @@
-# Pinned toolchain for Hat — the single source of truth for local dev and CI.
-# CI installs these exact versions via jdx/mise-action, so `make check` behaves
-# identically on a laptop and on a runner. Bump deliberately, never implicitly:
-# a drifting Go release breaks golangci-lint's type checker long before it breaks
-# the build (a linter binary cannot parse stdlib sources newer than it).
 [tools]
-go = "1.26.8"
+go = "1.27"
 golangci-lint = "2.13.2"
 node = "26.8.1"

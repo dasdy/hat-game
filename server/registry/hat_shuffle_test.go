@@ -21,7 +21,7 @@ func TestStartPlayShufflesHat(t *testing.T) {
 			t.Fatalf("SubmitEntry %q: %v", text, err)
 		}
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 
@@ -49,7 +49,7 @@ func TestRoundStartReshufflesHat(t *testing.T) {
 			t.Fatalf("SubmitEntry %q: %v", text, err)
 		}
 	}
-	if _, err := reg.StartPlay(game.ID); err != nil {
+	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
 	if got := hatTexts(reg.Get(game.ID).Hat); got != "gamma,beta,alpha" {

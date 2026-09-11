@@ -14,6 +14,10 @@ type JoinResult struct {
 	Token       string
 	HostID      string
 	Reconnected bool
+	// Seq is the EventSeq allocated under the registry lock for the playerJoined fan-out.
+	Seq uint64
+	// SeatEpoch is the connection-claim generation for this seat after this Join/reclaim.
+	SeatEpoch uint64
 }
 
 // Join seats a client in a Game's lobby. A rejoinToken that matches a held seat reclaims it —
@@ -61,15 +65,18 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 		RejoinToken: newRejoinToken(),
 		ClientKey:   clientKey,
 		Connected:   true,
+		SeatEpoch:   1,
 	}
 	game.Players = append(game.Players, player)
 	if game.HostID == "" {
 		game.HostID = player.ID
 	}
 	return JoinResult{
-		Player: rosterView(game, player),
-		Token:  player.RejoinToken,
-		HostID: game.HostID,
+		Player:    rosterView(game, player),
+		Token:     player.RejoinToken,
+		HostID:    game.HostID,
+		Seq:       hold(game).nextEventSeq(),
+		SeatEpoch: player.SeatEpoch,
 	}, nil
 }
 
@@ -78,32 +85,35 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 // comes back an ordinary connected Player.
 func (r *Registry) reclaimLocked(game lockedGame, player *domain.Player) JoinResult {
 	player.Reconnect()
+	player.SeatEpoch++
 	return JoinResult{
 		Player:      rosterView(game.Game, player),
 		Token:       player.RejoinToken,
 		HostID:      game.HostID,
 		Reconnected: true,
+		Seq:         game.nextEventSeq(),
+		SeatEpoch:   player.SeatEpoch,
 	}
 }
 
 // Disconnect marks a Player's seat as held-but-disconnected without removing it: identity,
 // team, and score are preserved, and the seat is reclaimed by Join or — for the Host — handed
 // off by SweepGrace once the grace window lapses. The Host title is left untouched here so a
-// quick reconnect retains it. It reports whether a connected seat was actually marked, so the
-// caller only broadcasts a real state change. A second Disconnect of the same seat is a no-op.
-func (r *Registry) Disconnect(gameID, playerID string) bool {
+// quick reconnect retains it. It reports whether a connected seat was actually marked and the
+// EventSeq for the playerDisconnected fan-out. A second Disconnect of the same seat is a no-op.
+func (r *Registry) Disconnect(gameID, playerID string) (uint64, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, exists := r.games[gameID]
 	if !exists {
-		return false
+		return 0, false
 	}
 	player := game.PlayerByID(playerID)
 	if player == nil || !player.Connected {
-		return false
+		return 0, false
 	}
 	player.Disconnect(r.now())
-	return true
+	return hold(game).nextEventSeq(), true
 }
 
 // HostChange records that a Game's Host role moved to a new connected Player. SweepGrace
@@ -112,6 +122,7 @@ type HostChange struct {
 	GameID    string
 	OldHostID string
 	HostID    string
+	Seq       uint64
 }
 
 // GraceWindow is how long a disconnected seat is held before it affects the game: a dropped
@@ -141,7 +152,12 @@ func (r *Registry) SweepGrace(now time.Time) []HostChange {
 		}
 		oldHostID := game.HostID
 		game.HostID = successor.ID
-		changes = append(changes, HostChange{GameID: game.ID, OldHostID: oldHostID, HostID: game.HostID})
+		changes = append(changes, HostChange{
+			GameID:    game.ID,
+			OldHostID: oldHostID,
+			HostID:    game.HostID,
+			Seq:       hold(game).nextEventSeq(),
+		})
 	}
 	return changes
 }

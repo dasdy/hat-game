@@ -17,13 +17,14 @@ type startPlayResult struct {
 	Round   int
 	Scores  map[string]int
 	Turn    TurnWire
+	Seq     uint64
 }
 
 // StartPlay seals the Hat with whatever Entries exist (partial seal) and advances to Play,
 // setting up Round 1's round-robin. In Teams, the rotation units are the Teams in roster order and
 // the first Team's first member opens as Describer; in Free-for-all the units are the Players and
 // each Player describes their own Turn (ADR 0008, issue 17). The opening Turn awaits Start.
-func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
+func (r *Registry) StartPlay(gameID, hostActorID string) (startPlayResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (startPlayResult, error) {
 		hat := make([]domain.HatEntry, 0)
 		for _, player := range game.Players {
@@ -62,22 +63,25 @@ func (r *Registry) StartPlay(gameID string) (startPlayResult, error) {
 			Round:   game.Round,
 			Scores:  game.ScoresCopy(),
 			Turn:    turnWire(game.Game),
+			Seq:     game.nextEventSeq(),
 		}, nil
-	}, guardSubmission)
+	}, guardHost(hostActorID), guardSubmission)
 }
 
 // startTurnResult carries the started Turn: the drawn Entry (for the Describer) and the Turn
 // view (in-progress, with the deadline) for the broadcast.
 type startTurnResult struct {
-	Entry   EntryWire
-	HatSize int
-	Turn    TurnWire
+	Entry     EntryWire
+	HatSize   int
+	Turn      TurnWire
+	CanvasGen uint64
+	Seq       uint64
 }
 
 // StartTurn begins the Describer's Turn: it starts the server clock and draws the first Entry
 // into the Describer's hand. The Entry stays hidden from everyone else (ADR 0002). It rejects a
 // Turn already in progress and an empty Hat (nothing to describe).
-func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
+func (r *Registry) StartTurn(gameID, playerID string, seatEpoch ...uint64) (startTurnResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (startTurnResult, error) {
 		if game.Phase == domain.PhaseInProgress {
 			return startTurnResult{}, domain.CommandError{Code: "TURN_ALREADY_ACTIVE"}
@@ -94,17 +98,21 @@ func (r *Registry) StartTurn(gameID, playerID string) (startTurnResult, error) {
 			entry = EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text}
 		}
 		return startTurnResult{
-			Entry:   entry,
-			HatSize: len(game.Hat),
-			Turn:    turnWire(game.Game),
+			Entry:     entry,
+			HatSize:   len(game.Hat),
+			Turn:      turnWire(game.Game),
+			CanvasGen: game.CanvasGen,
+			Seq:       game.nextEventSeq(),
 		}, nil
-	}, guardDescriberTurn(playerID))
+	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
 
 // GotItResult carries the outcome of a scored Entry. Boundary says whether the Turn continues,
 // the Round ended (intermission), or the Game finished; the remaining fields are populated to
 // match. While the Turn continues only NextEntry/Turn/HatSize/Scores are meaningful.
 type GotItResult struct {
+	// Seq is the EventSeq for the primary fan-out event (entryGuessed/entryPenalized/turnRecap/…).
+	Seq      uint64
 	Boundary domain.GotItBoundary
 	Scores   map[string]int
 	HatSize  int
@@ -116,6 +124,8 @@ type GotItResult struct {
 	GuessedText string
 	// Turn-continues only:
 	NextEntry *EntryWire // the next in-hand Entry (Describer-private)
+	// CanvasGen is the post-DrawEntry buffer generation while the Turn continues (stroke relay gate).
+	CanvasGen uint64
 	// Recap-entered (GotItEnterRecap):
 	Reason          string
 	TurnScore       int
@@ -133,7 +143,7 @@ type GotItResult struct {
 
 // resolveEntryOutcomeLocked classifies what happens after an Entry leaves the Describer's hand (Got it
 // or Penalty): the Turn continues, the Round ends, or the Game finishes.
-func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) (GotItResult, error) {
+func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) GotItResult {
 	game.DrawEntry(now)
 	if game.CurrentEntry != nil {
 		return GotItResult{
@@ -144,7 +154,8 @@ func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) (Go
 			TurnScore:       game.TurnScoreFromLog(),
 			NextEntry:       &EntryWire{ID: game.CurrentEntry.ID, Text: game.CurrentEntry.Text},
 			Turn:            turnWire(game.Game),
-		}, nil
+			CanvasGen:       game.CanvasGen,
+		}
 	}
 	// Hat empty — no in-hand Entry and nothing left to draw (ADR 0010). Enter Turn recap
 	// immediately instead of leaving the Turn clock running until timeout.
@@ -176,7 +187,7 @@ func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) (Go
 		RecapDeadline:   recap.RecapDeadline,
 		PendingBoundary: pending,
 		Log:             turnLogWire(game.Game),
-	}, nil
+	}
 }
 
 // GotIt scores the in-hand Entry and draws the next. There is no skip. Scoring depends on the Play
@@ -184,15 +195,20 @@ func (r *Registry) resolveEntryOutcomeLocked(game lockedGame, now time.Time) (Go
 // named Guesser. If the Hat empties, the Round is complete (CLAUDE.md round boundary): on Rounds 1–2
 // the Game enters a scoreboard intermission before auto-advancing; on the final Round it finishes.
 // Otherwise the next Entry goes to the Describer alone and the clock keeps running.
-func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error) {
+func (r *Registry) GotIt(gameID, playerID, guesserID string, seatEpoch ...uint64) (GotItResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (GotItResult, error) {
 		if !game.InTurnProgress() || game.CurrentEntry == nil {
+			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
+		}
+		now := r.now()
+		// The TurnClock owns Turn end (ADR 0010). After Deadline, live scoring is rejected; the
+		// Describer credits a last-second call-out via the missed recap row instead.
+		if turnDeadlinePassed(game.Game, now) {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		if err := game.CreditEntry(playerID, guesserID); err != nil {
 			return GotItResult{}, err
 		}
-		now := r.now()
 		// Record the in-hand interval on the log row for fun-stats telemetry (issues 79, 80) before
 		// resolveEntryOutcomeLocked draws the next Entry (which restamps DrawnAt). Remaining clock (Clutch,
 		// issue 85) is captured live here while the Deadline is still set.
@@ -200,13 +216,11 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 		// Capture the guessed Entry's text before resolveEntryOutcomeLocked draws the next one (issue 73).
 		guessedText := game.CurrentEntry.Text
 		r.recordProgressLocked(game)
-		result, err := r.resolveEntryOutcomeLocked(game, now)
-		if err != nil {
-			return GotItResult{}, err
-		}
+		result := r.resolveEntryOutcomeLocked(game, now)
 		result.GuessedText = guessedText
+		result.Seq = game.nextEventSeq()
 		return result, nil
-	}, guardDescriberTurn(playerID))
+	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
 }
 
 // Penalty marks the in-hand Entry as a rule-break. Behavior depends on the Game's PenaltyMode
@@ -216,12 +230,15 @@ func (r *Registry) GotIt(gameID, playerID, guesserID string) (GotItResult, error
 // the Entry returns to the Hat immediately (reshuffled) and is redrawable this Turn, possibly the
 // same Entry twice. Live discards surface only as the running discard tally (the client folds it
 // from the entryPenalized event), never as a per-Entry recap row.
-func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
+func (r *Registry) Penalty(gameID, playerID string, seatEpoch ...uint64) (GotItResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (GotItResult, error) {
 		if !game.InTurnProgress() || game.CurrentEntry == nil {
 			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
 		}
 		now := r.now()
+		if turnDeadlinePassed(game.Game, now) {
+			return GotItResult{}, domain.CommandError{Code: "TURN_NOT_ACTIVE"}
+		}
 		if game.PenaltyMode == domain.PenaltyModeEasy {
 			returned := *game.CurrentEntry
 			game.Hat = append(game.Hat, returned)
@@ -233,7 +250,9 @@ func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
 				game.CreditDescriberDiscard()
 			}
 			r.recordProgressLocked(game)
-			return r.resolveEntryOutcomeLocked(game, now)
+			result := r.resolveEntryOutcomeLocked(game, now)
+			result.Seq = game.nextEventSeq()
+			return result, nil
 		}
 		// Hard mode: the Entry sits in the Penalty hold (outside the Hat) for the rest of the Turn,
 		// then re-enters the Hat unrestricted on Turn close (ADR 0018) — no cross-Turn draw restriction.
@@ -242,8 +261,14 @@ func (r *Registry) Penalty(gameID, playerID string) (GotItResult, error) {
 		game.DebitPenalty()
 		game.AppendTurnLogPenalty(game.InHandMs(now))
 		r.recordProgressLocked(game)
-		return r.resolveEntryOutcomeLocked(game, now)
-	}, guardDescriberTurn(playerID))
+		result := r.resolveEntryOutcomeLocked(game, now)
+		result.Seq = game.nextEventSeq()
+		return result, nil
+	}, guardDescriberTurn(playerID), guardSeatEpoch(playerID, optionalEpoch(seatEpoch)))
+}
+
+func turnDeadlinePassed(game *domain.Game, now time.Time) bool {
+	return !game.Deadline.IsZero() && now.After(game.Deadline)
 }
 
 // ExpireTurns ends every in-progress Turn whose deadline has lapsed: the in-hand Entry is logged
@@ -271,6 +296,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 			DescriberID: describerID,
 			Scope:       scopeFromGame(game),
 			Payload:     buildTurnRecapPayload(game),
+			Seq:         hold(game).nextEventSeq(),
 		})
 	}
 	return transitions
@@ -282,6 +308,7 @@ func (r *Registry) ExpireTurns(now time.Time) []RecapTransition {
 type RoundTransition struct {
 	GameID  string
 	Payload RoundStartedWire
+	Seq     uint64
 }
 
 func guardInIntermission(g lockedGame) error {
@@ -302,11 +329,15 @@ func roundStartedPayload(game *domain.Game) RoundStartedWire {
 
 // StartNextRound ends the scoreboard intermission immediately and begins the next Round. Any joined
 // player may trigger it; the server clock auto-advance remains the backstop.
-func (r *Registry) StartNextRound(gameID string) (RoundStartedWire, error) {
-	return mutateLocked(r, gameID, func(game lockedGame) (RoundStartedWire, error) {
+func (r *Registry) StartNextRound(gameID string) (RoundTransition, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (RoundTransition, error) {
 		r.startNextRoundLocked(game)
 		r.recordProgressLocked(game)
-		return roundStartedPayload(game.Game), nil
+		return RoundTransition{
+			GameID:  gameID,
+			Payload: roundStartedPayload(game.Game),
+			Seq:     game.nextEventSeq(),
+		}, nil
 	}, guardInIntermission)
 }
 
@@ -327,6 +358,7 @@ func (r *Registry) AdvanceIntermissions(now time.Time) []RoundTransition {
 		transitions = append(transitions, RoundTransition{
 			GameID:  game.ID,
 			Payload: roundStartedPayload(game),
+			Seq:     hold(game).nextEventSeq(),
 		})
 	}
 	return transitions

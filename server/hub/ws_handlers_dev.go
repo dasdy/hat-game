@@ -19,10 +19,11 @@ var devCommandHandlers = map[string]commandHandler{
 }
 
 func (h *Hub) handleDevSkipTimer(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	transition, err := reg.DevSkipTurn(gameID)
+	transition, err := reg.DevSkipTurn(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -30,10 +31,11 @@ func (h *Hub) handleDevSkipTimer(reg *registry.Registry, gameID string, conn *ws
 }
 
 func (h *Hub) handleDevJumpToRound(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	transition, err := reg.DevJumpToRound(gameID)
+	transition, err := reg.DevJumpToRound(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -41,10 +43,11 @@ func (h *Hub) handleDevJumpToRound(reg *registry.Registry, gameID string, conn *
 }
 
 func (h *Hub) handleDevJumpToFinished(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	result, err := reg.DevJumpToFinished(gameID)
+	result, err := reg.DevJumpToFinished(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -52,10 +55,11 @@ func (h *Hub) handleDevJumpToFinished(reg *registry.Registry, gameID string, con
 }
 
 func (h *Hub) handleDevDemoFinished(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
 		return
 	}
-	result, err := reg.DevDemoFinished(gameID)
+	result, err := reg.DevDemoFinished(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
@@ -63,15 +67,16 @@ func (h *Hub) handleDevDemoFinished(reg *registry.Registry, gameID string, conn 
 }
 
 func (h *Hub) handleDevFillEntries(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
-	if !h.requireHost(reg, gameID, conn) {
+	hostID, isHost := h.requireHost(reg, gameID, conn)
+	if !isHost {
 		return
 	}
-	filled, err := reg.DevFillEntries(gameID)
+	filled, err := reg.DevFillEntries(gameID, hostID)
 	if !h.handleDomainError(gameID, conn, err) {
 		return
 	}
-	scope, ok := reg.ScopeOf(gameID)
-	if !ok {
+	scope, gameExists := reg.ScopeOf(gameID)
+	if !gameExists {
 		return // Game reaped between the fill and the broadcast; nothing to fan out.
 	}
 	// Fan each generated Entry out as a normal entrySubmitted event. scopeEventPayload strips the
@@ -84,6 +89,6 @@ func (h *Hub) handleDevFillEntries(reg *registry.Registry, gameID string, conn *
 			Done:     entry.Done,
 			Entry:    &registry.EntryWire{ID: entry.EntryID, Text: entry.Text},
 		}
-		h.scopedBroadcast(gameID, eventEntrySubmitted, &scope, func(registry.RecipientView) any { return full })
+		h.scopedBroadcast(gameID, entry.Seq, eventEntrySubmitted, &scope, func(registry.RecipientView) any { return full })
 	}
 }

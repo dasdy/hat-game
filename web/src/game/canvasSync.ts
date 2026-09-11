@@ -9,6 +9,7 @@ import {
 import { logStrokeTraffic } from '../observability'
 import type {
   Command,
+  StrokeClearedPayload,
   StrokeEndedPayload,
   StrokeFilledPayload,
   StrokeFillPayload,
@@ -54,8 +55,8 @@ export class CanvasSync {
     return this.store.getView()
   }
 
-  loadSnapshot(strokes: Stroke[]): void {
-    this.store.loadSnapshot(strokes)
+  loadSnapshot(strokes: Stroke[], canvasGen?: number): void {
+    this.store.loadSnapshot(strokes, canvasGen)
     this.emitCanvas()
   }
 
@@ -149,7 +150,9 @@ export class CanvasSync {
   }
 
   applyStrokeStarted(payload: StrokeStartedPayload): void {
-    this.store.applyStrokeStarted(payload)
+    if (!this.store.applyStrokeStarted(payload)) {
+      return
+    }
     this.emitCanvas()
   }
 
@@ -169,36 +172,44 @@ export class CanvasSync {
   }
 
   applyStrokeFilled(payload: StrokeFilledPayload): void {
-    this.store.applyStrokeFilled(payload)
+    if (!this.store.applyStrokeFilled(payload)) {
+      return
+    }
     this.emitCanvas()
   }
 
   applyStrokeUndone(payload: StrokeUndonePayload): void {
-    this.store.applyStrokeUndone(payload)
+    if (!this.store.applyStrokeUndone(payload)) {
+      return
+    }
     this.emitCanvas()
   }
 
-  applyStrokeCleared(): void {
-    if (!this.store.applyStrokeCleared()) {
+  applyStrokeCleared(payload?: StrokeClearedPayload): void {
+    if (!this.store.applyStrokeCleared(payload)) {
       return
     }
     this.resetStrokeTraffic()
     this.emitCanvas()
   }
 
-  /** Wipes the canvas when the in-hand Entry leaves play (server buffer boundary). */
-  clearCanvas(): void {
+  /**
+   * Wipes the canvas when the in-hand Entry leaves play (server buffer boundary).
+   * `canvasGen` is the post-wipe server generation from turnStarted / entryGuessed / …
+   */
+  clearCanvas(canvasGen?: number): void {
     if (
       this.strokeTraffic.actual.messages > 0 ||
       this.strokeTraffic.baseline.messages > 0
     ) {
       logStrokeTraffic('outbound', this.strokeTraffic)
     }
-    if (!this.store.clear()) {
-      return
-    }
+    // Always run clear so an empty canvas still adopts / invalidates canvasGen.
+    const wiped = this.store.clear(canvasGen)
     this.resetStrokeTraffic()
-    this.emitCanvas()
+    if (wiped) {
+      this.emitCanvas()
+    }
   }
 
   private recordActualOutbound(

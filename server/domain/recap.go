@@ -262,6 +262,20 @@ func (g *Game) ApplyRevision(rev TurnRevision) error {
 	return nil
 }
 
+// ApplyRevisions applies a batch of recap revisions atomically (mirrors web applyRevisions).
+// The Turn log is copied first; on any validation error the original log is restored unchanged.
+func (g *Game) ApplyRevisions(revs []TurnRevision) error {
+	orig := g.TurnLog
+	g.TurnLog = append([]TurnLogEntry(nil), orig...)
+	for _, rev := range revs {
+		if err := g.ApplyRevision(rev); err != nil {
+			g.TurnLog = orig
+			return err
+		}
+	}
+	return nil
+}
+
 // RecapBoundaryFromHat classifies what confirm does next from the settled Hat, after every recap
 // return has run and the Penalty hold has merged: the Round continues while any Entry remains to
 // draw, else the Game finishes on the final Round or a scoreboard intermission precedes the next.

@@ -30,7 +30,7 @@ function connect() {
   return { connection, socket, canvases }
 }
 
-const drawingSnapshot = (strokes?: unknown) => ({
+const drawingSnapshot = (strokes?: unknown, canvasGen?: number) => ({
   seq: 5,
   type: 'snapshot',
   payload: {
@@ -44,6 +44,7 @@ const drawingSnapshot = (strokes?: unknown) => ({
     round2Mode: 'drawing',
     turn: { phase: 'inProgress', teamId: 'p1', describerId: 'p1' },
     ...(strokes ? { strokes } : {}),
+    ...(canvasGen != null ? { canvasGen } : {}),
   },
 })
 
@@ -353,10 +354,11 @@ describe('GameConnection drawing canvas', () => {
     })
     socket.sent.length = 0
 
+    const nonce = last(canvases).clearNonce
     connection.strokeClear()
     expect(last(canvases).strokes).toHaveLength(0)
     expect(last(canvases).liveStroke).toBeNull()
-    expect(last(canvases).clearNonce).toBe(1)
+    expect(last(canvases).clearNonce).toBe(nonce + 1)
     expect(socket.sent[0]).toEqual({ type: 'strokeClear' })
   })
 
@@ -382,5 +384,125 @@ describe('GameConnection drawing canvas', () => {
         point: { x: 0.2, y: 0.2 },
       },
     })
+  })
+
+  it('ignores a delayed stroke after a snapshot with a newer canvasGen', () => {
+    const { socket, canvases } = connect()
+    socket.receive(drawingSnapshot(undefined, 2))
+    socket.receive({
+      seq: 5,
+      type: 'strokeStarted',
+      payload: {
+        id: 'late',
+        color: '#ff5a5f',
+        width: 5,
+        point: { x: 0.1, y: 0.2 },
+        canvasGen: 1,
+      },
+    })
+    expect(last(canvases).liveStroke).toBeNull()
+    expect(last(canvases).strokes).toHaveLength(0)
+  })
+
+  it('applies stamped strokes after turnStarted adopts canvasGen (live guesser path)', () => {
+    const { socket, canvases } = connect()
+    // E2E path: no drawing snapshot with canvasGen — only the turnStarted delta.
+    socket.receive({
+      seq: 1,
+      type: 'turnStarted',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 'p1', describerId: 'p1' },
+        hatSize: 5,
+        turnScore: 0,
+        canvasGen: 7,
+      },
+    })
+    socket.receive({
+      seq: 2,
+      type: 'strokeStarted',
+      payload: {
+        id: 's1',
+        color: '#1a1a2e',
+        width: 5,
+        point: { x: 0.3, y: 0.3 },
+        canvasGen: 7,
+      },
+    })
+    expect(last(canvases).liveStroke?.id).toBe('s1')
+  })
+
+  it('applies stamped strokes after entryGuessed adopts the next canvasGen', () => {
+    const { socket, canvases } = connect()
+    socket.receive(drawingSnapshot(undefined, 4))
+    socket.receive({
+      seq: 5,
+      type: 'strokeStarted',
+      payload: {
+        id: 'old',
+        color: '#000',
+        width: 5,
+        point: { x: 0.1, y: 0.1 },
+        canvasGen: 4,
+      },
+    })
+    socket.receive({
+      seq: 5,
+      type: 'strokeEnded',
+      payload: { id: 'old', canvasGen: 4 },
+    })
+    socket.receive({
+      seq: 6,
+      type: 'entryGuessed',
+      payload: {
+        turn: { phase: 'inProgress', teamId: 'p1', describerId: 'p1' },
+        hatSize: 2,
+        scores: { p1: 1 },
+        turnScore: 1,
+        canvasGen: 5,
+      },
+    })
+    expect(last(canvases).strokes).toHaveLength(0)
+    socket.receive({
+      seq: 7,
+      type: 'strokeStarted',
+      payload: {
+        id: 'next',
+        color: '#ff5a5f',
+        width: 5,
+        point: { x: 0.2, y: 0.2 },
+        canvasGen: 5,
+      },
+    })
+    expect(last(canvases).liveStroke?.id).toBe('next')
+  })
+
+  it('does not duplicate ink when a snapshot already contains the relayed stroke', () => {
+    const { socket, canvases } = connect()
+    socket.receive(
+      drawingSnapshot(
+        [
+          {
+            id: 's1',
+            color: '#ff5a5f',
+            width: 5,
+            points: [{ x: 0.1, y: 0.2 }],
+          },
+        ],
+        4,
+      ),
+    )
+    socket.receive({
+      seq: 5,
+      type: 'strokeStarted',
+      payload: {
+        id: 's1',
+        color: '#ff5a5f',
+        width: 5,
+        point: { x: 0.1, y: 0.2 },
+        canvasGen: 4,
+      },
+    })
+    expect(last(canvases).strokes).toHaveLength(1)
+    expect(last(canvases).liveStroke).toBeNull()
   })
 })
