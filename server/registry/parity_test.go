@@ -8,7 +8,7 @@ package registry
 //
 // The online engine is treated as the authority for regenerating expectations:
 //
-//	HAT_PARITY_UPDATE=1 go test ./server/ -run TestParity
+//	HAT_PARITY_UPDATE=1 go test ./server/registry -run TestParity
 //
 // Determinism comes from the existing injected seams (ADR 0015 rotation shuffle, the Hat shuffle
 // seam, and Registry.now); no production behavior changes.
