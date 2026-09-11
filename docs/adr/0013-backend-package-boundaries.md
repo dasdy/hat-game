@@ -71,6 +71,8 @@ Preparation landed ahead of phase 1 (issue 89):
 - Lock domains and their acquisition order are documented in one place
   (`server/registry/registry_mutate.go`), the ordering half of issue 90. The order is `Hub.mu` then
   `Registry.mu`, which the code observed but stated only from one side in each of two files.
+  Issue 90 later added `lockedGame` in that same file: expect-lock Registry helpers take the view
+  so calling them with a raw `*domain.Game` from `Get` is a compile error.
 
 Preparation landed ahead of phase 2 (issue 89), on the same principle:
 

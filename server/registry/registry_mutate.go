@@ -9,8 +9,8 @@ import (
 // The server has four lock domains. This is the one place the whole picture is written down;
 // the rules used to live as prose spread across the files that happen to observe them
 // (broadcaster.go, hub.go's wsConn fields, releaseSeat), stated from one side each, which made
-// the global order guesswork. Issue 90's naming and lock-order halves have landed. lockedGame
-// is the type that expects-lock helpers take; this view is the structural half.
+// the global order guesswork. Issue 90 landed the naming convention, this order, and lockedGame:
+// expect-lock Registry helpers take lockedGame so a raw *domain.Game from Get does not compile.
 //
 //  1. Hub.mu         — the connection registry: conns, seq, seatOwner (hub.go).
 //  2. Registry.mu    — the games map AND every live Game's contents. One RWMutex covers both by

@@ -21,7 +21,7 @@ helpers use the `...Locked` suffix (`closeLocked`, `seatLocked`, `claimSeatLocke
 `evictKickedSeatLocked` at `hub.go:72,368-403`), registry-side domain helpers mostly don't
 (`drawEntry`, `resolveEntryOutcome`, …), so a reader can't tell from a call site whether a
 function expects the lock. There is also no written lock-ordering rule between the registry lock
-and the hub locks, which [88](88-split-hub-fanout-from-transport.md) will start exercising.
+and the hub locks, which [88](done/88-split-hub-fanout-from-transport.md) started exercising.
 
 ## Acceptance criteria
 
@@ -44,16 +44,25 @@ and the hub locks, which [88](88-split-hub-fanout-from-transport.md) will start 
       issue's guess: the legal nesting is `Hub.mu` **then** `Registry.mu` (`releaseSeat`,
       `sendSnapshot`), and it is `Registry.mu` then `Hub.mu` that is forbidden -- which is what
       `broadcaster.go` was saying from the other side. `sendMu` innermost is correct.
-- [ ] Structural enforcement where cheap: domain mutators reachable only via
+- [x] Structural enforcement where cheap: domain mutators reachable only via
       `mutateLocked`-style helpers (unexported methods on an unexported locked-view type, or
       equivalent) so calling a `...Locked` function without the lock is hard to write by
       accident — pick the lightest mechanism that the ADR
       [0013](../adr/0013-backend-package-boundaries.md) split ([89](done/89-resume-adr-0013-package-extraction.md))
-      won't immediately invalidate.
-- [ ] Race CI from [44](done/44-registry-lock-safety-and-race-ci.md) still passes; add a stress
+      won't immediately invalidate. Landed as unexported `lockedGame` in
+      `server/registry/registry_mutate.go`: the seven expect-lock Registry helpers take
+      `lockedGame`, and `mutateLocked` / `drawingMutate` / direct lock sites construct it via
+      `hold`. Accidental `resolveEntryOutcomeLocked(reg.Get(id), now)` does not compile. Domain
+      stays lock-unaware; `Get` / `Create` / `EditUnderLock` still return or take `*domain.Game`
+      for tests and the HTTP create path.
+- [x] Race CI from [44](done/44-registry-lock-safety-and-race-ci.md) still passes; add a stress
       test (concurrent commands against one game) if one doesn't already cover the renamed
-      paths.
-- [ ] No behavior change; rename-only commits kept separate from any mechanism commit.
+      paths. `TestConcurrentCommandsOneGame` in `server/registry/lock_contract_test.go` races
+      GotIt / Penalty / StartTurn / ConfirmTurnRecap and guarded reads against one Game; the
+      same file pins the Locked helper signatures to `lockedGame`.
+- [x] No behavior change; rename-only commits kept separate from any mechanism commit. The
+      rename half rode with [89](done/89-resume-adr-0013-package-extraction.md); the mechanism
+      and stress test are separate commits on this slice.
 
 ## Blocked by
 
