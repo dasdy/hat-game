@@ -372,6 +372,7 @@ export function sendCommand(
     case 'devSkipTimer':
     case 'devJumpToRound':
     case 'devJumpToFinished':
+    case 'devDemoFinished':
     case 'devFillEntries':
       return ctx.send(command)
     default:
