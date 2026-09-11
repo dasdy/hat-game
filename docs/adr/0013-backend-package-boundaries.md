@@ -1,17 +1,17 @@
 # Backend package boundaries (incremental)
 
-The Go server currently lives in package `main` under `server/`. Domain types, the in-memory
-registry, the WebSocket hub, and the HTTP handlers share one compilation unit. That worked for
-early slices but leaves boundaries implicit and slows targeted testing. Issue 51 starts an
-incremental split without changing the wire API.
+The Go server used to live in package `main` under `server/`. Domain types, the in-memory
+registry, the WebSocket hub, and the HTTP handlers shared one compilation unit. That worked for
+early slices but left boundaries implicit and slowed targeted testing. Issue 51 started an
+incremental split without changing the wire API. Issue 89 finished the split.
 
 ## Target packages
 
 | Package | Responsibility | Key types today |
 |---------|----------------|-----------------|
 | `domain` | Pure game model: Stage, Game, Player, Entry, play transitions with no I/O | `Game`, `Stage`, `PlayFormat`, hat/turn logic |
-| `registry` | In-memory store, locking, guarded mutations, join-code index | `Registry`, `Create`, `Join`, play commands |
-| `hub` | WebSocket transport: fan-out, scoping, stroke relay, connection lifecycle | `Hub`, `wsConn`, `scopeEventPayload` |
+| `registry` | In-memory store, locking, guarded mutations, join-code index, wire DTO projections, per-recipient secrecy | `Registry`, `Create`, `Join`, play commands, `ScopeEventPayload` |
+| `hub` | WebSocket transport: fan-out, stroke relay, connection lifecycle; calls registry scoping | `Hub`, `wsConn` |
 | `main` | HTTP routes, process wiring, embed static assets, reaper tick | `main.go`, `server.go`, `Reaper` |
 
 Dependencies flow one way: `main` → `hub` → `registry` → `domain`. Nothing in `domain` imports
@@ -104,9 +104,11 @@ need become unexported" is deferred rather than dropped.
 
 ## Consequences
 
-- Each phase is a small PR. The wire JSON and error codes stay unchanged (ADR 0004).
-- Tests move with the package they exercise. Shared fixtures may live in `internal/testutil`.
-- Until phase 3 completes, some scoping helpers stay next to the hub they serve.
+- Each phase was a small PR. The wire JSON and error codes stayed unchanged (ADR 0004).
+- Tests moved with the package they exercise. Shared fixtures live in `server/internal/testutil`.
+- Connection-side Host and Active Player gates live in `server/hub/conn_scoping.go`.
+  Per-recipient secrecy for snapshots and events lives in `server/registry/scoping.go`
+  (`ScopeEventPayload`, `scopeSnapshot`).
 
 ## Phase 1 as built (issue 89)
 
