@@ -397,7 +397,7 @@ export function LobbyScreen() {
         <Stepper
           label={t('flow.lobby.turnLength')}
           value={t('flow.lobby.turnLengthSec', { count: turnDurationSec })}
-          valueWidth="w-16"
+          valueWidth="w-20"
           onDecrement={() => {
             setTurnDurationSec((n) =>
               Math.max(MIN_TURN_DURATION_SEC, n - TURN_DURATION_STEP_SEC),

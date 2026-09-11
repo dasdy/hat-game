@@ -36,6 +36,7 @@ export default function DrawingDescriberControls({
         <FFADescriberActions
           guessers={guessers}
           penaltyMode={penaltyMode}
+          compact
           onCredit={onCredit}
           onPenalty={onPenalty}
         />
@@ -43,6 +44,7 @@ export default function DrawingDescriberControls({
         <DescriberActionRow
           gotItLabel={t('flow.play.gotIt')}
           penaltyMode={penaltyMode}
+          compact
           onGotIt={onGotIt}
           onPenalty={onPenalty}
         />

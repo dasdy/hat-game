@@ -99,7 +99,9 @@ export function Stepper({
         >
           –
         </button>
-        <span className={`text-center text-3xl font-bold ${valueWidth}`}>
+        <span
+          className={`text-center text-3xl font-bold whitespace-nowrap ${valueWidth}`}
+        >
           {value}
         </span>
         <button

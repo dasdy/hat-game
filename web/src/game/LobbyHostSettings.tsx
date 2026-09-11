@@ -99,7 +99,7 @@ export default function LobbyHostSettings({
         value={t('flow.lobby.turnLengthSec', {
           count: view.turnDurationSec,
         })}
-        valueWidth="w-16"
+        valueWidth="w-20"
         onDecrement={
           hostControls
             ? () => {
