@@ -1,13 +1,16 @@
-// Package registry is the in-memory store of live Games and the rules that mutate them.
+// Package registry is the in-memory store of live Games and the guarded shell over the rules.
 //
-// It owns the single RWMutex that guards both the games map and every Game's contents (ADR
-// 0009), so all mutation enters through a Registry method and runs inside mutateLocked or
-// drawingMutate. Nothing here imports the hub or net/http: the dependency runs main -> hub ->
-// registry, never back (ADR 0013).
+// It owns the single RWMutex that guards both the games map and every domain.Game's contents
+// (ADR 0009), so all mutation enters through a Registry method and runs inside mutateLocked or
+// drawingMutate. Nothing here imports the hub or net/http: the dependency runs
+// main -> hub -> registry -> domain, never back (ADR 0013).
 //
-// Phase 1 of the ADR 0013 split left the Game model and the outbound wire DTOs in this package
-// alongside the store. Phase 2 extracts them into a domain package; until then, treat the
-// Game methods here as the pure model and the Registry methods as the guarded shell over it.
+// The split with domain is by responsibility, not by subject. domain owns what the rules do to a
+// Game; this package owns everything that needs the lock, the clock, the shuffle, identity
+// generation, or the wire. That is why the outbound DTOs (wire.go) and their projections
+// (wire_views.go) live here: they are the shell's output vocabulary, which is what lets domain
+// carry no wire types at all. The projections take a *domain.Game rather than hanging off it for
+// the same reason.
 package registry
 
 import (
@@ -15,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 const (
@@ -38,7 +43,7 @@ const (
 // ScopedSnapshot or ScopeOf, which hold RLock for the full read.
 type Registry struct {
 	mu        sync.RWMutex
-	games     map[string]*Game
+	games     map[string]*domain.Game
 	joinCodes map[string]string // join code → game ID; kept in sync on create/delete
 	now       func() time.Time
 	shuffle   func(n int, swap func(i, j int))
@@ -88,7 +93,7 @@ func WithMaxGames(maxGames int) RegistryOption {
 // the caller (main) injects rand.Shuffle for real games; tests inject a known permutation.
 func NewRegistry(opts ...RegistryOption) *Registry {
 	registry := &Registry{
-		games:        make(map[string]*Game),
+		games:        make(map[string]*domain.Game),
 		joinCodes:    make(map[string]string),
 		now:          time.Now,
 		shuffle:      rand.Shuffle,
@@ -103,7 +108,7 @@ func NewRegistry(opts ...RegistryOption) *Registry {
 
 // Create makes a new Game in the Configuration stage with a unique ID and short join
 // code, stores it, and returns it. Optional GameParams override timing defaults.
-func (r *Registry) Create(params ...GameParams) (*Game, error) {
+func (r *Registry) Create(params ...domain.GameParams) (*domain.Game, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -112,30 +117,30 @@ func (r *Registry) Create(params ...GameParams) (*Game, error) {
 	// insert below share this one lock hold, so it is atomic against concurrent Creates. Rejection
 	// is a returned error, never a panic (issue 51).
 	if r.maxGames > 0 && len(r.games) >= r.maxGames {
-		return nil, commandError{Code: RegistryFullCode}
+		return nil, domain.CommandError{Code: RegistryFullCode}
 	}
 
-	var raw GameParams
+	var raw domain.GameParams
 	if len(params) > 0 {
 		raw = params[0]
 	}
-	normalized, err := normalizeGameParams(raw)
+	normalized, err := domain.NormalizeGameParams(raw)
 	if err != nil {
 		return nil, err
 	}
 
 	now := r.now()
-	game := &Game{
+	game := &domain.Game{
 		ID:                   newID(),
-		Stage:                StageConfiguration,
+		Stage:                domain.StageConfiguration,
 		Teams:                defaultTeams(),
-		PlayFormat:           PlayFormatTeams,
+		PlayFormat:           domain.PlayFormatTeams,
 		CreatedAt:            now,
 		LastProgressAt:       now,
 		TurnDuration:         normalized.TurnDuration,
 		IntermissionDuration: normalized.IntermissionDuration,
 		RecapDuration:        normalized.RecapDuration,
-		EntriesPerPlayer:     DefaultEntriesPerPlayer,
+		EntriesPerPlayer:     domain.DefaultEntriesPerPlayer,
 	}
 	// Keep generating until the join code is unique among live games.
 	for {
@@ -150,7 +155,7 @@ func (r *Registry) Create(params ...GameParams) (*Game, error) {
 }
 
 // Get returns the Game with the given ID, or nil if it does not exist.
-func (r *Registry) Get(id string) *Game {
+func (r *Registry) Get(id string) *domain.Game {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.games[id]
@@ -198,7 +203,7 @@ func (r *Registry) HandoffSafe(gameID string) (bool, bool) {
 	if !ok {
 		return false, false
 	}
-	return handoffSafe(game), true
+	return domain.HandoffSafe(game), true
 }
 
 // PenaltyContext captures Hat size and whether an Entry is in hand, for diagnostic logging before
@@ -273,10 +278,10 @@ func (r *Registry) Len() int {
 
 // Snapshot returns a shallow copy of every live Game. The reaper sweeps over this copy so
 // it never holds the registry lock while deciding what to reap.
-func (r *Registry) Snapshot() []Game {
+func (r *Registry) Snapshot() []domain.Game {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	out := make([]Game, 0, len(r.games))
+	out := make([]domain.Game, 0, len(r.games))
 	for _, g := range r.games {
 		out = append(out, *g)
 	}
@@ -286,6 +291,6 @@ func (r *Registry) Snapshot() []Game {
 // recordProgressLocked bumps a Game's no-progress clock to now. The caller must hold r.mu for write.
 // Gameplay progress paths call this on turn started, Entry guessed, turn ended, and round
 // advanced so the in-play reaper only fires on a genuinely stalled Game.
-func (r *Registry) recordProgressLocked(game *Game) {
-	game.LastProgressAt = r.now()
+func (r *Registry) recordProgressLocked(game *domain.Game) {
+	game.RecordProgress(r.now())
 }

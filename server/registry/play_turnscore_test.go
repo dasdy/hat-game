@@ -1,6 +1,10 @@
 package registry
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/dasdy/hat-game/server/domain"
+)
 
 // TestTeamsTurnScoreRunningTotal asserts the running net Turn Score that rides the live
 // entryGuessed/entryPenalized events (the live turn HUD): +1 per Got it, −1 per Penalty.
@@ -18,7 +22,7 @@ func TestTeamsTurnScoreRunningTotal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if got.Boundary != GotItContinue {
+	if got.Boundary != domain.GotItContinue {
 		t.Fatalf("Boundary = %v, want GotItContinue", got.Boundary)
 	}
 	if got.TurnScore != 1 {
@@ -29,7 +33,7 @@ func TestTeamsTurnScoreRunningTotal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Penalty: %v", err)
 	}
-	if pen.Boundary != GotItContinue {
+	if pen.Boundary != domain.GotItContinue {
 		t.Fatalf("Boundary = %v, want GotItContinue", pen.Boundary)
 	}
 	if pen.TurnScore != 0 {
@@ -52,7 +56,7 @@ func TestFFATurnScoreAggregatesCredit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItContinue {
+	if res.Boundary != domain.GotItContinue {
 		t.Fatalf("Boundary = %v, want GotItContinue", res.Boundary)
 	}
 	if res.TurnScore != 3 {

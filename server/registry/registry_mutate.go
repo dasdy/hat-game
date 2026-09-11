@@ -1,5 +1,9 @@
 package registry
 
+import (
+	"github.com/dasdy/hat-game/server/domain"
+)
+
 // Lock domains and their acquisition order.
 //
 // The server has four lock domains. This is the one place the whole picture is written down;
@@ -32,41 +36,41 @@ package registry
 // instead.
 
 // gameGuard is a stage/format check run after lock and lookup, before mutation.
-type gameGuard func(*Game) error
+type gameGuard func(*domain.Game) error
 
-func guardConfiguration(g *Game) error {
-	if g.Stage != StageConfiguration {
-		return commandError{Code: "WRONG_STAGE"}
+func guardConfiguration(g *domain.Game) error {
+	if g.Stage != domain.StageConfiguration {
+		return domain.CommandError{Code: "WRONG_STAGE"}
 	}
 	return nil
 }
 
-func guardSubmission(g *Game) error {
-	if g.Stage != StageSubmission {
-		return commandError{Code: "WRONG_STAGE"}
+func guardSubmission(g *domain.Game) error {
+	if g.Stage != domain.StageSubmission {
+		return domain.CommandError{Code: "WRONG_STAGE"}
 	}
 	return nil
 }
 
 // guardConfigurationRoster rejects roster edits after Configuration (shared-device path).
-func guardConfigurationRoster(g *Game) error {
-	if g.Stage != StageConfiguration {
-		return commandError{Code: "ROSTER_LOCKED"}
+func guardConfigurationRoster(g *domain.Game) error {
+	if g.Stage != domain.StageConfiguration {
+		return domain.CommandError{Code: "ROSTER_LOCKED"}
 	}
 	return nil
 }
 
-func guardTeamsFormat(g *Game) error {
-	return g.requireTeamsFormat()
+func guardTeamsFormat(g *domain.Game) error {
+	return g.RequireTeamsFormat()
 }
 
 func guardDescriberTurn(playerID string) gameGuard {
-	return func(g *Game) error {
-		if g.Stage != StagePlay {
-			return commandError{Code: "WRONG_STAGE"}
+	return func(g *domain.Game) error {
+		if g.Stage != domain.StagePlay {
+			return domain.CommandError{Code: "WRONG_STAGE"}
 		}
 		if playerID == "" || playerID != g.DescriberID {
-			return commandError{Code: "NOT_DESCRIBER"}
+			return domain.CommandError{Code: "NOT_DESCRIBER"}
 		}
 		return nil
 	}
@@ -78,7 +82,7 @@ func guardDescriberTurn(playerID string) gameGuard {
 func mutateLocked[T any](
 	registry *Registry,
 	gameID string,
-	mutate func(*Game) (T, error),
+	mutate func(*domain.Game) (T, error),
 	guards ...gameGuard,
 ) (T, error) {
 	registry.mu.Lock()
@@ -86,7 +90,7 @@ func mutateLocked[T any](
 	game, ok := registry.games[gameID]
 	if !ok {
 		var zero T
-		return zero, commandError{Code: "GAME_NOT_FOUND"}
+		return zero, domain.CommandError{Code: "GAME_NOT_FOUND"}
 	}
 	for _, guard := range guards {
 		if err := guard(game); err != nil {
@@ -99,10 +103,10 @@ func mutateLocked[T any](
 
 func (r *Registry) mutateLockedVoid(
 	gameID string,
-	mutate func(*Game) error,
+	mutate func(*domain.Game) error,
 	guards ...gameGuard,
 ) error {
-	_, err := mutateLocked(r, gameID, func(g *Game) (struct{}, error) {
+	_, err := mutateLocked(r, gameID, func(g *domain.Game) (struct{}, error) {
 		return struct{}{}, mutate(g)
 	}, guards...)
 	return err
@@ -115,12 +119,12 @@ func (r *Registry) mutateLockedVoid(
 func drawingMutate[T any](
 	registry *Registry,
 	gameID, playerID string,
-	mutate func(*Game) (T, bool),
+	mutate func(*domain.Game) (T, bool),
 ) (T, bool) {
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	game, ok := registry.games[gameID]
-	if !ok || !game.requireDrawingDescriber(playerID) {
+	if !ok || !game.RequireDrawingDescriber(playerID) {
 		var zero T
 		return zero, false
 	}
@@ -135,7 +139,7 @@ func drawingMutate[T any](
 // and role guard, so production code must go through the command methods instead. Before the
 // registry became its own package these callers reached for Registry.mu and the games map
 // directly; this at least keeps the lock discipline in one place (issue 90).
-func (r *Registry) EditUnderLock(gameID string, edit func(*Game)) bool {
+func (r *Registry) EditUnderLock(gameID string, edit func(*domain.Game)) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	game, ok := r.games[gameID]

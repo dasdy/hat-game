@@ -2,7 +2,7 @@
 // surfaced on the Finished screen. The client owns the clock for Local games (ADR 0006), so
 // intervals are measured from the injected `now`; the tallies are folded from the CONFIRMED Turn
 // recap log at confirm (ADR 0010), never from live provisional outcomes. Mirrors the online engine
-// (server/telemetry.go); the two engines must agree where the data applies.
+// (server/domain/telemetry.go); the two engines must agree where the data applies.
 //
 // Secrecy (ADR 0002, 0012): Entry text lives in the accumulator (keyed by text) and is assembled
 // into the payload only at the Finished Stage, when the Game is over and every Entry is revealed.
@@ -76,7 +76,7 @@ export function creditDiscard(
  * Fold the CONFIRMED (post-revision) Turn recap log into the Game-wide telemetry. Called at
  * confirm before the log is cleared — reading the final log is what makes a recap correction
  * update the tallies (ADR 0010). Easy-mode discards leave no log row, so their in-hand interval is
- * not counted (surfaced metrics use Got-it intervals only). Mirrors Go `foldTurnTelemetry`.
+ * not counted (surfaced metrics use Got-it intervals only). Mirrors Go `gameTelemetry.foldTurn`.
  */
 export function foldTurnTelemetry(state: LocalEngineState): GameTelemetry {
   const next = cloneTelemetry(state.telemetry)

@@ -3,6 +3,8 @@ package registry
 import (
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestPhaseTransitions_startToRecapToAwaitingStart(t *testing.T) {
@@ -12,34 +14,34 @@ func TestPhaseTransitions_startToRecapToAwaitingStart(t *testing.T) {
 	describer := players[0].Player.ID
 
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseAwaitingStart {
+	if stored.Phase != domain.PhaseAwaitingStart {
 		t.Fatalf("after StartPlay phase = %v, want awaitingStart", stored.Phase)
 	}
 
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseInProgress {
+	if reg.Get(gameID).Phase != domain.PhaseInProgress {
 		t.Fatalf("after StartTurn phase = %v, want inProgress", reg.Get(gameID).Phase)
 	}
 
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt first: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseInProgress {
+	if reg.Get(gameID).Phase != domain.PhaseInProgress {
 		t.Fatalf("after first GotIt phase = %v, want inProgress (second Entry in hand)", reg.Get(gameID).Phase)
 	}
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt last: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseRecap {
+	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatalf("after last GotIt phase = %v, want recap", reg.Get(gameID).Phase)
 	}
 
 	if _, err := reg.ConfirmTurnRecap(gameID, describer); err != nil {
 		t.Fatalf("ConfirmTurnRecap: %v", err)
 	}
-	if reg.Get(gameID).Phase != PhaseAwaitingStart {
+	if reg.Get(gameID).Phase != domain.PhaseAwaitingStart {
 		t.Fatalf("after confirm phase = %v, want awaitingStart", reg.Get(gameID).Phase)
 	}
 }
@@ -53,18 +55,18 @@ func TestExpireTurnsUsesClosePipeline(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	beforeTeam := reg.Get(gameID).activeTeamID()
+	beforeTeam := reg.Get(gameID).ActiveTeamID()
 
-	transitions := reg.ExpireTurns(now.Add(DefaultTurnDuration + time.Second))
+	transitions := reg.ExpireTurns(now.Add(domain.DefaultTurnDuration + time.Second))
 	if len(transitions) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(transitions))
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatalf("after timeout phase = %v, want recap", stored.Phase)
 	}
-	if stored.activeTeamID() != beforeTeam || stored.activeTeamID() != teamA {
-		t.Fatalf("rotation advanced before confirm: team = %q, want %q", stored.activeTeamID(), teamA)
+	if stored.ActiveTeamID() != beforeTeam || stored.ActiveTeamID() != teamA {
+		t.Fatalf("rotation advanced before confirm: team = %q, want %q", stored.ActiveTeamID(), teamA)
 	}
 }
 
@@ -80,14 +82,14 @@ func TestHatEmptyUsesClosePipeline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	if res.Boundary != GotItEnterRecap {
+	if res.Boundary != domain.GotItEnterRecap {
 		t.Fatalf("boundary = %v, want recap entry", res.Boundary)
 	}
 	stored := reg.Get(gameID)
-	if stored.Phase != PhaseRecap {
+	if stored.Phase != domain.PhaseRecap {
 		t.Fatalf("phase = %v, want recap", stored.Phase)
 	}
-	if stored.RecapPendingBoundary != GotItRoundEnded {
+	if stored.RecapPendingBoundary != domain.GotItRoundEnded {
 		t.Fatalf("pending = %v, want roundEnded", stored.RecapPendingBoundary)
 	}
 }
@@ -105,7 +107,7 @@ func TestRoundBoundaryConfirmUsesClosePipeline(t *testing.T) {
 	if _, err := reg.GotIt(gameID, describer, ""); err != nil {
 		t.Fatalf("GotIt: %v", err)
 	}
-	beforeTeam := reg.Get(gameID).activeTeamID()
+	beforeTeam := reg.Get(gameID).ActiveTeamID()
 	if beforeTeam != teamA {
 		t.Fatalf("active team before confirm = %q, want %q", beforeTeam, teamA)
 	}
@@ -117,15 +119,15 @@ func TestRoundBoundaryConfirmUsesClosePipeline(t *testing.T) {
 	// Emptying the Hat mid-Turn on a non-final Round carries the leftover time over to the same
 	// unit (issue 75, ADR 0016): confirm advances the Round without rotating or opening an
 	// intermission, and re-arms the same Describer awaiting Start.
-	if confirmed.Boundary != GotItRoundCarry {
+	if confirmed.Boundary != domain.GotItRoundCarry {
 		t.Fatalf("boundary = %v, want roundCarry", confirmed.Boundary)
 	}
 	stored := reg.Get(gameID)
 	if stored.InTurnProgress() {
 		t.Fatal("Turn still in progress after carry-over confirm")
 	}
-	if stored.activeTeamID() != teamA {
-		t.Fatalf("carry-over rotated the active unit: team = %q, want %q", stored.activeTeamID(), teamA)
+	if stored.ActiveTeamID() != teamA {
+		t.Fatalf("carry-over rotated the active unit: team = %q, want %q", stored.ActiveTeamID(), teamA)
 	}
 	if stored.DescriberID != describer {
 		t.Fatalf("carry-over changed the Describer: %q, want %q", stored.DescriberID, describer)

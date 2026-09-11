@@ -1,4 +1,4 @@
-package registry
+package domain
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// rosterLockFixturePath is the shared fixture, relative to the server package directory. The
+// rosterLockFixturePath is the shared fixture, relative to this package directory. The
 // client mirror (web/src/game/lobbyStartBlockReason.test.ts) reads the same file, so a roster
 // added on one side is checked on both.
 const rosterLockFixturePath = "../../testdata/lobby_roster_cases.json"
@@ -45,7 +45,7 @@ func loadRosterLockFixture(t *testing.T) rosterLockFixture {
 
 func gameFromRosterCase(t *testing.T, rosterCase rosterLockCase) *Game {
 	t.Helper()
-	format, err := parsePlayFormat(rosterCase.PlayFormat)
+	format, err := ParsePlayFormat(rosterCase.PlayFormat)
 	if err != nil {
 		t.Fatalf("case %q: bad playFormat: %v", rosterCase.Name, err)
 	}
@@ -70,7 +70,7 @@ func TestRosterLockMatchesFixture(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Parallel()
 			game := gameFromRosterCase(t, c)
-			if got := game.canLockRoster(); got != c.CanLock {
+			if got := game.CanLockRoster(); got != c.CanLock {
 				t.Fatalf("canLockRoster() = %v, want %v", got, c.CanLock)
 			}
 		})

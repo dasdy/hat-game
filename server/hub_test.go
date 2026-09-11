@@ -4,6 +4,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -36,7 +37,7 @@ func TestHubScopedBroadcastPerRecipient(t *testing.T) {
 	hub.register(gameID, author)
 	hub.register(gameID, other)
 
-	scopeValue := registry.NewGameScope(registry.StageSubmission, "", registry.PlayFormatTeams, "", nil)
+	scopeValue := registry.NewGameScope(domain.StageSubmission, "", domain.PlayFormatTeams, "", nil)
 	scope := &scopeValue
 	hub.scopedBroadcast(gameID, eventEntrySubmitted, scope, func(view registry.RecipientView) any {
 		payload := map[string]any{"playerId": "author", "count": 1}

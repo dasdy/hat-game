@@ -1,21 +1,28 @@
-package registry
+// Package domain is the pure game model: the Game aggregate, its stage/format/phase
+// vocabulary, and the rules that move it — hat, rotation, scoring, recap, flow, canvas and
+// telemetry. It is the bottom of the server's dependency chain (ADR 0013): nothing here
+// imports transport, HTTP, logging or the store, so the rules can be read and tested without
+// a Registry, a socket or a clock of their own.
+//
+// The file layout mirrors web/src/local/engine/ module for module (types, lifecycle, hat,
+// rotation, scoring, recap, flow, telemetry), because the two rule engines are mirrored by hand
+// and held together by the parity harness (issue 86). A rule that applies to both engines should
+// be findable under the same name on both sides. roster.go and canvas.go have no TS counterpart:
+// the Local game has no reconnect and folds its canvas into the command module.
+//
+// Lock contract: the Game aggregate is guarded by the store's single RWMutex (ADR 0009,
+// registry/registry_mutate.go), which lives in the package above. Every method on Game and
+// Player therefore requires that lock already held -- write for a mutator, at least read for
+// an accessor. See the Game doc comment.
+//
+// types.go holds the declarations the rest of the package is written against: the Game
+// aggregate, the five enums and their wire spellings, and the rejection type.
+package domain
 
 import (
 	"errors"
-	"strings"
 	"time"
 )
-
-// validateMaxLenText trims free-text player input and rejects empty or over-length values,
-// returning the given stable error code (ADR 0004) on failure. Shared by the nickname, Entry,
-// and Team-name validators so the trim + rune-length rule lives in one place.
-func validateMaxLenText(text string, maxLen int, code string) (string, error) {
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" || len([]rune(trimmed)) > maxLen {
-		return "", commandError{Code: code}
-	}
-	return trimmed, nil
-}
 
 // Stage is the lifecycle stage of a Game. Stages are strict and advance in order
 // (see CLAUDE.md): Configuration -> Submission -> Play -> Finished. Only the type is
@@ -66,9 +73,9 @@ const (
 	playFormatTeams      = "teams"
 	playFormatFreeForAll = "freeForAll"
 	NotTeamsFormatCode   = "NOT_TEAMS_FORMAT"
-	// invalidCreditCode is returned when a Free-for-all "Got it" names no Guesser, names the
+	// InvalidCreditCode is returned when a Free-for-all "Got it" names no Guesser, names the
 	// Describer, or names a Player who is not in the Game (issue 17).
-	invalidCreditCode = "INVALID_CREDIT"
+	InvalidCreditCode = "INVALID_CREDIT"
 )
 
 func (f PlayFormat) String() string {
@@ -82,14 +89,14 @@ func (f PlayFormat) String() string {
 	}
 }
 
-func parsePlayFormat(s string) (PlayFormat, error) {
+func ParsePlayFormat(s string) (PlayFormat, error) {
 	switch s {
 	case playFormatTeams:
 		return PlayFormatTeams, nil
 	case playFormatFreeForAll:
 		return PlayFormatFreeForAll, nil
 	default:
-		return 0, commandError{Code: SettingsBoundsCode}
+		return 0, CommandError{Code: SettingsBoundsCode}
 	}
 }
 
@@ -110,6 +117,9 @@ const (
 
 	// DrawingRound is the Round number the Drawing variant applies to (Round 2).
 	DrawingRound = 2
+
+	// TotalRounds is the number of Rounds in a Game (Alias → Charades/drawing → one-word Alias).
+	TotalRounds = 3
 )
 
 func (m Round2Mode) String() string {
@@ -123,14 +133,14 @@ func (m Round2Mode) String() string {
 	}
 }
 
-func parseRound2Mode(s string) (Round2Mode, error) {
+func ParseRound2Mode(s string) (Round2Mode, error) {
 	switch s {
 	case round2ModeCharades:
 		return Round2ModeCharades, nil
 	case round2ModeDrawing:
 		return Round2ModeDrawing, nil
 	default:
-		return 0, commandError{Code: SettingsBoundsCode}
+		return 0, CommandError{Code: SettingsBoundsCode}
 	}
 }
 
@@ -163,19 +173,29 @@ func (m PenaltyMode) String() string {
 	}
 }
 
-func parsePenaltyMode(s string) (PenaltyMode, error) {
+func ParsePenaltyMode(s string) (PenaltyMode, error) {
 	switch s {
 	case penaltyModeEasy:
 		return PenaltyModeEasy, nil
 	case penaltyModeHard:
 		return PenaltyModeHard, nil
 	default:
-		return 0, commandError{Code: SettingsBoundsCode}
+		return 0, CommandError{Code: SettingsBoundsCode}
 	}
 }
 
 // Game is the in-memory, process-local state for a single game. There is no persistence
 // (ADR 0001): a server restart drops every Game.
+//
+// Lock contract: this package declares no mutex. One RWMutex in the package above guards the
+// games map and every Game's contents alike (ADR 0009, registry/registry_mutate.go), so *every*
+// method on Game and Player requires that lock already held -- write for a mutator, at least read
+// for an accessor. Callers reach them from inside mutateLocked, drawingMutate, or an RLock
+// region, never through a *Game obtained from Registry.Get and read afterwards. The rule is
+// stated here rather than repeated as a ...Locked suffix on ninety-odd methods, which would say
+// the same thing ninety times and name a lock this package cannot see. Registry's own unexported
+// helpers do carry the suffix: there, the distinction between "takes the lock" and "expects it"
+// is real and per-method.
 type Game struct {
 	ID       string
 	JoinCode string
@@ -299,7 +319,7 @@ type Game struct {
 	// RecapDeadline is the server-owned auto-confirm deadline during recap.
 	RecapDeadline time.Time
 	// RecapPendingBoundary is what happens after recap confirm (rotation, intermission, or finish).
-	RecapPendingBoundary gotItBoundary
+	RecapPendingBoundary GotItBoundary
 	// ScoresAtTurnStart and RoundScoresAtTurnStart snapshot cumulative state at StartTurn for
 	// score recompute on confirm.
 	ScoresAtTurnStart      map[string]int
@@ -346,14 +366,14 @@ const (
 	turnPhaseRecap         = "recap"
 
 	TurnOutcomeGot     = "got"
-	turnOutcomePenalty = "penalty"
-	turnOutcomeMissed  = "missed"
-	// turnOutcomeNeutral (issue 67): a recap correction meaning no result — 0 Score, 0 Penalty;
+	TurnOutcomePenalty = "penalty"
+	TurnOutcomeMissed  = "missed"
+	// TurnOutcomeNeutral (issue 67): a recap correction meaning no result — 0 Score, 0 Penalty;
 	// the Entry re-enters the Hat with no draw restriction (ADR 0010, cross-ref ADR 0009).
-	turnOutcomeNeutral = "neutral"
+	TurnOutcomeNeutral = "neutral"
 
 	RecapReasonTimeout  = "timeout"
-	recapReasonHatEmpty = "hatEmpty"
+	RecapReasonHatEmpty = "hatEmpty"
 
 	// TurnEndHatExhausted: the Hat has no drawable Entries and only Penalty hold remains; the
 	// Turn ends immediately (leftover time discarded) and held Entries re-enter the Hat.
@@ -372,22 +392,6 @@ func (p TurnPhase) String() string {
 		return TurnPhaseAwaitingStart
 	}
 }
-
-// PlayerByID returns the Player with the given ID, or nil.
-func (g *Game) PlayerByID(id string) *Player {
-	for _, p := range g.Players {
-		if p.ID == id {
-			return p
-		}
-	}
-	return nil
-}
-
-// InTurnProgress reports whether the Turn clock is running and an Entry may be in hand.
-func (g *Game) InTurnProgress() bool { return g.Phase == PhaseInProgress }
-
-// inRecap reports whether the Turn is in the recap confirmation phase.
-func (g *Game) inRecap() bool { return g.Phase == PhaseRecap }
 
 // TurnLogEntry is one row in the Turn recap log. Text is Describer-only on the wire (ADR 0002).
 type TurnLogEntry struct {
@@ -431,102 +435,26 @@ type Player struct {
 	DisconnectedAt time.Time
 }
 
-// commandError is a domain rejection carrying a stable, language-neutral wire code (ADR 0004).
+// CommandError is a domain rejection carrying a stable, language-neutral wire code (ADR 0004).
 // The client maps the code to a localized message; the server never sends prose.
-type commandError struct {
+type CommandError struct {
 	Code string
 }
 
-func (e commandError) Error() string { return e.Code }
+func (e CommandError) Error() string { return e.Code }
 
-// ErrorCode reports the stable wire code (ADR 0004) carried by err, if any.
+// ErrorCode reports the stable wire code (ADR 0004) carried by err, if any. It keeps the
+// errors.AsType boilerplate out of the seven transport sites that only want the code.
 //
-// It exists so callers outside this file can read the code without asserting on commandError,
-// which deliberately stays unexported: the ADR 0004 scanner locates emission sites by matching
-// the literal text `commandError{Code:` (protocol_contract_scan.go), so exporting the type
-// would drop every renamed site out of testdata/error_codes.json.
+// CommandError itself is exported, because the packages above construct it too. Note what that
+// costs: the ADR 0004 scanner locates emission sites by matching the literal text
+// `CommandError{Code:` (protocol_contract_scan.go), so renaming this type without updating that
+// pattern would quietly shrink testdata/error_codes.json rather than fail.
+// TestScanEmittedWireErrorCodesWalksSubpackages is the guard.
 func ErrorCode(err error) (string, bool) {
-	cmdErr, ok := errors.AsType[commandError](err)
+	cmdErr, ok := errors.AsType[CommandError](err)
 	if !ok {
 		return "", false
 	}
 	return cmdErr.Code, true
-}
-
-// teamByID returns the Team with the given ID, or nil.
-func (g *Game) teamByID(id string) *Team {
-	for i := range g.Teams {
-		if g.Teams[i].ID == id {
-			return &g.Teams[i]
-		}
-	}
-	return nil
-}
-
-// teamPlayerCount returns how many roster seats belong to teamID.
-func (g *Game) teamPlayerCount(teamID string) int {
-	count := 0
-	for _, player := range g.Players {
-		if player.TeamID == teamID {
-			count++
-		}
-	}
-	return count
-}
-
-// playerByToken returns the Player holding the given rejoin token, or nil.
-func (g *Game) playerByToken(token string) *Player {
-	for _, p := range g.Players {
-		if p.RejoinToken == token {
-			return p
-		}
-	}
-	return nil
-}
-
-// playerByClientKey returns the Player a browser created with the given client key, or nil. It
-// backs the first-join-race dedupe (issue 19): a fresh join carrying a known client key reclaims
-// that seat rather than creating a duplicate. An empty key never matches (added shared-device
-// seats carry none).
-func (g *Game) playerByClientKey(clientKey string) *Player {
-	if clientKey == "" {
-		return nil
-	}
-	for _, p := range g.Players {
-		if p.ClientKey == clientKey {
-			return p
-		}
-	}
-	return nil
-}
-
-// firstConnectedPlayer returns the earliest-joined Player with a live connection, or nil when
-// every seat is currently held-but-disconnected.
-func (g *Game) firstConnectedPlayer() *Player {
-	for _, p := range g.Players {
-		if p.Connected {
-			return p
-		}
-	}
-	return nil
-}
-
-// activeTeamID returns the Team ID whose Turn is current, or "" before Play.
-func (g *Game) activeTeamID() string {
-	if len(g.TeamOrder) == 0 {
-		return ""
-	}
-	return g.TeamOrder[g.ActiveTeamIdx]
-}
-
-// teamMembers returns the active roster seats on a Team, in roster (join) order. Membership is
-// independent of connection: a held (disconnected) seat keeps its place in the rotation.
-func (g *Game) teamMembers(teamID string) []*Player {
-	members := make([]*Player, 0)
-	for _, player := range g.Players {
-		if player.TeamID == teamID {
-			members = append(members, player)
-		}
-	}
-	return members
 }

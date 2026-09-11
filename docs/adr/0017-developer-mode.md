@@ -19,8 +19,8 @@ Four controls, in both engines:
 - **Fill with gibberish** tops up every seated Player to `entriesPerPlayer` during Submission with
   generated themed words, filling only the missing Entries so real Entries are untouched.
 
-Each control reuses the same domain code the real clock uses (`closeTurnIntoRecap` and
-`expireTurns`, `startNextRound` and `refillHatFromSealed`, `finish`, and the normal submission
+Each control reuses the same domain code the real clock uses (`closeTurnIntoRecapLocked` and
+`expireTurns`, `startNextRoundLocked` and `refillHatFromSealed`, `finish`, and the normal submission
 append), so a dev shortcut is indistinguishable from the genuine transition. Nothing diverges from
 the timeout and Round-boundary rules in CLAUDE.md, and the Go and TS engines stay at parity.
 

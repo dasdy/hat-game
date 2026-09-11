@@ -1,6 +1,8 @@
 package registry
 
-import "crypto/rand"
+import (
+	"crypto/rand"
+)
 
 const (
 	joinCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no easily-confused I/O/0/1

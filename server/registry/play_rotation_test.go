@@ -4,6 +4,8 @@ import (
 	"slices"
 	"sort"
 	"testing"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // Issue 71 / ADR 0015: the Turn-rotation order is shuffled once at StartPlay and frozen for the
@@ -50,8 +52,8 @@ func TestStartPlayShufflesTeamOrderAndDescriberOrder(t *testing.T) {
 	assertSameSet(t, "teamB members", stored.MemberOrder[teamB], []string{iris, jonas})
 
 	// Opening Turn: first unit in TeamOrder is teamB, first Describer is that Team's first member.
-	if stored.activeTeamID() != teamB {
-		t.Fatalf("opening unit = %q, want teamB %q", stored.activeTeamID(), teamB)
+	if stored.ActiveTeamID() != teamB {
+		t.Fatalf("opening unit = %q, want teamB %q", stored.ActiveTeamID(), teamB)
 	}
 	if stored.DescriberID != jonas {
 		t.Fatalf("opening Describer = %q, want Jonas %q", stored.DescriberID, jonas)
@@ -89,13 +91,13 @@ func TestRotationOrderStableAcrossAllRounds(t *testing.T) {
 
 		res := reachRoundIntermission(t, reg, gameID, "")
 		if round < 3 {
-			if res.Boundary != GotItRoundEnded {
+			if res.Boundary != domain.GotItRoundEnded {
 				t.Fatalf("Round %d boundary = %q, want roundEnded", round, res.Boundary)
 			}
 			if _, err := reg.StartNextRound(gameID); err != nil {
 				t.Fatalf("Round %d StartNextRound: %v", round, err)
 			}
-		} else if res.Boundary != GotItFinished {
+		} else if res.Boundary != domain.GotItFinished {
 			t.Fatalf("Round 3 boundary = %q, want finished", res.Boundary)
 		}
 	}

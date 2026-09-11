@@ -4,11 +4,13 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func assertCommandError(t *testing.T, err error, wantCode string) {
 	t.Helper()
-	var cmdErr commandError
+	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != wantCode {
 		t.Fatalf("error = %v, want code %s", err, wantCode)
 	}
@@ -23,7 +25,7 @@ func withClock(now time.Time) *Registry {
 }
 
 // mustCreate calls Registry.Create and fails the test on error.
-func mustCreate(t *testing.T, reg *Registry, params ...GameParams) *Game {
+func mustCreate(t *testing.T, reg *Registry, params ...domain.GameParams) *domain.Game {
 	t.Helper()
 	game, err := reg.Create(params...)
 	if err != nil {
@@ -83,7 +85,7 @@ func assignAllToTeams(t *testing.T, reg *Registry, gameID string, teamA, teamB s
 	t.Helper()
 	for i, player := range players {
 		teamID := teamA
-		if i >= MinPlayersPerTeam {
+		if i >= domain.MinPlayersPerTeam {
 			teamID = teamB
 		}
 		if err := reg.PickTeam(gameID, player.Player.ID, teamID); err != nil {
@@ -147,7 +149,7 @@ func useHardPenalty(t *testing.T, reg *Registry, gameID string) {
 	if game == nil {
 		t.Fatalf("useHardPenalty: game %s not found", gameID)
 	}
-	game.PenaltyMode = PenaltyModeHard
+	game.PenaltyMode = domain.PenaltyModeHard
 }
 
 // playRoundToBoundary drains the Hat through Got it calls, confirms recap, and returns the
@@ -163,7 +165,7 @@ func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) GotItResult
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
-		if res.Boundary == GotItEnterRecap {
+		if res.Boundary == domain.GotItEnterRecap {
 			confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
 			if err != nil {
 				t.Fatalf("ConfirmTurnRecap: %v", err)
@@ -177,7 +179,7 @@ func playRoundToBoundary(t *testing.T, reg *Registry, gameID string) GotItResult
 				Scoreboard:           confirmed.Scoreboard,
 			}
 		}
-		if res.Boundary != GotItContinue {
+		if res.Boundary != domain.GotItContinue {
 			return res
 		}
 	}
@@ -201,7 +203,7 @@ func reachRoundIntermission(t *testing.T, reg *Registry, gameID, guesserID strin
 		if err != nil {
 			t.Fatalf("GotIt: %v", err)
 		}
-		if res.Boundary != GotItContinue {
+		if res.Boundary != domain.GotItContinue {
 			t.Fatalf("GotIt boundary = %v while draining, want continue", res.Boundary)
 		}
 	}
@@ -214,8 +216,8 @@ func reachRoundIntermission(t *testing.T, reg *Registry, gameID, guesserID strin
 	if got := reg.ExpireTurns(reg.now()); len(got) != 1 {
 		t.Fatalf("ExpireTurns = %d, want 1", len(got))
 	}
-	rev := TurnRevision{EntryID: entryID, Outcome: TurnOutcomeGot, GuesserID: guesserID}
-	if _, err := reg.ReviseTurnOutcome(gameID, describer, []TurnRevision{rev}); err != nil {
+	rev := domain.TurnRevision{EntryID: entryID, Outcome: domain.TurnOutcomeGot, GuesserID: guesserID}
+	if _, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{rev}); err != nil {
 		t.Fatalf("ReviseTurnOutcome: %v", err)
 	}
 	return confirmRecapOK(t, reg, gameID, describer)
@@ -233,11 +235,11 @@ func confirmRecapOK(t *testing.T, reg *Registry, gameID, describerID string) Con
 func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, expireAt time.Time) {
 	t.Helper()
 	stored := reg.Get(gameID)
-	if stored.inRecap() {
+	if stored.InRecap() {
 		confirmRecapOK(t, reg, gameID, stored.DescriberID)
 		return
 	}
-	if stored.Phase != PhaseInProgress {
+	if stored.Phase != domain.PhaseInProgress {
 		return
 	}
 	transitions := reg.ExpireTurns(expireAt)
@@ -245,7 +247,7 @@ func expireAndConfirmTurn(t *testing.T, reg *Registry, gameID string, expireAt t
 		t.Fatalf("ExpireTurns = %v, want 1", transitions)
 	}
 	stored = reg.Get(gameID)
-	if stored.inRecap() {
+	if stored.InRecap() {
 		confirmRecapOK(t, reg, gameID, stored.DescriberID)
 	}
 }

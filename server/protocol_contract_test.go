@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -243,12 +244,12 @@ func lobbyProtocolFixture() protocolFixtureFile {
 				Payload: registry.SnapshotPayload{
 					ID:               "fixture-lobby-game",
 					JoinCode:         "HAT42",
-					Stage:            registry.StageConfiguration.String(),
+					Stage:            domain.StageConfiguration.String(),
 					HostID:           "player-host",
-					PlayFormat:       registry.PlayFormatTeams.String(),
-					Round2Mode:       registry.Round2ModeCharades.String(),
+					PlayFormat:       domain.PlayFormatTeams.String(),
+					Round2Mode:       domain.Round2ModeCharades.String(),
 					TurnDurationSec:  60,
-					EntriesPerPlayer: registry.DefaultEntriesPerPlayer,
+					EntriesPerPlayer: domain.DefaultEntriesPerPlayer,
 					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
 						{ID: "team-blue", Name: "Blues"},
@@ -302,7 +303,7 @@ func submissionFixtureSnapshot() envelope {
 		Payload: registry.SnapshotPayload{
 			ID:               "fixture-submission-game",
 			JoinCode:         "SUB01",
-			Stage:            registry.StageSubmission.String(),
+			Stage:            domain.StageSubmission.String(),
 			HostID:           "player-host",
 			EntriesPerPlayer: 5,
 			MyEntries: []registry.EntryWire{
@@ -436,10 +437,10 @@ func intermissionProtocolFixture() protocolFixtureFile {
 				Payload: registry.SnapshotPayload{
 					ID:         "fixture-intermission-game",
 					JoinCode:   "INT01",
-					Stage:      registry.StagePlay.String(),
+					Stage:      domain.StagePlay.String(),
 					HostID:     "player-host",
-					PlayFormat: registry.PlayFormatTeams.String(),
-					Round2Mode: registry.Round2ModeCharades.String(),
+					PlayFormat: domain.PlayFormatTeams.String(),
+					Round2Mode: domain.Round2ModeCharades.String(),
 					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
 						{ID: "team-blue", Name: "Blues"},
@@ -480,10 +481,10 @@ func finishedProtocolFixture() protocolFixtureFile {
 				Payload: registry.SnapshotPayload{
 					ID:         "fixture-finished-game",
 					JoinCode:   "FIN01",
-					Stage:      registry.StageFinished.String(),
+					Stage:      domain.StageFinished.String(),
 					HostID:     "player-host",
-					PlayFormat: registry.PlayFormatTeams.String(),
-					Round2Mode: registry.Round2ModeCharades.String(),
+					PlayFormat: domain.PlayFormatTeams.String(),
+					Round2Mode: domain.Round2ModeCharades.String(),
 					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
 						{ID: "team-blue", Name: "Blues"},
@@ -694,20 +695,26 @@ func TestScanEmittedWireErrorCodesWalksSubpackages(t *testing.T) {
 	root := t.TempDir()
 	writeGoSource(t, filepath.Join(root, "flat.go"), `package main
 
-func flat() error { return commandError{Code: "FLAT_CODE"} }
+func flat() error { return CommandError{Code: "FLAT_CODE"} }
 `)
 	writeGoSource(t, filepath.Join(root, "domain", "rules.go"), `package domain
 
-func nested() error { return commandError{Code: "NESTED_CODE"} }
+func nested() error { return CommandError{Code: "NESTED_CODE"} }
+`)
+	// The store constructs the same type through its package qualifier (ADR 0013 phase 2), so the
+	// pattern must match the type name rather than a bare identifier at the start of the literal.
+	writeGoSource(t, filepath.Join(root, "store", "commands.go"), `package store
+
+func qualified() error { return domain.CommandError{Code: "QUALIFIED_CODE"} }
 `)
 	// Skipped locations: a _test.go file, and the directories the walk prunes.
 	writeGoSource(t, filepath.Join(root, "domain", "rules_test.go"), `package domain
 
-func fromTest() error { return commandError{Code: "TEST_ONLY_CODE"} }
+func fromTest() error { return CommandError{Code: "TEST_ONLY_CODE"} }
 `)
 	writeGoSource(t, filepath.Join(root, "testdata", "fixture.go"), `package fixture
 
-func fromFixture() error { return commandError{Code: "FIXTURE_CODE"} }
+func fromFixture() error { return CommandError{Code: "FIXTURE_CODE"} }
 `)
 
 	codes, err := scanEmittedWireErrorCodes(root)
@@ -718,7 +725,7 @@ func fromFixture() error { return commandError{Code: "FIXTURE_CODE"} }
 	for _, code := range codes {
 		seen[code] = true
 	}
-	for _, want := range []string{"FLAT_CODE", "NESTED_CODE"} {
+	for _, want := range []string{"FLAT_CODE", "NESTED_CODE", "QUALIFIED_CODE"} {
 		if !seen[want] {
 			t.Errorf("scanned codes missing %q; got %v", want, codes)
 		}

@@ -1,7 +1,7 @@
 # Cross-engine parity fixtures (issue 86)
 
 Two rule engines implement the same game (ADR 0006): **Go** for Online games
-(`server/registry/play.go`, `play_recap.go`, `turn_close.go`, `telemetry.go`) and **TypeScript** for
+(the rules in `server/domain/`, driven by the command methods in `server/registry/`) and **TypeScript** for
 Local games (`web/src/local/engine/`). The logic is mirrored by hand with "keep in sync"
 headers, but nothing used to assert the two engines actually *agree*. These fixtures do.
 

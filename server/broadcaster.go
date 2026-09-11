@@ -1,6 +1,10 @@
 package main
 
-import "github.com/dasdy/hat-game/server/registry"
+import (
+	"github.com/dasdy/hat-game/server/registry"
+
+	"github.com/dasdy/hat-game/server/domain"
+)
 
 // gameEventTransport is the hub's outbound send surface for sequenced events. Broadcaster
 // composes it rather than owning connection lifecycle (issue 88). Lock order: callers must not
@@ -26,7 +30,7 @@ func NewBroadcaster(transport gameEventTransport) *Broadcaster {
 
 // GameEnded tells every client watching g that the Game is gone, then closes their connections.
 // It is wired to Reaper.OnReap so reaping a Game pushes the terminal event.
-func (b *Broadcaster) GameEnded(game registry.Game) {
+func (b *Broadcaster) GameEnded(game domain.Game) {
 	b.transport.broadcast(game.ID, eventGameEnded, nil)
 	b.transport.closeGameConnections(game.ID)
 }
@@ -55,14 +59,14 @@ func (b *Broadcaster) TurnRecap(transition registry.RecapTransition) {
 func (b *Broadcaster) RecapConfirmed(transition registry.RecapConfirmTransition) {
 	result := transition.Result
 	switch result.Boundary {
-	case registry.GotItFinished:
+	case domain.GotItFinished:
 		b.transport.broadcast(transition.GameID, eventTurnRecapConfirmed, transition.Payload)
 		b.transport.broadcast(transition.GameID, eventStageChanged, map[string]any{
-			"stage":      registry.StageFinished.String(),
+			"stage":      domain.StageFinished.String(),
 			"scores":     result.Scores,
 			"scoreboard": result.Scoreboard,
 		})
-	case registry.GotItRoundEnded:
+	case domain.GotItRoundEnded:
 		// Carry the intermission fields on the confirm event itself (recapConfirmPayload includes
 		// round/roundScores/intermissionDeadline) so clients land on the scoreboard directly and
 		// never flash the next Describer's awaitingStart handoff between the two events.
@@ -73,7 +77,7 @@ func (b *Broadcaster) RecapConfirmed(transition registry.RecapConfirmTransition)
 			"roundScores":          result.RoundScores,
 			"intermissionDeadline": result.IntermissionDeadline,
 		})
-	case registry.GotItRoundCarry, registry.GotItContinue, registry.GotItEnterRecap, registry.GotItTurnEnded:
+	case domain.GotItRoundCarry, domain.GotItContinue, domain.GotItEnterRecap, domain.GotItTurnEnded:
 		fallthrough
 	default:
 		// gotItRoundCarry lands here too: the single turnRecapConfirmed carries the new Round, its
@@ -104,7 +108,7 @@ func (b *Broadcaster) PenaltyScored(gameID, describerID string, result registry.
 // scoreboard and (when present) the fun-stats payload (issues 79, 80).
 func (b *Broadcaster) DevFinished(gameID string, result registry.DevFinishResult) {
 	payload := map[string]any{
-		"stage":      registry.StageFinished.String(),
+		"stage":      domain.StageFinished.String(),
 		"scores":     result.Scores,
 		"scoreboard": result.Scoreboard,
 	}
@@ -118,7 +122,7 @@ func (b *Broadcaster) fanOutScoredEntry(
 	gameID, describerID, continueEvent string, result registry.GotItResult, scope registry.GameScope,
 ) {
 	switch result.Boundary {
-	case registry.GotItEnterRecap:
+	case domain.GotItEnterRecap:
 		if scope.DescriberID() == "" {
 			scope = registry.PlayScopeFor(describerID)
 		}
@@ -128,27 +132,27 @@ func (b *Broadcaster) fanOutScoredEntry(
 			Scope:       scope,
 			Payload:     gotItRecapPayload(result),
 		})
-	case registry.GotItFinished:
+	case domain.GotItFinished:
 		b.transport.broadcast(gameID, eventStageChanged, map[string]any{
-			"stage":      registry.StageFinished.String(),
+			"stage":      domain.StageFinished.String(),
 			"scores":     result.Scores,
 			"scoreboard": result.Scoreboard,
 		})
-	case registry.GotItTurnEnded:
+	case domain.GotItTurnEnded:
 		b.transport.broadcast(gameID, eventTurnEnded, map[string]any{
-			"reason":  registry.TurnEndHatExhausted,
+			"reason":  domain.TurnEndHatExhausted,
 			"scores":  result.Scores,
 			"hatSize": result.HatSize,
 			"turn":    result.Turn,
 		})
-	case registry.GotItRoundEnded:
+	case domain.GotItRoundEnded:
 		b.transport.broadcast(gameID, eventRoundEnded, map[string]any{
 			"round":                result.Round,
 			"scores":               result.Scores,
 			"roundScores":          result.RoundScores,
 			"intermissionDeadline": result.IntermissionDeadline,
 		})
-	case registry.GotItContinue:
+	case domain.GotItContinue:
 		if scope.DescriberID() == "" {
 			scope = registry.PlayScopeFor(describerID)
 		}
@@ -158,7 +162,7 @@ func (b *Broadcaster) fanOutScoredEntry(
 				result.NextEntry, result.GuessedText, view,
 			)
 		})
-	case registry.GotItRoundCarry:
+	case domain.GotItRoundCarry:
 		// Unreachable here: a Round carry-over is a recap-confirm boundary (confirmTurnClose), never a
 		// live Got it / Penalty outcome — those enter recap (gotItEnterRecap) when the Hat empties.
 	}

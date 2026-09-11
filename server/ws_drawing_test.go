@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -18,8 +19,8 @@ func startDrawingTurn(
 	t.Helper()
 	gameID, conns, all := reachPlayWS(t, srv, reg)
 	game := reg.Get(gameID)
-	game.Round2Mode = registry.Round2ModeDrawing
-	game.Round = registry.DrawingRound
+	game.Round2Mode = domain.Round2ModeDrawing
+	game.Round = domain.DrawingRound
 	describer := conns[game.DescriberID]
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
@@ -39,8 +40,8 @@ func startFFADrawingTurn(
 	t.Helper()
 	gameID, conns, all := reachFFAPlayWS(t, srv, reg)
 	stored := reg.Get(gameID)
-	stored.Round2Mode = registry.Round2ModeDrawing
-	stored.Round = registry.DrawingRound
+	stored.Round2Mode = domain.Round2ModeDrawing
+	stored.Round = domain.DrawingRound
 	describer := conns[stored.DescriberID]
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
@@ -247,7 +248,7 @@ func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	})
 	drainAll(t, eventStrokeStarted, watchers...)
 
-	reg.EditUnderLock(gameID, func(game *registry.Game) {
+	reg.EditUnderLock(gameID, func(game *domain.Game) {
 		game.StrokePointTokens = 0
 		game.StrokePointLastRefill = time.Now()
 	})

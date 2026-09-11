@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -178,13 +179,13 @@ func TestWSAssignmentCommandsRejectedInFreeForAll(t *testing.T) {
 	t.Parallel()
 	lobby := newTeamsLobby(t)
 
-	sendCommand(t, lobby.host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, lobby.host, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	drainAll(t, eventSettingsChanged, lobby.all...)
 
 	for _, cmdType := range []string{"shuffleAssignments", "resetAssignments"} {
 		sendCommand(t, lobby.host, cmdType, struct{}{})
-		if payload := payloadMap(t, expect(t, lobby.host, eventError)); payload["code"] != registry.NotTeamsFormatCode {
-			t.Fatalf("%s error code = %v, want %s", cmdType, payload["code"], registry.NotTeamsFormatCode)
+		if payload := payloadMap(t, expect(t, lobby.host, eventError)); payload["code"] != domain.NotTeamsFormatCode {
+			t.Fatalf("%s error code = %v, want %s", cmdType, payload["code"], domain.NotTeamsFormatCode)
 		}
 	}
 }

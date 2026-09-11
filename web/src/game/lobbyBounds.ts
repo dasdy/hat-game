@@ -1,6 +1,6 @@
-// Code generated from server/registry/config.go lobby bounds; DO NOT EDIT.
+// Code generated from server/domain/lifecycle.go lobby bounds; DO NOT EDIT.
 // Regenerate after changing a bound with:
-//   go test ./server/registry -run TestLobbyBoundsTSInSync -update
+//   go test ./server/domain -run TestLobbyBoundsTSInSync -update
 // The same test fails if this file drifts from the Go source of truth.
 
 export const MIN_ENTRIES_PER_PLAYER = 3

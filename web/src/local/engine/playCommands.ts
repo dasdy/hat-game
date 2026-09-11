@@ -479,7 +479,7 @@ export function handleConfirmTurnRecap(
   // (or a neutral outcome, issue 67) can refill it (downgrade back to turnEnded). Easy-mode
   // discards already returned to the Hat live, so this settled Hat reflects them too. A final
   // in-hand Entry left missed also returns here, while one marked Got it in recap leaves the
-  // Hat for good (issue 68). Mirrors the online engine (server/turn_close.go).
+  // Hat for good (issue 68). Mirrors the online engine (server/registry/turn_close.go).
   let pending: RecapPendingBoundary
   if (next.hat.length > 0) {
     pending = 'turnEnded'
@@ -521,7 +521,7 @@ export function handleConfirmTurnRecap(
   // (issue 75, ADR 0016): the same unit and Describer keep the Turn, the Hat refills, and the Turn
   // re-arms awaiting Start so the Describer resumes under the new Round's rules with the leftover
   // time (carriedMs, consumed by the next handleStartTurn). No intermission — the clock is
-  // continuous across the boundary. Mirrors the online engine (server/turn_close.go).
+  // continuous across the boundary. Mirrors the online engine (server/registry/turn_close.go).
   if (pending === 'roundEnded' && emptiedMidTurn) {
     // Record any Entries still unguessed as this Round closes, before the Hat refills (issue 79).
     next = { ...next, telemetry: captureUnguessedAtRoundEnd(next) }

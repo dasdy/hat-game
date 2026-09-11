@@ -2,6 +2,8 @@ package registry
 
 import (
 	"testing"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 // devReachPlay drives a Game into Play with the given Entries and returns the Game ID plus the
@@ -42,15 +44,15 @@ func TestDevSkipTurnEntersTimeoutRecap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DevSkipTurn: %v", err)
 	}
-	if got := transition.Payload["reason"]; got != RecapReasonTimeout {
-		t.Fatalf("recap reason = %v, want %q", got, RecapReasonTimeout)
+	if got := transition.Payload["reason"]; got != domain.RecapReasonTimeout {
+		t.Fatalf("recap reason = %v, want %q", got, domain.RecapReasonTimeout)
 	}
 
 	game := reg.Get(gameID)
-	if !game.inRecap() || game.RecapReason != RecapReasonTimeout {
+	if !game.InRecap() || game.RecapReason != domain.RecapReasonTimeout {
 		t.Fatalf("phase = %v, reason = %q, want recap / timeout", game.Phase, game.RecapReason)
 	}
-	if len(game.TurnLog) != 1 || game.TurnLog[0].Outcome != turnOutcomeMissed {
+	if len(game.TurnLog) != 1 || game.TurnLog[0].Outcome != domain.TurnOutcomeMissed {
 		t.Fatalf("TurnLog = %+v, want one missed row", game.TurnLog)
 	}
 
@@ -97,7 +99,7 @@ func TestDevJumpToRoundCarriesScoresAndRefills(t *testing.T) {
 	if len(game.RoundScores) != 2 {
 		t.Fatalf("RoundScores len = %d, want 2", len(game.RoundScores))
 	}
-	if game.Phase != PhaseAwaitingStart || game.CurrentEntry != nil {
+	if game.Phase != domain.PhaseAwaitingStart || game.CurrentEntry != nil {
 		t.Fatalf("phase = %v, currentEntry = %v, want awaitingStart / nil", game.Phase, game.CurrentEntry)
 	}
 }
@@ -131,7 +133,7 @@ func TestDevJumpToRoundRejectedOnFinalRound(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, _ := devReachPlay(t, reg, "alpha", "bravo")
-	reg.Get(gameID).Round = TotalRounds
+	reg.Get(gameID).Round = domain.TotalRounds
 	_, err := reg.DevJumpToRound(gameID)
 	assertCommandError(t, err, "DEV_AT_FINAL_ROUND")
 }
@@ -148,7 +150,7 @@ func TestDevJumpToFinished(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DevJumpToFinished: %v", err)
 	}
-	if reg.Get(gameID).Stage != StageFinished {
+	if reg.Get(gameID).Stage != domain.StageFinished {
 		t.Fatalf("stage = %v, want finished", reg.Get(gameID).Stage)
 	}
 	if result.Scoreboard == nil {
@@ -208,7 +210,7 @@ func TestDevFillEntriesRejectedOutsideSubmission(t *testing.T) {
 	assertCommandError(t, err, "WRONG_STAGE")
 }
 
-func totalScore(game *Game) int {
+func totalScore(game *domain.Game) int {
 	return sumInts(game.Scores)
 }
 

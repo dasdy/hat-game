@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -25,8 +26,8 @@ func TestWSSendsSnapshotOnConnect(t *testing.T) {
 	if payload["id"] != game.ID {
 		t.Fatalf("snapshot id = %v, want %s", payload["id"], game.ID)
 	}
-	if payload["stage"] != registry.StageConfiguration.String() {
-		t.Fatalf("snapshot stage = %v, want %s", payload["stage"], registry.StageConfiguration)
+	if payload["stage"] != domain.StageConfiguration.String() {
+		t.Fatalf("snapshot stage = %v, want %s", payload["stage"], domain.StageConfiguration)
 	}
 	players, isArray := payload["players"].([]any)
 	if !isArray || len(players) != 0 {
@@ -304,7 +305,7 @@ func TestWSRejectsOutOfStageJoin(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	game := mustCreate(t, reg)
-	reg.Get(game.ID).Stage = registry.StagePlay
+	reg.Get(game.ID).Stage = domain.StagePlay
 
 	conn := dialGame(t, srv, game.ID)
 	expect(t, conn, eventSnapshot)
@@ -469,8 +470,8 @@ func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
 	if snap.Type != "snapshot" {
 		t.Fatalf("first message type = %q, want snapshot", snap.Type)
 	}
-	if stage := payloadMap(t, snap)["stage"]; stage != registry.StagePlay.String() {
-		t.Fatalf("snapshot stage = %v, want %s", stage, registry.StagePlay.String())
+	if stage := payloadMap(t, snap)["stage"]; stage != domain.StagePlay.String() {
+		t.Fatalf("snapshot stage = %v, want %s", stage, domain.StagePlay.String())
 	}
 
 	progressAt := reg.Get(gameID).LastProgressAt

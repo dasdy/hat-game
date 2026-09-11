@@ -24,8 +24,9 @@ Consequences measured today:
 - Wire/domain mixing: the domain object builds its own wire views (`turnWire`, `scoreboardWire`,
   `settingsWire` in `config.go:254`, …). `strokeWire` also doubled as a *domain field*
   (`Game.Strokes []strokeWire`) — the JSON DTO was the canvas state — and
-  `Registry.ReviseTurnOutcome` took the inbound `turnLogRevisionCmd`. Both are fixed; see
-  Preparation below. The remaining wire views are still built by the domain object.
+  `Registry.ReviseTurnOutcome` took the inbound `turnLogRevisionCmd`. All fixed; see Preparation
+  below. The wire views are now free functions taking a `*Game` (`registry/wire_views.go`), so
+  what remains under this heading is the hand-rolled `map[string]any` event payloads.
 - Targeted testing and review stay slow, which is the original ADR motivation.
 
 ## Acceptance criteria
@@ -36,10 +37,15 @@ Consequences measured today:
       wire DTOs moved with it, as the ADR's status note predicted; phase 2 splits them out.
       Logging became `server/internal/logging` to break a cycle, and the test-helper files were
       renamed to `_test.go` (the binary no longer links `testing`).
-- [ ] Phase 2 — extract `domain`: `Game`, stage/format/phase enums, hat/turn/recap/rotation
-      logic, with **no I/O or transport imports**. Fields the other packages don't need become
-      unexported — the 21-file direct-mutation surface shrinks to the domain package plus
-      explicit methods.
+- [x] Phase 2 — extract `domain`: `Game`, stage/format/phase enums, hat/turn/recap/rotation
+      logic, with **no I/O or transport imports** (it imports `errors`, `maps`, `math`, `slices`,
+      `strings`, `time` and nothing else). Wire DTOs and their mapping stayed in `registry`, so
+      `Game`'s fields stay exported — and so do ~50 of its methods, which the plan did not
+      anticipate: the store and the wire projections call them from the package above.
+      Unexporting either is a follow-up that has to deal with `reaper.go` reading
+      `Game.Stage`/`CreatedAt`/`LastProgressAt`/`FinishedAt` off `Registry.Snapshot`, and with the
+      `EditUnderLock` / `Registry.Get(id).Field = …` escape hatches in the test fixtures. See
+      "Phase 2 as built" in ADR 0013 for the five deviations.
 - [ ] Phase 3 — extract `hub`: pumps, seat lifecycle, event scoping, stroke side-channel;
       registry callbacks stay interface-shaped per the ADR.
 - [ ] Wire DTOs get one home per direction (inbound `*Cmd` / outbound `*Wire`), mapping lives at
@@ -47,7 +53,9 @@ Consequences measured today:
       + wire mapping so `Game` no longer stores a JSON DTO.
 - [ ] Each phase is its own PR (per the ADR); wire JSON, error codes (ADR
       [0004](../adr/0004-client-side-i18n.md)), and behavior are unchanged throughout — protocol
-      contract tests and e2e `@smoke` stay green after every phase.
+      contract tests and e2e `@smoke` stay green after every phase. Held through phase 2: all
+      three generated artifacts (`testdata/protocol_fixtures/`, `testdata/error_codes.json`,
+      `web/src/game/lobbyBounds.ts`) regenerate byte-identical, and `make e2e` passes.
 - [x] ADR 0013 gets a status note recording completion (and any deviations from the 2024-era
       table). Landed with the preparation work below; extend it as each phase lands.
 
@@ -70,11 +78,64 @@ Phases 1-3 are still open. The groundwork they depend on is done:
 - [x] `Registry.ReviseTurnOutcome` takes a domain `turnRevision` instead of the inbound
       `turnLogRevisionCmd` -- the only place a wire command was a domain parameter type.
 - [x] Lock domains and their acquisition order documented in one place
-      (`server/registry_mutate.go`), the cheap half of [90](90-explicit-lock-contracts.md).
+      (`server/registry/registry_mutate.go`), the cheap half of [90](90-explicit-lock-contracts.md).
 
-Still open under the wire-DTO criterion: `settingsWire` lives in `config.go` rather than
-`wire.go`, and several event payloads are hand-rolled `map[string]any` in the handlers rather
-than typed outbound DTOs.
+### Phase 2 as built (landed)
+
+The move itself, on top of the preparation below:
+
+- [x] `server/domain` holds the model and the rules, in files that mirror
+      `web/src/local/engine/` module for module (`types`, `lifecycle`, `roster`, `hat`,
+      `rotation`, `scoring`, `recap`, `flow`, `canvas`, `telemetry`). Four stale `Mirrors ...`
+      headers on the TS side now point at the Go files that exist.
+- [x] `Game.telemetry` was the only unexported field `registry` reached into. It got the fold
+      hooks [87](done/87-extract-telemetry-from-game.md) specified instead — `ResetTelemetry`,
+      `FoldConfirmedTurn`, `CaptureUnguessedAtRoundEnd`, `CreditDescriberDiscard`, `BuildStats`,
+      `SeedDemoTelemetry` — which take no arguments because every input is on the receiver.
+- [x] `commandError` became `domain.CommandError`; the ADR 0004 scanner pattern moved with it and
+      `TestScanEmittedWireErrorCodesWalksSubpackages` now covers the package-qualified spelling
+      too, so the next rename fails loudly instead of shrinking `testdata/error_codes.json`.
+- [x] `ids.go` and `defaultTeams` stayed in `registry`: every ID mint is inside a `*Registry`
+      method, so `crypto/rand` never enters the model.
+- [x] `main` imports `domain` directly — no alias shim in `registry`, so the boundary is visible
+      where phase 3 will need to see it.
+- [x] `.golangci.yml`: the `testpackage` exclusion covers both packages, and `wrapcheck` ignores
+      `server/domain` (ADR 0004 codes travel unwrapped by design).
+
+### Phase 2 preparation (landed)
+
+The same shape as the phase 1 preparation: un-tangle inside `registry` so the move itself is
+mechanical.
+
+- [x] The shuffle seam. `mergePenaltyHold`, `shuffleHat` and `refillHatFromSealed` were `Registry`
+      methods for one reason — they read `r.shuffle` — so otherwise pure Hat logic sat on the shell
+      receiver. They take the shuffle as a parameter now, like `dealAssignments` and
+      `shuffledMemberOrder` already did. `StartPlay`'s inline `r.orderShuffle` block over
+      `game.TeamOrder` became `Game.shuffledRotationOrder`, matching its sibling one line below.
+- [x] The shell's hand-written field writes became model methods: `Game.recordProgress(now)`,
+      `Player.disconnect(now)`, `Player.reconnect()`. `clearRecap` lost its `Registry` receiver.
+- [x] **The domain object no longer builds its own wire views.** Twenty-three methods
+      (`buildSnapshot` and its eleven `...ForSnapshot` helpers, `turnWire`, `turnLogWire`,
+      `settingsWire`, `rosterView`, `teamsWire`, `scoreboardWire`, `submissionProgressWire`, …)
+      became free functions taking a `*Game`, collected in `registry/wire_views.go` — the shape
+      `scopeSnapshot` and `strokesToWire` already had. `SettingsWire` moved to `wire.go`.
+- [x] The telemetry awards return `statCallout` / `statSubject` / `gameStats`, projected by
+      `gameStatsWire`. They were returning wire types out of computation that touches no `Game`
+      and does no I/O — the sharpest domain/wire coupling in the package.
+- [x] `scoresWire` / `roundScoresWire` → `scoresCopy` / `roundScoresCopy`: they have no JSON tags
+      and build no DTO, so the name put them in the wrong family.
+- [x] The `...Locked` naming convention, [90](90-explicit-lock-contracts.md)'s first criterion.
+      Five `Registry` helpers took the suffix; the `Game`/`Player` contract is stated once on the
+      type instead of ninety times, since after phase 2 that lock lives in another package.
+
+Still open under the wire-DTO criterion: ~30 event payloads are hand-rolled `map[string]any`
+(three in `registry`, the rest in the handlers and `broadcaster.go`) rather than typed outbound
+DTOs. This is deliberately not phase-2 prep. Typing them means redesigning `ScopeEventPayload`,
+which enforces the ADR 0002 secrecy gate by deleting the `entry` and `log` *map keys* — a change
+to the scoping seam, not a rename — and 27 of the sites are hub-side, so they belong with phase 3
+or a slice of their own. `broadcaster.go` also builds `stageChanged`-finished and `roundEnded`
+twice each, and `gotItRecapPayload` duplicates `buildTurnRecapPayload`; a typed pass should
+collapse those rather than mirror them.
 
 ## Blocked by
 

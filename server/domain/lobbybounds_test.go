@@ -1,4 +1,4 @@
-package registry
+package domain
 
 import (
 	"flag"
@@ -9,7 +9,7 @@ import (
 )
 
 // updateGolden rewrites generated golden files in place instead of asserting against them.
-// Run: go test ./server/registry -run TestLobbyBoundsTSInSync -update.
+// Run: go test ./server/domain -run TestLobbyBoundsTSInSync -update.
 var updateGolden = flag.Bool("update", false, "rewrite generated golden files (e.g. lobbyBounds.ts)")
 
 // lobbyBound is one named numeric bound the client lobby needs (stepper limits, the team-count
@@ -27,19 +27,19 @@ type lobbyBound struct {
 // generated TS module. Add a bound here (and regenerate) rather than hard-coding it client-side.
 func lobbyBoundsList() []lobbyBound {
 	return []lobbyBound{
-		{"MIN_ENTRIES_PER_PLAYER", minEntriesPerPlayer},
+		{"MIN_ENTRIES_PER_PLAYER", MinEntriesPerPlayer},
 		{"MAX_ENTRIES_PER_PLAYER", MaxEntriesPerPlayer},
-		{"MIN_TURN_DURATION_SEC", lobbyMinTurnDurationSec},
-		{"MAX_TURN_DURATION_SEC", lobbyMaxTurnDurationSec},
+		{"MIN_TURN_DURATION_SEC", LobbyMinTurnDurationSec},
+		{"MAX_TURN_DURATION_SEC", LobbyMaxTurnDurationSec},
 		{"TURN_DURATION_STEP_SEC", turnDurationStepSec},
-		{"MIN_TEAMS", minTeams},
-		{"MAX_TEAMS", maxTeams},
+		{"MIN_TEAMS", MinTeams},
+		{"MAX_TEAMS", MaxTeams},
 		{"MIN_PLAYERS_PER_TEAM", MinPlayersPerTeam},
-		{"MAX_ENTRY_LEN", maxEntryLen},
+		{"MAX_ENTRY_LEN", MaxEntryLen},
 	}
 }
 
-// lobbyBoundsTSPath is the generated client module, relative to the server package directory
+// lobbyBoundsTSPath is the generated client module, relative to this package directory
 // (the test working directory).
 const lobbyBoundsTSPath = "../../web/src/game/lobbyBounds.ts"
 
@@ -47,9 +47,9 @@ const lobbyBoundsTSPath = "../../web/src/game/lobbyBounds.ts"
 // output is prettier-stable (no semicolons, single trailing newline) so format:check passes.
 func renderLobbyBoundsTS() string {
 	var builder strings.Builder
-	builder.WriteString("// Code generated from server/registry/config.go lobby bounds; DO NOT EDIT.\n")
+	builder.WriteString("// Code generated from server/domain/lifecycle.go lobby bounds; DO NOT EDIT.\n")
 	builder.WriteString("// Regenerate after changing a bound with:\n")
-	builder.WriteString("//   go test ./server/registry -run TestLobbyBoundsTSInSync -update\n")
+	builder.WriteString("//   go test ./server/domain -run TestLobbyBoundsTSInSync -update\n")
 	builder.WriteString("// The same test fails if this file drifts from the Go source of truth.\n\n")
 	for _, bound := range lobbyBoundsList() {
 		fmt.Fprintf(&builder, "export const %s = %d\n", bound.name, bound.value)
@@ -74,7 +74,7 @@ func TestLobbyBoundsTSInSync(t *testing.T) {
 		t.Fatalf("read %s: %v", lobbyBoundsTSPath, err)
 	}
 	if string(got) != want {
-		t.Fatalf("%s is stale; regenerate with:\n  go test ./server/registry -run TestLobbyBoundsTSInSync -update",
+		t.Fatalf("%s is stale; regenerate with:\n  go test ./server/domain -run TestLobbyBoundsTSInSync -update",
 			lobbyBoundsTSPath)
 	}
 }

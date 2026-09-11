@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestRegistryCreateAssignsUniqueIDsAndCodes(t *testing.T) {
@@ -20,7 +22,7 @@ func TestRegistryCreateAssignsUniqueIDsAndCodes(t *testing.T) {
 		if game.ID == "" || game.JoinCode == "" {
 			t.Fatalf("created game missing id/join code: %+v", game)
 		}
-		if game.Stage != StageConfiguration {
+		if game.Stage != domain.StageConfiguration {
 			t.Fatalf("new game stage = %v, want configuration", game.Stage)
 		}
 		if seenIDs[game.ID] {
@@ -67,25 +69,9 @@ func TestRegistrySnapshotIsACopy(t *testing.T) {
 		t.Fatalf("snapshot len = %d, want 1", len(snap))
 	}
 	// Mutating the snapshot must not touch the stored game.
-	snap[0].Stage = StageFinished
-	if reg.Get(game.ID).Stage != StageConfiguration {
+	snap[0].Stage = domain.StageFinished
+	if reg.Get(game.ID).Stage != domain.StageConfiguration {
 		t.Fatalf("snapshot mutation leaked into registry")
-	}
-}
-
-func TestStageString(t *testing.T) {
-	t.Parallel()
-	cases := map[Stage]string{
-		StageConfiguration: stageConfiguration,
-		StageSubmission:    stageSubmission,
-		StagePlay:          stagePlay,
-		StageFinished:      stageFinished,
-		Stage(99):          stageUnknown,
-	}
-	for stage, want := range cases {
-		if got := stage.String(); got != want {
-			t.Fatalf("Stage(%d).String() = %q, want %q", stage, got, want)
-		}
 	}
 }
 
@@ -143,10 +129,10 @@ func TestGetByJoinCodeRemovedOnDelete(t *testing.T) {
 func TestRegistryCreateRejectsInvalidParams(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	_, err := reg.Create(GameParams{TurnDuration: 500 * time.Millisecond})
-	var cmdErr commandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != SettingsBoundsCode {
-		t.Fatalf("Create invalid params = %v, want %s", err, SettingsBoundsCode)
+	_, err := reg.Create(domain.GameParams{TurnDuration: 500 * time.Millisecond})
+	var cmdErr domain.CommandError
+	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
+		t.Fatalf("Create invalid params = %v, want %s", err, domain.SettingsBoundsCode)
 	}
 	if reg.Len() != 0 {
 		t.Fatalf("Len after rejected Create = %d, want 0", reg.Len())
@@ -156,7 +142,7 @@ func TestRegistryCreateRejectsInvalidParams(t *testing.T) {
 func TestRegistryConcurrentReads(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	games := make([]*Game, 20)
+	games := make([]*domain.Game, 20)
 	for i := range games {
 		games[i] = mustCreate(t, reg)
 	}
@@ -175,7 +161,7 @@ func TestRegistryConcurrentReads(t *testing.T) {
 	waitGroup.Wait()
 }
 
-func assertRegistryReads(t *testing.T, reg *Registry, games []*Game) {
+func assertRegistryReads(t *testing.T, reg *Registry, games []*domain.Game) {
 	t.Helper()
 	for _, game := range games {
 		if got := reg.Get(game.ID); got == nil || got.ID != game.ID {

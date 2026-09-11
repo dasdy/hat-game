@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/internal/logging"
 	"github.com/dasdy/hat-game/server/registry"
 )
@@ -145,7 +146,7 @@ func handleCreateGame(reg *registry.Registry) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		params, err := parseCreateGameRequest(request)
 		if err != nil {
-			if code, ok := registry.ErrorCode(err); ok {
+			if code, ok := domain.ErrorCode(err); ok {
 				logging.Current().Warn("create game rejected", "error_code", code)
 				writeJSON(writer, http.StatusBadRequest, map[string]string{"code": code})
 				return
@@ -156,7 +157,7 @@ func handleCreateGame(reg *registry.Registry) http.HandlerFunc {
 		}
 		game, err := reg.Create(params)
 		if err != nil {
-			if code, ok := registry.ErrorCode(err); ok {
+			if code, ok := domain.ErrorCode(err); ok {
 				// The admission cap (issue 82) is capacity exhaustion, not a bad request: answer 503
 				// so it is distinct from the per-IP RATE_LIMITED 429. Other command errors (e.g.
 				// out-of-bounds timing overrides) stay 400.
@@ -181,24 +182,24 @@ func handleCreateGame(reg *registry.Registry) http.HandlerFunc {
 	}
 }
 
-func parseCreateGameRequest(request *http.Request) (registry.GameParams, error) {
+func parseCreateGameRequest(request *http.Request) (domain.GameParams, error) {
 	if request.Body == nil {
-		return registry.GameParams{}, nil
+		return domain.GameParams{}, nil
 	}
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
-		return registry.GameParams{}, fmt.Errorf("read create body: %w", err)
+		return domain.GameParams{}, fmt.Errorf("read create body: %w", err)
 	}
 	if len(body) == 0 {
-		return registry.GameParams{}, nil
+		return domain.GameParams{}, nil
 	}
 	var req createGameRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		return registry.GameParams{}, fmt.Errorf("parse create body: %w", err)
+		return domain.GameParams{}, fmt.Errorf("parse create body: %w", err)
 	}
-	params, paramsErr := registry.GameParamsFromSeconds(req.TurnDurationSec, req.IntermissionDurationSec)
+	params, paramsErr := domain.GameParamsFromSeconds(req.TurnDurationSec, req.IntermissionDurationSec)
 	if paramsErr != nil {
-		return registry.GameParams{}, fmt.Errorf("create params: %w", paramsErr)
+		return domain.GameParams{}, fmt.Errorf("create params: %w", paramsErr)
 	}
 	return params, nil
 }

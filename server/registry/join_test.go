@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestJoinAssignsHostToFirstPlayerOnly(t *testing.T) {
@@ -41,7 +43,7 @@ func TestJoinRejections(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	playing := mustCreate(t, reg)
-	reg.Get(playing.ID).Stage = StagePlay
+	reg.Get(playing.ID).Stage = domain.StagePlay
 	lobby := mustCreate(t, reg)
 
 	cases := []struct {
@@ -58,7 +60,7 @@ func TestJoinRejections(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			_, err := reg.Join(testCase.gameID, testCase.nickname, "", "")
-			var cmdErr commandError
+			var cmdErr domain.CommandError
 			if !errors.As(err, &cmdErr) || cmdErr.Code != testCase.wantCode {
 				t.Fatalf("join error = %v, want %s", err, testCase.wantCode)
 			}
@@ -107,7 +109,7 @@ func TestJoinReclaimsSeatByToken(t *testing.T) {
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
 	host, _ := reg.Join(game.ID, "Mara", "", "")
-	reg.Get(game.ID).Stage = StagePlay // reclaim must work in any stage, not just Configuration
+	reg.Get(game.ID).Stage = domain.StagePlay // reclaim must work in any stage, not just Configuration
 	reg.Disconnect(game.ID, host.Player.ID)
 
 	again, err := reg.Join(game.ID, "Mara", host.Token, "")

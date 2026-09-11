@@ -12,11 +12,16 @@ When adding or changing a **server event** or **client command**:
 
 1. **Go wire types** — outbound structs in `server/registry/wire.go` and inbound command
    payload structs in `server/protocol.go` (they stay with the handlers that unmarshal them).
+   An outbound struct built from Game state gets its projection in
+   `server/registry/wire_views.go`, as a free function taking a `*Game` — never as a method on
+   `Game`, which is what keeps the wire vocabulary out of the model (ADR 0013).
 2. **Go vocabulary** — add an `event*` constant in `server/protocol.go` or register the
    command in `commandHandlers` (`server/ws_handlers.go`). Event names are parsed from
    `protocol.go`; error codes are scanned from emission sites — no hand-maintained list.
 3. **Go handler / emitter** — implement the handler or broadcast site; return stable
-   `commandError` codes for rejections (ADR 0004).
+   `domain.CommandError` codes for rejections (ADR 0004). The scanner in
+   `server/protocol_contract_scan.go` finds emission sites by the literal text
+   `CommandError{Code:`, so keep that spelling.
 4. **TypeScript contract** — extend `ServerEventType` / `ClientCommandType` and payload
    interfaces in `web/src/game/protocol.ts`.
 5. **Client fold** — handle the event in `web/src/game/foldGameEvent.ts` (or mark it
@@ -37,8 +42,9 @@ When adding or changing a **server event** or **client command**:
 
 ### Regenerating generated client constants
 
-Lobby numeric bounds are generated separately (issue 24):
+Lobby numeric bounds are generated separately (issue 24) from the consts in
+`server/domain/lifecycle.go`, which are their source of truth:
 
 ```bash
-go test ./server/registry -run TestLobbyBoundsTSInSync -update
+go test ./server/domain -run TestLobbyBoundsTSInSync -update
 ```

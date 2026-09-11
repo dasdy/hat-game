@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/dasdy/hat-game/server/domain"
 )
 
 func TestStartPlaySealsHatAnonymized(t *testing.T) {
@@ -27,7 +29,7 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartPlay: %v", err)
 	}
-	if result.Stage != stagePlay || result.HatSize != 2 {
+	if result.Stage != domain.StagePlay.String() || result.HatSize != 2 {
 		t.Fatalf("StartPlay = (%q, %d), want (play, 2)", result.Stage, result.HatSize)
 	}
 	stored := reg.Get(game.ID)
@@ -49,7 +51,7 @@ func TestSubmitEntryRejectsOverLimit(t *testing.T) {
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
 	lockRosterOK(t, reg, game.ID)
 
-	for range DefaultEntriesPerPlayer {
+	for range domain.DefaultEntriesPerPlayer {
 		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "word"); err != nil {
 			t.Fatalf("SubmitEntry: %v", err)
 		}
@@ -67,7 +69,7 @@ func TestSubmitEntryRejectsInvalidText(t *testing.T) {
 	lockRosterOK(t, reg, game.ID)
 	author := players[0].Player.ID
 
-	for _, text := range []string{"", "   ", strings.Repeat("x", maxEntryLen+1)} {
+	for _, text := range []string{"", "   ", strings.Repeat("x", domain.MaxEntryLen+1)} {
 		_, err := reg.SubmitEntry(game.ID, author, text)
 		assertCommandError(t, err, "ENTRY_INVALID")
 	}
@@ -105,7 +107,7 @@ func TestEditEntryUpdatesTextInPlace(t *testing.T) {
 
 	stored := reg.Get(gameID).Submissions[author]
 	// Edit keeps list length, position, and the stable id.
-	assertDrafts(t, stored, []EntryDraft{
+	assertDrafts(t, stored, []domain.EntryDraft{
 		{ID: first.EntryID, Text: "fixed"},
 		{ID: second.EntryID, Text: "keep"},
 	})
@@ -118,7 +120,7 @@ func assertEditResult(t *testing.T, got, want editEntryResult) {
 	}
 }
 
-func assertDrafts(t *testing.T, got, want []EntryDraft) {
+func assertDrafts(t *testing.T, got, want []domain.EntryDraft) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("drafts len = %d, want %d", len(got), len(want))
@@ -137,7 +139,7 @@ func TestEditEntryRejectsInvalidText(t *testing.T) {
 	author := players[0].Player.ID
 
 	entry := submitEntryOK(t, reg, gameID, author, "keep me")
-	for _, text := range []string{"", "   ", strings.Repeat("x", maxEntryLen+1)} {
+	for _, text := range []string{"", "   ", strings.Repeat("x", domain.MaxEntryLen+1)} {
 		_, err := reg.EditEntry(gameID, author, entry.EntryID, text)
 		assertCommandError(t, err, "ENTRY_INVALID")
 	}
@@ -162,7 +164,7 @@ func TestRemoveEntryDropsEntryAndReopensDone(t *testing.T) {
 	author := players[0].Player.ID
 
 	var last SubmitEntryResult
-	for range DefaultEntriesPerPlayer {
+	for range domain.DefaultEntriesPerPlayer {
 		last = submitEntryOK(t, reg, gameID, author, "word")
 	}
 	if !last.Done {
@@ -173,14 +175,14 @@ func TestRemoveEntryDropsEntryAndReopensDone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoveEntry: %v", err)
 	}
-	if removed.Count != DefaultEntriesPerPlayer-1 || removed.Done {
+	if removed.Count != domain.DefaultEntriesPerPlayer-1 || removed.Done {
 		t.Fatalf("RemoveEntry result = %+v, want count dropped and done reopened", removed)
 	}
 	stored := reg.Get(gameID).Submissions[author]
-	if len(stored) != DefaultEntriesPerPlayer-1 {
-		t.Fatalf("submissions len = %d, want %d", len(stored), DefaultEntriesPerPlayer-1)
+	if len(stored) != domain.DefaultEntriesPerPlayer-1 {
+		t.Fatalf("submissions len = %d, want %d", len(stored), domain.DefaultEntriesPerPlayer-1)
 	}
-	if slices.ContainsFunc(stored, func(d EntryDraft) bool { return d.ID == last.EntryID }) {
+	if slices.ContainsFunc(stored, func(d domain.EntryDraft) bool { return d.ID == last.EntryID }) {
 		t.Fatal("removed Entry still present")
 	}
 }
@@ -221,7 +223,7 @@ func TestStartPlayRejectsWrongStage(t *testing.T) {
 	_, err := reg.StartPlay(game.ID)
 	assertCommandError(t, err, "WRONG_STAGE")
 
-	if reg.Get(game.ID).Stage != StageConfiguration {
+	if reg.Get(game.ID).Stage != domain.StageConfiguration {
 		t.Fatal("rejected StartPlay advanced the stage")
 	}
 }
@@ -263,8 +265,8 @@ func TestScopedSnapshotSubmissionFields(t *testing.T) {
 	if !ok {
 		t.Fatal("ScopedSnapshot returned false")
 	}
-	if snap.EntriesPerPlayer != DefaultEntriesPerPlayer {
-		t.Fatalf("entriesPerPlayer = %d, want %d", snap.EntriesPerPlayer, DefaultEntriesPerPlayer)
+	if snap.EntriesPerPlayer != domain.DefaultEntriesPerPlayer {
+		t.Fatalf("entriesPerPlayer = %d, want %d", snap.EntriesPerPlayer, domain.DefaultEntriesPerPlayer)
 	}
 	if snap.SubmissionProgress == nil || snap.SubmissionProgress.DoneCount != 0 {
 		t.Fatalf("submissionProgress = %+v, want roster-wide progress", snap.SubmissionProgress)
@@ -283,11 +285,11 @@ func TestStartPlaySetsUpRoundOneTurn(t *testing.T) {
 	if stored.Round != 1 {
 		t.Fatalf("round = %d, want 1", stored.Round)
 	}
-	if stored.Phase == PhaseInProgress {
+	if stored.Phase == domain.PhaseInProgress {
 		t.Fatalf("opening Turn should await Start, not be active")
 	}
-	if stored.activeTeamID() != teamA {
-		t.Fatalf("active team = %q, want first team %q", stored.activeTeamID(), teamA)
+	if stored.ActiveTeamID() != teamA {
+		t.Fatalf("active team = %q, want first team %q", stored.ActiveTeamID(), teamA)
 	}
 	// The first Team's first member describes its opening Turn.
 	if stored.DescriberID != players[0].Player.ID {

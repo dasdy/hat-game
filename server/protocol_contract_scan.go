@@ -23,8 +23,8 @@ var (
 
 	protocolEventConstRE  = regexp.MustCompile(`(?m)^\s*(event[A-Za-z0-9]+)\s*=\s*"([^"]+)"`)
 	wireCodeConstRE       = regexp.MustCompile(`(?m)^\s*(?:const\s+)?(\w*Code)\s*=\s*"([A-Z][A-Z0-9_]+)"`)
-	commandErrorLiteralRE = regexp.MustCompile(`commandError\{Code:\s*"([^"]+)"\}`)
-	commandErrorIdentRE   = regexp.MustCompile(`commandError\{Code:\s*([A-Za-z0-9_]+)\}`)
+	commandErrorLiteralRE = regexp.MustCompile(`CommandError\{Code:\s*"([^"]+)"\}`)
+	commandErrorIdentRE   = regexp.MustCompile(`CommandError\{Code:\s*([A-Za-z0-9_]+)\}`)
 	sendErrorLiteralRE    = regexp.MustCompile(`sendError\([^,]+,\s*[^,]+,\s*"([^"]+)"`)
 	jsonCodeLiteralRE     = regexp.MustCompile(`"code":\s*"([^"]+)"`)
 	jsonCodeIdentRE       = regexp.MustCompile(`"code":\s*([A-Za-z0-9_]+)`)
@@ -60,7 +60,13 @@ func parseProtocolGoServerEvents(path string) ([]string, error) {
 
 // scanEmittedWireErrorCodes collects stable error codes emitted on HTTP or /ws by scanning
 // non-test server sources (ADR 0004). Hand-maintained lists drift; this follows sendError,
-// commandError, and {"code": ...} emission sites.
+// CommandError, and {"code": ...} emission sites.
+//
+// The rejection type is domain.CommandError (ADR 0013 phase 2), constructed both inside domain
+// and from the Registry command methods above it. The pattern matches the type name, not the
+// package qualifier, so it finds both. Renaming the type without updating this pattern would
+// drop those sites from testdata/error_codes.json silently rather than failing -- the scanner
+// fails open, which is why TestScanFindsCodesInSubpackages exists.
 func scanEmittedWireErrorCodes(root string) ([]string, error) {
 	paths, err := serverSourceFiles(root)
 	if err != nil {

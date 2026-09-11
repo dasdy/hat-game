@@ -1,5 +1,9 @@
 package registry
 
+import (
+	"github.com/dasdy/hat-game/server/domain"
+)
+
 // EntryWire is the JSON view of an author-private Entry sent only to its author.
 type EntryWire struct {
 	ID   string `json:"id"`
@@ -77,6 +81,15 @@ type GameStatsWire struct {
 	Callouts []statCalloutWire `json:"callouts"`
 }
 
+// SettingsWire is the lobby settings payload broadcast on change and frozen at roster lock.
+type SettingsWire struct {
+	EntriesPerPlayer int    `json:"entriesPerPlayer"`
+	TurnDurationSec  int    `json:"turnDurationSec"`
+	PlayFormat       string `json:"playFormat"`
+	Round2Mode       string `json:"round2Mode"`
+	PenaltyMode      string `json:"penaltyMode"`
+}
+
 // RosterPlayer is the JSON view of a Player sent to clients. The secret RejoinToken is never
 // part of the roster — it is relayed once, privately, in the welcome ack (see ws_handlers.go).
 type RosterPlayer struct {
@@ -144,29 +157,6 @@ type TurnRecapSummaryWire struct {
 	Log            []TurnLogEntryWire `json:"log,omitempty"` // Describer-only; scoped in snapshot
 }
 
-// rosterView builds the wire view of a Player against a Game's current Host.
-func (g *Game) rosterView(player *Player) RosterPlayer {
-	return RosterPlayer{
-		ID:        player.ID,
-		Nickname:  player.Nickname,
-		TeamID:    player.TeamID,
-		IsHost:    g.HostID == player.ID,
-		Connected: player.Connected,
-	}
-}
-
-func (g *Game) teamWire(t Team) TeamWire {
-	return TeamWire(t)
-}
-
-func (g *Game) teamsWire() []TeamWire {
-	out := make([]TeamWire, 0, len(g.Teams))
-	for _, team := range g.Teams {
-		out = append(out, g.teamWire(team))
-	}
-	return out
-}
-
 // StrokePointWire is one drawing sample on the wire, in canvas-normalized [0,1] coordinates.
 type StrokePointWire struct {
 	X float64 `json:"x"`
@@ -188,7 +178,7 @@ type StrokeWire struct {
 // ignores struct tags when converting) and adding a field to one without the other stops
 // compiling here. Keeping them distinct is what stops the Game storing a JSON DTO again
 // (issue 89).
-func StrokePointsToWire(points []StrokePoint) []StrokePointWire {
+func StrokePointsToWire(points []domain.StrokePoint) []StrokePointWire {
 	if points == nil {
 		return nil
 	}
@@ -199,19 +189,19 @@ func StrokePointsToWire(points []StrokePoint) []StrokePointWire {
 	return out
 }
 
-func StrokePointsFromWire(points []StrokePointWire) []StrokePoint {
+func StrokePointsFromWire(points []StrokePointWire) []domain.StrokePoint {
 	if points == nil {
 		return nil
 	}
-	out := make([]StrokePoint, len(points))
+	out := make([]domain.StrokePoint, len(points))
 	for i, point := range points {
-		out[i] = StrokePoint(point)
+		out[i] = domain.StrokePoint(point)
 	}
 	return out
 }
 
 // strokesToWire projects the canvas buffer for the snapshot.
-func strokesToWire(strokes []CanvasStroke) []StrokeWire {
+func strokesToWire(strokes []domain.CanvasStroke) []StrokeWire {
 	if strokes == nil {
 		return nil
 	}

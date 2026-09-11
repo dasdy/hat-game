@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 	"github.com/gorilla/websocket"
 )
@@ -160,13 +161,13 @@ func TestWSLockRosterAdvancesStage(t *testing.T) {
 
 	sendCommand(t, host, "lockRoster", struct{}{})
 	changed := payloadMap(t, expect(t, host, eventStageChanged))
-	if changed["stage"] != registry.StageSubmission.String() {
-		t.Fatalf("stageChanged = %v, want %s", changed, registry.StageSubmission)
+	if changed["stage"] != domain.StageSubmission.String() {
+		t.Fatalf("stageChanged = %v, want %s", changed, domain.StageSubmission)
 	}
 	// The Entry quota rides the stage delta so clients never flash a 0-entry writer view while
 	// they wait for the follow-up snapshot.
-	if quota, ok := changed["entriesPerPlayer"].(float64); !ok || int(quota) != registry.DefaultEntriesPerPlayer {
-		t.Fatalf("stageChanged entriesPerPlayer = %v, want %d", changed["entriesPerPlayer"], registry.DefaultEntriesPerPlayer)
+	if quota, ok := changed["entriesPerPlayer"].(float64); !ok || int(quota) != domain.DefaultEntriesPerPlayer {
+		t.Fatalf("stageChanged entriesPerPlayer = %v, want %d", changed["entriesPerPlayer"], domain.DefaultEntriesPerPlayer)
 	}
 	expect(t, guest, eventStageChanged)
 }
@@ -319,7 +320,7 @@ func TestWSEditAndRemoveEntryScopeAndFanOut(t *testing.T) {
 
 func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
 	t.Helper()
-	if finished["stage"] != registry.StageFinished.String() {
+	if finished["stage"] != domain.StageFinished.String() {
 		t.Fatalf("final stageChanged stage = %v, want finished", finished["stage"])
 	}
 	board := asObject(t, finished["scoreboard"])
@@ -328,8 +329,8 @@ func assertWSFinishedScoreboard(t *testing.T, finished map[string]any) {
 		t.Fatalf("scoreboard winners = %v, want at least one", board["winners"])
 	}
 	perRound, ok := board["perRound"].([]any)
-	if !ok || len(perRound) != registry.TotalRounds {
-		t.Fatalf("scoreboard perRound = %v, want %d Rounds", board["perRound"], registry.TotalRounds)
+	if !ok || len(perRound) != domain.TotalRounds {
+		t.Fatalf("scoreboard perRound = %v, want %d Rounds", board["perRound"], domain.TotalRounds)
 	}
 }
 
@@ -349,13 +350,13 @@ func TestWSTurnEndedOnClockSweep(t *testing.T) {
 	conn := dialGame(t, srv, gameID)
 	expect(t, conn, eventSnapshot)
 
-	clock := newTurnClockAt(reg, now.Add(registry.DefaultTurnDuration+time.Second))
+	clock := newTurnClockAt(reg, now.Add(domain.DefaultTurnDuration+time.Second))
 	clock.OnTurnEnded(hub.events.TurnRecap)
 	clock.sweep()
 
 	recap := payloadMap(t, expect(t, conn, eventTurnRecap))
-	if recap["reason"] != registry.RecapReasonTimeout {
-		t.Fatalf("turnRecap reason = %v, want %q", recap["reason"], registry.RecapReasonTimeout)
+	if recap["reason"] != domain.RecapReasonTimeout {
+		t.Fatalf("turnRecap reason = %v, want %q", recap["reason"], domain.RecapReasonTimeout)
 	}
 	turn := asObject(t, recap["turn"])
 	if _, leaked := turn["entry"]; leaked {
@@ -479,7 +480,7 @@ func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
 	}
 
 	// No rejection mutated the live Turn.
-	if stored := reg.Get(gameID); stored.Phase != registry.PhaseInProgress {
+	if stored := reg.Get(gameID); stored.Phase != domain.PhaseInProgress {
 		t.Fatalf("Turn phase = %v, want still in progress after rejected commands", stored.Phase)
 	}
 }

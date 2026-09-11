@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
 )
 
@@ -23,8 +24,8 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	sendCommand(t, host, "updateSettings", updateSettingsCmd{
 		EntriesPerPlayer: new(4),
 		TurnDurationSec:  new(45),
-		Round2Mode:       new(registry.Round2ModeDrawing.String()),
-		PenaltyMode:      new(registry.PenaltyModeHard.String()),
+		Round2Mode:       new(domain.Round2ModeDrawing.String()),
+		PenaltyMode:      new(domain.PenaltyModeHard.String()),
 	})
 	settings := payloadMap(t, expect(t, host, eventSettingsChanged))
 	if settings["entriesPerPlayer"] != float64(4) {
@@ -33,11 +34,11 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	if settings["turnDurationSec"] != float64(45) {
 		t.Fatalf("turnDurationSec = %v, want 45", settings["turnDurationSec"])
 	}
-	if settings["round2Mode"] != registry.Round2ModeDrawing.String() {
-		t.Fatalf("round2Mode = %v, want %q", settings["round2Mode"], registry.Round2ModeDrawing.String())
+	if settings["round2Mode"] != domain.Round2ModeDrawing.String() {
+		t.Fatalf("round2Mode = %v, want %q", settings["round2Mode"], domain.Round2ModeDrawing.String())
 	}
-	if settings["penaltyMode"] != registry.PenaltyModeHard.String() {
-		t.Fatalf("penaltyMode = %v, want %q", settings["penaltyMode"], registry.PenaltyModeHard.String())
+	if settings["penaltyMode"] != domain.PenaltyModeHard.String() {
+		t.Fatalf("penaltyMode = %v, want %q", settings["penaltyMode"], domain.PenaltyModeHard.String())
 	}
 	// The delta fans out to every recipient, not just the Host who sent it.
 	guestSettings := payloadMap(t, expect(t, guest, eventSettingsChanged))
@@ -62,8 +63,8 @@ func TestWSUpdateSettingsRejectedForNonHost(t *testing.T) {
 	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != codeNotHost {
 		t.Fatalf("error code = %v, want %s", payload["code"], codeNotHost)
 	}
-	if got := reg.Get(game.ID).EntriesPerPlayer; got != registry.DefaultEntriesPerPlayer {
-		t.Fatalf("EntriesPerPlayer = %d, want unchanged %d", got, registry.DefaultEntriesPerPlayer)
+	if got := reg.Get(game.ID).EntriesPerPlayer; got != domain.DefaultEntriesPerPlayer {
+		t.Fatalf("EntriesPerPlayer = %d, want unchanged %d", got, domain.DefaultEntriesPerPlayer)
 	}
 }
 
@@ -81,7 +82,7 @@ func TestWSUpdateSettingsRejectedOutsideConfiguration(t *testing.T) {
 	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
 
 	// Free-for-all needs no Team assignments, so two players can lock the roster directly.
-	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: registry.PlayFormatFreeForAll.String()})
+	sendCommand(t, host, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
 	drainAll(t, eventSettingsChanged, host, guest)
 	sendCommand(t, host, "lockRoster", struct{}{})
 	drainAll(t, eventStageChanged, host, guest)
@@ -108,13 +109,13 @@ func TestWSUpdateSettingsRejectsMalformedCommand(t *testing.T) {
 		t.Fatalf("empty body error code = %v, want BAD_COMMAND", payload["code"])
 	}
 
-	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(registry.MaxEntriesPerPlayer + 1)})
-	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != registry.SettingsBoundsCode {
-		t.Fatalf("out-of-bounds error code = %v, want %q", payload["code"], registry.SettingsBoundsCode)
+	sendCommand(t, host, "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(domain.MaxEntriesPerPlayer + 1)})
+	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != domain.SettingsBoundsCode {
+		t.Fatalf("out-of-bounds error code = %v, want %q", payload["code"], domain.SettingsBoundsCode)
 	}
 
 	sendCommand(t, host, "updateSettings", updateSettingsCmd{PenaltyMode: new("nonsense")})
-	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != registry.SettingsBoundsCode {
-		t.Fatalf("invalid penaltyMode error code = %v, want %q", payload["code"], registry.SettingsBoundsCode)
+	if payload := payloadMap(t, expect(t, host, eventError)); payload["code"] != domain.SettingsBoundsCode {
+		t.Fatalf("invalid penaltyMode error code = %v, want %q", payload["code"], domain.SettingsBoundsCode)
 	}
 }

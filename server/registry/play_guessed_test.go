@@ -1,6 +1,8 @@
 package registry
 
-import "testing"
+import (
+	"testing"
+)
 
 // TestGotItRevealsGuessedTextPublicly asserts the guessed-this-Turn reveal (issue 73): a Got it
 // exposes the guessed Entry's text to every recipient's snapshot (public — a guessed Entry is no
