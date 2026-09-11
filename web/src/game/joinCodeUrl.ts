@@ -5,7 +5,7 @@ export function codeFromUrl(): string {
   )
 }
 
-/** Persist the Join code in the URL so hard refresh can silent-resume (ADR 0019). */
+/** Persist the Join code in the URL so hard refresh can silently resume (ADR 0019). */
 export function writeCodeToUrl(code: string): void {
   const url = new URL(window.location.href)
   url.searchParams.set('code', code)

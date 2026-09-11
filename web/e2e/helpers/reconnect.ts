@@ -12,7 +12,8 @@ export async function reloadLobbySession(
   options: { joinCode: string; nickname: string },
 ): Promise<void> {
   await page.reload()
-  // ADR 0019: ?code= + saved nickname silent-resumes into the lobby without the splash.
+  // With ?code= and a saved nickname, hard refresh resumes into the lobby without the splash
+  // (ADR 0019).
   const resumed = await page
     .getByText(/\d+ in the lobby/)
     .isVisible()

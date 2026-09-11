@@ -74,7 +74,7 @@ export function clearGameSeats(gameId: string): void {
   clearSeatTokens(gameId)
 }
 
-/** Leave: forget every reclaim credential for this Game on this browser (ADR 0019). */
+/** Leave forgets every reclaim credential for this Game on this browser (ADR 0019). */
 export function clearGameCredentials(gameId: string): void {
   clearSeatTokens(gameId)
   clearClientKey(gameId)

@@ -145,8 +145,9 @@ _Avoid_: user, client, connection
 
 **Rejoin token**:
 A secret credential bound to one Player seat in an Online game. Presenting it restores that
-same seat after a disconnect or refresh, in any Stage. Distinct from the **Join code** (which
-names the Game) and from the **Client key** (which dedupes a browser before a token exists).
+same seat after a disconnect or refresh, in any Stage. It is distinct from the **Join code**,
+which names the Game, and from the **Client key**, which dedupes a browser before a token
+exists.
 _Avoid_: session token, auth token, cookie
 
 **Client key**:
@@ -157,8 +158,8 @@ _Avoid_: device id, browser id, fingerprint
 
 **Grace window**:
 The short interval after an Online seat disconnects during which the seat is held and the
-Host role is not yet transferred. A Host who reconnects inside it keeps the role; after it
-lapses the role passes to another connected Player.
+Host role is not yet transferred. A Host who reconnects inside it keeps the role. After it
+lapses, the role passes to another connected Player.
 _Avoid_: reconnect timeout, disconnect delay, host timeout
 
 **Handoff**:

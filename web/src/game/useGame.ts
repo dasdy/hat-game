@@ -139,7 +139,7 @@ export function useGame(
       },
       onError: (code) => {
         setErrorCode(code)
-        // Fatal only before a seat is claimed; mid-game command errors stay inline (ADR 0019).
+        // Fatal only before a seat is claimed. Mid-game command errors stay inline (ADR 0019).
         setStatus((prev) => (prev === 'joined' ? prev : 'error'))
       },
       onEnded: (reason) => {

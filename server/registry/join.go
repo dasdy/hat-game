@@ -20,12 +20,12 @@ type JoinResult struct {
 	SeatEpoch uint64
 }
 
-// Join seats a client in a Game's lobby. A rejoinToken that matches a held seat reclaims it —
-// in any stage, since reconnect is the same snapshot-then-stream path as first connect
-// (ADR 0002), not a special case — preserving identity, team, and score. An unknown non-empty
-// token still tries ClientKey reclaim; if that misses too, Join rejects with REJOIN_REJECTED
+// Join seats a client in a Game's lobby. A rejoinToken that matches a held seat reclaims it
+// in any stage. Reconnect is the same snapshot-then-stream path as first connect (ADR 0002),
+// not a special case, and preserves identity, team, and score. An unknown non-empty token
+// still tries ClientKey reclaim. If that misses too, Join rejects with REJOIN_REJECTED
 // rather than minting a fresh seat that would orphan the held one (ADR 0019). An empty token
-// is a first join: ClientKey dedupes the first-join race (issue 19), and new seats are only
+// is a first join. ClientKey dedupes the first-join race (issue 19), and new seats are only
 // valid in Configuration. Every rejection is a stable CommandError code the client translates
 // (ADR 0004).
 func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinResult, error) {
@@ -45,14 +45,14 @@ func (r *Registry) Join(gameID, nickname, rejoinToken, clientKey string) (JoinRe
 		}
 	}
 
-	// First-join-race dedupe (issue 19) and stale-token recovery (ADR 0019): before a fresh seat
-	// exists the client has no RejoinToken, only its ClientKey; a second tab or a skewed token
-	// presenting the same key reclaims the seat rather than minting a duplicate.
+	// First-join-race dedupe (issue 19) and stale-token recovery (ADR 0019). Before a fresh seat
+	// exists the client has no RejoinToken, only its ClientKey. A second tab or a stale token
+	// that presents the same key reclaims the seat rather than minting a duplicate.
 	if player := game.PlayerByClientKey(clientKey); player != nil {
 		return r.reclaimLocked(hold(game), player), nil
 	}
 
-	// A non-empty token that matched nothing meant "I am reclaiming"; do not fall through to a
+	// A non-empty token that matched nothing meant "I am reclaiming". Do not fall through to a
 	// fresh Configuration seat (ADR 0019).
 	if rejoinToken != "" {
 		return JoinResult{}, domain.CommandError{Code: "REJOIN_REJECTED"}
