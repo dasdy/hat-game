@@ -10,6 +10,7 @@ import type {
   AddTeamPayload,
   AssignTeamPayload,
   Command,
+  DevCommandType,
   GotItPayload,
   PickTeamPayload,
   PlayFormat,
@@ -26,6 +27,18 @@ import type {
 } from './protocol'
 
 type SendFn = (command: Command) => boolean
+
+const DEV_COMMAND_PASSTHROUGH = {
+  devSkipTimer: true,
+  devJumpToRound: true,
+  devJumpToFinished: true,
+  devDemoFinished: true,
+  devFillEntries: true,
+} as const satisfies Record<DevCommandType, true>
+
+function isDevCommandPassthrough(type: string): type is DevCommandType {
+  return Object.hasOwn(DEV_COMMAND_PASSTHROUGH, type)
+}
 
 export interface ConnectionCommandContext {
   gameId: string
@@ -114,10 +127,6 @@ export function setPlayFormat(
   })
 }
 
-// resetAssignments and shuffleAssignments are the Host's bulk roster commands (issue 96). Both
-// are payloadless: they act on the whole roster, and the Configuration/Teams gates are read off
-// the Game. The server answers with one playerTeamChanged per moved Player, so nothing here needs
-// a new fold branch.
 export function resetAssignments(ctx: ConnectionCommandContext): boolean {
   return ctx.send({ type: 'resetAssignments' })
 }
@@ -357,9 +366,6 @@ export function sendCommand(
         ctx,
         (command.payload as ActivatePlayerPayload).playerId,
       )
-    // The stroke/join/snapshot group is relayed verbatim. So are the developer-mode commands
-    // (issue 78, ADR 0017): the server honors them only when started with HAT_DEV_MODE, otherwise
-    // it answers UNKNOWN_COMMAND — no client-side gating needed here.
     case 'join':
     case 'requestSnapshot':
     case 'reclaimSeats':
@@ -369,13 +375,11 @@ export function sendCommand(
     case 'strokeFill':
     case 'strokeUndo':
     case 'strokeClear':
-    case 'devSkipTimer':
-    case 'devJumpToRound':
-    case 'devJumpToFinished':
-    case 'devDemoFinished':
-    case 'devFillEntries':
       return ctx.send(command)
     default:
+      if (isDevCommandPassthrough(command.type)) {
+        return ctx.send(command)
+      }
       return false
   }
 }
