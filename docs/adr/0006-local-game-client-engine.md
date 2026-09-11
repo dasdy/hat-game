@@ -10,16 +10,19 @@ in-process `LocalEngineTransport` that dispatches commands directly to the engin
 We chose a parallel TypeScript implementation over compiling Go to WASM, because the offline
 constraint does not justify the WASM toolchain and bundle cost. We also chose it over a
 UI-only state machine, because local play must honor the same invariants as online play:
-secret Entry text, partial seal, Hat refill. Parity is enforced by mirroring acceptance
-criteria from the online gameplay issues in local-engine tests, not by sharing executable
-code across Go and TypeScript.
+secret Entry text, partial seal, Hat refill. Parity is enforced by the golden-script harness
+in `testdata/parity/` (issue 86): both engines assert the same expectation files, with the Go
+engine as the authority when regenerating. Mirrored unit tests still cover engine-local
+edges the harness does not script.
 
 ## Consequences
 
 - Two rule implementations must stay aligned when domain behavior changes. Update both, and
-  their tests, in the same change.
-- Extend `web/src/game/protocol.ts` while landing online issues 01-06, then treat it as the
-  stable contract before substantial local-engine work (issues 14-15).
+  their tests, in the same change. When a rule change alters a golden outcome, regenerate the
+  expectation from Go (`HAT_PARITY_UPDATE=1 go test ./server/registry -run TestParity`), review
+  the diff, and run both suites.
+- `web/src/game/protocol.ts` is the shared wire contract and the local engine's UI API. Keep
+  extending it whenever Online and Local both need the change (see `docs/CONTRIBUTING.md`).
 - The wire event protocol (ADR 0002) doubles as the local engine's internal UI API. That
   coupling is deliberate and keeps one reducer path, but it surprises readers who expect the
   protocol to be transport-only.
@@ -28,5 +31,6 @@ code across Go and TypeScript.
 - Online concerns, namely rejoin tokens, grace windows, host transfer, and server reapers, do
   not apply to **Local games**. Client-side idle timeouts and explicit abandon bound orphaned
   in-progress local state.
-- Round 2 is Charades-only in v1 (ADR 0003). There is no `round2Mode` setting and no canvas in
-  the local engine until product scope expands.
+- Round 2 mode (`round2Mode`, Charades or Drawing) is Host-configurable on the same device,
+  matching Online (ADR 0003). Drawing strokes live in a client-side `CanvasStore` owned by
+  `LocalEngineTransport`; the rule engine itself holds no canvas state.
