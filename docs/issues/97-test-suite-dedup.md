@@ -184,7 +184,7 @@ mode assert into chunk C)
 
 ### E. Registry strokes tables
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/registry/strokes_test.go`
 
