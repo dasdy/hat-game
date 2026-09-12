@@ -85,93 +85,82 @@ describe('FinishedView', () => {
     },
   ]
 
-  it('renders fun-stat callouts: labels, player nickname, entry text, and seconds', () => {
-    const view = finishedStageView({
-      players,
-      stats: {
-        callouts: [
-          {
-            code: 'bestDescriber',
-            subjects: [{ kind: 'player', playerId: 'p1' }],
-            value: 9,
-            valueFormat: 'count',
-          },
-          {
-            code: 'fastestGuess',
-            subjects: [{ kind: 'entry', text: 'космодром' }],
-            value: 700,
-            valueFormat: 'durationMs',
-          },
-        ],
-      },
-    })
-    render(<FinishedView view={view} onLeave={vi.fn()} />)
-
-    expect(screen.getByText('Fun stats')).toBeInTheDocument()
-    expect(screen.getByText('Best describer')).toBeInTheDocument()
-    // Player subject resolves to the roster nickname (awards key on the describing Player).
-    expect(screen.getByText('Mara')).toBeInTheDocument()
-    expect(screen.getByText('9')).toBeInTheDocument()
-    // Entry subject shows the revealed word (public only at Finished) and durationMs → seconds.
-    expect(screen.getByText('Fastest guess')).toBeInTheDocument()
-    expect(screen.getByText('космодром')).toBeInTheDocument()
-    expect(screen.getByText('0.7s')).toBeInTheDocument()
-  })
-
-  it('joins co-winner subjects with & ', () => {
-    const view = finishedStageView({
-      players,
-      stats: {
-        callouts: [
-          {
-            code: 'sharpestGuesser',
-            subjects: [
-              { kind: 'player', playerId: 'p1' },
-              { kind: 'player', playerId: 'p2' },
-            ],
-            value: 3,
-            valueFormat: 'count',
-          },
-        ],
-      },
-    })
-    render(<FinishedView view={view} onLeave={vi.fn()} />)
-
-    expect(screen.getByText('Mara & Theo')).toBeInTheDocument()
-  })
-
-  it('renders the new player awards (Word Machine, Lightning Guesser, Butterfingers)', () => {
-    const view = finishedStageView({
-      players,
-      stats: {
-        callouts: [
-          {
-            code: 'wordMachine',
-            subjects: [{ kind: 'player', playerId: 'p1' }],
-            value: 12,
-            valueFormat: 'count',
-          },
-          {
-            code: 'lightningGuesser',
-            subjects: [{ kind: 'player', playerId: 'p2' }],
-            value: 1500,
-            valueFormat: 'durationMs',
-          },
-          {
-            code: 'butterfingers',
-            subjects: [{ kind: 'player', playerId: 'p1' }],
-            value: 4,
-            valueFormat: 'count',
-          },
-        ],
-      },
-    })
-    render(<FinishedView view={view} onLeave={vi.fn()} />)
-
-    expect(screen.getByText('Word machine')).toBeInTheDocument()
-    expect(screen.getByText('Lightning guesser')).toBeInTheDocument()
-    expect(screen.getByText('Butterfingers')).toBeInTheDocument()
-    expect(screen.getByText('1.5s')).toBeInTheDocument()
+  it.each([
+    {
+      name: 'player nickname, entry text, and seconds',
+      callouts: [
+        {
+          code: 'bestDescriber',
+          subjects: [{ kind: 'player' as const, playerId: 'p1' }],
+          value: 9,
+          valueFormat: 'count' as const,
+        },
+        {
+          code: 'fastestGuess',
+          subjects: [{ kind: 'entry' as const, text: 'космодром' }],
+          value: 700,
+          valueFormat: 'durationMs' as const,
+        },
+      ],
+      texts: [
+        'Fun stats',
+        'Best describer',
+        'Mara',
+        '9',
+        'Fastest guess',
+        'космодром',
+        '0.7s',
+      ],
+    },
+    {
+      name: 'co-winner subjects joined with &',
+      callouts: [
+        {
+          code: 'sharpestGuesser',
+          subjects: [
+            { kind: 'player' as const, playerId: 'p1' },
+            { kind: 'player' as const, playerId: 'p2' },
+          ],
+          value: 3,
+          valueFormat: 'count' as const,
+        },
+      ],
+      texts: ['Mara & Theo'],
+    },
+    {
+      name: 'Word machine, Lightning guesser, and Butterfingers',
+      callouts: [
+        {
+          code: 'wordMachine',
+          subjects: [{ kind: 'player' as const, playerId: 'p1' }],
+          value: 12,
+          valueFormat: 'count' as const,
+        },
+        {
+          code: 'lightningGuesser',
+          subjects: [{ kind: 'player' as const, playerId: 'p2' }],
+          value: 1500,
+          valueFormat: 'durationMs' as const,
+        },
+        {
+          code: 'butterfingers',
+          subjects: [{ kind: 'player' as const, playerId: 'p1' }],
+          value: 4,
+          valueFormat: 'count' as const,
+        },
+      ],
+      texts: ['Word machine', 'Lightning guesser', 'Butterfingers', '1.5s'],
+    },
+  ])('renders fun-stat callouts: $name', ({ callouts, texts }) => {
+    render(
+      <FinishedView
+        view={finishedStageView({ players, stats: { callouts } })}
+        onLeave={vi.fn()}
+      />,
+    )
+    for (const text of texts) {
+      expect(screen.getByText(text)).toBeInTheDocument()
+    }
   })
 
   it('explains every award with a blurb under the label, in both locales', async () => {

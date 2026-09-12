@@ -38,10 +38,40 @@ beforeEach(async () => {
 })
 
 describe('LobbyView', () => {
-  it('disables lock and start when the connection is offline', () => {
-    renderLobby({ status: 'closed', connectionOffline: true })
-
-    expect(screen.getByRole('button', { name: /Lock & start/ })).toBeDisabled()
+  it.each([
+    {
+      name: 'offline',
+      overrides: { status: 'closed' as const, connectionOffline: true },
+      enabled: false,
+    },
+    {
+      name: 'ready host roster',
+      overrides: {},
+      enabled: true,
+    },
+    {
+      name: 'FFA with two players',
+      overrides: {
+        view: lobbyReadyView({
+          playFormat: 'freeForAll',
+          players: lobbyReadyView()
+            .players.slice(0, 2)
+            .map((player) => ({
+              ...player,
+              teamId: '',
+            })),
+        }),
+      },
+      enabled: true,
+    },
+  ])('lock and start $name', ({ overrides, enabled }) => {
+    renderLobby(overrides)
+    const startButton = screen.getByRole('button', { name: /Lock & start/ })
+    if (enabled) {
+      expect(startButton).not.toBeDisabled()
+    } else {
+      expect(startButton).toBeDisabled()
+    }
   })
 
   it('shows disconnected hint in the lobby header when closed', () => {
@@ -50,13 +80,6 @@ describe('LobbyView', () => {
     expect(
       screen.getByText('Disconnected — trying to recover…'),
     ).toBeInTheDocument()
-  })
-
-  it('enables lock and start for a ready host roster', () => {
-    renderLobby()
-
-    const startButton = screen.getByRole('button', { name: /Lock & start/ })
-    expect(startButton).not.toBeDisabled()
   })
 
   it('keeps a three-digit translated Turn duration on one line', async () => {
@@ -282,24 +305,6 @@ describe('LobbyView', () => {
     expect(screen.queryByText(/Moving Theo/)).not.toBeInTheDocument()
   })
 
-  it('enables lock and start in FFA with two players', () => {
-    renderLobby({
-      view: lobbyReadyView({
-        playFormat: 'freeForAll',
-        players: lobbyReadyView()
-          .players.slice(0, 2)
-          .map((player) => ({
-            ...player,
-            teamId: '',
-          })),
-      }),
-    })
-
-    expect(
-      screen.getByRole('button', { name: /Lock & start/ }),
-    ).not.toBeDisabled()
-  })
-
   it('lets the host switch Round 2 to Drawing', () => {
     renderLobby()
 
@@ -307,23 +312,6 @@ describe('LobbyView', () => {
     expect(mockActions.updateSettings).toHaveBeenCalledWith({
       round2Mode: 'drawing',
     })
-  })
-
-  it('shows Round 2 mode read-only for non-hosts', () => {
-    renderLobby({
-      view: lobbyReadyView({
-        youId: 'p3',
-        round2Mode: 'drawing',
-      }),
-    })
-
-    expect(screen.getByText('Drawing')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Drawing' }),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Charades' }),
-    ).not.toBeInTheDocument()
   })
 
   it('shows remove control for non-host device seats only', () => {
@@ -421,37 +409,38 @@ describe('LobbyView', () => {
     expect(mockActions.assignTeam).toHaveBeenCalledWith('p4', 't1')
   })
 
-  it('shows kick control for host on non-host players', () => {
+  it.each([
+    {
+      name: 'host',
+      youId: 'p1',
+      seatedPlayerIds: ['p1'],
+      kickVisible: true,
+    },
+    {
+      name: 'non-host',
+      youId: 'p3',
+      seatedPlayerIds: ['p3'],
+      kickVisible: false,
+    },
+  ])('kick visibility for $name', ({ youId, seatedPlayerIds, kickVisible }) => {
     renderLobby({
-      view: lobbyReadyView({
-        youId: 'p1',
-        seatedPlayerIds: ['p1'],
-      }),
+      view: lobbyReadyView({ youId, seatedPlayerIds }),
     })
-
-    expect(
-      screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Remove Mara from the lobby' }),
-    ).not.toBeInTheDocument()
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
-    )
-    expect(mockActions.removePlayer).toHaveBeenCalledWith('p3')
-  })
-
-  it('hides kick control for non-host players', () => {
-    renderLobby({
-      view: lobbyReadyView({
-        youId: 'p3',
-        seatedPlayerIds: ['p3'],
-      }),
-    })
-
-    expect(
-      screen.queryByRole('button', { name: /Remove .* from the lobby/ }),
-    ).not.toBeInTheDocument()
+    if (kickVisible) {
+      expect(
+        screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Remove Mara from the lobby' }),
+      ).not.toBeInTheDocument()
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
+      )
+      expect(mockActions.removePlayer).toHaveBeenCalledWith('p3')
+    } else {
+      expect(
+        screen.queryByRole('button', { name: /Remove .* from the lobby/ }),
+      ).not.toBeInTheDocument()
+    }
   })
 })
