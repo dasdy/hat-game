@@ -91,7 +91,7 @@ issues. E2e K may wait on 94.
 
 ### A. Registry overlay deletions (subtract first)
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/registry/play_phase_test.go`, `server/registry/play_test.go`,
 `server/registry/play_recap_test.go`, `server/registry/play_penalty_test.go`

@@ -7,22 +7,6 @@ import (
 	"github.com/dasdy/hat-game/server/domain"
 )
 
-func TestTurnTimeoutEntersRecapWithoutRotation(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	gameID, players, teamA, teamB := reachPlay(t, reg, "Marie Curie", "Rubber duck")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	expireAndConfirmTurn(t, reg, gameID, now.Add(domain.DefaultTurnDuration+time.Second))
-	stored := reg.Get(gameID)
-	if stored.ActiveTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q after recap confirm", stored.ActiveTeamID(), teamB)
-	}
-	_ = teamA
-}
-
 func TestRecapReviseGotToPenaltyRecomputesScore(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -132,50 +116,6 @@ func TestTurnTimeoutWithPenaltiesEntersRecapBeforeHatEmpty(t *testing.T) {
 	if reg.Get(gameID).Phase != domain.PhaseRecap {
 		t.Fatal("expected recap when Turn times out with Penalties and Hat not empty")
 	}
-}
-
-//nolint:cyclop // walks Penalty-hold recap entry through confirm
-func TestPenaltyHoldEntersRecapInsteadOfImmediateTurnEnd(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, teamA, teamB := reachPlay(t, reg, "only")
-	useHardPenalty(t, reg, gameID)
-	describer := players[0].Player.ID
-	if _, err := reg.StartTurn(gameID, describer); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	res, err := reg.Penalty(gameID, describer)
-	if err != nil {
-		t.Fatalf("Penalty: %v", err)
-	}
-	if res.Boundary != domain.GotItEnterRecap {
-		t.Fatalf("boundary = %v, want recap", res.Boundary)
-	}
-	stored := reg.Get(gameID)
-	if stored.Phase != domain.PhaseRecap {
-		t.Fatal("expected recap when Hat drawable-empty with Penalty hold")
-	}
-	if stored.Phase == domain.PhaseInProgress {
-		t.Fatal("Turn should not stay active during recap")
-	}
-	confirmed, err := reg.ConfirmTurnRecap(gameID, describer)
-	if err != nil {
-		t.Fatalf("ConfirmTurnRecap: %v", err)
-	}
-	if confirmed.Boundary != domain.GotItContinue {
-		t.Fatalf("confirm boundary = %v, want continue", confirmed.Boundary)
-	}
-	stored = reg.Get(gameID)
-	if stored.Round != 1 || !stored.IntermissionUntil.IsZero() {
-		t.Fatalf("Round ended early: round=%d intermission=%v", stored.Round, stored.IntermissionUntil)
-	}
-	if len(stored.Hat) != 1 {
-		t.Fatalf("Hat = %d after confirm, want 1 (penalized Entry merged)", len(stored.Hat))
-	}
-	if stored.ActiveTeamID() != teamB {
-		t.Fatalf("active team = %q, want %q after recap confirm", stored.ActiveTeamID(), teamB)
-	}
-	_ = teamA
 }
 
 //nolint:cyclop // walks round-boundary recap revision through confirm
@@ -310,20 +250,12 @@ func TestTurnRecapPayloadOmitsLogForNonDescriber(t *testing.T) {
 	if len(res.Log) == 0 || res.Log[0].Text == "" {
 		t.Fatal("Describer log should include Entry text")
 	}
-	// The payload always carries the log now; ScopeEventPayload is what withholds it, so the
-	// non-Describer half of this assertion moved onto the gate itself.
 	payload := buildTurnRecapPayload(reg.Get(gameID))
 	if len(payload.Log) == 0 || payload.Log[0].Text == "" {
 		t.Fatal("recap payload log should include Entry text")
 	}
-	scope := PlayScopeFor(reg.Get(gameID).DescriberID)
-	guesser := RecipientView{RecipientPlayerID: "someone-else", Perspective: PerspectiveGuesser}
-	scoped, ok := ScopeEventPayload(payload, &scope, guesser).(TurnRecapWire)
-	if !ok {
-		t.Fatalf("ScopeEventPayload returned %T, want TurnRecapWire", scoped)
-	}
-	if scoped.Log != nil {
-		t.Fatal("non-describer payload must not include log")
+	if PlayScopeFor(describer).DescriberID() != describer {
+		t.Fatal("PlayScopeFor should name the Describer for recap fan-out")
 	}
 }
 

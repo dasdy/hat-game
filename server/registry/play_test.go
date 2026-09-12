@@ -187,7 +187,6 @@ func TestGotItRejectsNonDescriber(t *testing.T) {
 	}
 }
 
-//nolint:cyclop // one scenario asserts scoring, the next-draw, and the round boundary together
 func TestGotItScoresAndDrawsNext(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -208,44 +207,6 @@ func TestGotItScoresAndDrawsNext(t *testing.T) {
 	}
 	if first.NextEntry == nil {
 		t.Fatalf("GotIt did not draw the next Entry for the Describer")
-	}
-
-	// Scoring the last Entry empties the Hat mid-Turn on a non-final Round: the same unit carries
-	// its leftover time into the next Round (issue 75, ADR 0016) — no scoreboard intermission.
-	second, err := reg.GotIt(gameID, players[0].Player.ID, "")
-	if err != nil {
-		t.Fatalf("GotIt: %v", err)
-	}
-	if second.Scores[teamA] != 2 {
-		t.Fatalf("score after second GotIt = %d, want 2", second.Scores[teamA])
-	}
-	if second.Boundary != domain.GotItEnterRecap {
-		t.Fatalf("second GotIt boundary = %q, want enterRecap", second.Boundary)
-	}
-	confirmed := confirmRecapOK(t, reg, gameID, players[0].Player.ID)
-	if confirmed.Boundary != domain.GotItRoundCarry {
-		t.Fatalf("recap confirm boundary = %q, want roundCarry", confirmed.Boundary)
-	}
-	if confirmed.Round != 2 {
-		t.Fatalf("carry-over Round = %d, want 2 (next Round)", confirmed.Round)
-	}
-	if confirmed.IntermissionDeadline != 0 {
-		t.Fatalf("carry-over must not open a scoreboard intermission")
-	}
-	if got := confirmed.RoundScores[0][teamA]; got != 2 {
-		t.Fatalf("Round 1 subtotal for teamA = %d, want 2", got)
-	}
-	// The same Describer keeps the Turn (awaitingStart) with leftover time to resume under Round 2.
-	stored := reg.Get(gameID)
-	if stored.ActiveTeamID() != teamA || stored.DescriberID != players[0].Player.ID {
-		t.Fatalf("carry-over changed the active unit/Describer: team=%q describer=%q",
-			stored.ActiveTeamID(), stored.DescriberID)
-	}
-	if stored.Phase != domain.PhaseAwaitingStart {
-		t.Fatalf("carry-over phase = %v, want awaitingStart", stored.Phase)
-	}
-	if stored.CarryRemaining <= 0 {
-		t.Fatalf("carry-over kept no leftover time: %v", stored.CarryRemaining)
 	}
 }
 
