@@ -282,7 +282,7 @@ requestSnapshot matters), and stroke gen/dedup/fill/undo/clear twins.
 
 ### I. Web `lobbyStartBlockReason` + small helper tables
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `web/src/game/connection.test.ts`, `web/src/game/lobbyStartBlockReason.test.ts`,
 `web/src/game/useGame.test.ts`, `web/src/game/envelopeValidator.test.ts`,

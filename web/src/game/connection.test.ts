@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  canHostCommands,
-  GameConnection,
-  lobbyStartBlockReason,
-} from './connection'
+import { canHostCommands, GameConnection } from './connection'
 import type { GameView } from './gameView'
 import type { JoinPayload } from './protocol'
 import { FakeWebSocket, fakeLocalStorage } from './test/fakeWebSocket'
@@ -1409,113 +1405,7 @@ describe('GameConnection', () => {
   })
 })
 
-describe('lobbyStartBlockReason', () => {
-  const baseView: GameView = {
-    joinCode: 'HATX7',
-    stage: 'configuration',
-    hostId: 'p1',
-    youId: 'p1',
-    seatedPlayerIds: [],
-    teams: [
-      { id: 't1', name: 'Team 1' },
-      { id: 't2', name: 'Team 2' },
-    ],
-    entriesPerPlayer: 0,
-    myEntries: [],
-    submissionProgress: null,
-    hatSize: 0,
-    round: 0,
-    scores: {},
-    turn: null,
-    turnPenaltyCount: 0,
-    roundScores: [],
-    intermissionDeadline: null,
-    turnDurationSec: 60,
-    intermissionDurationSec: 8,
-    scoreboard: null,
-    stats: null,
-    playFormat: 'teams',
-    round2Mode: 'charades',
-    penaltyMode: 'easy',
-    turnRecap: null,
-    recapDeadline: null,
-    players: [
-      {
-        id: 'p1',
-        nickname: 'Mara',
-        teamId: 't1',
-        isHost: true,
-        connected: true,
-      },
-      {
-        id: 'p2',
-        nickname: 'Theo',
-        teamId: 't1',
-        isHost: false,
-        connected: true,
-      },
-      {
-        id: 'p3',
-        nickname: 'Iris',
-        teamId: '',
-        isHost: false,
-        connected: true,
-      },
-      {
-        id: 'p4',
-        nickname: 'Jonas',
-        teamId: 't2',
-        isHost: false,
-        connected: true,
-      },
-    ],
-  }
-
-  it('blocks when players are unassigned', () => {
-    expect(lobbyStartBlockReason(baseView)?.key).toBe(
-      'flow.lobby.startBlockedUnassigned',
-    )
-  })
-
-  it('blocks when a team is under two players', () => {
-    const view: GameView = {
-      ...baseView,
-      players: baseView.players.filter((player) => player.id !== 'p3'),
-    }
-    expect(lobbyStartBlockReason(view)?.key).toBe('flow.lobby.startBlockedTeam')
-  })
-
-  it('allows start when every team has two or more', () => {
-    const ready: GameView = {
-      ...baseView,
-      players: baseView.players.map((player) =>
-        player.id === 'p3' ? { ...player, teamId: 't2' } : player,
-      ),
-    }
-    expect(lobbyStartBlockReason(ready)).toBeNull()
-  })
-
-  it('blocks FFA when fewer than two players are seated', () => {
-    const view: GameView = {
-      ...baseView,
-      playFormat: 'freeForAll',
-      players: [baseView.players[0]],
-    }
-    expect(lobbyStartBlockReason(view)?.key).toBe('flow.lobby.startBlockedFFA')
-  })
-
-  it('allows FFA start with two or more players', () => {
-    const view: GameView = {
-      ...baseView,
-      playFormat: 'freeForAll',
-      players: baseView.players.slice(0, 2).map((player) => ({
-        ...player,
-        teamId: '',
-      })),
-    }
-    expect(lobbyStartBlockReason(view)).toBeNull()
-  })
-
+describe('folds playFormat from settingsChanged', () => {
   it('folds playFormat from settingsChanged', () => {
     const { socket, states } = connect()
     socket.open()
@@ -1596,28 +1486,23 @@ describe('canHostCommands', () => {
     recapDeadline: null,
   }
 
-  it('is true when the active player is the host', () => {
-    expect(canHostCommands(base)).toBe(true)
-  })
-
-  it('is true when the host seat is on the device but another player is active', () => {
-    expect(
-      canHostCommands({
-        ...base,
-        youId: 'p2',
-        seatedPlayerIds: ['p1', 'p2'],
-      }),
-    ).toBe(true)
-  })
-
-  it('is false when the host is on another client', () => {
-    expect(
-      canHostCommands({
-        ...base,
-        youId: 'p2',
-        hostId: 'p1',
-        seatedPlayerIds: ['p2'],
-      }),
-    ).toBe(false)
+  it.each([
+    {
+      name: 'active player is the host',
+      override: { youId: 'p1', seatedPlayerIds: ['p1'] },
+      expected: true,
+    },
+    {
+      name: 'host seat is on this device',
+      override: { youId: 'p2', seatedPlayerIds: ['p1', 'p2'] },
+      expected: true,
+    },
+    {
+      name: 'host is on another client',
+      override: { youId: 'p2', hostId: 'p1', seatedPlayerIds: ['p2'] },
+      expected: false,
+    },
+  ])('$name', ({ override, expected }) => {
+    expect(canHostCommands({ ...base, ...override })).toBe(expected)
   })
 })
