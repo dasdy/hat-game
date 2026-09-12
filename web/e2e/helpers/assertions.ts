@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 export async function expectLobby(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Lobby' })).toBeVisible({
@@ -43,13 +43,6 @@ export async function expectTeamScore(
   await expect(
     page.getByText(new RegExp(`${teamName}\\s+${String(score)}`)),
   ).toBeVisible()
-}
-
-export async function expectHealth(request: APIRequestContext): Promise<void> {
-  const response = await request.get('/api/health')
-  expect(response.ok()).toBeTruthy()
-  const body = (await response.json()) as { status: string }
-  expect(body.status).toBe('ok')
 }
 
 export async function expectRosterLockedError(page: Page): Promise<void> {

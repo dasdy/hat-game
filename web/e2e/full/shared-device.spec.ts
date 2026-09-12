@@ -54,23 +54,6 @@ test(
     ).toBeVisible()
     await expect(host.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('3 in the lobby')).toBeVisible()
-    await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
-
-    await closePlayers([host, remote])
-  },
-)
-
-test(
-  'E2E-B04: remote guest joins while host holds two local seats',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openSharedDeviceLobby(browser, request)
-    const { host, remote } = lobby
-
-    await addPlayerOnDevice(host.page, 'Local2')
-
-    await expect(host.page.getByText('3 in the lobby')).toBeVisible()
-    await expect(remote.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('Remote', { exact: true })).toBeVisible()
     await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
 
@@ -145,7 +128,7 @@ test(
 )
 
 test(
-  'E2E-H14: shared-device reload mid-handoff recovers the active-seat state',
+  'E2E-H15: shared-device reload mid-handoff recovers the active-seat state',
   { tag: '@full' },
   async ({ browser, request }) => {
     const game = await createTestGame(request)
