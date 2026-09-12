@@ -19,13 +19,15 @@ func TestEasyIsDefaultPenaltyMode(t *testing.T) {
 	}
 }
 
-func TestEasyDiscardNoDeduction(t *testing.T) {
+//nolint:cyclop // one Easy discard setup asserts score, hold, hat return, and recap row together
+func TestEasyDiscardNoDeductionHoldOrRecapRow(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
+	discardedID := reg.Get(gameID).CurrentEntry.ID
 	res, err := reg.Penalty(gameID, players[0].Player.ID)
 	if err != nil {
 		t.Fatalf("Penalty: %v", err)
@@ -40,51 +42,19 @@ func TestEasyDiscardNoDeduction(t *testing.T) {
 	if got := stored.TurnScoreFromLog(); got != 0 {
 		t.Fatalf("turn score after Easy discard = %d, want 0", got)
 	}
-}
-
-func TestEasyDiscardReturnsEntryToHatImmediately(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
+	if stored.Scores[teamA] != 0 {
+		t.Fatalf("stored score after Easy discard = %d, want 0", stored.Scores[teamA])
 	}
-	stored := reg.Get(gameID)
-	discardedID := stored.CurrentEntry.ID
-	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("Penalty: %v", err)
-	}
-	stored = reg.Get(gameID)
 	if len(stored.PenaltyHold) != 0 {
 		t.Fatalf("PenaltyHold = %d after Easy discard, want 0", len(stored.PenaltyHold))
 	}
-	// The Entry is back in play immediately: either drawn again into the hand or waiting in the Hat.
 	inPlay := hatHasEntryID(stored, discardedID) ||
 		(stored.CurrentEntry != nil && stored.CurrentEntry.ID == discardedID)
 	if !inPlay {
 		t.Fatalf("discarded Entry %q not back in play after Easy discard", discardedID)
 	}
-}
-
-// TestEasyDiscardNoPenaltyHold: an Easy discard never parks the Entry in the Penalty hold — it
-// returns to the Hat immediately (no −1, no hold). Draw restrictions no longer exist in either mode
-// (ADR 0018), so the only Easy-specific state to assert is the empty hold.
-func TestEasyDiscardNoPenaltyHold(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("Penalty: %v", err)
-	}
-	stored := reg.Get(gameID)
-	if len(stored.PenaltyHold) != 0 {
-		t.Fatalf("PenaltyHold = %d after Easy discard, want 0", len(stored.PenaltyHold))
-	}
-	if stored.Scores[teamA] != 0 {
-		t.Fatalf("score after Easy discard = %d, want 0", stored.Scores[teamA])
+	if len(stored.TurnLog) != 0 {
+		t.Fatalf("TurnLog = %d rows after Easy discard, want 0", len(stored.TurnLog))
 	}
 }
 
@@ -114,25 +84,6 @@ func TestEasyDiscardSameEntryRedrawableAndTurnContinues(t *testing.T) {
 	}
 	if !stored.InTurnProgress() {
 		t.Fatalf("Turn ended after Easy discard of last Entry, want still in progress")
-	}
-}
-
-// TestEasyDiscardLeavesNoRecapRow: after an Easy discard the Turn log carries no row for the
-// discarded Entry, so recap never offers it as a Penalty to revise (the discard shows only as the
-// running tally, folded client-side from entryPenalized).
-func TestEasyDiscardLeavesNoRecapRow(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie", "Rubber duck")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	if _, err := reg.Penalty(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("Penalty: %v", err)
-	}
-	stored := reg.Get(gameID)
-	if len(stored.TurnLog) != 0 {
-		t.Fatalf("TurnLog = %d rows after Easy discard, want 0", len(stored.TurnLog))
 	}
 }
 

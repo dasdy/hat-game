@@ -122,7 +122,7 @@ and penalty-hold still covered via keepers).
 
 ### B. Registry Easy penalty assertion merge
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/registry/play_penalty_easy_test.go` (and Create-defaults if folding the default
 mode assert into chunk C)
