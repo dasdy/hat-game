@@ -52,6 +52,20 @@ function last(canvases: CanvasView[]): CanvasView {
   return canvases[canvases.length - 1]
 }
 
+function paintCommittedStroke(
+  socket: ReturnType<typeof connect>['socket'],
+  canvases: CanvasView[],
+) {
+  socket.receive(drawingSnapshot())
+  socket.receive({
+    seq: 5,
+    type: 'strokeStarted',
+    payload: { id: 's1', color: '#000', width: 5, point: { x: 0.1, y: 0.1 } },
+  })
+  socket.receive({ seq: 5, type: 'strokeEnded', payload: { id: 's1' } })
+  expect(last(canvases).strokes).toHaveLength(1)
+}
+
 describe('GameConnection drawing canvas', () => {
   it('folds a relayed stroke (start → points → end) into the canvas', () => {
     const { socket, canvases } = connect()
@@ -97,51 +111,41 @@ describe('GameConnection drawing canvas', () => {
     expect(last(canvases).strokes).toHaveLength(2)
   })
 
-  it('clears the canvas when the Entry is guessed', () => {
-    const { socket, canvases } = connect()
-    socket.receive(drawingSnapshot())
-    socket.receive({
-      seq: 5,
-      type: 'strokeStarted',
-      payload: { id: 's1', color: '#000', width: 5, point: { x: 0.1, y: 0.1 } },
-    })
-    socket.receive({ seq: 5, type: 'strokeEnded', payload: { id: 's1' } })
-    expect(last(canvases).strokes).toHaveLength(1)
-
-    // entryGuessed advances the sequence; it both folds the next Turn and clears the canvas.
-    socket.receive({
+  it.each([
+    {
+      name: 'entryGuessed',
       seq: 6,
       type: 'entryGuessed',
       payload: {
-        turn: { phase: 'inProgress', teamId: 'p1', describerId: 'p1' },
+        turn: { phase: 'inProgress' as const, teamId: 'p1', describerId: 'p1' },
         hatSize: 2,
         scores: { p1: 1 },
       },
-    })
-    expect(last(canvases).strokes).toHaveLength(0)
-    expect(last(canvases).liveStroke).toBeNull()
-  })
-
-  it('clears the canvas when the Turn ends', () => {
-    const { socket, canvases } = connect()
-    socket.receive(drawingSnapshot())
-    socket.receive({
-      seq: 5,
-      type: 'strokeStarted',
-      payload: { id: 's1', color: '#000', width: 5, point: { x: 0.1, y: 0.1 } },
-    })
-    socket.receive({ seq: 5, type: 'strokeEnded', payload: { id: 's1' } })
-    expect(last(canvases).strokes).toHaveLength(1)
-
-    socket.receive({
+    },
+    {
+      name: 'turnEnded',
       seq: 6,
       type: 'turnEnded',
       payload: {
-        turn: { phase: 'awaitingStart', teamId: 'p1', describerId: 'p2' },
+        turn: {
+          phase: 'awaitingStart' as const,
+          teamId: 'p1',
+          describerId: 'p2',
+        },
         hatSize: 2,
         scores: { p1: 0 },
       },
-    })
+    },
+    {
+      name: 'strokeCleared',
+      seq: 5,
+      type: 'strokeCleared',
+      payload: {},
+    },
+  ] as const)('clears the canvas on $name', ({ seq, type, payload }) => {
+    const { socket, canvases } = connect()
+    paintCommittedStroke(socket, canvases)
+    socket.receive({ seq, type, payload })
     expect(last(canvases).strokes).toHaveLength(0)
     expect(last(canvases).liveStroke).toBeNull()
   })
@@ -321,22 +325,6 @@ describe('GameConnection drawing canvas', () => {
     expect(socket.sent[1]).toEqual({ type: 'strokeUndo' })
   })
 
-  it('clears the canvas on strokeCleared relay', () => {
-    const { socket, canvases } = connect()
-    socket.receive(drawingSnapshot())
-    socket.receive({
-      seq: 5,
-      type: 'strokeStarted',
-      payload: { id: 's1', color: '#000', width: 5, point: { x: 0.1, y: 0.1 } },
-    })
-    socket.receive({ seq: 5, type: 'strokeEnded', payload: { id: 's1' } })
-    expect(last(canvases).strokes).toHaveLength(1)
-
-    socket.receive({ seq: 5, type: 'strokeCleared', payload: {} })
-    expect(last(canvases).strokes).toHaveLength(0)
-    expect(last(canvases).liveStroke).toBeNull()
-  })
-
   it('optimistically clears the Describer canvas and sends strokeClear', () => {
     const { connection, socket, canvases } = connect()
     socket.receive(drawingSnapshot())
@@ -474,35 +462,5 @@ describe('GameConnection drawing canvas', () => {
       },
     })
     expect(last(canvases).liveStroke?.id).toBe('next')
-  })
-
-  it('does not duplicate ink when a snapshot already contains the relayed stroke', () => {
-    const { socket, canvases } = connect()
-    socket.receive(
-      drawingSnapshot(
-        [
-          {
-            id: 's1',
-            color: '#ff5a5f',
-            width: 5,
-            points: [{ x: 0.1, y: 0.2 }],
-          },
-        ],
-        4,
-      ),
-    )
-    socket.receive({
-      seq: 5,
-      type: 'strokeStarted',
-      payload: {
-        id: 's1',
-        color: '#ff5a5f',
-        width: 5,
-        point: { x: 0.1, y: 0.2 },
-        canvasGen: 4,
-      },
-    })
-    expect(last(canvases).strokes).toHaveLength(1)
-    expect(last(canvases).liveStroke).toBeNull()
   })
 })

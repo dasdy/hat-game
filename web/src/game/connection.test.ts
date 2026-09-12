@@ -543,8 +543,8 @@ describe('GameConnection', () => {
     }
   })
 
-  it('folds team and stage deltas', () => {
-    const { socket, states } = connect()
+  it('requests a snapshot when stageChanged enters submission', () => {
+    const { socket } = connect()
     socket.open()
     socket.receive({
       seq: 0,
@@ -569,92 +569,13 @@ describe('GameConnection', () => {
         ],
       },
     })
+    socket.sent.length = 0
     socket.receive({
       seq: 1,
-      type: 'playerTeamChanged',
-      payload: { playerId: 'p1', teamId: 't1' },
-    })
-    socket.receive({
-      seq: 2,
-      type: 'teamRenamed',
-      payload: { teamId: 't1', name: 'Blues' },
-    })
-    socket.receive({
-      seq: 3,
-      type: 'teamAdded',
-      payload: { team: { id: 't3', name: 'Team 3' } },
-    })
-    socket.receive({
-      seq: 4,
       type: 'stageChanged',
       payload: { stage: 'submission', entriesPerPlayer: 5 },
     })
-
-    const latest = states.at(-1)
-    expect(latest?.players[0]?.teamId).toBe('t1')
-    expect(latest?.teams.find((team) => team.id === 't1')?.name).toBe('Blues')
-    expect(latest?.teams).toHaveLength(3)
-    expect(latest?.stage).toBe('submission')
-    // The quota rides the stage delta, so the writer view never flashes a 0 limit pre-snapshot.
-    expect(latest?.entriesPerPlayer).toBe(5)
-  })
-
-  it('folds submission snapshot fields and entrySubmitted deltas', () => {
-    const { socket, states } = connect()
-    socket.open()
-    socket.receive({
-      seq: 0,
-      type: 'snapshot',
-      payload: {
-        id: 'game-1',
-        joinCode: 'HATX7',
-        stage: 'submission',
-        hostId: 'p1',
-        teams: [{ id: 't1', name: 'Team 1' }],
-        players: [
-          {
-            id: 'p1',
-            nickname: 'Mara',
-            teamId: 't1',
-            isHost: true,
-            connected: true,
-          },
-        ],
-        entriesPerPlayer: 5,
-        myEntries: [{ id: 'e1', text: 'Marie Curie' }],
-        submissionProgress: {
-          doneCount: 0,
-          totalPlayers: 1,
-          players: [{ playerId: 'p1', count: 1, done: false }],
-        },
-      },
-    })
-    socket.receive({
-      seq: 0,
-      type: 'welcome',
-      payload: { playerId: 'p1', rejoinToken: 'tok' },
-    })
-    socket.receive({
-      seq: 1,
-      type: 'entrySubmitted',
-      payload: {
-        playerId: 'p1',
-        count: 2,
-        done: false,
-        entry: { id: 'e2', text: 'Rubber duck' },
-      },
-    })
-
-    const latest = states.at(-1)
-    expect(latest?.entriesPerPlayer).toBe(5)
-    expect(latest?.myEntries).toEqual([
-      { id: 'e1', text: 'Marie Curie' },
-      { id: 'e2', text: 'Rubber duck' },
-    ])
-    expect(latest?.submissionProgress?.players[0]).toMatchObject({
-      count: 2,
-      done: false,
-    })
+    expect(socket.sent).toContainEqual({ type: 'requestSnapshot' })
   })
 
   // Opens a connection seated as author p1 in Submission with one existing Entry, ready for
@@ -729,6 +650,28 @@ describe('GameConnection', () => {
       { id: 'e1', text: 'Marie Curie' },
       { id: 'e2', text: 'Rubber duck' },
     ])
+  })
+
+  it('advances lastSeq on an unmatched entrySubmitted echo', () => {
+    const { socket, states } = submissionSeated()
+    socket.sent.length = 0
+    socket.receive({
+      seq: 1,
+      type: 'entrySubmitted',
+      payload: {
+        playerId: 'p1',
+        count: 2,
+        done: false,
+        entry: { id: 'e2', text: 'Rubber duck' },
+      },
+    })
+    socket.receive({
+      seq: 2,
+      type: 'playerRenamed',
+      payload: { playerId: 'p1', nickname: 'Mara2' },
+    })
+    expect(socket.sent).not.toContainEqual({ type: 'requestSnapshot' })
+    expect(states.at(-1)?.players[0]?.nickname).toBe('Mara2')
   })
 
   it('applies an optimistic edit instantly and converges on the echo', () => {

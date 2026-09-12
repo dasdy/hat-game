@@ -254,7 +254,7 @@ mode assert into chunk C)
 
 ### H. Web layering. Connection vs fold vs canvasStore
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `web/src/game/connection.test.ts`, `web/src/game/foldGameEvent.test.ts`,
 `web/src/game/connection.strokes.test.ts`, `web/src/drawing/canvasStore.test.ts`
