@@ -202,7 +202,7 @@ mode assert into chunk C)
 
 ### F. Registry recap reject (+ optional revise matrix)
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/registry/play_recap_test.go`
 

@@ -274,89 +274,65 @@ func reachRecap(t *testing.T, reg *Registry, gameID, describerID string) {
 	}
 }
 
-func TestRecapCommandsRejectWrongStage(t *testing.T) {
+func TestRecapCommandRejections(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	// A freshly created Game is in Configuration, never Play: recap commands are out of stage.
-	game := mustCreate(t, reg)
-
-	_, confirmErr := reg.ConfirmTurnRecap(game.ID, "anyone")
-	assertCommandError(t, confirmErr, "WRONG_STAGE")
-
-	_, reviseErr := reg.ReviseTurnOutcome(game.ID, "anyone", nil)
-	assertCommandError(t, reviseErr, "WRONG_STAGE")
-}
-
-func TestRecapCommandsRejectNotInRecap(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
-	describer := players[0].Player.ID
-	if _, err := reg.StartTurn(gameID, describer); err != nil {
+	configGame := mustCreate(t, reg)
+	liveID, livePlayers, _, _ := reachPlay(t, reg, "Marie Curie")
+	liveDescriber := livePlayers[0].Player.ID
+	if _, err := reg.StartTurn(liveID, liveDescriber); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-
-	// The Turn is in progress, not recap, so the recap commands are rejected before any mutation.
-	_, confirmErr := reg.ConfirmTurnRecap(gameID, describer)
-	assertCommandError(t, confirmErr, "NOT_IN_RECAP")
-
-	_, reviseErr := reg.ReviseTurnOutcome(gameID, describer, nil)
-	assertCommandError(t, reviseErr, "NOT_IN_RECAP")
-
-	if reg.Get(gameID).Phase != domain.PhaseInProgress {
-		t.Fatal("rejected recap command changed the Turn phase")
+	recapID, recapPlayers, recapTeam, _ := reachPlay(t, reg, "Marie Curie")
+	useHardPenalty(t, reg, recapID)
+	recapDescriber := recapPlayers[0].Player.ID
+	reachRecap(t, reg, recapID, recapDescriber)
+	recapScore := reg.Get(recapID).Scores[recapTeam]
+	recapEntry := reg.Get(recapID).TurnLog[0].EntryID
+	cases := []struct {
+		name, gameID, actor, wantCode, scoreUnit string
+		revise, checkPhase, checkScore           bool
+		revisions                                []domain.TurnRevision
+		wantPhase                                domain.TurnPhase
+		wantScore                                int
+	}{
+		{name: "confirm wrong stage", gameID: configGame.ID, actor: "anyone", wantCode: "WRONG_STAGE"},
+		{name: "revise wrong stage", gameID: configGame.ID, actor: "anyone", revise: true, wantCode: "WRONG_STAGE"},
+		{name: "confirm not in recap", gameID: liveID, actor: liveDescriber,
+			wantCode: "NOT_IN_RECAP", wantPhase: domain.PhaseInProgress, checkPhase: true},
+		{name: "revise not in recap", gameID: liveID, actor: liveDescriber, revise: true,
+			wantCode: "NOT_IN_RECAP", wantPhase: domain.PhaseInProgress, checkPhase: true},
+		{name: "confirm non-describer", gameID: recapID, actor: recapPlayers[1].Player.ID,
+			wantCode: notDescriberCode, wantPhase: domain.PhaseRecap, checkPhase: true,
+			scoreUnit: recapTeam, wantScore: recapScore, checkScore: true},
+		{name: "revise non-describer", gameID: recapID, actor: recapPlayers[1].Player.ID, revise: true,
+			wantCode: notDescriberCode, wantPhase: domain.PhaseRecap, checkPhase: true,
+			scoreUnit: recapTeam, wantScore: recapScore, checkScore: true},
+		{name: "revise invalid outcome", gameID: recapID, actor: recapDescriber, revise: true,
+			revisions: []domain.TurnRevision{{EntryID: recapEntry, Outcome: "bogus"}}, wantCode: "INVALID_OUTCOME"},
+		{name: "revise unknown entry", gameID: recapID, actor: recapDescriber, revise: true,
+			revisions: []domain.TurnRevision{{EntryID: "no-such-entry", Outcome: domain.TurnOutcomePenalty}},
+			wantCode:  "ENTRY_NOT_FOUND"},
 	}
-}
-
-func TestRecapCommandsRejectNonDescriber(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
-	describer := players[0].Player.ID
-	reachRecap(t, reg, gameID, describer)
-	scoreBefore := reg.Get(gameID).Scores[teamA]
-
-	_, confirmErr := reg.ConfirmTurnRecap(gameID, players[1].Player.ID)
-	assertCommandError(t, confirmErr, notDescriberCode)
-
-	_, reviseErr := reg.ReviseTurnOutcome(gameID, players[1].Player.ID, nil)
-	assertCommandError(t, reviseErr, notDescriberCode)
-
-	stored := reg.Get(gameID)
-	if stored.Phase != domain.PhaseRecap {
-		t.Fatal("rejected non-describer recap command left the recap phase")
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			var err error
+			if testCase.revise {
+				_, err = reg.ReviseTurnOutcome(testCase.gameID, testCase.actor, testCase.revisions)
+			} else {
+				_, err = reg.ConfirmTurnRecap(testCase.gameID, testCase.actor)
+			}
+			assertCommandError(t, err, testCase.wantCode)
+			stored := reg.Get(testCase.gameID)
+			if testCase.checkPhase && stored.Phase != testCase.wantPhase {
+				t.Fatalf("phase = %v, want %v", stored.Phase, testCase.wantPhase)
+			}
+			if testCase.checkScore && stored.Scores[testCase.scoreUnit] != testCase.wantScore {
+				t.Fatalf("score = %d, want %d", stored.Scores[testCase.scoreUnit], testCase.wantScore)
+			}
+		})
 	}
-	if stored.Scores[teamA] != scoreBefore {
-		t.Fatalf("rejected non-describer recap command changed the score: %d -> %d", scoreBefore, stored.Scores[teamA])
-	}
-}
-
-func TestReviseTurnOutcomeRejectsInvalidOutcome(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
-	describer := players[0].Player.ID
-	reachRecap(t, reg, gameID, describer)
-	entryID := reg.Get(gameID).TurnLog[0].EntryID
-
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
-		{EntryID: entryID, Outcome: "bogus"},
-	})
-	assertCommandError(t, err, "INVALID_OUTCOME")
-}
-
-func TestReviseTurnOutcomeRejectsUnknownEntry(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
-	useHardPenalty(t, reg, gameID)
-	describer := players[0].Player.ID
-	reachRecap(t, reg, gameID, describer)
-
-	_, err := reg.ReviseTurnOutcome(gameID, describer, []domain.TurnRevision{
-		{EntryID: "no-such-entry", Outcome: domain.TurnOutcomePenalty},
-	})
-	assertCommandError(t, err, "ENTRY_NOT_FOUND")
 }
 
 // A mixed revision batch must leave earlier rows untouched when a later revision fails.
