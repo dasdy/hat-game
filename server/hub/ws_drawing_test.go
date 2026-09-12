@@ -236,6 +236,35 @@ func TestDrawingStrokeFillAndUndoRelay(t *testing.T) {
 	}
 }
 
+func TestDrawingStrokeClearRelay(t *testing.T) {
+	t.Parallel()
+	reg := registry.NewRegistry()
+	srv := httptest.NewServer(testHandler(reg, New()))
+	defer srv.Close()
+	gameID, describer, watchers := startDrawingTurn(t, srv, reg)
+
+	sendCommand(t, describer, "strokeStart", strokeStartCmd{
+		ID: "s1", Color: "#ff5a5f", Width: 5, Point: registry.StrokePointWire{X: 0.1, Y: 0.1},
+	})
+	drainAll(t, eventStrokeStarted, watchers...)
+	sendCommand(t, describer, "strokeEnd", strokeEndCmd{ID: "s1"})
+	drainAll(t, eventStrokeEnded, watchers...)
+	if len(reg.Get(gameID).Strokes) != 1 {
+		t.Fatalf("buffer before clear = %d strokes, want 1", len(reg.Get(gameID).Strokes))
+	}
+
+	sendCommand(t, describer, "strokeClear", struct{}{})
+	for _, w := range watchers {
+		got := payloadMap(t, expect(t, w, eventStrokeCleared))
+		if _, leaked := got["entry"]; leaked {
+			t.Fatalf("strokeClear relay carried Entry text")
+		}
+	}
+	if len(reg.Get(gameID).Strokes) != 0 {
+		t.Fatalf("buffer after clear = %d strokes, want 0", len(reg.Get(gameID).Strokes))
+	}
+}
+
 func TestDrawingStrokePointsFloodThrottled(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()

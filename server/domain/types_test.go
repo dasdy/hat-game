@@ -19,3 +19,21 @@ func TestStageString(t *testing.T) {
 		}
 	}
 }
+
+func TestGotItBoundaryString(t *testing.T) {
+	t.Parallel()
+	cases := map[GotItBoundary]string{
+		GotItContinue:     "continue",
+		GotItTurnEnded:    "turn_ended",
+		GotItRoundEnded:   "round_ended",
+		GotItRoundCarry:   "round_carry",
+		GotItFinished:     "finished",
+		GotItEnterRecap:   "enter_recap",
+		GotItBoundary(99): "unknown",
+	}
+	for boundary, want := range cases {
+		if got := boundary.String(); got != want {
+			t.Fatalf("GotItBoundary(%d).String() = %q, want %q", boundary, got, want)
+		}
+	}
+}
