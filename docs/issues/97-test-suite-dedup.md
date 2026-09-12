@@ -377,7 +377,7 @@ reachable, fewer clones."
 
 ### M. Main package reaper progress table
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/reaper_test.go`
 
