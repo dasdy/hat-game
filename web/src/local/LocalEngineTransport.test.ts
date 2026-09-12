@@ -188,9 +188,29 @@ describe('LocalEngineTransport drawing canvas', () => {
     expect(last(canvases).liveStroke).toBeNull()
   })
 
-  it('clears the canvas when the entry is guessed', () => {
-    // Transport dispatches with Date.now(); pin wall clock to the turn's start
-    // so live scoring is not rejected as past-deadline.
+  it.each([
+    {
+      name: 'entryGuessed',
+      run: (actions: ReturnType<LocalEngineTransport['getActions']>) => {
+        actions.gotIt()
+      },
+    },
+    {
+      name: 'turnEnded',
+      run: (
+        _actions: ReturnType<LocalEngineTransport['getActions']>,
+        state: LocalEngineState,
+      ) => {
+        vi.advanceTimersByTime(state.turnDurationSec * 1000 + 2000)
+      },
+    },
+    {
+      name: 'strokeCleared',
+      run: (actions: ReturnType<LocalEngineTransport['getActions']>) => {
+        actions.strokeClear()
+      },
+    },
+  ])('clears the canvas on $name', ({ run }) => {
     vi.useFakeTimers()
     vi.setSystemTime(BASE_NOW + 3000)
 
@@ -225,52 +245,9 @@ describe('LocalEngineTransport drawing canvas', () => {
     })
     expect(last(canvases).strokes).toHaveLength(1)
 
-    actions.gotIt()
+    run(actions, state)
     expect(last(canvases).strokes).toHaveLength(0)
     expect(last(canvases).liveStroke).toBeNull()
-
-    vi.useRealTimers()
-  })
-
-  it('clears the canvas when the turn times out', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(BASE_NOW + 3000)
-
-    let state = reachRound2Drawing()
-    const describer = state.describerId
-    state = apply(
-      state,
-      { type: 'activatePlayer', payload: { playerId: describer } },
-      BASE_NOW + 3000,
-    )
-    state = apply(state, { type: 'startTurn' }, BASE_NOW + 3000)
-
-    const canvases: CanvasView[] = []
-    const transport = new LocalEngineTransport(state)
-    transport.subscribe({
-      onState: vi.fn(),
-      onCanvas: (canvas) => canvases.push(canvas),
-    })
-
-    transport.getActions().strokeStart({
-      id: 's1',
-      color: '#000',
-      width: 5,
-      points: [{ x: 0.1, y: 0.1 }],
-    })
-    transport.getActions().strokeEnd({
-      id: 's1',
-      color: '#000',
-      width: 5,
-      points: [{ x: 0.1, y: 0.1 }],
-    })
-    expect(last(canvases).strokes).toHaveLength(1)
-
-    vi.advanceTimersByTime(state.turnDurationSec * 1000 + 2000)
-    expect(last(canvases).strokes).toHaveLength(0)
-    expect(last(canvases).liveStroke).toBeNull()
-
-    vi.useRealTimers()
   })
 
   it('applies penalty through the transport without wrongStage error', () => {
