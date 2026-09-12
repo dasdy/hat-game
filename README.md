@@ -80,9 +80,8 @@ Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md]
 
 ## Development
 
-Prerequisites: Make, plus the Go / Node / golangci-lint versions pinned in `mise.toml`
-(currently Go 1.26.8, Node 26.8.1, golangci-lint 2.13.2). Optional:
-[pre-commit](https://pre-commit.com/).
+Prerequisites: Make, plus the Go / Node / golangci-lint versions pinned in `mise.toml`.
+Optional: [pre-commit](https://pre-commit.com/).
 
 The simplest way to get exactly those versions — the same ones CI installs — is
 [mise](https://mise.jdx.dev/):

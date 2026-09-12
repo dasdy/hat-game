@@ -43,7 +43,8 @@ running both suites. See `testdata/parity/README.md`.
 `mise.toml` pins the toolchain (Go, Node, golangci-lint) and CI installs from that same file.
 Run under `mise`. An ambient Go newer than the pinned golangci-lint makes `make check` panic
 inside the linter's type checker while `go build` and `go test` stay green. Bump the pins
-together. `Dockerfile` and `.pre-commit-config.yaml` carry their own copies of the same versions.
+together. `Dockerfile` and `.pre-commit-config.yaml` carry their own copies of the same
+versions; `TestToolchainPinsInSync` fails if those copies drift from `mise.toml`.
 
 ADR 0013's `domain` / `registry` / `hub` package table is the layout now: phases 0-3 all landed
 (issue 89). `server/domain` is the pure model -- `Game`, the enums, and the
