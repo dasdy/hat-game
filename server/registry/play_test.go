@@ -36,59 +36,164 @@ func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
 func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	game := mustCreate(t, reg, domain.GameParams{TurnDuration: 3 * time.Second})
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
-	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
-		t.Fatalf("SubmitEntry: %v", err)
+	lobbyTurn := 90
+	cases := []struct {
+		name     string
+		params   []domain.GameParams
+		lobbySec *int
+		want     time.Duration
+	}{
+		{"create params", []domain.GameParams{{TurnDuration: 3 * time.Second}}, nil, 3 * time.Second},
+		{"lobby settings", nil, &lobbyTurn, 90 * time.Second},
 	}
-	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
-		t.Fatalf("StartPlay: %v", err)
-	}
-	if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	if got := reg.Get(game.ID).Deadline; !got.Equal(now.Add(3 * time.Second)) {
-		t.Fatalf("deadline = %v, want %v", got, now.Add(3*time.Second))
-	}
-}
-
-func TestStartTurnHonorsLobbyConfiguredTurnDuration(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := withClock(now)
-	game := mustCreate(t, reg)
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	wantTurn := 90
-	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &wantTurn, nil, nil); err != nil {
-		t.Fatalf("UpdateSettings: %v", err)
-	}
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
-	if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
-		t.Fatalf("SubmitEntry: %v", err)
-	}
-	if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
-		t.Fatalf("StartPlay: %v", err)
-	}
-	if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	if got := reg.Get(game.ID).Deadline; !got.Equal(now.Add(time.Duration(wantTurn) * time.Second)) {
-		t.Fatalf("deadline = %v, want %v", got, now.Add(time.Duration(wantTurn)*time.Second))
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			reg := withClock(now)
+			game := mustCreate(t, reg, testCase.params...)
+			players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
+			if testCase.lobbySec != nil {
+				if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, testCase.lobbySec, nil, nil); err != nil {
+					t.Fatalf("UpdateSettings: %v", err)
+				}
+			}
+			assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
+			lockRosterOK(t, reg, game.ID)
+			if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "Marie Curie"); err != nil {
+				t.Fatalf("SubmitEntry: %v", err)
+			}
+			if _, err := reg.StartPlay(game.ID, asHost(t, reg, game.ID)); err != nil {
+				t.Fatalf("StartPlay: %v", err)
+			}
+			if _, err := reg.StartTurn(game.ID, players[0].Player.ID); err != nil {
+				t.Fatalf("StartTurn: %v", err)
+			}
+			if got := reg.Get(game.ID).Deadline; !got.Equal(now.Add(testCase.want)) {
+				t.Fatalf("deadline = %v, want %v", got, now.Add(testCase.want))
+			}
+		})
 	}
 }
 
-func TestStartTurnRejectsNonDescriber(t *testing.T) {
+//nolint:gocognit,cyclop,funlen // five reject rows keep per-command idle asserts
+func TestStartTurnGotItPenaltyRejects(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
-
-	// players[1] is on the active Team but is not the Describer for this Turn.
-	_, err := reg.StartTurn(gameID, players[1].Player.ID)
-	assertCommandError(t, err, notDescriberCode)
+	cases := []struct {
+		name       string
+		wantCode   string
+		hard       bool
+		startTurn  bool
+		otherActor bool
+		act        func(reg *Registry, gameID, actorID string) error
+		after      func(t *testing.T, before, after *domain.Game, teamA string)
+	}{
+		{
+			name:       "start turn non-describer",
+			wantCode:   notDescriberCode,
+			otherActor: true,
+			act: func(reg *Registry, gameID, actorID string) error {
+				_, err := reg.StartTurn(gameID, actorID)
+				return err
+			},
+		},
+		{
+			name:       "got it non-describer",
+			wantCode:   notDescriberCode,
+			startTurn:  true,
+			otherActor: true,
+			act: func(reg *Registry, gameID, actorID string) error {
+				_, err := reg.GotIt(gameID, actorID, "")
+				return err
+			},
+			after: func(t *testing.T, before, after *domain.Game, teamA string) {
+				t.Helper()
+				if after.CurrentEntry == nil || after.CurrentEntry.ID != before.CurrentEntry.ID {
+					t.Fatal("rejected GotIt by non-describer changed the in-hand Entry")
+				}
+				if after.Scores[teamA] != 0 {
+					t.Fatalf("score after rejected GotIt = %d, want 0", after.Scores[teamA])
+				}
+			},
+		},
+		{
+			name:     "got it without active turn",
+			wantCode: "TURN_NOT_ACTIVE",
+			act: func(reg *Registry, gameID, actorID string) error {
+				_, err := reg.GotIt(gameID, actorID, "")
+				return err
+			},
+			after: func(t *testing.T, _, after *domain.Game, teamA string) {
+				t.Helper()
+				if after.CurrentEntry != nil {
+					t.Fatal("rejected GotIt without active Turn consumed or drew an Entry")
+				}
+				if after.Scores[teamA] != 0 {
+					t.Fatalf("score after rejected GotIt = %d, want 0", after.Scores[teamA])
+				}
+			},
+		},
+		{
+			name:       "penalty non-describer",
+			wantCode:   notDescriberCode,
+			hard:       true,
+			startTurn:  true,
+			otherActor: true,
+			act: func(reg *Registry, gameID, actorID string) error {
+				_, err := reg.Penalty(gameID, actorID)
+				return err
+			},
+			after: func(t *testing.T, before, after *domain.Game, teamA string) {
+				t.Helper()
+				if after.CurrentEntry == nil || after.CurrentEntry.ID != before.CurrentEntry.ID {
+					t.Fatal("rejected Penalty by non-describer changed the in-hand Entry")
+				}
+				if len(after.PenaltyHold) != 0 {
+					t.Fatalf("penalty hold = %d, want 0 after rejected Penalty", len(after.PenaltyHold))
+				}
+				if after.Scores[teamA] != 0 {
+					t.Fatalf("score after rejected Penalty = %d, want 0", after.Scores[teamA])
+				}
+			},
+		},
+		{
+			name:     "penalty without active entry",
+			wantCode: "TURN_NOT_ACTIVE",
+			hard:     true,
+			act: func(reg *Registry, gameID, actorID string) error {
+				_, err := reg.Penalty(gameID, actorID)
+				return err
+			},
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			reg := NewRegistry()
+			gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
+			if testCase.hard {
+				useHardPenalty(t, reg, gameID)
+			}
+			describer := players[0].Player.ID
+			if testCase.startTurn {
+				if _, err := reg.StartTurn(gameID, describer); err != nil {
+					t.Fatalf("StartTurn: %v", err)
+				}
+			}
+			before := reg.Get(gameID)
+			if testCase.startTurn && before.CurrentEntry == nil {
+				t.Fatal("StartTurn did not draw an Entry")
+			}
+			actorID := describer
+			if testCase.otherActor {
+				actorID = players[1].Player.ID
+			}
+			err := testCase.act(reg, gameID, actorID)
+			assertCommandError(t, err, testCase.wantCode)
+			if testCase.after != nil {
+				testCase.after(t, before, reg.Get(gameID), teamA)
+			}
+		})
+	}
 }
 
 func TestStartTurnRejectsWhenTurnAlreadyActive(t *testing.T) {
@@ -140,50 +245,6 @@ func TestStartTurnRejectsEmptyHat(t *testing.T) {
 	}
 	if len(stored.Hat) != 0 {
 		t.Fatalf("hat size = %d, want 0 after rejected StartTurn", len(stored.Hat))
-	}
-}
-
-func TestGotItRejectsWithoutActiveTurn(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
-	describer := players[0].Player.ID
-
-	_, err := reg.GotIt(gameID, describer, "")
-	assertCommandError(t, err, "TURN_NOT_ACTIVE")
-
-	stored := reg.Get(gameID)
-	if stored.CurrentEntry != nil {
-		t.Fatal("rejected GotIt without active Turn consumed or drew an Entry")
-	}
-	if stored.Scores[teamA] != 0 {
-		t.Fatalf("score after rejected GotIt = %d, want 0", stored.Scores[teamA])
-	}
-}
-
-func TestGotItRejectsNonDescriber(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
-	describer := players[0].Player.ID
-	if _, err := reg.StartTurn(gameID, describer); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	before := reg.Get(gameID)
-	if before.CurrentEntry == nil {
-		t.Fatal("StartTurn did not draw an Entry")
-	}
-	entryID := before.CurrentEntry.ID
-
-	_, err := reg.GotIt(gameID, players[1].Player.ID, "")
-	assertCommandError(t, err, notDescriberCode)
-
-	after := reg.Get(gameID)
-	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {
-		t.Fatal("rejected GotIt by non-describer changed the in-hand Entry")
-	}
-	if after.Scores[teamA] != 0 {
-		t.Fatalf("score after rejected GotIt = %d, want 0", after.Scores[teamA])
 	}
 }
 

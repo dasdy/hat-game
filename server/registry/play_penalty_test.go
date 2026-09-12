@@ -384,36 +384,6 @@ func TestPenaltyThenGotItCoexist(t *testing.T) {
 	}
 }
 
-func TestPenaltyRejectsNonDescriber(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, teamA, _ := reachPlay(t, reg, "Marie Curie")
-	useHardPenalty(t, reg, gameID)
-	describer := players[0].Player.ID
-	if _, err := reg.StartTurn(gameID, describer); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	before := reg.Get(gameID)
-	if before.CurrentEntry == nil {
-		t.Fatal("StartTurn did not draw an Entry")
-	}
-	entryID := before.CurrentEntry.ID
-
-	_, err := reg.Penalty(gameID, players[1].Player.ID)
-	assertCommandError(t, err, "NOT_DESCRIBER")
-
-	after := reg.Get(gameID)
-	if after.CurrentEntry == nil || after.CurrentEntry.ID != entryID {
-		t.Fatal("rejected Penalty by non-describer changed the in-hand Entry")
-	}
-	if len(after.PenaltyHold) != 0 {
-		t.Fatalf("penalty hold = %d, want 0 after rejected Penalty", len(after.PenaltyHold))
-	}
-	if after.Scores[teamA] != 0 {
-		t.Fatalf("score after rejected Penalty = %d, want 0", after.Scores[teamA])
-	}
-}
-
 func TestPenaltyRejectsAfterTurnEndsFromLastEntryPenalized(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -434,17 +404,5 @@ func TestPenaltyRejectsAfterTurnEndsFromLastEntryPenalized(t *testing.T) {
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {
 		t.Fatalf("second Penalty during recap = %v, want TURN_NOT_ACTIVE", err)
-	}
-}
-
-func TestPenaltyRejectsWithoutActiveEntry(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players, _, _ := reachPlay(t, reg, "Marie Curie")
-	useHardPenalty(t, reg, gameID)
-	_, err := reg.Penalty(gameID, players[0].Player.ID)
-	var cmdErr domain.CommandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != "TURN_NOT_ACTIVE" {
-		t.Fatalf("Penalty without active Turn = %v, want TURN_NOT_ACTIVE", err)
 	}
 }

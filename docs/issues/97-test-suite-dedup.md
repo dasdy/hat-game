@@ -164,7 +164,7 @@ mode assert into chunk C)
 
 ### D. Registry play rejects + duration table
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/registry/play_test.go`, `server/registry/play_penalty_test.go`
 
