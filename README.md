@@ -133,9 +133,12 @@ make check    # lint + format check (CI gate)
 and `make test`). CI runs `make test-coverage`, which builds the embed before Go tests — match
 that locally with `make test-coverage` (or `make test` for a faster loop without thresholds).
 
-**Coverage:** `make test-coverage` runs Vitest with v8 coverage (baseline thresholds in
-`web/vitest.config.ts`; `dev/` and `screenshots/` excluded as non-production)
-and prints Go statement coverage. CI runs this target once after `make check`.
+**Coverage:** `make test-coverage` is the one command. It runs Vitest with v8 coverage
+(baseline thresholds in `web/vitest.config.ts`; `dev/` and `screenshots/` excluded as
+non-production), writes `web/coverage/coverage-summary.json` for per-file diffs, writes
+Go's `coverage.out` at the repo root, and prints a Go statement total. CI uploads the
+json-summary artifact after that target. For a local HTML view of the Go profile, run
+`go tool cover -html=coverage.out` (do not commit the HTML).
 
 Pre-commit: `pip install pre-commit && pre-commit install`, then `cd web && npm ci` before
 the first commit. Hooks run formatters and linters; re-stage if they auto-fix files.

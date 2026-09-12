@@ -33,6 +33,14 @@ jobs:
 
       - run: make check
       - run: make test-coverage
+      - name: Upload web coverage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage-summary
+          path: web/coverage/coverage-summary.json
+          retention-days: 14
+          if-no-files-found: warn
       - run: make build
       - name: Install Playwright browser
         run: cd web && npx playwright install --with-deps chromium

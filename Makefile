@@ -43,6 +43,9 @@ test: build-web
 	cd $(WEB_DIR) && npm test
 	go test -race -cover ./server/...
 
+# One true coverage run. Web machine-readable report: web/coverage/coverage-summary.json
+# (gitignored). Go profile: coverage.out at repo root (gitignored). Local HTML:
+#   go tool cover -html=coverage.out
 test-coverage: build-web
 	cd $(WEB_DIR) && npm run test:coverage
 	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
@@ -64,8 +67,9 @@ run: build
 
 clean:
 	rm -rf bin/
-	rm -rf $(WEB_DIR)/node_modules $(WEB_DIR)/dist
+	rm -rf $(WEB_DIR)/node_modules $(WEB_DIR)/dist $(WEB_DIR)/coverage
 	rm -rf $(STATIC_DIR)
+	rm -f coverage.out coverage.html
 
 fmt:
 	golangci-lint fmt ./server/...
