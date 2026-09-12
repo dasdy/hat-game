@@ -139,7 +139,7 @@ mode assert into chunk C)
 
 ### C. Registry lobby / submission / freeze tables
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/registry/config_test.go`, `server/registry/submission_test.go`,
 `server/registry/strokes_test.go` (Round2 freeze row only)
