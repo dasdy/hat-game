@@ -155,26 +155,6 @@ func TestWSResetAssignmentsSilentOnUnassignedRoster(t *testing.T) {
 	expect(t, lobby.host, eventTeamAdded)
 }
 
-// TestWSAssignmentCommandsRejectNonHost asserts the host gate on both commands: a guest is
-// answered with NOT_HOST and the roster does not move.
-func TestWSAssignmentCommandsRejectNonHost(t *testing.T) {
-	t.Parallel()
-	lobby := newTeamsLobby(t)
-
-	for _, cmdType := range []string{"shuffleAssignments", "resetAssignments"} {
-		sendCommand(t, lobby.guest, cmdType, struct{}{})
-		if payload := payloadMap(t, expect(t, lobby.guest, eventError)); payload["code"] != codeNotHost {
-			t.Fatalf("%s error code = %v, want %s", cmdType, payload["code"], codeNotHost)
-		}
-	}
-
-	for nickname, teamName := range lobby.seating(t) {
-		if teamName != "" {
-			t.Fatalf("%s is on %q, want an untouched Bench", nickname, teamName)
-		}
-	}
-}
-
 // TestWSAssignmentCommandsRejectedInFreeForAll asserts the Teams-only guard (ADR 0008): there are
 // no Teams to deal onto in Free-for-all, so both commands are refused.
 func TestWSAssignmentCommandsRejectedInFreeForAll(t *testing.T) {

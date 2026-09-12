@@ -35,6 +35,13 @@ func TestWSSendsSnapshotOnConnect(t *testing.T) {
 	if !isArray || len(players) != 0 {
 		t.Fatalf("snapshot players = %v, want an empty array", payload["players"])
 	}
+	teams, teamsArray := payload["teams"].([]any)
+	if !teamsArray || len(teams) != 2 {
+		t.Fatalf("snapshot teams = %v, want 2 teams", payload["teams"])
+	}
+	if payload["hostId"] != "" {
+		t.Fatalf("snapshot hostId = %v, want empty before join", payload["hostId"])
+	}
 }
 
 func TestWSJoinWelcomesAndBroadcastsRoster(t *testing.T) {
@@ -419,61 +426,55 @@ func TestWSHandlerPanicTearsDownOneSocket(t *testing.T) {
 
 func TestWSGameEndedPushedOnReap(t *testing.T) {
 	t.Parallel()
-	created := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := testutil.WithClock(created)
-	hub := New()
-	srv := httptest.NewServer(testHandler(reg, hub))
-	t.Cleanup(srv.Close)
-
-	game := testutil.MustCreate(t, reg)
-	conn := dialGame(t, srv, game.ID)
-
-	// Drain the initial snapshot.
-	if env := readEnvelope(t, conn); env.Type != "snapshot" {
-		t.Fatalf("first message type = %q, want snapshot", env.Type)
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name      string
+		wantStage string
+		setup     func(t *testing.T, reg *registry.Registry) string
+	}{
+		{name: "configuration", wantStage: domain.StageConfiguration.String(), setup: setupReapConfigurationGame},
+		{name: "play", wantStage: domain.StagePlay.String(), setup: setupReapPlayGame},
 	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			reg := testutil.WithClock(now)
+			hub := New()
+			srv := httptest.NewServer(testHandler(reg, hub))
+			t.Cleanup(srv.Close)
 
-	// Reaping the Game pushes the terminal event to the connected client and closes the socket.
-	reapInto(reg, hub, game.ID)
+			gameID := testCase.setup(t, reg)
+			conn := dialGame(t, srv, gameID)
+			snap := readEnvelope(t, conn)
+			if snap.Type != "snapshot" {
+				t.Fatalf("first message type = %q, want snapshot", snap.Type)
+			}
+			if stage := payloadMap(t, snap)["stage"]; stage != testCase.wantStage {
+				t.Fatalf("snapshot stage = %v, want %s", stage, testCase.wantStage)
+			}
 
-	env := readEnvelope(t, conn)
-	if env.Type != "gameEnded" {
-		t.Fatalf("message type = %q, want gameEnded", env.Type)
-	}
-	if env.Seq == 0 {
-		t.Fatalf("gameEnded seq = 0, want a monotonic value > 0")
+			reapInto(reg, hub, gameID)
+			env := readEnvelope(t, conn)
+			if env.Type != "gameEnded" {
+				t.Fatalf("message type = %q, want gameEnded", env.Type)
+			}
+			if env.Seq == 0 {
+				t.Fatalf("gameEnded seq = 0, want a monotonic value > 0")
+			}
+		})
 	}
 }
 
-func TestWSGameEndedPushedOnPlayReap(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg := testutil.WithClock(now)
-	hub := New()
-	srv := httptest.NewServer(testHandler(reg, hub))
-	t.Cleanup(srv.Close)
+func setupReapConfigurationGame(t *testing.T, reg *registry.Registry) string {
+	t.Helper()
+	return testutil.MustCreate(t, reg).ID
+}
 
+func setupReapPlayGame(t *testing.T, reg *registry.Registry) string {
+	t.Helper()
 	gameID, players, teamA, teamB := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
 	_ = players
 	_ = teamA
 	_ = teamB
-	conn := dialGame(t, srv, gameID)
-
-	snap := readEnvelope(t, conn)
-	if snap.Type != "snapshot" {
-		t.Fatalf("first message type = %q, want snapshot", snap.Type)
-	}
-	if stage := payloadMap(t, snap)["stage"]; stage != domain.StagePlay.String() {
-		t.Fatalf("snapshot stage = %v, want %s", stage, domain.StagePlay.String())
-	}
-
-	reapInto(reg, hub, gameID)
-
-	env := readEnvelope(t, conn)
-	if env.Type != "gameEnded" {
-		t.Fatalf("message type = %q, want gameEnded", env.Type)
-	}
-	if env.Seq == 0 {
-		t.Fatalf("gameEnded seq = 0, want a monotonic value > 0")
-	}
+	return gameID
 }

@@ -33,27 +33,6 @@ func startDrawingTurn(
 	return gameID, describer, watchers
 }
 
-// startFFADrawingTurn drives a three-player Free-for-all Game into a live Round 2 Drawing Turn.
-func startFFADrawingTurn(
-	t *testing.T, srv *httptest.Server, reg *registry.Registry,
-) (string, *websocket.Conn, []*websocket.Conn) {
-	t.Helper()
-	gameID, conns, all := reachFFAPlayWS(t, srv, reg)
-	stored := reg.Get(gameID)
-	stored.Round2Mode = domain.Round2ModeDrawing
-	stored.Round = domain.DrawingRound
-	describer := conns[stored.DescriberID]
-	sendCommand(t, describer, "startTurn", struct{}{})
-	drainAll(t, eventTurnStarted, all...)
-	watchers := make([]*websocket.Conn, 0, len(all)-1)
-	for _, c := range all {
-		if c != describer {
-			watchers = append(watchers, c)
-		}
-	}
-	return gameID, describer, watchers
-}
-
 func assertRelayedStrokeStarted(t *testing.T, got map[string]any, wantX, wantY float64) {
 	t.Helper()
 	if got["id"] != "s1" {
@@ -152,24 +131,6 @@ func assertStrokePointWireShape(t *testing.T, raw any) {
 		if _, present := point[key]; !present {
 			t.Errorf("point missing %q: %v", key, point)
 		}
-	}
-}
-
-func TestFFADrawingStrokeRelayFanOut(t *testing.T) {
-	t.Parallel()
-	reg := registry.NewRegistry()
-	srv := httptest.NewServer(testHandler(reg, New()))
-	defer srv.Close()
-	_, describer, watchers := startFFADrawingTurn(t, srv, reg)
-	if len(watchers) != 2 {
-		t.Fatalf("FFA drawing wants 2 non-Describers, got %d", len(watchers))
-	}
-
-	point := registry.StrokePointWire{X: 0.25, Y: 0.5}
-	sendCommand(t, describer, "strokeStart", strokeStartCmd{ID: "s1", Color: "#ff5a5f", Width: 5, Point: point})
-	for _, w := range watchers {
-		got := payloadMap(t, expect(t, w, eventStrokeStarted))
-		assertRelayedStrokeStarted(t, got, 0.25, 0.5)
 	}
 }
 

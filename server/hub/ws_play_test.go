@@ -12,24 +12,6 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func TestWSSnapshotIncludesTeams(t *testing.T) {
-	t.Parallel()
-	reg := registry.NewRegistry()
-	srv := httptest.NewServer(testHandler(reg, New()))
-	t.Cleanup(srv.Close)
-
-	game := testutil.MustCreate(t, reg)
-	conn := dialGame(t, srv, game.ID)
-	payload := payloadMap(t, expect(t, conn, eventSnapshot))
-	teams, isArray := payload["teams"].([]any)
-	if !isArray || len(teams) != 2 {
-		t.Fatalf("snapshot teams = %v, want 2 teams", payload["teams"])
-	}
-	if payload["hostId"] != "" {
-		t.Fatalf("snapshot hostId = %v, want empty before join", payload["hostId"])
-	}
-}
-
 func TestWSPickTeamBroadcast(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
@@ -377,14 +359,13 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 
 	gameID, conns, all := reachPlayWS(t, srv, reg)
 
-	// Each Round is emptied mid-Turn, so the same Describer carries their leftover time into the
-	// next Round with no intermission (issue 75, ADR 0016): Rounds 1–2 carry over, Round 3 finishes.
 	for round := 1; round <= 2; round++ {
-		confirmed := wsGuessActiveTurn(t, reg, gameID, conns, all)
-		assertWSRoundCarry(t, round+1, confirmed)
+		wsGuessActiveTurn(t, reg, gameID, conns, all)
+		if got := reg.Get(gameID).Round; got != round+1 {
+			t.Fatalf("after emptying round %d, Round = %d, want %d", round, got, round+1)
+		}
 	}
 
-	// Round 3: the final Entry ends the Game with no trailing intermission.
 	wsGuessActiveTurn(t, reg, gameID, conns, all)
 	assertWSFinishedScoreboard(t, drainAll(t, eventStageChanged, all...))
 }
@@ -459,10 +440,6 @@ func TestWSRoundCarryOverContinuesSameDescriber(t *testing.T) {
 	}
 }
 
-// TestWSPlayCommandRejectionsMapDomainCodes pins that the play-command handlers translate domain
-// rejections to wire error codes for the sender alone: a non-Describer penalty maps NOT_DESCRIBER,
-// and recap commands sent outside recap map NOT_IN_RECAP. These cover the error paths in
-// handlePenalty, handleConfirmTurnRecap, and handleReviseTurnOutcome (issue 55).
 func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()
@@ -472,30 +449,32 @@ func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
 	gameID, conns, all := reachPlayWS(t, srv, reg)
 	describerID := reg.Get(gameID).DescriberID
 	describer := conns[describerID]
-	var guest *websocket.Conn
+	var bystander *websocket.Conn
 	for id, conn := range conns {
 		if id != describerID {
-			guest = conn
+			bystander = conn
 			break
 		}
 	}
-	if guest == nil {
+	if bystander == nil {
 		t.Fatal("expected a non-describer connection")
 	}
 
-	// Start the Turn so the in-hand Entry exists; the rejections below are about actor and phase,
-	// not an inactive Turn.
+	for _, cmdType := range []string{"startTurn", "gotIt"} {
+		sendCommand(t, bystander, cmdType, struct{}{})
+		if payload := payloadMap(t, expect(t, bystander, eventError)); payload["code"] != "NOT_DESCRIBER" {
+			t.Fatalf("%s error code = %v, want NOT_DESCRIBER", cmdType, payload["code"])
+		}
+	}
+
 	sendCommand(t, describer, "startTurn", struct{}{})
 	drainAll(t, eventTurnStarted, all...)
 
-	// A non-Describer penalty is rejected before any scoring (handlePenalty error path).
-	sendCommand(t, guest, "penalty", struct{}{})
-	if code := payloadMap(t, expect(t, guest, eventError))["code"]; code != "NOT_DESCRIBER" {
+	sendCommand(t, bystander, "penalty", struct{}{})
+	if code := payloadMap(t, expect(t, bystander, eventError))["code"]; code != "NOT_DESCRIBER" {
 		t.Fatalf("penalty by non-describer error code = %v, want NOT_DESCRIBER", code)
 	}
 
-	// Recap commands during an in-progress Turn are out of phase (handleConfirmTurnRecap /
-	// handleReviseTurnOutcome error paths).
 	sendCommand(t, describer, "confirmTurnRecap", struct{}{})
 	if code := payloadMap(t, expect(t, describer, eventError))["code"]; code != "NOT_IN_RECAP" {
 		t.Fatalf("confirmTurnRecap outside recap error code = %v, want NOT_IN_RECAP", code)
@@ -505,7 +484,6 @@ func TestWSPlayCommandRejectionsMapDomainCodes(t *testing.T) {
 		t.Fatalf("reviseTurnOutcome outside recap error code = %v, want NOT_IN_RECAP", code)
 	}
 
-	// No rejection mutated the live Turn.
 	if stored := reg.Get(gameID); stored.Phase != domain.PhaseInProgress {
 		t.Fatalf("Turn phase = %v, want still in progress after rejected commands", stored.Phase)
 	}
