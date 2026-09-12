@@ -54,6 +54,6 @@ The engine should not depend on `game/` view modules.
   not be disturbed.
 - `protocol.ts` (632 lines) was checked and is fine as-is: 77 exported types, zero runtime code.
   It is a large but single-purpose contract file. Do not split it as part of this slice.
-- Connection vs fold vs canvasStore overlap cleanup is [97](97-test-suite-dedup.md) chunk H.
+- Connection vs fold vs canvasStore overlap cleanup is [97](done/97-test-suite-dedup.md) chunk H.
   Prefer absorbing that dedup into this split (or landing H before file moves) so agents do not
   fight.

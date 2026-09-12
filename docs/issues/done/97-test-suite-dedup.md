@@ -2,8 +2,8 @@
 
 ## Context
 
-The suite is large and coverage is already gated ([45](done/45-ci-and-test-infrastructure.md),
-[21](done/21-frontend-coverage-tooling.md)). Growth came from stacking cases per feature slice.
+The suite is large and coverage is already gated ([45](45-ci-and-test-infrastructure.md),
+[21](21-frontend-coverage-tooling.md)). Growth came from stacking cases per feature slice.
 That left three mechanical problems.
 
 1. **Duplicates.** The same behavior is asserted twice under different names or files.
@@ -14,7 +14,7 @@ That left three mechanical problems.
 
 This issue is the pickup list for that cleanup. It does **not** replace
 [95](95-unit-test-architecture.md) (architecture splits and coverage holes) or
-[94](94-e2e-gaps-penalty-carry-kick.md) (e2e depth still to add). Scope is unit (Go + Vitest)
+[94](../94-e2e-gaps-penalty-carry-kick.md) (e2e depth still to add). Scope is unit (Go + Vitest)
 plus **e2e-internal** consolidate. Do not drop an e2e because a unit already covers the rule.
 
 Candidate lists below were sharpened by a read-only survey of registry, hub, web unit, and e2e
@@ -36,20 +36,20 @@ Hotspots (measured by size and named candidates below).
 
 ## Acceptance criteria
 
-- [ ] Chunks A-M below are each landed in their own PR (or explicitly cancelled with a note in
+- [x] Chunks A-M below are each landed in their own PR (or explicitly cancelled with a note in
       this file). Every landed chunk follows the **Protocol for pickup agents**.
-- [ ] Coverage for touched packages does not drop on any chunk. Vitest thresholds in
+- [x] Coverage for touched packages does not drop on any chunk. Vitest thresholds in
       `web/vitest.config.ts` are never lowered. Raising them after a gain is allowed.
-- [ ] No behavioral assertion is deleted without relocating it into a merged or table case
+- [x] No behavioral assertion is deleted without relocating it into a merged or table case
       (true clones may delete the subset test after the keeper retains every assert).
-- [ ] Do-not-touch list below remains intact (parity, races, dual-engine mirrors, protocol
+- [x] Do-not-touch list below remains intact (parity, races, dual-engine mirrors, protocol
       fixtures, smoke-vs-full depth as a concept).
 
 ## Blocked by
 
 - None for the umbrella. Chunk L prefers [95](95-unit-test-architecture.md) first. Chunk H
-  coordinates with [91](91-split-foldgameevent.md). Chunk K is orthogonal to
-  [94](94-e2e-gaps-penalty-carry-kick.md) (94 adds. K removes clones only). Prefer landing K
+  coordinates with [91](../91-split-foldgameevent.md). Chunk K is orthogonal to
+  [94](../94-e2e-gaps-penalty-carry-kick.md) (94 adds. K removes clones only). Prefer landing K
   after 94 so new penalty/carry/kick specs are not written onto a suite mid-renumber.
 
 ## Protocol for pickup agents
@@ -71,7 +71,7 @@ One chunk = one agent = one PR. Stay inside the chunk file glob.
 
 ## Do not merge / do not delete
 
-- `server/registry/parity_test.go` and `web/src/local/parity.test.ts` ([86](done/86-cross-engine-parity-harness.md))
+- `server/registry/parity_test.go` and `web/src/local/parity.test.ts` ([86](86-cross-engine-parity-harness.md))
 - Race / concurrency tests (`*Race*`, `*Concurrent*`, `registry_race_test.go`, lock-contract,
   reaper snapshot/delete races, one-winner clock races)
 - Hub vs registry actor-revalidation pairs (different layers on purpose)
@@ -275,7 +275,7 @@ requestSnapshot matters), and stroke gen/dedup/fill/undo/clear twins.
 (`entryGuessed` / `turnEnded` / `strokeCleared`). Mirror the same table shape inside
 `LocalEngineTransport.test.ts` without merging the two files.
 
-**Coordinate.** [91](91-split-foldgameevent.md) will split fold tests by module. Prefer dedup
+**Coordinate.** [91](../91-split-foldgameevent.md) will split fold tests by module. Prefer dedup
 **before** or **inside** that split.
 
 **Verify.** vitest on the listed files with coverage.
@@ -332,7 +332,7 @@ requestSnapshot matters), and stroke gen/dedup/fill/undo/clear twins.
 
 **Files.** `web/e2e/`
 
-**Prefer after [94](94-e2e-gaps-penalty-carry-kick.md)** so new depth specs land on a stable ID
+**Prefer after [94](../94-e2e-gaps-penalty-carry-kick.md)** so new depth specs land on a stable ID
 map. Still allowed earlier if renumbers are coordinated.
 
 **Candidates (subtract clones first).**
@@ -391,11 +391,27 @@ alone.
 
 - [95](95-unit-test-architecture.md) owns splitting `localEngine.test.ts` and filling Go 0%
   paths. This issue owns dedup / tables / merge-assertions. Do both. Do not collapse them.
-- [94](94-e2e-gaps-penalty-carry-kick.md) adds penalty / carry / kick e2e. Chunk K only removes
+- [94](../94-e2e-gaps-penalty-carry-kick.md) adds penalty / carry / kick e2e. Chunk K only removes
   internal clones and renumbers collisions.
-- [91](91-split-foldgameevent.md) may absorb chunk H if the fold split lands first.
+- [91](../91-split-foldgameevent.md) may absorb chunk H if the fold split lands first.
 - Prefer the existing hub table style (`ws_host_authz_test.go`) and registry
   `TestJoinRejections` as Go reject-table patterns.
 - Accidental triples (Go unit + `localEngine` + parity script) for Easy/Hard/FFA/carry/recap are
   intentional dual-engine coverage until 95 seeds submodule tests from parity. Do not delete the
   TS facade row in this issue's Go chunks.
+
+## Landed as
+
+- [#128](https://github.com/dasdy/hat-game/pull/128) A. registry overlay deletions
+- [#129](https://github.com/dasdy/hat-game/pull/129) B. Easy discard assert merge
+- [#131](https://github.com/dasdy/hat-game/pull/131) C. lobby create and reject tables
+- [#135](https://github.com/dasdy/hat-game/pull/135) D. play start and actor rejects
+- [#138](https://github.com/dasdy/hat-game/pull/138) E. drawing stroke rejects and caps
+- [#136](https://github.com/dasdy/hat-game/pull/136) F. recap command rejects
+- [#130](https://github.com/dasdy/hat-game/pull/130) G. hub WS host and relay tables
+- [#132](https://github.com/dasdy/hat-game/pull/132) H. connection fold and canvas twins
+- [#139](https://github.com/dasdy/hat-game/pull/139) I. lobby helpers and roster clones
+- [#137](https://github.com/dasdy/hat-game/pull/137) J. lobby play and recap views
+- [#143](https://github.com/dasdy/hat-game/pull/143) K. e2e-internal consolidate
+- [#133](https://github.com/dasdy/hat-game/pull/133) L. localEngine recap and dev tables
+- [#142](https://github.com/dasdy/hat-game/pull/142) M. reaper play-progress table

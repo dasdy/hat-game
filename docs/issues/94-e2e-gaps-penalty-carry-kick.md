@@ -61,6 +61,6 @@ socket) undetectable.
 - The carry-over spec doubles as the regression net for
   [85](85-per-round-turn-timers.md) (per-Round timers change the clock-read path that carry-over
   consumes). Landing this first makes 85 safer.
-- Orthogonal to [97](97-test-suite-dedup.md) chunk K (e2e-internal clone removal and ID
+- Orthogonal to [97](done/97-test-suite-dedup.md) chunk K (e2e-internal clone removal and ID
   renumbers). This issue adds depth. 97 does not cut e2e just because units already cover
   the rule.

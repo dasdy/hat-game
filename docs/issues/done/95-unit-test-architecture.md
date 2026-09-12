@@ -59,7 +59,7 @@ aligned them.
 - Keep integration-style facade tests: the split should preserve the existing behavioral
   coverage (95 tests) while adding seams, not replace black-box tests with white-box ones.
 - Complementary cleanup (dedup, table-drive, merge split assertions, no coverage drop) lives
-  in [97](../97-test-suite-dedup.md). Chunk L there prefers this split first. Do not redo 97's
+  in [97](97-test-suite-dedup.md). Chunk L there prefers this split first. Do not redo 97's
   merge work as a substitute for the architecture criteria above.
 
 ## Landed as
