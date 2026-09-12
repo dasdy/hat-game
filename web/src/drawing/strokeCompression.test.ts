@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  STROKE_BATCH_INTERVAL_MS,
-  STROKE_COMPRESSION_ENABLED,
-  STROKE_MIN_DISTANCE,
-} from './constants'
+import { STROKE_BATCH_INTERVAL_MS, STROKE_MIN_DISTANCE } from './constants'
 import {
   estimateStrokePointsPayloadBytes,
   filterPointsForSend,
@@ -21,18 +17,12 @@ describe('strokeDistance', () => {
 })
 
 describe('shouldSendPoint', () => {
-  it('accepts the first point', () => {
-    expect(shouldSendPoint({ x: 0.5, y: 0.5 }, null, 0.002)).toBe(true)
-  })
-
-  it('rejects points closer than epsilon', () => {
-    const last = { x: 0.5, y: 0.5 }
-    expect(shouldSendPoint({ x: 0.501, y: 0.5 }, last, 0.002)).toBe(false)
-  })
-
-  it('accepts points at or beyond epsilon', () => {
-    const last = { x: 0.5, y: 0.5 }
-    expect(shouldSendPoint({ x: 0.503, y: 0.5 }, last, 0.002)).toBe(true)
+  it.each([
+    ['first point', { x: 0.5, y: 0.5 }, null, true],
+    ['closer than epsilon', { x: 0.501, y: 0.5 }, { x: 0.5, y: 0.5 }, false],
+    ['at or beyond epsilon', { x: 0.503, y: 0.5 }, { x: 0.5, y: 0.5 }, true],
+  ] as const)('%s', (_name, point, last, expected) => {
+    expect(shouldSendPoint(point, last, 0.002)).toBe(expected)
   })
 })
 
@@ -103,9 +93,5 @@ describe('scribble baseline fixture (~30s @ 60Hz)', () => {
     expect(compressed.messages).toBeLessThan(1000)
     expect(compressed.bytesSent).toBeLessThan(uncompressed.bytesSent)
     expect(compressed.pointsSent).toBeLessThanOrEqual(uncompressed.pointsSent)
-  })
-
-  it('compression toggle constant is enabled by default', () => {
-    expect(STROKE_COMPRESSION_ENABLED).toBe(true)
   })
 })

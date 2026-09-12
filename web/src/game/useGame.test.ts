@@ -126,14 +126,39 @@ describe('useGame', () => {
     expect(result.current.status).toBe('joined')
   })
 
-  it('surfaces a fatal error before a seat is claimed', () => {
+  it.each([
+    [
+      'fatal error before a seat is claimed',
+      (h: GameTransportHandlers) => h.onError?.('WRONG_STAGE'),
+      { status: 'error', errorCode: 'WRONG_STAGE' },
+    ],
+    [
+      'ended with reaped reason',
+      (h: GameTransportHandlers) => h.onEnded?.('reaped'),
+      { status: 'ended', endedReason: 'reaped' },
+    ],
+    [
+      'ended with connectionLost reason',
+      (h: GameTransportHandlers) => h.onEnded?.('connectionLost'),
+      { status: 'ended', endedReason: 'connectionLost' },
+    ],
+    [
+      'superseded when another tab reclaims the seat',
+      (h: GameTransportHandlers) => h.onSuperseded?.(),
+      { status: 'superseded' },
+    ],
+    [
+      'closed while connecting',
+      (h: GameTransportHandlers) => h.onClosed?.(),
+      { status: 'closed' },
+    ],
+  ] as const)('terminal: %s', (_name, fire, expected) => {
     const { result } = renderHook(() => useGame('g1', 'Mara'))
 
     act(() => {
-      handlers.onError?.('WRONG_STAGE')
+      fire(handlers)
     })
-    expect(result.current.status).toBe('error')
-    expect(result.current.errorCode).toBe('WRONG_STAGE')
+    expect(result.current).toMatchObject(expected)
   })
 
   it('keeps joined status and surfaces inline error codes once seated', () => {
@@ -147,44 +172,6 @@ describe('useGame', () => {
     })
     expect(result.current.status).toBe('joined')
     expect(result.current.errorCode).toBe('WRONG_STAGE')
-  })
-
-  it('moves to ended with reaped reason when the game is reaped', () => {
-    const { result } = renderHook(() => useGame('g1', 'Mara'))
-
-    act(() => {
-      handlers.onEnded?.('reaped')
-    })
-    expect(result.current.status).toBe('ended')
-    expect(result.current.endedReason).toBe('reaped')
-  })
-
-  it('moves to ended with connectionLost reason when reconnect gives up', () => {
-    const { result } = renderHook(() => useGame('g1', 'Mara'))
-
-    act(() => {
-      handlers.onEnded?.('connectionLost')
-    })
-    expect(result.current.status).toBe('ended')
-    expect(result.current.endedReason).toBe('connectionLost')
-  })
-
-  it('moves to superseded when another tab reclaims the seat', () => {
-    const { result } = renderHook(() => useGame('g1', 'Mara'))
-
-    act(() => {
-      handlers.onSuperseded?.()
-    })
-    expect(result.current.status).toBe('superseded')
-  })
-
-  it('treats a close while connecting or joined as closed', () => {
-    const { result } = renderHook(() => useGame('g1', 'Mara'))
-
-    act(() => {
-      handlers.onClosed?.()
-    })
-    expect(result.current.status).toBe('closed')
   })
 
   it('keeps a terminal status when the socket later closes', () => {

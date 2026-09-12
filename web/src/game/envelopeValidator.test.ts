@@ -9,23 +9,14 @@ describe('parseEnvelope', () => {
     })
   })
 
-  it('returns null for invalid JSON', () => {
-    expect(parseEnvelope('not json')).toBeNull()
-  })
-
-  it('returns null when seq is missing', () => {
-    expect(parseEnvelope(JSON.stringify({ type: 'welcome' }))).toBeNull()
-  })
-
-  it('returns null when type is unknown', () => {
-    expect(
-      parseEnvelope(JSON.stringify({ seq: 0, type: 'notAnEvent' })),
-    ).toBeNull()
-  })
-
-  it('returns null for non-object payloads', () => {
-    expect(parseEnvelope('42')).toBeNull()
-    expect(parseEnvelope('null')).toBeNull()
+  it.each([
+    ['invalid JSON', 'not json'],
+    ['missing seq', JSON.stringify({ type: 'welcome' })],
+    ['unknown type', JSON.stringify({ seq: 0, type: 'notAnEvent' })],
+    ['number payload', '42'],
+    ['null payload', 'null'],
+  ])('returns null for %s', (_name, raw) => {
+    expect(parseEnvelope(raw)).toBeNull()
   })
 })
 

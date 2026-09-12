@@ -67,3 +67,58 @@ describe('lobbyStartBlockReason agrees with server canLockRoster', () => {
     })
   }
 })
+
+describe('lobbyStartBlockReason i18n keys', () => {
+  it.each([
+    [
+      'unassigned player',
+      {
+        playFormat: 'teams' as const,
+        teams: ['A', 'B'],
+        players: ['A', 'A', 'B', 'B', ''],
+      },
+      'flow.lobby.startBlockedUnassigned',
+    ],
+    [
+      'team under two players',
+      {
+        playFormat: 'teams' as const,
+        teams: ['A', 'B'],
+        players: ['A', 'A', 'B'],
+      },
+      'flow.lobby.startBlockedTeam',
+    ],
+    [
+      'every team has two or more',
+      {
+        playFormat: 'teams' as const,
+        teams: ['A', 'B'],
+        players: ['A', 'A', 'B', 'B'],
+      },
+      null,
+    ],
+    [
+      'FFA under two seated',
+      {
+        playFormat: 'freeForAll' as const,
+        teams: [] as string[],
+        players: [''],
+      },
+      'flow.lobby.startBlockedFFA',
+    ],
+    [
+      'FFA two or more seated',
+      {
+        playFormat: 'freeForAll' as const,
+        teams: [] as string[],
+        players: ['', ''],
+      },
+      null,
+    ],
+  ])('%s', (_name, roster, key) => {
+    const reason = lobbyStartBlockReason(
+      viewFromCase({ name: _name, canLock: key === null, ...roster }),
+    )
+    expect(reason?.key ?? null).toBe(key)
+  })
+})
