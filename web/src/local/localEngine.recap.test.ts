@@ -76,28 +76,66 @@ describe('localEngine turn recap', () => {
     expect(state.describerId).toBe(describer)
   })
 
-  it('recomputes score when a Got it is revised to a Penalty on confirm', () => {
-    let state = reachSingleEntryTurn('hard')
-    const teamA = state.teams[0].id
-    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
-    expect(state.scores[teamA]).toBe(1)
-    expect(state.inRecap).toBe(true)
+  it.each([
+    {
+      name: 'recomputes score when a Got it is revised to a Penalty on confirm',
+      penaltyMode: 'hard' as const,
+      live: 'gotIt' as const,
+      liveScore: 1,
+      liveHold: 0,
+      reviseTo: 'penalty' as const,
+      revisedScore: -1,
+    },
+    {
+      name: 'reverses a Got it award and returns the Entry to the Hat on Got it→neutral',
+      penaltyMode: 'easy' as const,
+      live: 'gotIt' as const,
+      liveScore: 1,
+      liveHold: 0,
+      reviseTo: 'neutral' as const,
+      revisedScore: 0,
+    },
+    {
+      name: 'reverses a Penalty −1 and returns the Entry unrestricted on Penalty→neutral',
+      penaltyMode: 'hard' as const,
+      live: 'penalty' as const,
+      liveScore: -1,
+      liveHold: 1,
+      reviseTo: 'neutral' as const,
+      revisedScore: 0,
+    },
+  ])(
+    '$name',
+    ({ penaltyMode, live, liveScore, liveHold, reviseTo, revisedScore }) => {
+      let state = reachSingleEntryTurn(penaltyMode)
+      const teamA = state.teams[0].id
+      const teamB = state.teams[1].id
+      state = apply(
+        state,
+        live === 'gotIt' ? { type: 'gotIt' } : { type: 'penalty' },
+        BASE_NOW + 1000,
+      )
+      expect(state.scores[teamA]).toBe(liveScore)
+      expect(state.inRecap).toBe(true)
+      expect(state.penaltyHold).toHaveLength(liveHold)
 
-    const entryId = state.turnLog[0].entryId
-    state = apply(state, {
-      type: 'reviseTurnOutcome',
-      payload: { revisions: [{ entryId, outcome: 'penalty' }] },
-    })
-    // Live Scores track the revised preview before confirm.
-    expect(state.scores[teamA]).toBe(-1)
+      const entryId = state.turnLog[0].entryId
+      state = apply(state, {
+        type: 'reviseTurnOutcome',
+        payload: { revisions: [{ entryId, outcome: reviseTo }] },
+      })
+      expect(state.scores[teamA]).toBe(revisedScore)
 
-    state = apply(state, { type: 'confirmTurnRecap' })
-    expect(state.scores[teamA]).toBe(-1)
-    // The penalized Entry returns to the Hat, so the Round continues (rotation advances).
-    expect(state.hat).toHaveLength(1)
-    expect(state.intermissionUntil).toBeNull()
-    expect(state.round).toBe(1)
-  })
+      state = apply(state, { type: 'confirmTurnRecap' })
+      expect(state.scores[teamA]).toBe(revisedScore)
+      expect(state.hat).toHaveLength(1)
+      expect(state.hat.some((entry) => entry.id === entryId)).toBe(true)
+      expect(state.penaltyHold).toHaveLength(0)
+      expect(state.intermissionUntil).toBeNull()
+      expect(state.round).toBe(1)
+      expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
+    },
+  )
 
   it('recomputes score when a Penalty is revised to a Got it on confirm', () => {
     let state = reachPlay(['first', 'second'], 'hard')
@@ -228,61 +266,6 @@ describe('localEngine turn recap', () => {
     expect(state.scores[host.id]).toBe(2)
     expect(state.scores[iris.id]).toBe(1)
     expect(state.scores[theo.id]).toBe(0)
-  })
-
-  it('reverses a Got it award and returns the Entry to the Hat on Got it→neutral', () => {
-    let state = reachSingleEntryTurn()
-    const teamA = state.teams[0].id
-    const teamB = state.teams[1].id
-    state = apply(state, { type: 'gotIt' }, BASE_NOW + 1000)
-    expect(state.scores[teamA]).toBe(1)
-    expect(state.inRecap).toBe(true)
-
-    const entryId = state.turnLog[0].entryId
-    state = apply(state, {
-      type: 'reviseTurnOutcome',
-      payload: { revisions: [{ entryId, outcome: 'neutral' }] },
-    })
-    // Live Scores track the reversed preview before confirm.
-    expect(state.scores[teamA]).toBe(0)
-
-    state = apply(state, { type: 'confirmTurnRecap' })
-    expect(state.scores[teamA]).toBe(0)
-    // The neutral Entry returns to the Hat, so the Round continues (rotation advances).
-    expect(state.hat).toHaveLength(1)
-    expect(state.intermissionUntil).toBeNull()
-    expect(state.round).toBe(1)
-    expect(state.teamOrder[state.activeTeamIdx]).toBe(teamB)
-  })
-
-  it('reverses a Penalty −1 and returns the Entry unrestricted on Penalty→neutral', () => {
-    let state = reachPlay(['Marie Curie'], 'hard')
-    const teamA = state.teams[0].id
-    const describer = state.describerId
-    state = apply(
-      state,
-      { type: 'activatePlayer', payload: { playerId: describer } },
-      BASE_NOW,
-    )
-    state = apply(state, { type: 'startTurn' }, BASE_NOW)
-    state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
-    expect(state.inRecap).toBe(true)
-    expect(state.scores[teamA]).toBe(-1)
-    expect(state.penaltyHold).toHaveLength(1)
-
-    const entryId = state.turnLog[0].entryId
-    state = apply(state, {
-      type: 'reviseTurnOutcome',
-      payload: { revisions: [{ entryId, outcome: 'neutral' }] },
-    })
-    expect(state.scores[teamA]).toBe(0)
-
-    state = apply(state, { type: 'confirmTurnRecap' })
-    expect(state.scores[teamA]).toBe(0)
-    expect(state.penaltyHold).toHaveLength(0)
-    expect(state.hat).toHaveLength(1)
-    // Penalized Entries carry no draw restriction (ADR 0018); the Entry simply returns to the Hat.
-    expect(state.hat.some((e) => e.id === entryId)).toBe(true)
   })
 
   it('reverses Describer and Guesser credit on an FFA Got it→neutral', () => {
