@@ -23,7 +23,11 @@ export default defineConfig([
   globalIgnores(['dist']),
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.{test,spec}.{ts,tsx}', 'src/test-setup.ts'],
+    ignores: [
+      '**/*.{test,spec}.{ts,tsx}',
+      '**/*.test-helpers.ts',
+      'src/test-setup.ts',
+    ],
     extends: [
       ...typeChecked,
       reactRefresh.configs.vite,
@@ -64,7 +68,11 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.{test,spec}.{ts,tsx}', 'src/test-setup.ts'],
+    files: [
+      '**/*.{test,spec}.{ts,tsx}',
+      '**/*.test-helpers.ts',
+      'src/test-setup.ts',
+    ],
     ignores: ['e2e/**', 'screenshots/**'],
     extends: [...typeChecked, reactRefresh.configs.vite, eslintConfigPrettier],
     languageOptions: {
