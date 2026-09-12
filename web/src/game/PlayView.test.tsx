@@ -15,6 +15,18 @@ const emptyStrokeTraffic = emptyStrokeTrafficSnapshot()
 
 const emptyCanvas = { strokes: [], liveStroke: null, clearNonce: 0 }
 
+class ResizeObserverStub {
+  observe(): void {
+    // no-op
+  }
+  unobserve(): void {
+    // no-op
+  }
+  disconnect(): void {
+    // no-op
+  }
+}
+
 // These suites assert the Hard-mode "Penalty −1" copy and badge; Easy discard copy is covered by
 // its own case below. Default to Hard here so existing assertions hold; individual cases override.
 function playView(overrides: Partial<GameView>): GameView {
@@ -55,40 +67,67 @@ describe('PlayView', () => {
     expect(acts.gotIt).toHaveBeenCalledWith()
   })
 
-  it('sends penalty for the Teams Describer', () => {
-    const acts = mockGameActions()
-    render(
-      <PlayView
-        view={playView({ youId: 'p1' })}
-        actions={acts}
-        canvas={emptyCanvas}
-        strokeTraffic={emptyStrokeTraffic}
-        onLeave={vi.fn()}
-      />,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
-    expect(acts.penalty).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows a Discard button (not Penalty) in Easy mode and sends penalty', () => {
-    const acts = mockGameActions()
-    render(
-      <PlayView
-        view={playView({ youId: 'p1', penaltyMode: 'easy' })}
-        actions={acts}
-        canvas={emptyCanvas}
-        strokeTraffic={emptyStrokeTraffic}
-        onLeave={vi.fn()}
-      />,
-    )
-
-    expect(
-      screen.queryByRole('button', { name: /Penalty/ }),
-    ).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Discard/ }))
-    expect(acts.penalty).toHaveBeenCalledTimes(1)
-  })
+  it.each([
+    {
+      name: 'Teams Describer',
+      makeView: () => playView({ youId: 'p1' }),
+      button: /Penalty/,
+      hidePenalty: false,
+      drawing: false,
+    },
+    {
+      name: 'Easy Discard',
+      makeView: () => playView({ youId: 'p1', penaltyMode: 'easy' }),
+      button: /Discard/,
+      hidePenalty: true,
+      drawing: false,
+    },
+    {
+      name: 'FFA Describer',
+      makeView: () => ffaView({ youId: 'p1' }),
+      button: /Penalty/,
+      hidePenalty: false,
+      drawing: false,
+    },
+    {
+      name: 'Drawing Describer',
+      makeView: () =>
+        playView({ youId: 'p1', round: 2, round2Mode: 'drawing' }),
+      button: /Penalty/,
+      hidePenalty: false,
+      drawing: true,
+    },
+  ])(
+    'sends penalty from $name controls',
+    ({ makeView, button, hidePenalty, drawing }) => {
+      if (drawing) {
+        vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+      }
+      const acts = mockGameActions()
+      try {
+        render(
+          <PlayView
+            view={makeView()}
+            actions={acts}
+            canvas={emptyCanvas}
+            strokeTraffic={emptyStrokeTraffic}
+            onLeave={vi.fn()}
+          />,
+        )
+        if (hidePenalty) {
+          expect(
+            screen.queryByRole('button', { name: /Penalty/ }),
+          ).not.toBeInTheDocument()
+        }
+        fireEvent.click(screen.getByRole('button', { name: button }))
+        expect(acts.penalty).toHaveBeenCalledTimes(1)
+      } finally {
+        if (drawing) {
+          vi.unstubAllGlobals()
+        }
+      }
+    },
+  )
 
   it('shows the penalty badge after penalties this Turn', () => {
     render(
@@ -266,22 +305,6 @@ describe('PlayView', () => {
     expect(screen.getByText(/Who guessed it/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Theo' }))
     expect(acts.gotIt).toHaveBeenCalledWith('p2')
-  })
-
-  it('FFA describer sends penalty independently of guesser credit', () => {
-    const acts = mockGameActions()
-    render(
-      <PlayView
-        view={ffaView({ youId: 'p1' })}
-        actions={acts}
-        canvas={emptyCanvas}
-        strokeTraffic={emptyStrokeTraffic}
-        onLeave={vi.fn()}
-      />,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
-    expect(acts.penalty).toHaveBeenCalledTimes(1)
   })
 
   it('FFA defaults attribution with a single eligible guesser', () => {
@@ -471,20 +494,6 @@ describe('PlayView', () => {
   })
 })
 
-// DrawingSurface observes its container; jsdom has no ResizeObserver, so stand one in. The canvas
-// itself stays blank (jsdom reports a 0×0 container, so the surface skips drawing).
-class ResizeObserverStub {
-  observe(): void {
-    // no-op: the test never resizes
-  }
-  unobserve(): void {
-    // no-op
-  }
-  disconnect(): void {
-    // no-op
-  }
-}
-
 describe('PlayView Round 2 Drawing', () => {
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', ResizeObserverStub)
@@ -551,22 +560,6 @@ describe('PlayView Round 2 Drawing', () => {
     expect(
       screen.queryByRole('button', { name: /Got it/ }),
     ).not.toBeInTheDocument()
-  })
-
-  it('sends penalty from the Drawing describer controls', () => {
-    const acts = mockGameActions()
-    render(
-      <PlayView
-        view={drawingView({ youId: 'p1' })}
-        actions={acts}
-        canvas={emptyCanvas}
-        strokeTraffic={emptyStrokeTraffic}
-        onLeave={vi.fn()}
-      />,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: /Penalty/ }))
-    expect(acts.penalty).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the canvas off until the Describer taps Start', () => {
