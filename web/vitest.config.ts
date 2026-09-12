@@ -36,10 +36,10 @@ export default defineConfig({
       ],
       // Floors from issue 21/45. Only raise these numbers; never lower them (issue 95).
       thresholds: {
-        statements: 70,
-        branches: 65,
-        functions: 69,
-        lines: 70,
+        statements: 84,
+        branches: 80,
+        functions: 78,
+        lines: 84,
       },
     },
   },
