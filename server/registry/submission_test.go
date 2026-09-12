@@ -43,51 +43,143 @@ func TestStartPlaySealsHatAnonymized(t *testing.T) {
 	}
 }
 
-func TestSubmitEntryRejectsOverLimit(t *testing.T) {
+//nolint:funlen,paralleltest,tparallel // one sealed Hat, sequential reject rows
+func TestSubmitEntryRejections(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
 
+	limitGame := mustCreate(t, reg)
+	limitPlayers := joinPlayers(t, reg, limitGame.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, limitGame.ID, limitGame.Teams[0].ID, limitGame.Teams[1].ID, limitPlayers)
+	lockRosterOK(t, reg, limitGame.ID)
+	limitAuthor := limitPlayers[0].Player.ID
 	for range domain.DefaultEntriesPerPlayer {
-		if _, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "word"); err != nil {
+		if _, err := reg.SubmitEntry(limitGame.ID, limitAuthor, "word"); err != nil {
 			t.Fatalf("SubmitEntry: %v", err)
 		}
 	}
-	_, err := reg.SubmitEntry(game.ID, players[0].Player.ID, "one more")
-	assertCommandError(t, err, "ENTRY_LIMIT")
-}
 
-func TestSubmitEntryRejectsInvalidText(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
-	author := players[0].Player.ID
+	submitGameID, submitPlayers := lockedSubmission(t, reg)
+	submitAuthor := submitPlayers[0].Player.ID
 
-	for _, text := range []string{"", "   ", strings.Repeat("x", domain.MaxEntryLen+1)} {
-		_, err := reg.SubmitEntry(game.ID, author, text)
-		assertCommandError(t, err, "ENTRY_INVALID")
+	editGameID, editPlayers := lockedSubmission(t, reg)
+	editAuthor := editPlayers[0].Player.ID
+	keep := submitEntryOK(t, reg, editGameID, editAuthor, "keep me")
+
+	assertSubmitEmpty := func(t *testing.T) {
+		t.Helper()
+		if len(reg.Get(submitGameID).Submissions[submitAuthor]) != 0 {
+			t.Fatal("rejected SubmitEntry stored an Entry")
+		}
 	}
-	if len(reg.Get(game.ID).Submissions[author]) != 0 {
-		t.Fatal("rejected SubmitEntry stored an Entry")
+	assertEditUnchanged := func(t *testing.T) {
+		t.Helper()
+		if reg.Get(editGameID).Submissions[editAuthor][0].Text != "keep me" {
+			t.Fatal("rejected EditEntry mutated the Entry")
+		}
 	}
-}
 
-func TestSubmitEntryRejectsUnknownPlayer(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
-
-	_, err := reg.SubmitEntry(game.ID, "no-such-player", "Marie Curie")
-	assertCommandError(t, err, "PLAYER_NOT_FOUND")
+	cases := []struct {
+		name     string
+		call     func() error
+		wantCode string
+		after    func(t *testing.T)
+	}{
+		{
+			name: "submit over limit",
+			call: func() error {
+				_, err := reg.SubmitEntry(limitGame.ID, limitAuthor, "one more")
+				return err
+			},
+			wantCode: "ENTRY_LIMIT",
+		},
+		{
+			name: "submit blank",
+			call: func() error {
+				_, err := reg.SubmitEntry(submitGameID, submitAuthor, "")
+				return err
+			},
+			wantCode: "ENTRY_INVALID",
+			after:    assertSubmitEmpty,
+		},
+		{
+			name: "submit whitespace",
+			call: func() error {
+				_, err := reg.SubmitEntry(submitGameID, submitAuthor, "   ")
+				return err
+			},
+			wantCode: "ENTRY_INVALID",
+			after:    assertSubmitEmpty,
+		},
+		{
+			name: "submit too long",
+			call: func() error {
+				_, err := reg.SubmitEntry(submitGameID, submitAuthor, strings.Repeat("x", domain.MaxEntryLen+1))
+				return err
+			},
+			wantCode: "ENTRY_INVALID",
+			after:    assertSubmitEmpty,
+		},
+		{
+			name: "submit unknown player",
+			call: func() error {
+				_, err := reg.SubmitEntry(submitGameID, "no-such-player", "Marie Curie")
+				return err
+			},
+			wantCode: "PLAYER_NOT_FOUND",
+		},
+		{
+			name: "edit blank",
+			call: func() error {
+				_, err := reg.EditEntry(editGameID, editAuthor, keep.EntryID, "")
+				return err
+			},
+			wantCode: "ENTRY_INVALID",
+			after:    assertEditUnchanged,
+		},
+		{
+			name: "edit whitespace",
+			call: func() error {
+				_, err := reg.EditEntry(editGameID, editAuthor, keep.EntryID, "   ")
+				return err
+			},
+			wantCode: "ENTRY_INVALID",
+			after:    assertEditUnchanged,
+		},
+		{
+			name: "edit too long",
+			call: func() error {
+				_, err := reg.EditEntry(editGameID, editAuthor, keep.EntryID, strings.Repeat("x", domain.MaxEntryLen+1))
+				return err
+			},
+			wantCode: "ENTRY_INVALID",
+			after:    assertEditUnchanged,
+		},
+		{
+			name: "edit unknown id",
+			call: func() error {
+				_, err := reg.EditEntry(editGameID, editAuthor, "no-such-entry", "text")
+				return err
+			},
+			wantCode: "ENTRY_NOT_FOUND",
+		},
+		{
+			name: "remove unknown id",
+			call: func() error {
+				_, err := reg.RemoveEntry(editGameID, editAuthor, "no-such-entry")
+				return err
+			},
+			wantCode: "ENTRY_NOT_FOUND",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assertCommandError(t, testCase.call(), testCase.wantCode)
+			if testCase.after != nil {
+				testCase.after(t)
+			}
+		})
+	}
 }
 
 func TestEditEntryUpdatesTextInPlace(t *testing.T) {
@@ -132,31 +224,6 @@ func assertDrafts(t *testing.T, got, want []domain.EntryDraft) {
 	}
 }
 
-func TestEditEntryRejectsInvalidText(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players := lockedSubmission(t, reg)
-	author := players[0].Player.ID
-
-	entry := submitEntryOK(t, reg, gameID, author, "keep me")
-	for _, text := range []string{"", "   ", strings.Repeat("x", domain.MaxEntryLen+1)} {
-		_, err := reg.EditEntry(gameID, author, entry.EntryID, text)
-		assertCommandError(t, err, "ENTRY_INVALID")
-	}
-	if reg.Get(gameID).Submissions[author][0].Text != "keep me" {
-		t.Fatal("rejected EditEntry mutated the Entry")
-	}
-}
-
-func TestEditEntryRejectsUnknownID(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players := lockedSubmission(t, reg)
-
-	_, err := reg.EditEntry(gameID, players[0].Player.ID, "no-such-entry", "text")
-	assertCommandError(t, err, "ENTRY_NOT_FOUND")
-}
-
 func TestRemoveEntryDropsEntryAndReopensDone(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
@@ -185,15 +252,6 @@ func TestRemoveEntryDropsEntryAndReopensDone(t *testing.T) {
 	if slices.ContainsFunc(stored, func(d domain.EntryDraft) bool { return d.ID == last.EntryID }) {
 		t.Fatal("removed Entry still present")
 	}
-}
-
-func TestRemoveEntryRejectsUnknownID(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	gameID, players := lockedSubmission(t, reg)
-
-	_, err := reg.RemoveEntry(gameID, players[0].Player.ID, "no-such-entry")
-	assertCommandError(t, err, "ENTRY_NOT_FOUND")
 }
 
 func TestEditAndRemoveRejectedAfterSeal(t *testing.T) {

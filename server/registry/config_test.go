@@ -12,21 +12,15 @@ import (
 
 const wrongStageCode = "WRONG_STAGE"
 
-func TestCreateHasDefaultTeams(t *testing.T) {
+func TestCreateAppliesDefaults(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
+	game := mustCreate(t, NewRegistry())
 	if len(game.Teams) != 2 {
 		t.Fatalf("teams len = %d, want 2", len(game.Teams))
 	}
 	if game.Teams[0].Name == "" || game.Teams[1].Name == "" {
 		t.Fatalf("default teams missing names: %+v", game.Teams)
 	}
-}
-
-func TestCreateAppliesDefaultTimings(t *testing.T) {
-	t.Parallel()
-	game := mustCreate(t, NewRegistry())
 	if game.TurnDuration != domain.DefaultTurnDuration {
 		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, domain.DefaultTurnDuration)
 	}
@@ -35,6 +29,9 @@ func TestCreateAppliesDefaultTimings(t *testing.T) {
 	}
 	if game.EntriesPerPlayer != domain.DefaultEntriesPerPlayer {
 		t.Fatalf("EntriesPerPlayer = %d, want %d", game.EntriesPerPlayer, domain.DefaultEntriesPerPlayer)
+	}
+	if game.PlayFormat != domain.PlayFormatTeams {
+		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
 	}
 }
 
@@ -175,50 +172,82 @@ func TestRenameTeam(t *testing.T) {
 	}
 }
 
-func TestRenameTeamRejectsUnknownTeam(t *testing.T) {
+//nolint:funlen,paralleltest,tparallel // one shared lobby, sequential reject rows
+func TestRenameTeamRejections(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	game := mustCreate(t, reg)
-	_ = joinPlayers(t, reg, game.ID, "Host")
-
-	_, _, err := reg.RenameTeam(game.ID, asHost(t, reg, game.ID), "no-such-team", renamedTeamName)
-	assertCommandError(t, err, "TEAM_NOT_FOUND")
-}
-
-func TestRenameTeamRejectsInvalidName(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	_ = joinPlayers(t, reg, game.ID, "Host")
+	player := joinPlayers(t, reg, game.ID, "Host")[0].Player.ID
+	hostID := asHost(t, reg, game.ID)
 	teamID := game.Teams[0].ID
 	original := game.Teams[0].Name
 
-	for _, name := range []string{"", "   ", strings.Repeat("x", domain.MaxTeamNameLen+1)} {
-		_, _, err := reg.RenameTeam(game.ID, asHost(t, reg, game.ID), teamID, name)
-		assertCommandError(t, err, "NAME_INVALID")
+	cases := []struct {
+		name     string
+		call     func() error
+		wantCode string
+		keepName bool
+	}{
+		{
+			name: "unknown team",
+			call: func() error {
+				_, _, err := reg.RenameTeam(game.ID, hostID, "no-such-team", renamedTeamName)
+				return err
+			},
+			wantCode: "TEAM_NOT_FOUND",
+		},
+		{
+			name: "blank name",
+			call: func() error {
+				_, _, err := reg.RenameTeam(game.ID, hostID, teamID, "")
+				return err
+			},
+			wantCode: "NAME_INVALID",
+			keepName: true,
+		},
+		{
+			name: "whitespace name",
+			call: func() error {
+				_, _, err := reg.RenameTeam(game.ID, hostID, teamID, "   ")
+				return err
+			},
+			wantCode: "NAME_INVALID",
+			keepName: true,
+		},
+		{
+			name: "too long",
+			call: func() error {
+				_, _, err := reg.RenameTeam(game.ID, hostID, teamID, strings.Repeat("x", domain.MaxTeamNameLen+1))
+				return err
+			},
+			wantCode: "NAME_INVALID",
+			keepName: true,
+		},
+		{
+			name: "pick unknown team",
+			call: func() error {
+				_, err := reg.PickTeam(game.ID, player, "no-such-team")
+				return err
+			},
+			wantCode: "TEAM_NOT_FOUND",
+		},
+		{
+			name: "pick unknown player",
+			call: func() error {
+				_, err := reg.PickTeam(game.ID, "no-such-player", teamID)
+				return err
+			},
+			wantCode: "PLAYER_NOT_FOUND",
+		},
 	}
-	if reg.Get(game.ID).Teams[0].Name != original {
-		t.Fatalf("rejected rename changed the Team name to %q", reg.Get(game.ID).Teams[0].Name)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assertCommandError(t, testCase.call(), testCase.wantCode)
+			if testCase.keepName && reg.Get(game.ID).Teams[0].Name != original {
+				t.Fatalf("rejected rename changed the Team name to %q", reg.Get(game.ID).Teams[0].Name)
+			}
+		})
 	}
-}
-
-func TestPickTeamRejectsUnknownTeam(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	player := joinPlayers(t, reg, game.ID, "Mara")[0].Player.ID
-
-	_, err := reg.PickTeam(game.ID, player, "no-such-team")
-	assertCommandError(t, err, "TEAM_NOT_FOUND")
-}
-
-func TestPickTeamRejectsUnknownPlayer(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-
-	_, err := reg.PickTeam(game.ID, "no-such-player", game.Teams[0].ID)
-	assertCommandError(t, err, "PLAYER_NOT_FOUND")
 }
 
 func TestAddTeamDefaultNameAvoidsCollision(t *testing.T) {
@@ -327,18 +356,59 @@ func TestUpdateSettingsMixedBatchIsAtomic(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest,tparallel // one post-lock Game, sequential setting rows
 func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
+	teamsGame := mustCreate(t, reg)
+	teamsPlayers := joinPlayers(t, reg, teamsGame.ID, "Mara", "Theo", "Iris", "Jonas")
+	assignAllToTeams(t, reg, teamsGame.ID, teamsGame.Teams[0].ID, teamsGame.Teams[1].ID, teamsPlayers)
+	lockRosterOK(t, reg, teamsGame.ID)
+
+	ffaGame := mustCreate(t, reg)
+	joinPlayers(t, reg, ffaGame.ID, "Mara", "Theo")
+	hostID := asHost(t, reg, ffaGame.ID)
+	if _, err := reg.SetPlayFormat(ffaGame.ID, hostID, domain.PlayFormatFreeForAll.String()); err != nil {
+		t.Fatalf("SetPlayFormat: %v", err)
+	}
+	lockRosterOK(t, reg, ffaGame.ID)
+
 	wantN := 8
-	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, nil, nil, nil)
-	var cmdErr domain.CommandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
-		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
+	drawing := domain.Round2ModeDrawing.String()
+	cases := []struct {
+		name     string
+		call     func() error
+		wantCode string
+	}{
+		{
+			name: "entries",
+			call: func() error {
+				_, err := reg.UpdateSettings(teamsGame.ID, asHost(t, reg, teamsGame.ID), &wantN, nil, nil, nil)
+				return err
+			},
+			wantCode: wrongStageCode,
+		},
+		{
+			name: "play format",
+			call: func() error {
+				_, err := reg.SetPlayFormat(ffaGame.ID, asHost(t, reg, ffaGame.ID), domain.PlayFormatTeams.String())
+				return err
+			},
+			wantCode: wrongStageCode,
+		},
+		{
+			name: "round2 mode",
+			call: func() error {
+				_, err := reg.UpdateSettings(teamsGame.ID, asHost(t, reg, teamsGame.ID), nil, nil, &drawing, nil)
+				return err
+			},
+			wantCode: wrongStageCode,
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assertCommandError(t, testCase.call(), testCase.wantCode)
+		})
 	}
 }
 
@@ -385,14 +455,6 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 	}
 	if _, err := reg.SubmitEntry(game.ID, playerID, "one too many"); err == nil {
 		t.Fatal("SubmitEntry past configured N should fail")
-	}
-}
-
-func TestCreateDefaultsToTeamsFormat(t *testing.T) {
-	t.Parallel()
-	game := mustCreate(t, NewRegistry())
-	if game.PlayFormat != domain.PlayFormatTeams {
-		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
 	}
 }
 
@@ -475,21 +537,5 @@ func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
 	}
 	if stage != domain.StageSubmission.String() {
 		t.Fatalf("stage = %q, want submission", stage)
-	}
-}
-
-func TestSetPlayFormatFrozenAfterLock(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	joinPlayers(t, reg, game.ID, "Mara", "Theo")
-	if _, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatFreeForAll.String()); err != nil {
-		t.Fatalf("SetPlayFormat: %v", err)
-	}
-	lockRosterOK(t, reg, game.ID)
-	_, err := reg.SetPlayFormat(game.ID, asHost(t, reg, game.ID), domain.PlayFormatTeams.String())
-	var cmdErr domain.CommandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
-		t.Fatalf("SetPlayFormat after lock = %v, want %s", err, wrongStageCode)
 	}
 }

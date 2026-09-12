@@ -234,21 +234,6 @@ func TestUpdateSettingsRound2ModeOutOfRange(t *testing.T) {
 	}
 }
 
-func TestUpdateSettingsRound2ModeFrozenAfterLock(t *testing.T) {
-	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
-	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
-	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
-	lockRosterOK(t, reg, game.ID)
-	drawing := domain.Round2ModeDrawing.String()
-	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, nil, &drawing, nil)
-	var cmdErr domain.CommandError
-	if !errors.As(err, &cmdErr) || cmdErr.Code != wrongStageCode {
-		t.Fatalf("UpdateSettings after lock = %v, want %s", err, wrongStageCode)
-	}
-}
-
 func TestStrokeFillCommitsToBuffer(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
