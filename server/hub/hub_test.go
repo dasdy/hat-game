@@ -81,6 +81,7 @@ func TestEnqueueDropsWhenBufferFull(t *testing.T) {
 	conn := &wsConn{send: make(chan envelope, 1)}
 	conn.enqueue(envelope{Seq: 1})
 	conn.enqueue(envelope{Seq: 2})
+	conn.enqueue(envelope{Seq: 3})
 
 	msg, ok := <-conn.send
 	if !ok || msg.Seq != 1 {
@@ -91,84 +92,82 @@ func TestEnqueueDropsWhenBufferFull(t *testing.T) {
 	}
 }
 
-func TestClaimSeatDeliversSupersededWhenBufferFull(t *testing.T) {
+func TestTerminalEnqueueWhenBufferFull(t *testing.T) {
 	t.Parallel()
-	hub := New()
-	gameID := "g1"
-	old := &wsConn{send: make(chan envelope, 1)}
-	hub.register(gameID, old)
-	hub.mu.Lock()
-	hub.claimSeatLocked(gameID, old, "p1", 1)
-	hub.mu.Unlock()
-	old.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
+	for _, testCase := range terminalEnqueueWhenBufferFullCases() {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			assertTerminalEnqueueWhenBufferFull(t, testCase)
+		})
+	}
+}
 
+type terminalEnqueueCase struct {
+	name     string
+	wantType string
+	wantCode string
+	fire     func(hub *Hub, gameID string, conn *wsConn)
+}
+
+func terminalEnqueueWhenBufferFullCases() []terminalEnqueueCase {
+	return []terminalEnqueueCase{
+		{name: "claimSeat", wantType: eventError, wantCode: supersededCode, fire: fireClaimSeatWhenBufferFull},
+		{name: "evictKick", wantType: eventError, wantCode: kickedCode, fire: fireEvictKickWhenBufferFull},
+		{name: "gameEnded", wantType: eventGameEnded, fire: fireGameEndedWhenBufferFull},
+		{name: "enqueueTerminal", wantType: eventError, wantCode: supersededCode, fire: fireEnqueueTerminalWhenBufferFull},
+	}
+}
+
+func fireClaimSeatWhenBufferFull(hub *Hub, gameID string, conn *wsConn) {
+	hub.register(gameID, conn)
+	hub.mu.Lock()
+	hub.claimSeatLocked(gameID, conn, "p1", 1)
+	hub.mu.Unlock()
+	conn.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
 	next := &wsConn{send: make(chan envelope, 1)}
 	hub.register(gameID, next)
 	hub.mu.Lock()
 	hub.claimSeatLocked(gameID, next, "p1", 2)
 	hub.mu.Unlock()
-
-	msg := <-old.send
-	if msg.Type != eventError {
-		t.Fatalf("queued type = %q, want terminal error", msg.Type)
-	}
-	payload, ok := msg.Payload.(errorPayload)
-	if !ok || payload.Code != supersededCode {
-		t.Fatalf("payload = %+v, want SUPERSEDED", msg.Payload)
-	}
 }
 
-func TestEvictKickDeliversWhenBufferFull(t *testing.T) {
-	t.Parallel()
-	hub := New()
-	gameID := "g1"
-	victim := &wsConn{send: make(chan envelope, 1)}
-	hub.register(gameID, victim)
+func fireEvictKickWhenBufferFull(hub *Hub, gameID string, conn *wsConn) {
+	hub.register(gameID, conn)
 	hub.mu.Lock()
-	hub.claimSeatLocked(gameID, victim, "p1", 1)
+	hub.claimSeatLocked(gameID, conn, "p1", 1)
 	hub.mu.Unlock()
-	victim.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
-
+	conn.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
 	hub.mu.Lock()
 	hub.evictKickedSeatLocked(gameID, "p1")
 	hub.mu.Unlock()
-
-	msg := <-victim.send
-	payload, ok := msg.Payload.(errorPayload)
-	if !ok || payload.Code != kickedCode {
-		t.Fatalf("payload = %+v, want KICKED", msg.Payload)
-	}
 }
 
-func TestGameEndedDeliversWhenBufferFull(t *testing.T) {
-	t.Parallel()
-	hub := New()
-	gameID := "g1"
-	conn := &wsConn{send: make(chan envelope, 1)}
+func fireGameEndedWhenBufferFull(hub *Hub, gameID string, conn *wsConn) {
 	hub.register(gameID, conn)
 	conn.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
-
 	NewBroadcaster(hub).GameEnded(domain.Game{ID: gameID, EventSeq: 1})
-
-	msg := <-conn.send
-	if msg.Type != eventGameEnded {
-		t.Fatalf("queued type = %q, want gameEnded", msg.Type)
-	}
 }
 
-func TestEnqueueTerminalDeliversWhenBufferFull(t *testing.T) {
-	t.Parallel()
-	conn := &wsConn{send: make(chan envelope, 1)}
+func fireEnqueueTerminalWhenBufferFull(_ *Hub, _ string, conn *wsConn) {
 	conn.enqueue(envelope{Seq: 1, Type: eventPlayerJoined})
 	conn.enqueueTerminal(envelope{Seq: 2, Type: eventError, Payload: errorPayload{Code: supersededCode}})
+}
 
+func assertTerminalEnqueueWhenBufferFull(t *testing.T, testCase terminalEnqueueCase) {
+	t.Helper()
+	hub := New()
+	conn := &wsConn{send: make(chan envelope, 1)}
+	testCase.fire(hub, "g1", conn)
 	msg := <-conn.send
-	if msg.Type != eventError {
-		t.Fatalf("queued type = %q, want terminal error (dropped the ordinary frame)", msg.Type)
+	if msg.Type != testCase.wantType {
+		t.Fatalf("queued type = %q, want %q", msg.Type, testCase.wantType)
+	}
+	if testCase.wantCode == "" {
+		return
 	}
 	payload, ok := msg.Payload.(errorPayload)
-	if !ok || payload.Code != supersededCode {
-		t.Fatalf("payload = %+v, want SUPERSEDED", msg.Payload)
+	if !ok || payload.Code != testCase.wantCode {
+		t.Fatalf("payload = %+v, want %s", msg.Payload, testCase.wantCode)
 	}
 }
 

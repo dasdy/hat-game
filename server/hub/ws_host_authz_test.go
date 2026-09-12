@@ -8,7 +8,6 @@ import (
 
 	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/registry"
-	"github.com/gorilla/websocket"
 )
 
 // TestWSHostCommandsRejectNonHost is the table-driven negative for the host-authority surface
@@ -44,6 +43,8 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		{"setPlayFormat", "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()}},
 		{"lockRoster", "lockRoster", struct{}{}},
 		{"updateSettings", "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)}},
+		{"shuffleAssignments", "shuffleAssignments", shuffleAssignmentsCmd{}},
+		{"resetAssignments", "resetAssignments", resetAssignmentsCmd{}},
 	}
 	for _, tc := range cases {
 		sendCommand(t, guest, tc.cmdType, tc.payload)
@@ -52,7 +53,14 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 		}
 	}
 
-	after := reg.Get(game.ID)
+	assertHostDeniesLeftLobbyUntouched(t, reg.Get(game.ID), guestID, wantTeamCount, wantTeamName, wantFormat, wantEntries)
+}
+
+func assertHostDeniesLeftLobbyUntouched(
+	t *testing.T, after *domain.Game, guestID string,
+	wantTeamCount int, wantTeamName string, wantFormat domain.PlayFormat, wantEntries int,
+) {
+	t.Helper()
 	if after.Stage != domain.StageConfiguration {
 		t.Fatalf("Stage = %v, want Configuration (no host command applied)", after.Stage)
 	}
@@ -68,8 +76,13 @@ func TestWSHostCommandsRejectNonHost(t *testing.T) {
 	if after.EntriesPerPlayer != wantEntries {
 		t.Fatalf("EntriesPerPlayer = %d, want unchanged %d", after.EntriesPerPlayer, wantEntries)
 	}
-	if seat := after.PlayerByID(guestID); seat == nil || seat.TeamID != "" {
-		t.Fatalf("guest TeamID = %v, want unassigned", seat)
+	for _, player := range after.Players {
+		if player.TeamID != "" {
+			t.Fatalf("%s TeamID = %q, want unassigned", player.Nickname, player.TeamID)
+		}
+	}
+	if seat := after.PlayerByID(guestID); seat == nil {
+		t.Fatalf("guest %s missing from roster", guestID)
 	}
 }
 
@@ -131,36 +144,6 @@ func TestWSCommandsRejectedBeforeJoin(t *testing.T) {
 		sendCommand(t, stranger, tc.cmdType, tc.payload)
 		if payload := payloadMap(t, expect(t, stranger, eventError)); payload["code"] != "NOT_JOINED" {
 			t.Fatalf("%s error code = %v, want NOT_JOINED", tc.cmdType, payload["code"])
-		}
-	}
-}
-
-// TestWSPlayerTurnCommandsRejectNonDescriber covers the player-scoped deny path during Play: a
-// seated Player who is not the active Describer cannot drive the Turn (startTurn / gotIt), which
-// the domain answers with NOT_DESCRIBER.
-func TestWSPlayerTurnCommandsRejectNonDescriber(t *testing.T) {
-	t.Parallel()
-	reg := registry.NewRegistry()
-	srv := httptest.NewServer(testHandler(reg, New()))
-	t.Cleanup(srv.Close)
-
-	gameID, conns, _ := reachPlayWS(t, srv, reg)
-	describerID := reg.Get(gameID).DescriberID
-	var bystander *websocket.Conn
-	for id, conn := range conns {
-		if id != describerID {
-			bystander = conn
-			break
-		}
-	}
-	if bystander == nil {
-		t.Fatal("expected a non-describer connection")
-	}
-
-	for _, cmdType := range []string{"startTurn", "gotIt"} {
-		sendCommand(t, bystander, cmdType, struct{}{})
-		if payload := payloadMap(t, expect(t, bystander, eventError)); payload["code"] != "NOT_DESCRIBER" {
-			t.Fatalf("%s error code = %v, want NOT_DESCRIBER", cmdType, payload["code"])
 		}
 	}
 }

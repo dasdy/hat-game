@@ -30,7 +30,7 @@ func TestAddPlayerSeatsMultipleOnOneConnection(t *testing.T) {
 	}
 }
 
-func TestAddPlayerThenRejectAfterLock(t *testing.T) {
+func TestSharedDeviceCommandsRejectAfterLock(t *testing.T) {
 	t.Parallel()
 	reg := testutil.WithClock(time.Unix(1_700_000_000, 0))
 	hub := New()
@@ -61,13 +61,23 @@ func TestAddPlayerThenRejectAfterLock(t *testing.T) {
 	sendCommand(t, host, "lockRoster", struct{}{})
 	expect(t, host, eventStageChanged)
 
-	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Late"})
-	env := readEnvelope(t, host)
-	if env.Type != eventError {
-		t.Fatalf("message type = %q, want error", env.Type)
+	cases := []struct {
+		name    string
+		cmdType string
+		payload any
+	}{
+		{"addPlayer", "addPlayer", addPlayerCmd{Nickname: "Late"}},
+		{"removePlayer", "removePlayer", removePlayerCmd{PlayerID: theoID}},
 	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != "ROSTER_LOCKED" {
-		t.Fatalf("error code = %q, want ROSTER_LOCKED", code)
+	for _, testCase := range cases {
+		sendCommand(t, host, testCase.cmdType, testCase.payload)
+		env := readEnvelope(t, host)
+		if env.Type != eventError {
+			t.Fatalf("%s message type = %q, want error", testCase.cmdType, env.Type)
+		}
+		if code := asString(t, payloadMap(t, env)["code"]); code != "ROSTER_LOCKED" {
+			t.Fatalf("%s error code = %q, want ROSTER_LOCKED", testCase.cmdType, code)
+		}
 	}
 }
 
@@ -410,28 +420,7 @@ func TestRenamePlayerBroadcastsNewNickname(t *testing.T) {
 	}
 }
 
-func TestRenamePlayerRejectsRemoteSeat(t *testing.T) {
-	t.Parallel()
-	reg := testutil.WithClock(time.Unix(1_700_000_000, 0))
-	hub := New()
-	srv := httptest.NewServer(testHandler(reg, hub))
-	defer srv.Close()
-
-	game := testutil.MustCreate(t, reg)
-	host, _ := joinPlayer(t, srv, game.ID, "Mara")
-	_, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
-
-	sendCommand(t, host, "renamePlayer", renamePlayerCmd{PlayerID: remoteID, Name: "Nope"})
-	env := readEnvelope(t, host)
-	if env.Type != eventError {
-		t.Fatalf("message type = %q, want error", env.Type)
-	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != errCodeNotYourSeat {
-		t.Fatalf("error code = %q, want %q", code, errCodeNotYourSeat)
-	}
-}
-
-func TestRemovePlayerRejectsHost(t *testing.T) {
+func TestSharedDeviceSeatMutationsReject(t *testing.T) {
 	t.Parallel()
 	reg := testutil.WithClock(time.Unix(1_700_000_000, 0))
 	hub := New()
@@ -443,14 +432,29 @@ func TestRemovePlayerRejectsHost(t *testing.T) {
 	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
 	expect(t, host, eventWelcome)
 	expect(t, host, eventPlayerJoined)
+	_, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
+	guest, _ := joinPlayer(t, srv, game.ID, "Jonas", host)
 
-	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: hostID})
-	env := readEnvelope(t, host)
-	if env.Type != eventError {
-		t.Fatalf("message type = %q, want error", env.Type)
+	cases := []struct {
+		name    string
+		conn    *websocket.Conn
+		cmdType string
+		payload any
+		want    string
+	}{
+		{"rename remote", host, "renamePlayer", renamePlayerCmd{PlayerID: remoteID, Name: "Nope"}, errCodeNotYourSeat},
+		{"remove host", host, "removePlayer", removePlayerCmd{PlayerID: hostID}, "CANNOT_REMOVE_HOST"},
+		{"non-host kick", guest, "removePlayer", removePlayerCmd{PlayerID: remoteID}, errCodeNotYourSeat},
 	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != "CANNOT_REMOVE_HOST" {
-		t.Fatalf("error code = %q, want CANNOT_REMOVE_HOST", code)
+	for _, testCase := range cases {
+		sendCommand(t, testCase.conn, testCase.cmdType, testCase.payload)
+		env := readEnvelope(t, testCase.conn)
+		if env.Type != eventError {
+			t.Fatalf("%s message type = %q, want error", testCase.name, env.Type)
+		}
+		if code := asString(t, payloadMap(t, env)["code"]); code != testCase.want {
+			t.Fatalf("%s error code = %q, want %q", testCase.name, code, testCase.want)
+		}
 	}
 }
 
@@ -484,28 +488,6 @@ func TestHostKicksRemotePlayer(t *testing.T) {
 	}
 	if reg.Get(game.ID).PlayerByID(theoID) == nil {
 		t.Fatal("on-device guest should remain")
-	}
-}
-
-func TestNonHostCannotKickRemotePlayer(t *testing.T) {
-	t.Parallel()
-	reg := testutil.WithClock(time.Unix(1_700_000_000, 0))
-	hub := New()
-	srv := httptest.NewServer(testHandler(reg, hub))
-	defer srv.Close()
-
-	game := testutil.MustCreate(t, reg)
-	host, _ := joinPlayer(t, srv, game.ID, "Mara")
-	_, remoteID := joinPlayer(t, srv, game.ID, "Iris", host)
-	guest, _ := joinPlayer(t, srv, game.ID, "Jonas", host)
-
-	sendCommand(t, guest, "removePlayer", removePlayerCmd{PlayerID: remoteID})
-	env := readEnvelope(t, guest)
-	if env.Type != eventError {
-		t.Fatalf("message type = %q, want error", env.Type)
-	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != errCodeNotYourSeat {
-		t.Fatalf("error code = %q, want %q", code, errCodeNotYourSeat)
 	}
 }
 
@@ -569,47 +551,6 @@ func TestHostKickPartialSharedDeviceKeepsConnection(t *testing.T) {
 	// Remote connection still holds its own seat — no KICKED terminal.
 	sendCommand(t, remote, "pickTeam", teamIDCmd{TeamID: reg.Get(game.ID).Teams[0].ID})
 	expect(t, remote, eventPlayerTeamChanged)
-}
-
-func TestRemovePlayerRejectedAfterLock(t *testing.T) {
-	t.Parallel()
-	reg := testutil.WithClock(time.Unix(1_700_000_000, 0))
-	hub := New()
-	srv := httptest.NewServer(testHandler(reg, hub))
-	defer srv.Close()
-
-	game := testutil.MustCreate(t, reg)
-	host, hostID := joinPlayer(t, srv, game.ID, "Mara")
-	sendCommand(t, host, "addPlayer", addPlayerCmd{Nickname: "Theo"})
-	theoID := asString(t, payloadMap(t, expect(t, host, eventWelcome))["playerId"])
-	expect(t, host, eventPlayerJoined)
-
-	_, guestID := joinPlayer(t, srv, game.ID, "Iris", host)
-	_, fourthID := joinPlayer(t, srv, game.ID, "Jonas", host)
-
-	stored := reg.Get(game.ID)
-	teamA, teamB := stored.Teams[0].ID, stored.Teams[1].ID
-	for _, assign := range []assignTeamCmd{
-		{PlayerID: hostID, TeamID: teamA},
-		{PlayerID: theoID, TeamID: teamA},
-		{PlayerID: guestID, TeamID: teamB},
-		{PlayerID: fourthID, TeamID: teamB},
-	} {
-		sendCommand(t, host, "assignTeam", assign)
-		expect(t, host, eventPlayerTeamChanged)
-	}
-
-	sendCommand(t, host, "lockRoster", struct{}{})
-	expect(t, host, eventStageChanged)
-
-	sendCommand(t, host, "removePlayer", removePlayerCmd{PlayerID: theoID})
-	env := readEnvelope(t, host)
-	if env.Type != eventError {
-		t.Fatalf("message type = %q, want error", env.Type)
-	}
-	if code := asString(t, payloadMap(t, env)["code"]); code != "ROSTER_LOCKED" {
-		t.Fatalf("error code = %q, want ROSTER_LOCKED", code)
-	}
 }
 
 func TestRemovePlayerReassignsActiveSeat(t *testing.T) {
