@@ -305,7 +305,7 @@ requestSnapshot matters), and stroke gen/dedup/fill/undo/clear twins.
 
 ### J. Web UI view tables
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `LobbyView`, `PlayView`, `TurnRecapView`, `FinishedView`, `Round2ModeControl`,
 `GameInfoDrawer`, `GameInfoPanel` tests under `web/src/`

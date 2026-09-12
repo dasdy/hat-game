@@ -44,37 +44,37 @@ describe('TurnRecapView', () => {
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
   })
 
-  it('calls reviseTurnOutcome with penalty from the outcome control', () => {
-    const act = mockGameActions()
-    render(
-      <TurnRecapView
-        view={turnRecapView({ penaltyMode: 'hard' })}
-        actions={act}
-        isDescriber
-        onLeave={vi.fn()}
-      />,
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'Penalty' })[0])
-    expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
-      { entryId: 'e1', outcome: 'penalty' },
-    ])
-  })
-
-  it('calls reviseTurnOutcome with neutral from the No Points control', () => {
-    const act = mockGameActions()
-    render(
-      <TurnRecapView
-        view={turnRecapView({})}
-        actions={act}
-        isDescriber
-        onLeave={vi.fn()}
-      />,
-    )
-    fireEvent.click(screen.getAllByRole('button', { name: 'No Points' })[0])
-    expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
-      { entryId: 'e1', outcome: 'neutral' },
-    ])
-  })
+  it.each([
+    {
+      name: 'Penalty',
+      button: 'Penalty',
+      view: () => turnRecapView({ penaltyMode: 'hard' }),
+      outcome: 'penalty' as const,
+    },
+    {
+      name: 'No Points',
+      button: 'No Points',
+      view: () => turnRecapView({}),
+      outcome: 'neutral' as const,
+    },
+  ])(
+    'calls reviseTurnOutcome with $outcome from the $name control',
+    ({ button, view, outcome }) => {
+      const act = mockGameActions()
+      render(
+        <TurnRecapView
+          view={view()}
+          actions={act}
+          isDescriber
+          onLeave={vi.fn()}
+        />,
+      )
+      fireEvent.click(screen.getAllByRole('button', { name: button })[0])
+      expect(act.reviseTurnOutcome).toHaveBeenCalledWith([
+        { entryId: 'e1', outcome },
+      ])
+    },
+  )
 
   it('lets the Describer reclassify a timed-out missed row as Got it (issue 68)', () => {
     const act = mockGameActions()
@@ -207,33 +207,35 @@ describe('TurnRecapView', () => {
     expect(screen.getByRole('button', { name: 'Penalty' })).toBeInTheDocument()
   })
 
-  it('shows the Easy-mode discard tally when the Turn had discards (issue 69)', () => {
-    render(
-      <TurnRecapView
-        view={turnRecapView({ penaltyMode: 'easy', turnPenaltyCount: 2 })}
-        actions={mockGameActions()}
-        isDescriber
-        onLeave={vi.fn()}
-      />,
-    )
-    expect(
-      screen.getByText('2 discarded · back in the hat'),
-    ).toBeInTheDocument()
-  })
-
-  it('omits the discard tally when the Turn had no discards', () => {
-    render(
-      <TurnRecapView
-        view={turnRecapView({ penaltyMode: 'easy', turnPenaltyCount: 0 })}
-        actions={mockGameActions()}
-        isDescriber
-        onLeave={vi.fn()}
-      />,
-    )
-    expect(
-      screen.queryByText(/discarded · back in the hat/),
-    ).not.toBeInTheDocument()
-  })
+  it.each([
+    {
+      count: 2,
+      text: '2 discarded · back in the hat',
+    },
+    {
+      count: 0,
+      text: null,
+    },
+  ])(
+    'Easy discard tally when turnPenaltyCount is $count',
+    ({ count, text }) => {
+      render(
+        <TurnRecapView
+          view={turnRecapView({ penaltyMode: 'easy', turnPenaltyCount: count })}
+          actions={mockGameActions()}
+          isDescriber
+          onLeave={vi.fn()}
+        />,
+      )
+      if (text) {
+        expect(screen.getByText(text)).toBeInTheDocument()
+      } else {
+        expect(
+          screen.queryByText(/discarded · back in the hat/),
+        ).not.toBeInTheDocument()
+      }
+    },
+  )
 
   it('renders a neutral row as No Points with a 0 indicator', () => {
     render(
