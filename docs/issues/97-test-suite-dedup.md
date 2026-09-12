@@ -358,7 +358,7 @@ reachable, fewer clones."
 
 ### L. Web `localEngine` merge / parameterize (after 95)
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** Split files from [95](95-unit-test-architecture.md), or
 `web/src/local/localEngine.test.ts` with **no file moves** if 95 is not started.

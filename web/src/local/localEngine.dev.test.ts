@@ -45,10 +45,6 @@ describe('developer mode (issue 78)', () => {
     expect(state.turnLog[0].outcome).toBe('missed')
   })
 
-  it('devSkipTimer rejects when no Turn is in progress', () => {
-    expectReject(reachPlay(), { type: 'devSkipTimer' }, 'TURN_NOT_ACTIVE')
-  })
-
   it('devJumpToRound advances a Round, carries Scores, and refills the Hat', () => {
     let state = startTurnAsDescriber(reachPlay(['a', 'b', 'c']))
     state = apply(state, { type: 'gotIt' }, DEV_NOW)
@@ -76,11 +72,6 @@ describe('developer mode (issue 78)', () => {
     expect(state.hat).toHaveLength(3)
   })
 
-  it('devJumpToRound is rejected on the final Round', () => {
-    const state = { ...reachPlay(), round: 3 }
-    expectReject(state, { type: 'devJumpToRound' }, 'DEV_AT_FINAL_ROUND')
-  })
-
   it('devJumpToFinished ends the Game with Scores intact', () => {
     let state = startTurnAsDescriber(reachPlay(['a', 'b', 'c']))
     state = apply(state, { type: 'gotIt' }, DEV_NOW)
@@ -89,12 +80,6 @@ describe('developer mode (issue 78)', () => {
 
     expect(state.stage).toBe('finished')
     expect(totalScore(state)).toBe(1)
-  })
-
-  it('devJumpToFinished is rejected outside Play', () => {
-    let state = setupFourPlayers()
-    state = apply(state, { type: 'lockRoster' })
-    expectReject(state, { type: 'devJumpToFinished' }, 'WRONG_STAGE')
   })
 
   it('devFillEntries tops up only missing Entries during Submission', () => {
@@ -113,7 +98,32 @@ describe('developer mode (issue 78)', () => {
     expect(state.submissions[state.activePlayerId][0].text).toBe('real')
   })
 
-  it('devFillEntries is rejected outside Submission', () => {
-    expectReject(reachPlay(), { type: 'devFillEntries' }, 'WRONG_STAGE')
+  it.each([
+    {
+      name: 'devSkipTimer rejects when no Turn is in progress',
+      setup: () => reachPlay(),
+      command: { type: 'devSkipTimer' as const },
+      code: 'TURN_NOT_ACTIVE',
+    },
+    {
+      name: 'devJumpToRound is rejected on the final Round',
+      setup: () => ({ ...reachPlay(), round: 3 }),
+      command: { type: 'devJumpToRound' as const },
+      code: 'DEV_AT_FINAL_ROUND',
+    },
+    {
+      name: 'devJumpToFinished is rejected outside Play',
+      setup: () => apply(setupFourPlayers(), { type: 'lockRoster' }),
+      command: { type: 'devJumpToFinished' as const },
+      code: 'WRONG_STAGE',
+    },
+    {
+      name: 'devFillEntries is rejected outside Submission',
+      setup: () => reachPlay(),
+      command: { type: 'devFillEntries' as const },
+      code: 'WRONG_STAGE',
+    },
+  ])('$name', ({ setup, command, code }) => {
+    expectReject(setup(), command, code)
   })
 })
