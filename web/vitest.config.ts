@@ -21,7 +21,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', 'screenshots/**'],
     coverage: {
       provider: 'v8',
-      reporter: [['text', { skipFull: false }], 'text-summary'],
+      // text for humans; json-summary for CI artifacts and per-file diffs (issue 95).
+      reporter: [['text', { skipFull: false }], 'text-summary', 'json-summary'],
       include: ['src/**/*.{ts,tsx}'],
       // Non-production dirs excluded from coverage metrics (issues 30, 45):
       // dev/ — toybox showcase + drawing prototype (dev-only routes);
@@ -32,7 +33,7 @@ export default defineConfig({
         'src/dev/**',
         'src/screenshots/**',
       ],
-      // Baseline floors from issue 21/45 — fail CI if coverage drops materially.
+      // Floors from issue 21/45. Only raise these numbers; never lower them (issue 95).
       thresholds: {
         statements: 70,
         branches: 65,

@@ -52,3 +52,6 @@ server/static/
 /.claude/skills
 /skills-lock.json
 .DS_Store
+
+# Local git worktrees
+.worktrees/
