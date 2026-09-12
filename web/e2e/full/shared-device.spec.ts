@@ -149,7 +149,6 @@ test(
     ])
     await startPlay(hostPage)
 
-    // Play opens on a handoff splash: the up-next seat must confirm before the Secret Entry shows.
     const heading = hostPage.getByRole('heading', { name: /— you're up/ })
     await expect(hostPage.getByText('Pass the device to')).toBeVisible({
       timeout: 10_000,
@@ -160,8 +159,6 @@ test(
       ?.trim()
     expect(upNext, 'could not read the up-next nickname').toBeTruthy()
 
-    // Reload mid-handoff: the seat tokens + persisted activePlayerId drive a reclaimSeats, so the
-    // same handoff splash (same up-next seat) returns and the Secret Entry stays hidden.
     await hostPage.reload()
 
     await expect(hostPage.getByText('Pass the device to')).toBeVisible({

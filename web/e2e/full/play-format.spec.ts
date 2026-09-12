@@ -84,8 +84,6 @@ test(
     const host = await hostContext.newPage()
     const guest = await guestContext.newPage()
 
-    // Opening a ?code= link auto-resolves and lands on the prefilled nickname screen
-    // (no "Join game" tap).
     await host.goto(`/?code=${game.joinCode}`)
     await enterLobby(host, 'Solo')
 
