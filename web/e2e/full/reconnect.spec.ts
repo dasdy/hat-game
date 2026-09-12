@@ -6,13 +6,7 @@ import {
   openTwoPlayerGame,
 } from '../helpers/contexts'
 import { enterLobby } from '../helpers/lobby'
-import {
-  drawOnCanvas,
-  expectCanvasHasInk,
-  markGotIt,
-  reachRound2DrawingTurn,
-  reachTeamsTurnStarted,
-} from '../helpers/play'
+import { markGotIt, reachTeamsTurnStarted } from '../helpers/play'
 import {
   disconnectContext,
   openSecondTab,
@@ -105,29 +99,6 @@ test(
     await expect(guestPage.getByText(/\+\d+ this turn/)).toBeVisible({
       timeout: 15_000,
     })
-
-    await closePlayers(lobby.all)
-  },
-)
-
-test(
-  'E2E-G07: drawing mid-turn reconnect rebuilds canvas ink',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openTwoPlayerGame(browser, request, {
-      turnDurationSec: 120,
-      intermissionDurationSec: 1,
-    })
-
-    const { describerPage, otherPages } = await reachRound2DrawingTurn(lobby)
-    const guesserPage = otherPages[0]
-
-    await drawOnCanvas(describerPage)
-    await reloadPlaySession(guesserPage, {
-      joinCode: lobby.joinCode,
-      nickname: 'Guest',
-    })
-    await expectCanvasHasInk(guesserPage)
 
     await closePlayers(lobby.all)
   },

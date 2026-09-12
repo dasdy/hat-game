@@ -46,21 +46,6 @@ test(
       await expectNoTeamColumns(player.page)
     }
 
-    await closePlayers(all)
-  },
-)
-
-test(
-  'E2E-D02: FFA switch clears assignments but keeps players seated',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openFourPlayerGame(browser, request)
-    const { host, all } = lobby
-
-    await assignPlayerToTeam(host.page, 'Host', 'Team 1')
-    await assignPlayerToTeam(host.page, 'Guest1', 'Team 1')
-    await setPlayFormat(host.page, 'Free-for-all', { confirm: true })
-
     await expect(host.page.getByText('4 in the lobby')).toBeVisible()
     await expect(host.page.getByText('Host', { exact: true })).toBeVisible()
     await expect(host.page.getByText('Guest3', { exact: true })).toBeVisible()
@@ -99,8 +84,6 @@ test(
     const host = await hostContext.newPage()
     const guest = await guestContext.newPage()
 
-    // Opening a ?code= link auto-resolves and lands on the prefilled nickname screen
-    // (no "Join game" tap).
     await host.goto(`/?code=${game.joinCode}`)
     await enterLobby(host, 'Solo')
 

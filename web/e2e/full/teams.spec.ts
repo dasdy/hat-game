@@ -105,62 +105,57 @@ test(
   },
 )
 
-test(
-  'E2E-C06: start blocked while player unassigned shows reason',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openFourPlayerGame(browser, request)
-    const { host, all } = lobby
-
-    await assignPlayerToTeam(host.page, 'Host', 'Team 1')
-    await assignPlayerToTeam(host.page, 'Guest1', 'Team 1')
-    await assignPlayerToTeam(host.page, 'Guest2', 'Team 2')
-
-    await expectLockStartDisabled(host.page)
-    await expectStartBlocked(host.page, /still need a team/)
-
-    await closePlayers(all)
+const startBlockCases: {
+  title: string
+  assign: [string, string][]
+  blocked?: RegExp
+}[] = [
+  {
+    title: 'E2E-C06: start blocked while player unassigned shows reason',
+    assign: [
+      ['Host', 'Team 1'],
+      ['Guest1', 'Team 1'],
+      ['Guest2', 'Team 2'],
+    ],
+    blocked: /still need a team/,
   },
-)
-
-test(
-  'E2E-C07: start blocked while team has fewer than two players',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openFourPlayerGame(browser, request)
-    const { host, all } = lobby
-
-    await assignPlayerToTeam(host.page, 'Host', 'Team 1')
-    await assignPlayerToTeam(host.page, 'Guest1', 'Team 2')
-    await assignPlayerToTeam(host.page, 'Guest2', 'Team 2')
-    await assignPlayerToTeam(host.page, 'Guest3', 'Team 2')
-
-    await expectLockStartDisabled(host.page)
-    await expectStartBlocked(host.page, /Team 1 needs at least 2 players/)
-
-    await closePlayers(all)
+  {
+    title: 'E2E-C07: start blocked while team has fewer than two players',
+    assign: [
+      ['Host', 'Team 1'],
+      ['Guest1', 'Team 2'],
+      ['Guest2', 'Team 2'],
+      ['Guest3', 'Team 2'],
+    ],
+    blocked: /Team 1 needs at least 2 players/,
   },
-)
-
-test(
-  'E2E-C08: start enabled when all teams have two or more players',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openFourPlayerGame(browser, request)
-    const { host, all } = lobby
-
-    await balanceTeams(host.page, [
+  {
+    title: 'E2E-C08: start enabled when all teams have two or more players',
+    assign: [
       ['Host', 'Team 1'],
       ['Guest1', 'Team 1'],
       ['Guest2', 'Team 2'],
       ['Guest3', 'Team 2'],
-    ])
+    ],
+  },
+]
 
-    await expectLockStartEnabled(host.page)
+for (const row of startBlockCases) {
+  test(row.title, { tag: '@full' }, async ({ browser, request }) => {
+    const lobby = await openFourPlayerGame(browser, request)
+    const { host, all } = lobby
+
+    await balanceTeams(host.page, row.assign)
+    if (row.blocked) {
+      await expectLockStartDisabled(host.page)
+      await expectStartBlocked(host.page, row.blocked)
+    } else {
+      await expectLockStartEnabled(host.page)
+    }
 
     await closePlayers(all)
-  },
-)
+  })
+}
 
 test(
   'E2E-B02: four devices see team assignments everywhere',

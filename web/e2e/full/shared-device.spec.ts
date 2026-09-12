@@ -54,23 +54,6 @@ test(
     ).toBeVisible()
     await expect(host.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('3 in the lobby')).toBeVisible()
-    await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
-
-    await closePlayers([host, remote])
-  },
-)
-
-test(
-  'E2E-B04: remote guest joins while host holds two local seats',
-  { tag: '@full' },
-  async ({ browser, request }) => {
-    const lobby = await openSharedDeviceLobby(browser, request)
-    const { host, remote } = lobby
-
-    await addPlayerOnDevice(host.page, 'Local2')
-
-    await expect(host.page.getByText('3 in the lobby')).toBeVisible()
-    await expect(remote.page.getByText('3 in the lobby')).toBeVisible()
     await expect(remote.page.getByText('Remote', { exact: true })).toBeVisible()
     await expect(remote.page.getByText(/on this device/)).not.toBeVisible()
 
@@ -145,7 +128,7 @@ test(
 )
 
 test(
-  'E2E-H14: shared-device reload mid-handoff recovers the active-seat state',
+  'E2E-H15: shared-device reload mid-handoff recovers the active-seat state',
   { tag: '@full' },
   async ({ browser, request }) => {
     const game = await createTestGame(request)
@@ -166,7 +149,6 @@ test(
     ])
     await startPlay(hostPage)
 
-    // Play opens on a handoff splash: the up-next seat must confirm before the Secret Entry shows.
     const heading = hostPage.getByRole('heading', { name: /— you're up/ })
     await expect(hostPage.getByText('Pass the device to')).toBeVisible({
       timeout: 10_000,
@@ -177,8 +159,6 @@ test(
       ?.trim()
     expect(upNext, 'could not read the up-next nickname').toBeTruthy()
 
-    // Reload mid-handoff: the seat tokens + persisted activePlayerId drive a reclaimSeats, so the
-    // same handoff splash (same up-next seat) returns and the Secret Entry stays hidden.
     await hostPage.reload()
 
     await expect(hostPage.getByText('Pass the device to')).toBeVisible({

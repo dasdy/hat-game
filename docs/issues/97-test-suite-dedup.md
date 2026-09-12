@@ -328,7 +328,7 @@ requestSnapshot matters), and stroke gen/dedup/fill/undo/clear twins.
 
 ### K. E2e-internal consolidate
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `web/e2e/`
 
