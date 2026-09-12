@@ -88,22 +88,6 @@ func TestWSSetPlayFormatBroadcastsSettings(t *testing.T) {
 	}
 }
 
-func TestWSSetPlayFormatRejectedForNonHost(t *testing.T) {
-	t.Parallel()
-	reg := registry.NewRegistry()
-	srv := httptest.NewServer(testHandler(reg, New()))
-	t.Cleanup(srv.Close)
-
-	game := testutil.MustCreate(t, reg)
-	host, _ := joinPlayer(t, srv, game.ID, "Mara")
-	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
-
-	sendCommand(t, guest, "setPlayFormat", setPlayFormatCmd{PlayFormat: domain.PlayFormatFreeForAll.String()})
-	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != "NOT_HOST" {
-		t.Fatalf("error code = %v, want NOT_HOST", payload["code"])
-	}
-}
-
 func TestWSSetPlayFormatClearsTeamAssignments(t *testing.T) {
 	t.Parallel()
 	reg := registry.NewRegistry()

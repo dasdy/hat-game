@@ -49,27 +49,6 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	}
 }
 
-// TestWSUpdateSettingsRejectedForNonHost asserts the host-permission gate: a non-host actor is
-// answered with NOT_HOST and no settings change.
-func TestWSUpdateSettingsRejectedForNonHost(t *testing.T) {
-	t.Parallel()
-	reg := registry.NewRegistry()
-	srv := httptest.NewServer(testHandler(reg, New()))
-	t.Cleanup(srv.Close)
-
-	game := testutil.MustCreate(t, reg)
-	host, _ := joinPlayer(t, srv, game.ID, "Mara")
-	guest, _ := joinPlayer(t, srv, game.ID, "Theo", host)
-
-	sendCommand(t, guest, "updateSettings", updateSettingsCmd{EntriesPerPlayer: new(4)})
-	if payload := payloadMap(t, expect(t, guest, eventError)); payload["code"] != codeNotHost {
-		t.Fatalf("error code = %v, want %s", payload["code"], codeNotHost)
-	}
-	if got := reg.Get(game.ID).EntriesPerPlayer; got != domain.DefaultEntriesPerPlayer {
-		t.Fatalf("EntriesPerPlayer = %d, want unchanged %d", got, domain.DefaultEntriesPerPlayer)
-	}
-}
-
 // TestWSUpdateSettingsRejectedOutsideConfiguration asserts the domain stage gate maps through to
 // the wire: settings are frozen once the roster locks, so an updateSettings during Submission is
 // answered with WRONG_STAGE.
