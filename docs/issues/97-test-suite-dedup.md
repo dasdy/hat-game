@@ -221,7 +221,7 @@ mode assert into chunk C)
 
 ### G. Hub WS tables (transport layer only)
 
-- [ ] Landed
+- [x] Landed
 
 **Files.** `server/hub/ws_*_test.go`, `broadcaster_test.go`, `hub_test.go`,
 `actor_revalidation_test.go` (not race, not protocol fixtures, not conn-scoping gate)
