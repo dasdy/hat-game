@@ -389,6 +389,32 @@ func TestWSPlaysThroughRoundsToFinished(t *testing.T) {
 	assertWSFinishedScoreboard(t, drainAll(t, eventStageChanged, all...))
 }
 
+func TestWSStartNextRoundAfterIntermission(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
+	reg := testutil.WithClock(now)
+	hub := New()
+	srv := httptest.NewServer(testHandler(reg, hub))
+	t.Cleanup(srv.Close)
+
+	gameID, _, all := reachPlayWS(t, srv, reg)
+	// Play-through tests empty the Hat mid-Turn and carry leftover time, so they never open an
+	// intermission or send startNextRound.
+	res := testutil.ReachRoundIntermission(t, reg, gameID, "", now)
+	if res.Boundary != domain.GotItRoundEnded {
+		t.Fatalf("Round 1 boundary = %q, want roundEnded", res.Boundary)
+	}
+
+	sendCommand(t, all[0], "startNextRound", struct{}{})
+	started := drainAll(t, eventRoundStarted, all...)
+	if got, _ := started["round"].(float64); int(got) != 2 {
+		t.Fatalf("roundStarted round = %v, want 2", started["round"])
+	}
+	if stored := reg.Get(gameID); stored.Round != 2 {
+		t.Fatalf("registry round = %d, want 2", stored.Round)
+	}
+}
+
 func TestWSRoundCarryOverContinuesSameDescriber(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)

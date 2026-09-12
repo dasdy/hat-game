@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"log/slog"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/internal/testutil"
 )
 
 // testLoggerMu serializes the tests that swap the package logger.
@@ -74,5 +76,38 @@ func TestSetLogger(t *testing.T) {
 	logging.WithGame("game-1").Info("test message", "key", "value")
 	if buf.Len() == 0 {
 		t.Fatal("expected log output in buffer")
+	}
+}
+
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
+func TestPenaltyApplied(t *testing.T) {
+	buf, restore := testutil.LogBuffer(t)
+	defer restore()
+
+	logging.PenaltyApplied("g1", "p1", "continue", 3, 1)
+	got := buf.String()
+	for _, want := range []string{
+		"penalty applied",
+		"game_id=g1",
+		"player_id=p1",
+		"boundary=continue",
+		"hat_size=3",
+		"penalty_hold_size=1",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("PenaltyApplied log = %q, want %q", got, want)
+		}
+	}
+}
+
+//nolint:paralleltest // captures the package logger; parallel runs race on the global
+func TestReapSweep(t *testing.T) {
+	buf, restore := testutil.LogBuffer(t)
+	defer restore()
+
+	logging.ReapSweep(2)
+	got := buf.String()
+	if !strings.Contains(got, "reaper sweep") || !strings.Contains(got, "reaped=2") {
+		t.Fatalf("ReapSweep log = %q, want reaper sweep reaped=2", got)
 	}
 }
