@@ -194,45 +194,137 @@ func TestReaperManyFinishedGamesDoNotGrowRegistry(t *testing.T) {
 	}
 }
 
+type reaperProgressBump func(
+	t *testing.T,
+	reg *registry.Registry,
+	clock *testutil.MovingClock,
+	gameID string,
+	players []registry.JoinResult,
+	playStart time.Time,
+) time.Time
+
+type reaperProgressCase struct {
+	name           string
+	checkPlayStart bool
+	reapWhenStale  bool
+	bump           reaperProgressBump
+}
+
 func TestReaperPlayProgressResetsClock(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg, clock := testutil.WithMovingClock(now)
-	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
-	playStart := reg.Get(gameID).LastProgressAt
-
-	// Just under the no-progress window after Play: survives.
-	clock.Set(playStart.Add(noProgressTTL - time.Second))
-	if n := newReaperAt(reg, clock.Now()).sweep(); n != 0 {
-		t.Fatalf("reaped %d with recent play progress, want 0", n)
+	cases := []reaperProgressCase{
+		{
+			name:           "StartTurn",
+			checkPlayStart: true,
+			reapWhenStale:  true,
+			bump:           bumpReaperProgressOnStartTurn,
+		},
+		{name: "GotIt", bump: bumpReaperProgressOnGotIt},
+		{name: "TurnEnd", bump: bumpReaperProgressOnTurnEnd},
 	}
-	if reg.Get(gameID) == nil {
-		t.Fatalf("in-play game with recent progress was reaped")
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			runReaperPlayProgressCase(t, now, testCase)
+		})
 	}
+}
 
-	// StartTurn bumps the clock; just under the window again: survives.
+func bumpReaperProgressOnStartTurn(
+	t *testing.T,
+	reg *registry.Registry,
+	clock *testutil.MovingClock,
+	gameID string,
+	players []registry.JoinResult,
+	playStart time.Time,
+) time.Time {
+	t.Helper()
 	turnStart := playStart.Add(4 * time.Minute)
 	clock.Set(turnStart)
 	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	if got := reg.Get(gameID).LastProgressAt; !got.Equal(turnStart) {
-		t.Fatalf("LastProgressAt after StartTurn = %v, want %v", got, turnStart)
+	return turnStart
+}
+
+func bumpReaperProgressOnGotIt(
+	t *testing.T,
+	reg *registry.Registry,
+	clock *testutil.MovingClock,
+	gameID string,
+	players []registry.JoinResult,
+	_ time.Time,
+) time.Time {
+	t.Helper()
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	guessedAt := time.Date(2026, 6, 24, 12, 0, 30, 0, time.UTC)
+	clock.Set(guessedAt)
+	if _, err := reg.GotIt(gameID, players[0].Player.ID, ""); err != nil {
+		t.Fatalf("GotIt: %v", err)
+	}
+	return guessedAt
+}
+
+func bumpReaperProgressOnTurnEnd(
+	t *testing.T,
+	reg *registry.Registry,
+	clock *testutil.MovingClock,
+	gameID string,
+	players []registry.JoinResult,
+	_ time.Time,
+) time.Time {
+	t.Helper()
+	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	endedAt := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC).Add(domain.DefaultTurnDuration + time.Second)
+	clock.Set(endedAt)
+	if got := reg.ExpireTurns(endedAt); len(got) != 1 {
+		t.Fatalf("ExpireTurns = %d transitions, want 1", len(got))
+	}
+	return endedAt
+}
+
+func runReaperPlayProgressCase(t *testing.T, now time.Time, testCase reaperProgressCase) {
+	t.Helper()
+	reg, clock := testutil.WithMovingClock(now)
+	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
+	playStart := reg.Get(gameID).LastProgressAt
+
+	if testCase.checkPlayStart {
+		clock.Set(playStart.Add(noProgressTTL - time.Second))
+		if n := newReaperAt(reg, clock.Now()).sweep(); n != 0 {
+			t.Fatalf("reaped %d with recent play progress, want 0", n)
+		}
+		if reg.Get(gameID) == nil {
+			t.Fatalf("in-play game with recent progress was reaped")
+		}
 	}
 
-	clock.Set(turnStart.Add(noProgressTTL - time.Second))
+	progressAt := testCase.bump(t, reg, clock, gameID, players, playStart)
+	if got := reg.Get(gameID).LastProgressAt; !got.Equal(progressAt) {
+		t.Fatalf("LastProgressAt after %s = %v, want %v", testCase.name, got, progressAt)
+	}
+
+	check := progressAt.Add(noProgressTTL - time.Second)
+	clock.Set(check)
 	if n := newReaperAt(reg, clock.Now()).sweep(); n != 0 {
-		t.Fatalf("reaped %d with recent turn progress, want 0", n)
+		t.Fatalf("reaped %d with recent %s progress, want 0", n, testCase.name)
 	}
 	if reg.Get(gameID) == nil {
-		t.Fatalf("in-play game with recent turn progress was reaped")
+		t.Fatalf("in-play game with recent %s progress was reaped", testCase.name)
 	}
 
-	// Past the window with no further progress: reaped.
-	stale := turnStart.Add(noProgressTTL + time.Second)
+	if !testCase.reapWhenStale {
+		return
+	}
+	stale := progressAt.Add(noProgressTTL + time.Second)
 	clock.Set(stale)
 	if n := newReaperAt(reg, stale).sweep(); n != 1 {
-		t.Fatalf("reaped %d past no-progress TTL after StartTurn, want 1", n)
+		t.Fatalf("reaped %d past no-progress TTL after %s, want 1", n, testCase.name)
 	}
 	if reg.Get(gameID) != nil {
 		t.Fatalf("stalled in-play game was not reaped")
@@ -314,58 +406,6 @@ func TestReaperKeepsGameWhenStartPlayArrivesBetweenSnapshotAndDelete(t *testing.
 	}
 	if stored.Stage != domain.StagePlay {
 		t.Fatalf("Stage = %v, want Play", stored.Stage)
-	}
-}
-
-func TestReaperPlayProgressResetsOnGotIt(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg, clock := testutil.WithMovingClock(now)
-	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	guessedAt := now.Add(30 * time.Second)
-	clock.Set(guessedAt)
-	if _, err := reg.GotIt(gameID, players[0].Player.ID, ""); err != nil {
-		t.Fatalf("GotIt: %v", err)
-	}
-	if got := reg.Get(gameID).LastProgressAt; !got.Equal(guessedAt) {
-		t.Fatalf("LastProgressAt after GotIt = %v, want %v", got, guessedAt)
-	}
-
-	check := guessedAt.Add(noProgressTTL - time.Second)
-	if n := newReaperAt(reg, check).sweep(); n != 0 {
-		t.Fatalf("reaped %d with recent GotIt progress, want 0", n)
-	}
-	if reg.Get(gameID) == nil {
-		t.Fatalf("in-play game with recent GotIt progress was reaped")
-	}
-}
-
-func TestReaperPlayProgressResetsOnTurnEnd(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	reg, clock := testutil.WithMovingClock(now)
-	gameID, players, _, _ := testutil.ReachPlay(t, reg, "Marie Curie", "Rubber duck")
-	if _, err := reg.StartTurn(gameID, players[0].Player.ID); err != nil {
-		t.Fatalf("StartTurn: %v", err)
-	}
-	endedAt := now.Add(domain.DefaultTurnDuration + time.Second)
-	clock.Set(endedAt)
-	if got := reg.ExpireTurns(endedAt); len(got) != 1 {
-		t.Fatalf("ExpireTurns = %d transitions, want 1", len(got))
-	}
-	if got := reg.Get(gameID).LastProgressAt; !got.Equal(endedAt) {
-		t.Fatalf("LastProgressAt after ExpireTurns = %v, want %v", got, endedAt)
-	}
-
-	check := endedAt.Add(noProgressTTL - time.Second)
-	if n := newReaperAt(reg, check).sweep(); n != 0 {
-		t.Fatalf("reaped %d with recent turn-end progress, want 0", n)
-	}
-	if reg.Get(gameID) == nil {
-		t.Fatalf("in-play game with recent turn-end progress was reaped")
 	}
 }
 
