@@ -29,6 +29,7 @@ export default defineConfig({
       // screenshots/ — README gallery tooling (dev-only).
       exclude: [
         'src/**/*.test.{ts,tsx}',
+        'src/**/*.test-helpers.ts',
         'src/test-setup.ts',
         'src/dev/**',
         'src/screenshots/**',
