@@ -12,21 +12,15 @@ import (
 
 const wrongStageCode = "WRONG_STAGE"
 
-func TestCreateHasDefaultTeams(t *testing.T) {
+func TestCreateAppliesDefaults(t *testing.T) {
 	t.Parallel()
-	reg := NewRegistry()
-	game := mustCreate(t, reg)
+	game := mustCreate(t, NewRegistry())
 	if len(game.Teams) != 2 {
 		t.Fatalf("teams len = %d, want 2", len(game.Teams))
 	}
 	if game.Teams[0].Name == "" || game.Teams[1].Name == "" {
 		t.Fatalf("default teams missing names: %+v", game.Teams)
 	}
-}
-
-func TestCreateAppliesDefaultTimings(t *testing.T) {
-	t.Parallel()
-	game := mustCreate(t, NewRegistry())
 	if game.TurnDuration != domain.DefaultTurnDuration {
 		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, domain.DefaultTurnDuration)
 	}
@@ -35,6 +29,9 @@ func TestCreateAppliesDefaultTimings(t *testing.T) {
 	}
 	if game.EntriesPerPlayer != domain.DefaultEntriesPerPlayer {
 		t.Fatalf("EntriesPerPlayer = %d, want %d", game.EntriesPerPlayer, domain.DefaultEntriesPerPlayer)
+	}
+	if game.PlayFormat != domain.PlayFormatTeams {
+		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
 	}
 }
 
@@ -385,14 +382,6 @@ func TestSubmissionHonorsConfiguredN(t *testing.T) {
 	}
 	if _, err := reg.SubmitEntry(game.ID, playerID, "one too many"); err == nil {
 		t.Fatal("SubmitEntry past configured N should fail")
-	}
-}
-
-func TestCreateDefaultsToTeamsFormat(t *testing.T) {
-	t.Parallel()
-	game := mustCreate(t, NewRegistry())
-	if game.PlayFormat != domain.PlayFormatTeams {
-		t.Fatalf("PlayFormat = %v, want Teams", game.PlayFormat)
 	}
 }
 
