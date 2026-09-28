@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26.8.1-alpine AS web
+FROM node:26.10.0-alpine AS web
 
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
@@ -20,8 +20,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /hat ./server
 FROM alpine:3.21
 
 RUN apk add --no-cache ca-certificates wget \
-	&& addgroup -S -g 65532 hat \
-	&& adduser -S -H -D -u 65532 -G hat hat
+    && addgroup -S -g 65532 hat \
+    && adduser -S -H -D -u 65532 -G hat hat
 
 COPY --from=build /hat /usr/local/bin/hat
 
@@ -32,6 +32,6 @@ ENV ADDR=:8080
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-	CMD wget -q --spider http://127.0.0.1:8080/api/health || exit 1
+    CMD wget -q --spider http://127.0.0.1:8080/api/health || exit 1
 
 ENTRYPOINT ["hat"]
