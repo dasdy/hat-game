@@ -1,0 +1,57 @@
+# Deployment via Podman Quadlet + systemd user units, replacing docker-compose.
+#
+#   make -f Makefile.podman build     # build localhost/hat-game:latest
+#   make -f Makefile.podman start     # start the pod and both containers
+#   make -f Makefile.podman stop      # stop them
+#   make -f Makefile.podman deploy    # build, then restart onto the new image
+#
+# The unit files are not in this repo -- they live in QUADLET_DIR and are owned
+# by the user, not root, so every systemctl call is `--user`. Starting the pod
+# service is enough: it Wants= both container services, and they BindsTo= it,
+# so one handle starts and stops the whole deployment.
+
+.PHONY: build start stop restart deploy status logs reload units
+
+IMAGE       := localhost/hat-game:latest
+POD_UNIT    := hat-pod.service
+APP_UNIT    := hat.service
+TUNNEL_UNIT := hat-cloudflared.service
+UNITS       := $(APP_UNIT) $(TUNNEL_UNIT)
+QUADLET_DIR := $(HOME)/.config/containers/systemd
+
+# The image is built from the repo root; the Dockerfile stages the web build,
+# so there is nothing to prepare here first.
+#
+# --format docker is required, not cosmetic: Podman defaults to OCI, which has
+# no HEALTHCHECK field, so the Dockerfile's healthcheck is dropped with only a
+# build-time warning and the container comes up without one.
+build:
+	podman build --format docker -t $(IMAGE) .
+
+start:
+	systemctl --user start $(POD_UNIT)
+
+stop:
+	systemctl --user stop $(POD_UNIT)
+
+# Stop-then-start rather than `systemctl restart`: the containers are bound to
+# the pod, and tearing the pod down first is the predictable order.
+restart: stop start
+
+# Containers keep running on the old image until they are recreated, which is
+# what the restart does.
+deploy: build restart
+
+status:
+	systemctl --user status --no-pager $(POD_UNIT) $(UNITS)
+
+logs:
+	journalctl --user -u $(APP_UNIT) -u $(TUNNEL_UNIT) -f
+
+# Run after editing anything in QUADLET_DIR: the generator only reruns on a
+# daemon-reload, so until then systemd still holds the previous unit.
+reload:
+	systemctl --user daemon-reload
+
+units:
+	@ls -1 $(QUADLET_DIR)
