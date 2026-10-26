@@ -14,14 +14,14 @@ export async function reloadLobbySession(
   await page.reload()
   // With ?code= and a saved nickname, hard refresh resumes into the lobby without the splash
   // (ADR 0019).
-  const resumed = await page
-    .getByText(/\d+ in the lobby/)
-    .isVisible()
-    .catch(() => false)
-  if (resumed) {
+  // Wait for whichever screen renders: an immediate isVisible() races the reload.
+  const lobby = page.getByText(/\d+ in the lobby/)
+  const joinCode = page.getByLabel('Join with a code')
+  await expect(lobby.or(joinCode)).toBeVisible({ timeout: ASSERT_MS })
+  if (await lobby.isVisible()) {
     return
   }
-  await page.getByLabel('Join with a code').fill(options.joinCode)
+  await joinCode.fill(options.joinCode)
   await page.getByRole('button', { name: 'Join game' }).click()
   await enterLobby(page, options.nickname)
 }

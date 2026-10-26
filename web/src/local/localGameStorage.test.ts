@@ -96,7 +96,7 @@ describe('localGameStorage', () => {
   })
 
   it('no-ops when localStorage is unavailable', () => {
-    vi.unstubAllGlobals()
+    vi.stubGlobal('localStorage', undefined)
     writeLocalGame(sampleGame)
     expect(readLocalGame()).toBeNull()
     expect(hasLocalGame()).toBe(false)

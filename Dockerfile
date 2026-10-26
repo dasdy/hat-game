@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26.10.0-alpine AS web
+FROM node:26.12.1-alpine AS web
 
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
@@ -17,7 +17,7 @@ COPY server/ ./server/
 COPY --from=web /app/server/static ./server/static
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /hat ./server
 
-FROM alpine:3.21
+FROM alpine:3.24
 
 RUN apk add --no-cache ca-certificates wget \
     && addgroup -S -g 65532 hat \
