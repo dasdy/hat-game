@@ -126,6 +126,16 @@ make lint     # golangci-lint, ESLint, TypeScript
 make check    # lint + format check (CI gate)
 ```
 
+`make` on its own lists every target. The `prod-*` targets deploy through Podman Quadlet and
+systemd user units, whose unit files live outside the repo in `~/.config/containers/systemd/`:
+
+```bash
+make prod-deploy   # build localhost/hat-game:latest, then restart onto it
+make prod-up       # start the pod and both containers
+make prod-down     # stop them
+make prod-status   # unit state; prod-logs follows the journal, prod-shell opens sh in the app
+```
+
 `server/static/` is build output only (gitignored). Go commands that compile the server
 (`make lint`, `make dev`, bare `go test ./server/...`) need a frontend build first — use
 `make build-web` or rely on `ensure-static` (run automatically by `make dev`, `make lint`,
