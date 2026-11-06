@@ -21,7 +21,7 @@ jobs:
       # release newer than the pinned golangci-lint breaks its type checker
       # long before it breaks the build, and that must not depend on where
       # you run.
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
         with:
           cache: true
 
