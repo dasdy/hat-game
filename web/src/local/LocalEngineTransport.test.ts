@@ -201,7 +201,7 @@ describe('LocalEngineTransport drawing canvas', () => {
         _actions: ReturnType<LocalEngineTransport['getActions']>,
         state: LocalEngineState,
       ) => {
-        vi.advanceTimersByTime(state.turnDurationSec * 1000 + 2000)
+        vi.advanceTimersByTime(state.turnDurationsSec[0] * 1000 + 2000)
       },
     },
     {

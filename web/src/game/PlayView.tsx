@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import type { CanvasView } from './connection'
-import type { GameView } from './gameView'
+import { currentTurnDurationSec, type GameView } from './gameView'
 import HandoffSplash from './HandoffSplash'
 import TurnRecapView from './TurnRecapView'
 import { playRoute } from './playPhase'
@@ -252,7 +252,7 @@ function PlayViewBody({
         isFFA={isFFA}
         roundLabel={roundLabel(view, t)}
         remaining={remaining}
-        totalSeconds={view.turnDurationSec}
+        totalSeconds={currentTurnDurationSec(view)}
         entryText={turn.entry?.text ?? ''}
         hasInHandEntry={hasInHandEntry}
         ruleHint={t(ruleHintKey(ruleKey))}

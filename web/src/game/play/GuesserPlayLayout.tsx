@@ -1,6 +1,6 @@
 import TimerDial from '../../components/TimerDial'
 import { Pill } from '../../ui/primitives'
-import type { GameView } from '../gameView'
+import { currentTurnDurationSec, type GameView } from '../gameView'
 import GuesserHeadlines from './GuesserHeadlines'
 import LiveScoreStrip from './LiveScoreStrip'
 import PlayLeaveButton from './PlayLeaveButton'
@@ -37,7 +37,7 @@ export default function GuesserPlayLayout({
         size={280}
         seconds={remaining}
         stroke="#2ec27e"
-        totalSeconds={view.turnDurationSec}
+        totalSeconds={currentTurnDurationSec(view)}
       />
       <GuesserHeadlines
         youName={youName}

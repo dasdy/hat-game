@@ -14,7 +14,7 @@ test(
   { tag: '@full' },
   async ({ browser, request }) => {
     const lobby = await openTwoPlayerGame(browser, request, {
-      turnDurationSec: 120,
+      turnDurationsSec: [120, 120, 120],
       intermissionDurationSec: 1,
     })
 
@@ -30,7 +30,7 @@ test(
   { tag: '@full' },
   async ({ browser, request }) => {
     const lobby = await openTwoPlayerGame(browser, request, {
-      turnDurationSec: 120,
+      turnDurationsSec: [120, 120, 120],
       intermissionDurationSec: 1,
     })
 
@@ -46,7 +46,7 @@ test(
   { tag: '@full' },
   async ({ browser, request }) => {
     const lobby = await openTwoPlayerGame(browser, request, {
-      turnDurationSec: 120,
+      turnDurationsSec: [120, 120, 120],
       intermissionDurationSec: 1,
     })
 
@@ -65,7 +65,7 @@ test(
   { tag: '@full' },
   async ({ browser, request }) => {
     const lobby = await openTwoPlayerGame(browser, request, {
-      turnDurationSec: 120,
+      turnDurationsSec: [120, 120, 120],
       intermissionDurationSec: 1,
     })
 

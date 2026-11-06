@@ -4,7 +4,7 @@ import type {
   BrowserContext,
   Page,
 } from '@playwright/test'
-import { createTestGame } from './gameFactory'
+import { createTestGame, type TestTimers } from './gameFactory'
 import { installWsCapture } from './device'
 import { enterLobby, joinByCode } from './lobby'
 
@@ -68,7 +68,7 @@ async function joinHost(host: PlayerHandle, joinCode: string): Promise<void> {
 export async function openFourPlayerGame(
   browser: Browser,
   request: APIRequestContext,
-  timers?: { turnDurationSec?: number; intermissionDurationSec?: number },
+  timers?: TestTimers,
 ): Promise<FourPlayerLobby> {
   const game = await createTestGame(request, timers)
   const host = await openPlayerContext(browser, 'Host')
@@ -94,7 +94,7 @@ export async function openFourPlayerGame(
 export async function openTwoPlayerGame(
   browser: Browser,
   request: APIRequestContext,
-  timers?: { turnDurationSec?: number; intermissionDurationSec?: number },
+  timers?: TestTimers,
 ): Promise<TwoPlayerLobby> {
   const game = await createTestGame(request, timers)
   const host = await openPlayerContext(browser, 'Host')

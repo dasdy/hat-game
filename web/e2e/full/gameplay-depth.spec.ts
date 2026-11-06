@@ -10,7 +10,7 @@ test(
     const lobby = await openFourPlayerGame(browser, request)
     const { firstDescriber, nextDescriberPage } = await reachTeamsTurnTimeout(
       lobby,
-      { entriesPerPlayer: 3, turnDurationSec: 5 },
+      { entriesPerPlayer: 3, round1TurnSec: 5 },
     )
 
     await expect(

@@ -57,10 +57,10 @@ is fixed.
 | Setting                | Range / values      | Default |
 | ---------------------- | ------------------- | ------- |
 | Play format            | Teams / Free-for-all | Teams  |
-| Round 2 mode           | Charades / Drawing  | Charades |
+| Round 2 mode           | Charades / Drawing  | Drawing |
 | Penalty mode           | Easy / Hard         | Easy    |
 | Entries per player (N) | 3–10                | 5       |
-| Turn length            | 30–120s (15s steps) | 60s     |
+| Turn length, per Round | 30–120s (15s steps) each | 60s each |
 | Team count             | 2–6 (Teams only)    | 2       |
 
 ## Tech
@@ -99,6 +99,13 @@ and `go test` stay perfectly green. Bump both together, in `mise.toml`, and CI f
 make dev      # Vite on :5173 (HMR) + Go on :8080 — open http://localhost:5173
 ```
 
+To move the ports, pass `HAT_FE_PORT` (Vite) and `HAT_BE_PORT` (Go; the Vite proxy follows it).
+`make dev`, `make run` and `make screenshots` all honor them:
+
+```bash
+make dev HAT_BE_PORT=9000 HAT_FE_PORT=3000   # open http://localhost:3000
+```
+
 Dev-only prototype routes (Vite dev server, not shipped in production builds):
 `/toybox` (design showcase), `/drawing-demo` (drawing UX prototype), and
 `/screenshots/:id` (README screenshot gallery — production views with mock fixtures).
@@ -120,7 +127,7 @@ make e2e         # @smoke Playwright suite (builds binary first)
 make e2e-full    # @full Playwright matrix (builds binary first)
 make test-coverage  # same, with frontend threshold gates + Go cover summary
 make build    # produce bin/hat
-make run      # build and start on :8080
+make run      # build and start on :8080 (HAT_BE_PORT overrides)
 make fmt      # golangci-lint fmt + Prettier
 make lint     # golangci-lint, ESLint, TypeScript
 make check    # lint + format check (CI gate)

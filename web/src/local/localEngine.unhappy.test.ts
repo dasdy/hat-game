@@ -5,6 +5,8 @@ import {
   MIN_ENTRIES_PER_PLAYER,
   MIN_TEAMS,
   MIN_TURN_DURATION_SEC,
+  MAX_TURN_DURATION_SEC,
+  TURN_DURATION_STEP_SEC,
 } from '../game/lobbyBounds'
 import { createLocalGame, dispatch } from './localEngine'
 import { sweepPlay } from './localTurnClock'
@@ -176,22 +178,21 @@ describe('localEngine unhappy paths', () => {
         'SETTINGS_BOUNDS',
       )
     }
-    expectReject(
-      state,
-      {
-        type: 'updateSettings',
-        payload: { turnDurationSec: MIN_TURN_DURATION_SEC - 1 },
-      },
-      'SETTINGS_BOUNDS',
-    )
-    expectReject(
-      state,
-      {
-        type: 'updateSettings',
-        payload: { turnDurationSec: MIN_TURN_DURATION_SEC + 7 },
-      },
-      'SETTINGS_BOUNDS',
-    )
+    // Each Round is validated on its own, and a partial set is rejected (issue 85).
+    for (const turnDurationsSec of [
+      [MIN_TURN_DURATION_SEC - 1, 60, 60],
+      [60, MIN_TURN_DURATION_SEC + 7, 60],
+      [60, 60, MAX_TURN_DURATION_SEC + TURN_DURATION_STEP_SEC],
+      [60, 60],
+      [60, 60, 60, 60],
+      60,
+    ]) {
+      expectReject(
+        state,
+        { type: 'updateSettings', payload: { turnDurationsSec } },
+        'SETTINGS_BOUNDS',
+      )
+    }
   })
 
   it('rejects submission commands outside submission', () => {

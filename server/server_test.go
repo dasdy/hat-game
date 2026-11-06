@@ -92,7 +92,7 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 		t.Context(),
 		http.MethodPost,
 		"/api/games",
-		strings.NewReader(`{"turnDurationSec":3,"intermissionDurationSec":2}`),
+		strings.NewReader(`{"turnDurationsSec":[3,4,5],"intermissionDurationSec":2}`),
 	)
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -105,8 +105,8 @@ func TestCreateGameEndpointAcceptsTimingParams(t *testing.T) {
 		t.Fatalf("decode body: %v", err)
 	}
 	game := reg.Get(body["id"])
-	if game.TurnDuration != 3*time.Second {
-		t.Fatalf("TurnDuration = %v, want 3s", game.TurnDuration)
+	if want := (domain.TurnDurations{3 * time.Second, 4 * time.Second, 5 * time.Second}); game.TurnDurations != want {
+		t.Fatalf("TurnDurations = %v, want %v", game.TurnDurations, want)
 	}
 	if game.IntermissionDuration != 2*time.Second {
 		t.Fatalf("IntermissionDuration = %v, want 2s", game.IntermissionDuration)
@@ -118,7 +118,7 @@ func TestCreateGameEndpointRejectsInvalidTimingParams(t *testing.T) {
 	handler := testHandler(registry.NewRegistry(), hub.New())
 
 	req := httptest.NewRequestWithContext(
-		t.Context(), http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationSec":0}`),
+		t.Context(), http.MethodPost, "/api/games", strings.NewReader(`{"turnDurationsSec":[3,0,3]}`),
 	)
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

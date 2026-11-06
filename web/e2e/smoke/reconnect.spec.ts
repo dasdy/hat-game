@@ -64,7 +64,7 @@ test(
   { tag: '@smoke' },
   async ({ browser, request }) => {
     const lobby = await openFourPlayerGame(browser, request, {
-      turnDurationSec: 60,
+      turnDurationsSec: [60, 60, 60],
       intermissionDurationSec: 2,
     })
     const guest = lobby.guests[0]

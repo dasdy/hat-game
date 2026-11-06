@@ -41,12 +41,18 @@ describe('createGame', () => {
       okJson({ id: 'g1', joinCode: 'HATX7', link: 'http://h' }),
     )
 
-    await createGame({ turnDurationSec: 45, intermissionDurationSec: 5 })
+    await createGame({
+      turnDurationsSec: [45, 90, 30],
+      intermissionDurationSec: 5,
+    })
 
     expect(fetchMock).toHaveBeenCalledWith('/api/games', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ turnDurationSec: 45, intermissionDurationSec: 5 }),
+      body: JSON.stringify({
+        turnDurationsSec: [45, 90, 30],
+        intermissionDurationSec: 5,
+      }),
     })
   })
 

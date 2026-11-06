@@ -156,7 +156,7 @@ func (h *Hub) handleUpdateSettings(reg *registry.Registry, gameID string, conn *
 	if !ok {
 		return
 	}
-	if body.EntriesPerPlayer == nil && body.TurnDurationSec == nil && body.Round2Mode == nil && body.PenaltyMode == nil {
+	if body.EntriesPerPlayer == nil && body.TurnDurationsSec == nil && body.Round2Mode == nil && body.PenaltyMode == nil {
 		h.sendError(gameID, conn, "BAD_COMMAND")
 		return
 	}
@@ -164,7 +164,7 @@ func (h *Hub) handleUpdateSettings(reg *registry.Registry, gameID string, conn *
 		gameID,
 		hostID,
 		body.EntriesPerPlayer,
-		body.TurnDurationSec,
+		body.TurnDurationsSec,
 		body.Round2Mode,
 		body.PenaltyMode,
 	)

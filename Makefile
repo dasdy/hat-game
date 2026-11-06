@@ -34,6 +34,13 @@ LOG_FORMAT ?= text
 export LOG_LEVEL
 export LOG_FORMAT
 
+# Ports. HAT_BE_PORT is the Go server (passed to it as ADDR=:<port>), HAT_FE_PORT is the Vite
+# dev server, whose /api and /ws proxy follows HAT_BE_PORT. Override per run, e.g.
+#   make dev HAT_BE_PORT=9000 HAT_FE_PORT=3000
+# or export them in your shell. dev, dev-web, dev-server, run and screenshots honor them.
+HAT_BE_PORT ?= 8080
+HAT_FE_PORT ?= 5173
+
 .PHONY: help deps dev dev-web dev-server ensure-static build build-web run test test-coverage \
         e2e e2e-full e2e-setup screenshots fmt lint check clean \
         prod-build prod-up prod-down prod-restart prod-deploy prod-status prod-logs prod-shell \
@@ -56,17 +63,17 @@ ensure-static: deps
 
 deps: $(DEPS_STAMP) ## Install web deps when the lockfile changed
 
-dev: ## Vite on :5173 (HMR) + Go on :8080
+dev: ## Vite on :HAT_FE_PORT (HMR, default 5173) + Go on :HAT_BE_PORT (default 8080)
 	$(MAKE) -j2 dev-web dev-server
 
 dev-web: deps ## Vite dev server only
-	cd $(WEB_DIR) && npm run dev
+	cd $(WEB_DIR) && HAT_FE_PORT=$(HAT_FE_PORT) HAT_BE_PORT=$(HAT_BE_PORT) npm run dev
 
 dev-server: ensure-static ## Go server only (builds the embed once if missing)
-	cd server && go run .
+	cd server && ADDR=:$(HAT_BE_PORT) go run .
 
 screenshots: ## Regenerate docs/screenshots/
-	cd $(WEB_DIR) && npm run screenshots
+	cd $(WEB_DIR) && HAT_FE_PORT=$(HAT_FE_PORT) HAT_BE_PORT=$(HAT_BE_PORT) npm run screenshots
 
 ##@ Build and run
 
@@ -76,14 +83,14 @@ build-web: deps ## Build the frontend into the embed
 build: build-web ## Produce bin/hat
 	go build -o bin/hat ./server
 
-run: build ## Build and start bin/hat on :8080
-	./bin/hat
+run: build ## Build and start bin/hat on :HAT_BE_PORT (default 8080)
+	ADDR=:$(HAT_BE_PORT) ./bin/hat
 
 clean: ## Delete build output, node_modules and coverage
 	rm -rf bin/
 	rm -rf $(WEB_DIR)/node_modules $(WEB_DIR)/dist $(WEB_DIR)/coverage
 	rm -rf $(STATIC_DIR)
-	rm -f coverage.out coverage.html
+	rm -f coverage.out coverage.html go-test.log
 
 ##@ Test
 
@@ -95,8 +102,12 @@ test: build-web ## Vitest + go test
 # (gitignored). Go profile: coverage.out at repo root (gitignored). Local HTML:
 #   go tool cover -html=coverage.out
 test-coverage: build-web ## Same, with frontend threshold gates + Go cover summary (CI)
-	cd $(WEB_DIR) && npm run test:coverage
-	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
+	@cd $(WEB_DIR) && npm run test:coverage || { \
+		echo >&2; \
+		echo "make test-coverage: the web step failed. Look above for a failing Vitest test or an" >&2; \
+		echo "'ERROR: Coverage for ... does not meet global threshold' line (thresholds: $(WEB_DIR)/vitest.config.ts)." >&2; \
+		exit 1; }
+	@./scripts/go-test-coverage.sh
 
 e2e: build ## @smoke Playwright suite (builds binary first)
 	cd $(WEB_DIR) && npm run test:e2e:smoke

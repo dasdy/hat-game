@@ -23,7 +23,7 @@ func TestCarryOverKeepsLeftoverTime(t *testing.T) {
 	if _, err := reg.StartTurn(gameID, describer); err != nil {
 		t.Fatalf("StartTurn: %v", err)
 	}
-	full := reg.Get(gameID).TurnDuration
+	full := reg.Get(gameID).TurnDurations.ForRound(1)
 
 	// Spend 15s of the Turn, then guess both Entries so the Hat empties with time to spare.
 	clock = clock.Add(15 * time.Second)
@@ -133,4 +133,71 @@ func TestCarryOverBlockedByHeldEntryHardMode(t *testing.T) {
 		t.Fatalf("rotation did not advance to the next unit: team=%q, want %q", stored.ActiveTeamID(), teamB)
 	}
 	_ = teamA
+}
+
+// The two TestPerRoundTurnLengths* tests pin the Round-boundary paths when the Rounds have
+// different Turn lengths (issue 85, ADR 0016). A hatEmpty carry resumes the same unit on its
+// leftover, never re-armed from the new Round's (longer) length; a timeout-ended Round hands the
+// next unit the next Round's own full length.
+func TestPerRoundTurnLengthsHatEmptyCarryKeepsLeftover(t *testing.T) {
+	t.Parallel()
+	clock := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
+	reg := NewRegistry()
+	reg.now = func() time.Time { return clock }
+	gameID, players, _, _ := reachPlay(t, reg, "alpha", "beta")
+	reg.Get(gameID).TurnDurations = domain.TurnDurations{30 * time.Second, 90 * time.Second, 45 * time.Second}
+	describer := players[0].Player.ID
+
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	if want := clock.Add(30 * time.Second); !reg.Get(gameID).Deadline.Equal(want) {
+		t.Fatalf("Round 1 deadline = %v, want Round 1's 30s %v", reg.Get(gameID).Deadline, want)
+	}
+	clock = clock.Add(10 * time.Second)
+	for range 2 {
+		if _, err := reg.GotIt(gameID, describer, ""); err != nil {
+			t.Fatalf("GotIt: %v", err)
+		}
+	}
+	if confirmed := confirmRecapOK(t, reg, gameID, describer); confirmed.Boundary != domain.GotItRoundCarry {
+		t.Fatalf("confirm boundary = %v, want roundCarry", confirmed.Boundary)
+	}
+	if stored := reg.Get(gameID); stored.Round != 2 || stored.CarryRemaining != 20*time.Second {
+		t.Fatalf("after carry round=%d carry=%v, want Round 2 with 20s", stored.Round, stored.CarryRemaining)
+	}
+
+	clock = clock.Add(4 * time.Second)
+	if _, err := reg.StartTurn(gameID, describer); err != nil {
+		t.Fatalf("resume StartTurn: %v", err)
+	}
+	if want := clock.Add(20 * time.Second); !reg.Get(gameID).Deadline.Equal(want) {
+		t.Fatalf("resumed deadline = %v, want now+leftover %v, not Round 2's 90s", reg.Get(gameID).Deadline, want)
+	}
+}
+
+func TestPerRoundTurnLengthsTimeoutEndTakesNextRoundLength(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
+	reg := withClock(now)
+	gameID, players, _, teamB := reachPlay(t, reg, "alpha", "beta")
+	reg.Get(gameID).TurnDurations = domain.TurnDurations{90 * time.Second, 30 * time.Second, 45 * time.Second}
+
+	if res := reachRoundIntermission(t, reg, gameID, ""); res.Boundary != domain.GotItRoundEnded {
+		t.Fatalf("Round 1 boundary = %v, want roundEnded", res.Boundary)
+	}
+	if _, err := reg.StartNextRound(gameID); err != nil {
+		t.Fatalf("StartNextRound: %v", err)
+	}
+	stored := reg.Get(gameID)
+	if stored.Round != 2 || stored.ActiveTeamID() != teamB || stored.CarryRemaining != 0 {
+		t.Fatalf("after timeout end round=%d team=%q carry=%v, want Round 2, next unit, no carry",
+			stored.Round, stored.ActiveTeamID(), stored.CarryRemaining)
+	}
+	if _, err := reg.StartTurn(gameID, players[2].Player.ID); err != nil {
+		t.Fatalf("Round 2 StartTurn: %v", err)
+	}
+	if want := now.Add(30 * time.Second); !reg.Get(gameID).Deadline.Equal(want) {
+		t.Fatalf("Round 2 deadline = %v, want Round 2's 30s %v", reg.Get(gameID).Deadline, want)
+	}
 }

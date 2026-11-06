@@ -90,7 +90,7 @@ describe('localEngine play', () => {
       BASE_NOW,
     )
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
-    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    const timeout = BASE_NOW + state.turnDurationsSec[0] * 1000 + 1000
     state = expireTurns(state, timeout).state
     state = confirmRecap(state, timeout)
     expect(state.describerId).toBe(p1.id)

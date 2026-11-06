@@ -139,8 +139,8 @@ func handleHealth(writer http.ResponseWriter, _ *http.Request) {
 // is the Host). Create is a one-shot bootstrap that precedes any sync stream, so it is a plain
 // HTTP request/response; everything inside a game flows over /ws (ADR 0002).
 type createGameRequest struct {
-	TurnDurationSec         *int `json:"turnDurationSec"`
-	IntermissionDurationSec *int `json:"intermissionDurationSec"`
+	TurnDurationsSec        []int `json:"turnDurationsSec"`
+	IntermissionDurationSec *int  `json:"intermissionDurationSec"`
 }
 
 func handleCreateGame(reg *registry.Registry) http.HandlerFunc {
@@ -198,7 +198,7 @@ func parseCreateGameRequest(request *http.Request) (domain.GameParams, error) {
 	if err := json.Unmarshal(body, &req); err != nil {
 		return domain.GameParams{}, fmt.Errorf("parse create body: %w", err)
 	}
-	params, paramsErr := domain.GameParamsFromSeconds(req.TurnDurationSec, req.IntermissionDurationSec)
+	params, paramsErr := domain.GameParamsFromSeconds(req.TurnDurationsSec, req.IntermissionDurationSec)
 	if paramsErr != nil {
 		return domain.GameParams{}, fmt.Errorf("create params: %w", paramsErr)
 	}

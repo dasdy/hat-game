@@ -1,9 +1,15 @@
 import type { APIRequestContext } from '@playwright/test'
 
-export const SHORT_TIMERS = {
-  turnDurationSec: 5,
+/** Create-game timing overrides; `turnDurationsSec` carries one Turn length per Round. */
+export interface TestTimers {
+  turnDurationsSec?: readonly [number, number, number]
+  intermissionDurationSec?: number
+}
+
+export const SHORT_TIMERS: TestTimers = {
+  turnDurationsSec: [5, 5, 5],
   intermissionDurationSec: 2,
-} as const
+}
 
 export interface CreatedGame {
   id: string
@@ -13,10 +19,7 @@ export interface CreatedGame {
 
 export async function createTestGame(
   request: APIRequestContext,
-  timers: {
-    turnDurationSec?: number
-    intermissionDurationSec?: number
-  } = SHORT_TIMERS,
+  timers: TestTimers = SHORT_TIMERS,
 ): Promise<CreatedGame> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const response = await request.post('/api/games', { data: timers })

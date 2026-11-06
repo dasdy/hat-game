@@ -152,7 +152,7 @@ func TestGetByJoinCodeRemovedOnDelete(t *testing.T) {
 func TestRegistryCreateRejectsInvalidParams(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
-	_, err := reg.Create(domain.GameParams{TurnDuration: 500 * time.Millisecond})
+	_, err := reg.Create(domain.GameParams{TurnDurations: domain.TurnDurations{500 * time.Millisecond}})
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
 		t.Fatalf("Create invalid params = %v, want %s", err, domain.SettingsBoundsCode)

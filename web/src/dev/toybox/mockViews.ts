@@ -93,7 +93,7 @@ function baseView(overrides: Partial<GameView>): GameView {
     turnGuessed: [],
     roundScores: [{ t1: 7, t2: 5 }],
     intermissionDeadline: null,
-    turnDurationSec: 60,
+    turnDurationsSec: [60, 60, 60],
     intermissionDurationSec: 8,
     scoreboard: null,
     stats: null,

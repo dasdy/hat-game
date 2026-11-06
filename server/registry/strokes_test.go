@@ -104,7 +104,8 @@ func TestStrokeRejectedOutsideDrawing(t *testing.T) {
 		reg := NewRegistry()
 		gameID, _, _, _ := reachPlay(t, reg, "Marie Curie")
 		game := reg.Get(gameID)
-		game.Round = domain.DrawingRound // Round 2, but the mode is the default Charades
+		game.Round = domain.DrawingRound // Round 2, but the mode is Charades
+		game.Round2Mode = domain.Round2ModeCharades
 		describerID := game.DescriberID
 		if _, err := reg.StartTurn(gameID, describerID); err != nil {
 			t.Fatalf("StartTurn: %v", err)

@@ -79,7 +79,7 @@ function viewWith(overrides: Partial<GameView> = {}): GameView {
     turnPenaltyCount: 0,
     roundScores: [],
     intermissionDeadline: null,
-    turnDurationSec: 60,
+    turnDurationsSec: [60, 60, 60],
     intermissionDurationSec: 8,
     scoreboard: null,
     stats: null,

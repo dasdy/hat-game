@@ -47,7 +47,7 @@ describe('localEngine play', () => {
       BASE_NOW,
     )
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
-    let deadline = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    let deadline = BASE_NOW + state.turnDurationsSec[0] * 1000 + 1000
     state = expireTurns(state, deadline).state
     state = confirmRecap(state, deadline)
 
@@ -60,7 +60,7 @@ describe('localEngine play', () => {
       deadline,
     )
     state = apply(state, { type: 'startTurn' }, deadline)
-    deadline += state.turnDurationSec * 1000 + 1000
+    deadline += state.turnDurationsSec[0] * 1000 + 1000
     state = expireTurns(state, deadline).state
     state = confirmRecap(state, deadline)
 
@@ -85,7 +85,7 @@ describe('localEngine play', () => {
     // Describer may still reclassify it — so the Hat keeps only the one undrawn Entry.
     state = expireTurns(
       state,
-      BASE_NOW + state.turnDurationSec * 1000 + 1000,
+      BASE_NOW + state.turnDurationsSec[0] * 1000 + 1000,
     ).state
     expect(state.turnActive).toBe(false)
     expect(state.hat).toHaveLength(1)
@@ -141,7 +141,7 @@ describe('localEngine play', () => {
     expect(state.turnActive).toBe(false)
     expect(state.hat).toHaveLength(2)
     // 60s Turn, emptied 2s in -> ~58s carried, never reset to a full clock.
-    expect(state.carryRemainingMs).toBe(state.turnDurationSec * 1000 - 2000)
+    expect(state.carryRemainingMs).toBe(state.turnDurationsSec[0] * 1000 - 2000)
   })
 
   it('skips intermission when startNextRound is sent early', () => {

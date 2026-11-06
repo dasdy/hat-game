@@ -74,7 +74,7 @@ func lobbyProtocolFixture() protocolFixtureFile {
 					HostID:           "player-host",
 					PlayFormat:       domain.PlayFormatTeams.String(),
 					Round2Mode:       domain.Round2ModeCharades.String(),
-					TurnDurationSec:  60,
+					TurnDurationsSec: domain.DefaultTurnDurations().Seconds(),
 					EntriesPerPlayer: domain.DefaultEntriesPerPlayer,
 					Teams: []registry.TeamWire{
 						{ID: "team-red", Name: "Reds"},
@@ -97,7 +97,7 @@ func lobbyProtocolFixture() protocolFixtureFile {
 			},
 		),
 		Commands: mustRawCommands(
-			commandSample{"updateSettings", updateSettingsCmd{TurnDurationSec: new(90)}},
+			commandSample{"updateSettings", updateSettingsCmd{TurnDurationsSec: []int{60, 90, 30}}},
 		),
 	}
 }

@@ -83,11 +83,11 @@ type GameStatsWire struct {
 
 // SettingsWire is the lobby settings payload broadcast on change and frozen at roster lock.
 type SettingsWire struct {
-	EntriesPerPlayer int    `json:"entriesPerPlayer"`
-	TurnDurationSec  int    `json:"turnDurationSec"`
-	PlayFormat       string `json:"playFormat"`
-	Round2Mode       string `json:"round2Mode"`
-	PenaltyMode      string `json:"penaltyMode"`
+	EntriesPerPlayer int                     `json:"entriesPerPlayer"`
+	TurnDurationsSec [domain.TotalRounds]int `json:"turnDurationsSec"`
+	PlayFormat       string                  `json:"playFormat"`
+	Round2Mode       string                  `json:"round2Mode"`
+	PenaltyMode      string                  `json:"penaltyMode"`
 }
 
 // RosterPlayer is the JSON view of a Player sent to clients. The secret RejoinToken is never
@@ -119,7 +119,7 @@ type SnapshotPayload struct {
 	PenaltyMode             string                  `json:"penaltyMode,omitempty"`
 	Teams                   []TeamWire              `json:"teams"`
 	Players                 []RosterPlayer          `json:"players"`
-	TurnDurationSec         int                     `json:"turnDurationSec,omitempty"`
+	TurnDurationsSec        [domain.TotalRounds]int `json:"turnDurationsSec,omitzero"`
 	RecapDurationSec        int                     `json:"recapDurationSec,omitempty"`
 	IntermissionDurationSec int                     `json:"intermissionDurationSec,omitempty"`
 	EntriesPerPlayer        int                     `json:"entriesPerPlayer,omitempty"`

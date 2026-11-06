@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { GameView } from '../gameView'
 import type { RosterPlayer } from '../protocol'
 import { teamColor } from '../teamColors'
+import { TurnLengthsChip } from '../TurnLengthControl'
 
 /**
  * Read-only game info content: guessed-this-Turn words, frozen settings, and roster. Shared by the
@@ -142,7 +143,7 @@ function MemberChip({
 function settingRows(
   view: GameView,
   t: TFunction,
-): { label: string; value: string }[] {
+): { label: string; value: ReactNode }[] {
   const round2Key =
     view.round2Mode === 'drawing'
       ? 'flow.lobby.round2Drawing'
@@ -158,7 +159,14 @@ function settingRows(
   const rows = [
     {
       label: t('flow.lobby.turnLength'),
-      value: t('flow.lobby.turnLengthSec', { count: view.turnDurationSec }),
+      value: (
+        <TurnLengthsChip
+          turnDurationsSec={view.turnDurationsSec}
+          round2Mode={view.round2Mode}
+          currentRound={view.round}
+          className="justify-end"
+        />
+      ),
     },
     {
       label: t('flow.lobby.entriesEach'),

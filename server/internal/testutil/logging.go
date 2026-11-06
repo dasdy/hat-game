@@ -3,6 +3,7 @@ package testutil
 import (
 	"bytes"
 	"log/slog"
+	"os"
 	"sync"
 	"testing"
 
@@ -47,4 +48,14 @@ func LogBuffer(t *testing.T) (*SafeLogBuffer, func()) {
 		logging.SetLogger(prev)
 		loggerMu.Unlock()
 	}
+}
+
+// InitTestLogging configures the package logger for a test binary's TestMain. It defaults to
+// WARN so the INFO lines the server emits on every stage change and reap do not bury a test
+// failure; set LOG_LEVEL=debug (or info) to see them when diagnosing a test.
+func InitTestLogging() {
+	if _, set := os.LookupEnv("LOG_LEVEL"); !set {
+		_ = os.Setenv("LOG_LEVEL", "warn")
+	}
+	logging.Init()
 }

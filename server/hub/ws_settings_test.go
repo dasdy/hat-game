@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 
 	sendCommand(t, host, "updateSettings", updateSettingsCmd{
 		EntriesPerPlayer: new(4),
-		TurnDurationSec:  new(45),
+		TurnDurationsSec: []int{45, 90, 30},
 		Round2Mode:       new(domain.Round2ModeDrawing.String()),
 		PenaltyMode:      new(domain.PenaltyModeHard.String()),
 	})
@@ -33,8 +34,8 @@ func TestWSUpdateSettingsBroadcastsDelta(t *testing.T) {
 	if settings["entriesPerPlayer"] != float64(4) {
 		t.Fatalf("entriesPerPlayer = %v, want 4", settings["entriesPerPlayer"])
 	}
-	if settings["turnDurationSec"] != float64(45) {
-		t.Fatalf("turnDurationSec = %v, want 45", settings["turnDurationSec"])
+	if got := fmt.Sprint(settings["turnDurationsSec"]); got != "[45 90 30]" {
+		t.Fatalf("turnDurationsSec = %v, want [45 90 30]", got)
 	}
 	if settings["round2Mode"] != domain.Round2ModeDrawing.String() {
 		t.Fatalf("round2Mode = %v, want %q", settings["round2Mode"], domain.Round2ModeDrawing.String())

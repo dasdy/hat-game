@@ -193,7 +193,7 @@ async function waitForDescriberPage(
  * only place the Drawing play layout renders, so reaching it means playing Round 1 to completion:
  * the lone describer empties the hat by crediting the single guesser for every Entry, the Round 1
  * recap is confirmed, and the intermission auto-advances into the Drawing Round. Use a generous
- * turnDurationSec when opening the lobby so the Round 1 turn does not time out mid-credit.
+ * Round 1 turnDurationsSec when opening the lobby so the Round 1 turn does not time out mid-credit.
  */
 const DRAWING_ENTRIES_PER_PLAYER = 3
 
@@ -509,7 +509,7 @@ export async function expectCanvasHasInk(page: Page): Promise<void> {
 
 export async function reachTeamsTurnTimeout(
   lobby: FourPlayerLobby,
-  options: { entriesPerPlayer?: number; turnDurationSec?: number } = {},
+  options: { entriesPerPlayer?: number; round1TurnSec?: number } = {},
 ): Promise<{ firstDescriber: string; nextDescriberPage: Page }> {
   const entries = options.entriesPerPlayer ?? 3
   const { host, all } = lobby
@@ -541,7 +541,7 @@ export async function reachTeamsTurnTimeout(
 
   await startTurn(describerPage)
 
-  const waitMs = (options.turnDurationSec ?? 5) * 1000 + 3_000
+  const waitMs = (options.round1TurnSec ?? 5) * 1000 + 3_000
   await describerPage.waitForTimeout(waitMs)
 
   const recapButton = describerPage.getByRole('button', {

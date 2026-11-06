@@ -52,7 +52,7 @@ describe('localEngine turn recap', () => {
       BASE_NOW,
     )
     state = apply(state, { type: 'startTurn' }, BASE_NOW)
-    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    const timeout = BASE_NOW + state.turnDurationsSec[0] * 1000 + 1000
     state = expireTurns(state, timeout).state
 
     // Rotation paused: still the same Describer / active unit until confirm.
@@ -361,7 +361,7 @@ describe('localEngine turn recap', () => {
   it('credits a missed row reclassified to Got it and ends the Round (issue 68)', () => {
     let state = reachSingleEntryTurn()
     const teamA = state.teamOrder[state.activeTeamIdx]
-    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 1000
+    const timeout = BASE_NOW + state.turnDurationsSec[0] * 1000 + 1000
     state = expireTurns(state, timeout).state
     const missed = state.turnLog.find((row) => row.outcome === 'missed')
     expect(missed).toBeTruthy()

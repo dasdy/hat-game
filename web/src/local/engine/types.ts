@@ -17,6 +17,7 @@ import type {
   Round2Mode,
   Stage,
   TeamWire,
+  TurnDurationsSec,
   TurnOutcome,
 } from '../../game/protocol'
 
@@ -130,7 +131,7 @@ export interface LocalEngineState {
   teams: TeamWire[]
   players: LocalPlayer[]
   entriesPerPlayer: number
-  turnDurationSec: number
+  turnDurationsSec: TurnDurationsSec
   intermissionDurationSec: number
   playFormat: PlayFormat
   round2Mode: Round2Mode
@@ -190,6 +191,5 @@ export type EngineResult =
   | { ok: false; code: string }
 
 export const DEFAULT_ENTRIES = 5
-export const DEFAULT_TURN_SEC = 60
 export const DEFAULT_INTERMISSION_SEC = 8
 export const TOTAL_ROUNDS = 3

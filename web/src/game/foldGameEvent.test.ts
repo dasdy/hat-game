@@ -216,19 +216,22 @@ describe('foldDelta', () => {
   })
 
   it('folds settingsChanged during configuration', () => {
-    const view = baseView({ entriesPerPlayer: 5, turnDurationSec: 60 })
+    const view = baseView({
+      entriesPerPlayer: 5,
+      turnDurationsSec: [60, 60, 60],
+    })
     const next = appliedView(view, {
       seq: 1,
       type: 'settingsChanged',
       payload: {
         entriesPerPlayer: 8,
-        turnDurationSec: 90,
+        turnDurationsSec: [60, 90, 30],
         playFormat: 'teams',
         round2Mode: 'charades',
       },
     })
     expect(next.entriesPerPlayer).toBe(8)
-    expect(next.turnDurationSec).toBe(90)
+    expect(next.turnDurationsSec).toEqual([60, 90, 30])
   })
 
   it('scopes entrySubmitted to the Active Player', () => {

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import TimerDial from '../../components/TimerDial'
 import { Pill } from '../../ui/primitives'
 import type { CanvasView } from '../connection'
-import type { GameView } from '../gameView'
+import { currentTurnDurationSec, type GameView } from '../gameView'
 import DrawingBoard from '../DrawingBoard'
 import type { StrokeTrafficSnapshot } from '../../drawing/strokeTraffic'
 import type { GameActions } from '../useGame'
@@ -123,7 +123,7 @@ export default function DrawingPlayLayout({
                 size={96}
                 seconds={remaining}
                 stroke={timerStroke}
-                totalSeconds={view.turnDurationSec}
+                totalSeconds={currentTurnDurationSec(view)}
               />
             </div>
             <div className="hidden shrink-0 lg:block">
@@ -131,7 +131,7 @@ export default function DrawingPlayLayout({
                 size={timerSize}
                 seconds={remaining}
                 stroke={timerStroke}
-                totalSeconds={view.turnDurationSec}
+                totalSeconds={currentTurnDurationSec(view)}
               />
             </div>
             {focusPanel}

@@ -268,7 +268,7 @@ describe('GameConnection drawing canvas', () => {
       type: 'settingsChanged',
       payload: {
         entriesPerPlayer: 5,
-        turnDurationSec: 60,
+        turnDurationsSec: [60, 60, 60],
         playFormat: 'teams',
         round2Mode: 'drawing',
       },

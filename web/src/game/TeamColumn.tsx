@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { RosterPlayer, TeamWire } from './protocol'
 import { useLobbySelectionContext } from './useLobbySelectionContext'
 import PlayerChip from './PlayerChip'
+import { CloseIcon } from '../ui/primitives'
 
 interface TeamColumnProps {
   team: TeamWire
@@ -119,7 +120,7 @@ export default function TeamColumn({
               aria-label={t('flow.lobby.removeTeam')}
               className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/20 text-lg font-bold text-white"
             >
-              ×
+              <CloseIcon />
             </button>
           )}
           <span className="rounded-full bg-white/25 px-3 py-px text-lg font-bold">

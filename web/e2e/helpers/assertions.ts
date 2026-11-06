@@ -66,8 +66,12 @@ export async function expectNoPlayFormatControls(page: Page): Promise<void> {
 }
 
 export async function expectNoRound2Controls(page: Page): Promise<void> {
-  await expect(page.getByRole('button', { name: 'Charades' })).not.toBeVisible()
-  await expect(page.getByRole('button', { name: 'Drawing' })).not.toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Charades', exact: true }),
+  ).not.toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Drawing', exact: true }),
+  ).not.toBeVisible()
 }
 
 export async function expectReadOnlyPlayFormat(

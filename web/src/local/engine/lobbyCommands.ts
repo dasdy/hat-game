@@ -9,12 +9,10 @@ import { lobbyStartBlockReason } from '../../game/gameView'
 import {
   MAX_ENTRIES_PER_PLAYER,
   MAX_TEAMS,
-  MAX_TURN_DURATION_SEC,
   MIN_ENTRIES_PER_PLAYER,
   MIN_TEAMS,
-  MIN_TURN_DURATION_SEC,
-  TURN_DURATION_STEP_SEC,
 } from '../../game/lobbyBounds'
+import { isLobbyTurnDurations } from '../../game/turnDurations'
 import type {
   Envelope,
   EntryWire,
@@ -426,7 +424,7 @@ export function handleUpdateSettings(
     return err(stageErr)
   }
   let entriesPerPlayer = state.entriesPerPlayer
-  let turnDurationSec = state.turnDurationSec
+  let turnDurationsSec = state.turnDurationsSec
   let round2Mode = state.round2Mode
   let penaltyMode = state.penaltyMode
   if (typeof payload.entriesPerPlayer === 'number') {
@@ -438,15 +436,11 @@ export function handleUpdateSettings(
     }
     entriesPerPlayer = payload.entriesPerPlayer
   }
-  if (typeof payload.turnDurationSec === 'number') {
-    if (
-      payload.turnDurationSec < MIN_TURN_DURATION_SEC ||
-      payload.turnDurationSec > MAX_TURN_DURATION_SEC ||
-      payload.turnDurationSec % TURN_DURATION_STEP_SEC !== 0
-    ) {
+  if (payload.turnDurationsSec !== undefined) {
+    if (!isLobbyTurnDurations(payload.turnDurationsSec)) {
       return err('SETTINGS_BOUNDS')
     }
-    turnDurationSec = payload.turnDurationSec
+    turnDurationsSec = payload.turnDurationsSec
   }
   if (typeof payload.round2Mode === 'string') {
     if (payload.round2Mode !== 'charades' && payload.round2Mode !== 'drawing') {
@@ -465,7 +459,7 @@ export function handleUpdateSettings(
     ...state,
     seq,
     entriesPerPlayer,
-    turnDurationSec,
+    turnDurationsSec,
     round2Mode,
     penaltyMode,
   }
@@ -477,7 +471,7 @@ export function handleUpdateSettings(
         type: 'settingsChanged',
         payload: {
           entriesPerPlayer,
-          turnDurationSec,
+          turnDurationsSec,
           playFormat: state.playFormat,
           round2Mode,
           penaltyMode,
@@ -526,7 +520,7 @@ export function handleSetPlayFormat(
     type: 'settingsChanged',
     payload: {
       entriesPerPlayer: state.entriesPerPlayer,
-      turnDurationSec: state.turnDurationSec,
+      turnDurationsSec: state.turnDurationsSec,
       playFormat: payload.playFormat,
       round2Mode: state.round2Mode,
       penaltyMode: state.penaltyMode,

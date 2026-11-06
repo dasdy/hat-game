@@ -1,3 +1,5 @@
+import type { TurnDurationsSec } from './game/protocol'
+
 export type ApiErrorCode =
   | 'HEALTH_CHECK_FAILED'
   | 'GAME_NOT_FOUND'
@@ -56,7 +58,7 @@ export interface CreatedGame {
 
 /** Optional timing overrides applied when creating a Game. Omitted fields use server defaults. */
 export interface CreateGameOptions {
-  turnDurationSec?: number
+  turnDurationsSec?: TurnDurationsSec
   intermissionDurationSec?: number
 }
 

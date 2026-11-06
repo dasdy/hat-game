@@ -21,8 +21,8 @@ func TestCreateAppliesDefaults(t *testing.T) {
 	if game.Teams[0].Name == "" || game.Teams[1].Name == "" {
 		t.Fatalf("default teams missing names: %+v", game.Teams)
 	}
-	if game.TurnDuration != domain.DefaultTurnDuration {
-		t.Fatalf("TurnDuration = %v, want %v", game.TurnDuration, domain.DefaultTurnDuration)
+	if game.TurnDurations != domain.DefaultTurnDurations() {
+		t.Fatalf("TurnDurations = %v, want %v", game.TurnDurations, domain.DefaultTurnDurations())
 	}
 	if game.IntermissionDuration != domain.DefaultIntermissionDuration {
 		t.Fatalf("IntermissionDuration = %v, want %v", game.IntermissionDuration, domain.DefaultIntermissionDuration)
@@ -38,11 +38,13 @@ func TestCreateAppliesDefaults(t *testing.T) {
 func TestCreateHonorsCustomTimings(t *testing.T) {
 	t.Parallel()
 	game := mustCreate(t, NewRegistry(), domain.GameParams{
-		TurnDuration:         3 * time.Second,
+		TurnDurations:        domain.TurnDurations{3 * time.Second, 0, 5 * time.Second},
 		IntermissionDuration: 2 * time.Second,
 	})
-	if game.TurnDuration != 3*time.Second {
-		t.Fatalf("TurnDuration = %v, want 3s", game.TurnDuration)
+	// A zero Round falls back to the default on its own; the others keep their values.
+	want := domain.TurnDurations{3 * time.Second, domain.DefaultTurnDuration, 5 * time.Second}
+	if game.TurnDurations != want {
+		t.Fatalf("TurnDurations = %v, want %v", game.TurnDurations, want)
 	}
 	if game.IntermissionDuration != 2*time.Second {
 		t.Fatalf("IntermissionDuration = %v, want 2s", game.IntermissionDuration)
@@ -51,7 +53,7 @@ func TestCreateHonorsCustomTimings(t *testing.T) {
 
 func TestGameParamsRejectsOutOfBounds(t *testing.T) {
 	t.Parallel()
-	_, err := domain.NormalizeGameParams(domain.GameParams{TurnDuration: 500 * time.Millisecond})
+	_, err := domain.NormalizeGameParams(domain.GameParams{TurnDurations: domain.TurnDurations{0, 500 * time.Millisecond}})
 	var cmdErr domain.CommandError
 	if !errors.As(err, &cmdErr) || cmdErr.Code != domain.SettingsBoundsCode {
 		t.Fatalf("normalize short turn = %v, want %s", err, domain.SettingsBoundsCode)
@@ -295,17 +297,22 @@ func TestUpdateSettingsHonorsBounds(t *testing.T) {
 	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &high, nil, nil, nil); err == nil {
 		t.Fatal("entries above max should fail")
 	}
-	badTurn := 35 // within range but off the 15s step
-	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &badTurn, nil, nil); err == nil {
-		t.Fatal("turn off step should fail")
+	// Each Round is validated on its own, so one bad Round rejects the whole set.
+	badTurns := map[string][]int{
+		"off step":  {60, 35, 60}, // within range but off the 15s step
+		"below min": {60, 60, domain.LobbyMinTurnDurationSec - 1},
+		"above max": {domain.LobbyMaxTurnDurationSec + 1, 60, 60},
+		"too few":   {60, 60},
+		"too many":  {60, 60, 60, 60},
+		"empty":     {},
+		"zero":      {0, 60, 60},
 	}
-	shortTurn := domain.LobbyMinTurnDurationSec - 1
-	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &shortTurn, nil, nil); err == nil {
-		t.Fatal("turn below lobby min should fail")
-	}
-	longTurn := domain.LobbyMaxTurnDurationSec + 1
-	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, &longTurn, nil, nil); err == nil {
-		t.Fatal("turn above lobby max should fail")
+	for name, turns := range badTurns {
+		_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), nil, turns, nil, nil)
+		if err == nil {
+			t.Fatalf("turns %s %v should fail", name, turns)
+		}
+		assertCommandError(t, err, domain.SettingsBoundsCode)
 	}
 }
 
@@ -315,23 +322,23 @@ func TestUpdateSettingsAppliesValues(t *testing.T) {
 	game := mustCreate(t, reg)
 	_ = joinPlayers(t, reg, game.ID, "Host")
 	wantN := 8
-	wantTurn := 90
-	settings, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, &wantTurn, nil, nil)
+	wantTurns := [domain.TotalRounds]int{60, 90, 30}
+	settings, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, wantTurns[:], nil, nil)
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	if settings.Settings.EntriesPerPlayer != wantN {
 		t.Fatalf("wire entries = %d, want %d", settings.Settings.EntriesPerPlayer, wantN)
 	}
-	if settings.Settings.TurnDurationSec != wantTurn {
-		t.Fatalf("wire turn = %d, want %d", settings.Settings.TurnDurationSec, wantTurn)
+	if settings.Settings.TurnDurationsSec != wantTurns {
+		t.Fatalf("wire turns = %v, want %v", settings.Settings.TurnDurationsSec, wantTurns)
 	}
 	stored := reg.Get(game.ID)
 	if stored.EntriesPerPlayer != wantN {
 		t.Fatalf("stored entries = %d, want %d", stored.EntriesPerPlayer, wantN)
 	}
-	if stored.TurnDuration != time.Duration(wantTurn)*time.Second {
-		t.Fatalf("stored turn = %v, want %ds", stored.TurnDuration, wantTurn)
+	if stored.TurnDurations.Seconds() != wantTurns {
+		t.Fatalf("stored turns = %v, want %v", stored.TurnDurations, wantTurns)
 	}
 }
 
@@ -342,17 +349,17 @@ func TestUpdateSettingsMixedBatchIsAtomic(t *testing.T) {
 	game := mustCreate(t, reg)
 	_ = joinPlayers(t, reg, game.ID, "Host")
 	beforeEntries := game.EntriesPerPlayer
-	beforeTurn := game.TurnDuration
+	beforeTurns := game.TurnDurations
 	wantN := 8
-	badTurn := 35 // within numeric range but off the 15s step
-	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, &badTurn, nil, nil)
+	badTurns := []int{90, 35, 30} // Round 2 is within numeric range but off the 15s step
+	_, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, badTurns, nil, nil)
 	assertCommandError(t, err, domain.SettingsBoundsCode)
 	stored := reg.Get(game.ID)
 	if stored.EntriesPerPlayer != beforeEntries {
 		t.Fatalf("entries = %d after rejected batch, want unchanged %d", stored.EntriesPerPlayer, beforeEntries)
 	}
-	if stored.TurnDuration != beforeTurn {
-		t.Fatalf("turn = %v after rejected batch, want unchanged %v", stored.TurnDuration, beforeTurn)
+	if stored.TurnDurations != beforeTurns {
+		t.Fatalf("turns = %v after rejected batch, want unchanged %v", stored.TurnDurations, beforeTurns)
 	}
 }
 
@@ -397,6 +404,14 @@ func TestUpdateSettingsFrozenAfterLock(t *testing.T) {
 			wantCode: wrongStageCode,
 		},
 		{
+			name: "turn durations",
+			call: func() error {
+				_, err := reg.UpdateSettings(teamsGame.ID, asHost(t, reg, teamsGame.ID), nil, []int{90, 90, 90}, nil, nil)
+				return err
+			},
+			wantCode: wrongStageCode,
+		},
+		{
 			name: "round2 mode",
 			call: func() error {
 				_, err := reg.UpdateSettings(teamsGame.ID, asHost(t, reg, teamsGame.ID), nil, nil, &drawing, nil)
@@ -418,8 +433,8 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 	game := mustCreate(t, reg)
 	players := joinPlayers(t, reg, game.ID, "Mara", "Theo", "Iris", "Jonas")
 	wantN := 8
-	wantTurn := 90
-	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, &wantTurn, nil, nil); err != nil {
+	wantTurns := [domain.TotalRounds]int{45, 120, 30}
+	if _, err := reg.UpdateSettings(game.ID, asHost(t, reg, game.ID), &wantN, wantTurns[:], nil, nil); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 	assignAllToTeams(t, reg, game.ID, game.Teams[0].ID, game.Teams[1].ID, players)
@@ -431,8 +446,8 @@ func TestLockRosterPreservesConfiguredSettings(t *testing.T) {
 		t.Fatalf("lock result stage=%q entries=%d, want submission %d", stage, entriesPerPlayer, wantN)
 	}
 	stored := reg.Get(game.ID)
-	if stored.TurnDuration != time.Duration(wantTurn)*time.Second {
-		t.Fatalf("stored turn = %v, want %ds", stored.TurnDuration, wantTurn)
+	if stored.TurnDurations.Seconds() != wantTurns {
+		t.Fatalf("stored turns = %v, want %v", stored.TurnDurations, wantTurns)
 	}
 }
 
@@ -537,5 +552,18 @@ func TestLockRosterFFASucceedsWithTwoPlayers(t *testing.T) {
 	}
 	if stage != domain.StageSubmission.String() {
 		t.Fatalf("stage = %q, want submission", stage)
+	}
+}
+
+// A new Game defaults Round 2 to Drawing; the local engine mirrors this in createLocalGame.
+func TestCreateDefaultsRound2ToDrawing(t *testing.T) {
+	t.Parallel()
+	reg := NewRegistry()
+	game, err := reg.Create()
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if game.Round2Mode != domain.Round2ModeDrawing {
+		t.Fatalf("Round2Mode = %v, want drawing", game.Round2Mode)
 	}
 }

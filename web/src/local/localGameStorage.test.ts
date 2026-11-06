@@ -43,7 +43,7 @@ const sampleGame: PersistedLocalGame = {
   ],
   players: [{ id: 'p1', nickname: 'Host', teamId: '', isHost: true }],
   entriesPerPlayer: 5,
-  turnDurationSec: 60,
+  turnDurationsSec: [60, 60, 60],
   intermissionDurationSec: 8,
   playFormat: 'teams',
   round2Mode: 'charades',

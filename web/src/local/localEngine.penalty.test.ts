@@ -67,7 +67,7 @@ describe('localEngine play', () => {
     // Timing out the turn returns to a clean slate for the next describer.
     state = expireTurns(
       state,
-      BASE_NOW + state.turnDurationSec * 1000 + 3000,
+      BASE_NOW + state.turnDurationsSec[0] * 1000 + 3000,
     ).state
     expect(state.turnScore).toBe(0)
   })
@@ -84,7 +84,7 @@ describe('localEngine play', () => {
     state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
     expect(state.penaltyHold).toHaveLength(1)
 
-    const timeout = BASE_NOW + state.turnDurationSec * 1000 + 2000
+    const timeout = BASE_NOW + state.turnDurationsSec[0] * 1000 + 2000
     state = expireTurns(state, timeout).state
     // Penalty hold merges into the Hat on recap confirm, not at timeout (ADR 0010).
     expect(state.penaltyHold).toHaveLength(1)
@@ -134,7 +134,7 @@ describe('localEngine play', () => {
       turnActive: true,
       describerId: describer,
       activePlayerId: describer,
-      deadline: BASE_NOW + state.turnDurationSec * 1000,
+      deadline: BASE_NOW + state.turnDurationsSec[0] * 1000,
       turnScore: 1,
       scoresAtTurnStart: { ...state.scores },
       roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
@@ -165,7 +165,7 @@ describe('localEngine play', () => {
       turnActive: true,
       describerId: describer,
       activePlayerId: describer,
-      deadline: BASE_NOW + state.turnDurationSec * 1000,
+      deadline: BASE_NOW + state.turnDurationsSec[0] * 1000,
       turnScore: 0,
       scoresAtTurnStart: { ...state.scores },
       roundScoresAtTurnStart: { ...(state.roundScores[state.round - 1] ?? {}) },
@@ -192,7 +192,7 @@ describe('localEngine play', () => {
     expect(state.teamOrder[state.activeTeamIdx]).toBe(teamA)
     expect(state.describerId).toBe(describer)
     expect(state.scores[teamA]).toBe(2)
-    expect(state.carryRemainingMs).toBe(state.turnDurationSec * 1000 - 2000)
+    expect(state.carryRemainingMs).toBe(state.turnDurationsSec[0] * 1000 - 2000)
   })
 
   it('ends turn after got it on last entry when penalty hold remains', () => {
