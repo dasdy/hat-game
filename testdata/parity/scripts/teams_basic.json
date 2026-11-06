@@ -3,7 +3,7 @@
   "playFormat": "teams",
   "penaltyMode": "easy",
   "round2Mode": "charades",
-  "turnDurationSec": 60,
+  "turnDurationsSec": [60, 60, 60],
   "players": ["Host", "Bea", "Cy", "Dee"],
   "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
   "entries": [

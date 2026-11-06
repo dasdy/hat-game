@@ -84,9 +84,11 @@ describe('LobbyView', () => {
 
   it('keeps a three-digit translated Turn duration on one line', async () => {
     await i18n.changeLanguage('uk')
-    renderLobby({ view: lobbyReadyView({ turnDurationSec: 105 }) })
+    renderLobby({ view: lobbyReadyView({ turnDurationsSec: [105, 60, 45] }) })
 
-    expect(screen.getByText('105 с')).toHaveClass('w-20', 'whitespace-nowrap')
+    expect(screen.getByLabelText('Раунд 1 · Еліас: 105 с')).toHaveClass(
+      'whitespace-nowrap',
+    )
   })
 
   it('shows host controls on a shared device when the host seat is seated here', () => {

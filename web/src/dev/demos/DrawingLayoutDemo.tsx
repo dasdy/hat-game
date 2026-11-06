@@ -70,7 +70,7 @@ function drawingPlayView(
       { t1: 0, t2: 0 },
     ],
     intermissionDeadline: null,
-    turnDurationSec: DEMO_TURN_SECONDS,
+    turnDurationsSec: [DEMO_TURN_SECONDS, DEMO_TURN_SECONDS, DEMO_TURN_SECONDS],
     intermissionDurationSec: 8,
     scoreboard: null,
     stats: null,

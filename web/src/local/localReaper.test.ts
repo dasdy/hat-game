@@ -20,7 +20,7 @@ const base: PersistedLocalGame = {
   teams: [],
   players: [],
   entriesPerPlayer: 5,
-  turnDurationSec: 60,
+  turnDurationsSec: [60, 60, 60],
   intermissionDurationSec: 8,
   playFormat: 'teams',
   round2Mode: 'charades',

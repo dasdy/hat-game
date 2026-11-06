@@ -56,7 +56,14 @@ const SCREENS: {
 
 export default function ToyboxApp() {
   const { t } = useTranslation()
-  const [screen, setScreen] = useState<ScreenId>('splash')
+  const [screen, setScreen] = useState<ScreenId>(
+    // PROTOTYPE (issue 85): `?screen=lobby` deep-links straight to a screen.
+    () =>
+      SCREENS.find(
+        (s) =>
+          s.id === new URLSearchParams(window.location.search).get('screen'),
+      )?.id ?? 'splash',
+  )
   const active = SCREENS.find((s) => s.id === screen) ?? SCREENS[0]
 
   return (

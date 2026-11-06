@@ -96,7 +96,7 @@ export function gameView(overrides: Partial<GameView> = {}): GameView {
     turnGuessed: [],
     roundScores: [],
     intermissionDeadline: null,
-    turnDurationSec: 60,
+    turnDurationsSec: [60, 60, 60],
     intermissionDurationSec: 8,
     scoreboard: null,
     stats: null,

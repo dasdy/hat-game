@@ -18,6 +18,7 @@ vi.mock('./engine/util', async (importOriginal) => {
 
 import { buildGameStats } from './engine/telemetry'
 import type { ShuffleFn } from './engine/util'
+import type { TurnDurationsSec } from '../game/protocol'
 import {
   advanceIntermissions,
   createLocalGame,
@@ -60,7 +61,7 @@ interface ParityScript {
   playFormat?: 'teams' | 'freeForAll'
   penaltyMode?: 'easy' | 'hard'
   round2Mode?: 'charades' | 'drawing'
-  turnDurationSec?: number
+  turnDurationsSec?: TurnDurationsSec
   players: string[]
   teams?: Record<string, string[]>
   entries: { by: string; text: string }[]
@@ -163,7 +164,7 @@ class ParityRig {
     // Freeze settings pre-lock by setting the fields directly, mirroring the Go harness.
     state = {
       ...state,
-      turnDurationSec: this.script.turnDurationSec ?? state.turnDurationSec,
+      turnDurationsSec: this.script.turnDurationsSec ?? state.turnDurationsSec,
       round2Mode: this.script.round2Mode ?? 'charades',
       penaltyMode: this.script.penaltyMode ?? 'easy',
     }

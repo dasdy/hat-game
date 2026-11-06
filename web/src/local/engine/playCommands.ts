@@ -8,6 +8,7 @@
 // for the Describer's confirm, mirroring the online engine (issue 76).
 
 import type { EntryWire, ReviseTurnOutcomePayload } from '../../game/protocol'
+import { turnDurationSecForRound } from '../../game/turnDurations'
 import { err, guardDescriber, guardPlay, guardSubmission, ok } from './guards'
 import { finishState, resolveEntryOutcome, startNextRound } from './flow'
 import { drawEntry, inHandMs, mergePenaltyHold } from './hat'
@@ -165,11 +166,12 @@ export function handleStartTurn(
     return err('HAT_EMPTY')
   }
   // A carry-over Turn (issue 75, ADR 0016) resumes with only the leftover time the unit carried
-  // across the Round boundary; the carry is consumed here so the next Turn gets the full clock again.
+  // across the Round boundary, never re-armed from the new Round's length (issue 85); the carry is
+  // consumed here so the next Turn gets the current Round's full clock again.
   const durationMs =
     state.carryRemainingMs > 0
       ? state.carryRemainingMs
-      : state.turnDurationSec * 1000
+      : turnDurationSecForRound(state.turnDurationsSec, state.round) * 1000
   const deadline = now + durationMs
   // Snapshot Score baselines so recap can recompute from baseline + log, and clear
   // the provisional log/recap fields for the new Turn (ADR 0010).

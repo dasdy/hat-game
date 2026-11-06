@@ -100,8 +100,9 @@ func ParsePlayFormat(s string) (PlayFormat, error) {
 	}
 }
 
-// Round2Mode is the Host-configurable conveyance for Round 2 (issue 11): Charades (default,
-// gestures only) or Drawing (skribbl-style shared canvas, ADR 0005). Round 2 is the only Round
+// Round2Mode is the Host-configurable conveyance for Round 2 (issue 11): Charades (gestures
+// only) or Drawing (default; skribbl-style shared canvas, ADR 0005). The zero value is Charades,
+// so a new Game sets Drawing explicitly (Registry.Create). Round 2 is the only Round
 // affected; Rounds 1 and 3 are always Alias. Frozen when the roster locks, like the other
 // Game settings.
 type Round2Mode int
@@ -222,7 +223,7 @@ type Game struct {
 	// PlayFormat is the Host-configurable lobby setting: Teams (default) or Free-for-all
 	// (ADR 0008). Frozen when the roster locks.
 	PlayFormat PlayFormat
-	// Round2Mode is the Host-configurable conveyance for Round 2: Charades (default) or Drawing
+	// Round2Mode is the Host-configurable conveyance for Round 2: Charades or Drawing (default)
 	// (issue 11, ADR 0005). Frozen when the roster locks.
 	Round2Mode Round2Mode
 	// PenaltyMode is the Host-configurable penalty ruleset: Easy (default, zero value) or Hard
@@ -242,9 +243,10 @@ type Game struct {
 	// (issue 43). Zero while the Game is not Finished.
 	FinishedAt time.Time
 
-	// TurnDuration is the timed window for one Turn once the Describer taps Start. Set at
-	// creation from game parameters (default 60s; issue 08 will add Host lobby controls).
-	TurnDuration time.Duration
+	// TurnDurations is the timed window for one Turn once the Describer taps Start, one per
+	// Round (issue 85): index 0 is Round 1. Set at creation from game parameters (default 60s
+	// each) and tuned by the Host in the lobby until roster lock.
+	TurnDurations TurnDurations
 	// RecapDuration is the server-owned backstop for Turn recap confirmation (ADR 0010, issue 38).
 	RecapDuration time.Duration
 	// IntermissionDuration is the scoreboard pause between Rounds before the next Round
@@ -293,8 +295,8 @@ type Game struct {
 	// empties the Hat mid-Turn (issue 75, ADR 0016): the same unit keeps describing under the new
 	// Round's rules with only the time it had left. Captured (from Deadline − now) when a Turn
 	// enters recap having emptied the Hat while the clock ran, and consumed by the next
-	// startTurnProgress, which uses it as the deadline offset instead of the full TurnDuration and
-	// then clears it. Zero outside a carry-over — a fresh Turn gets the full clock.
+	// startTurnProgress, which uses it as the deadline offset instead of the Round's full Turn
+	// duration and then clears it. Zero outside a carry-over — a fresh Turn gets the full clock.
 	CarryRemaining time.Duration
 
 	// Strokes and LiveStroke are the per-Entry drawing canvas for a Round 2 Drawing Turn (ADR

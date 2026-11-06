@@ -12,7 +12,7 @@ export type Stage = 'configuration' | 'submission' | 'play' | 'finished'
 /** How Players are grouped during Play (ADR 0008). */
 export type PlayFormat = 'teams' | 'freeForAll'
 
-/** The Round 2 conveyance (issue 11, ADR 0005): gestures-only Charades (default) or the shared Drawing canvas. */
+/** The Round 2 conveyance (issue 11, ADR 0005): gestures-only Charades or the shared Drawing canvas (default). */
 export type Round2Mode = 'charades' | 'drawing'
 
 /**
@@ -155,8 +155,8 @@ export interface Snapshot {
   penaltyMode?: PenaltyMode
   teams: TeamWire[]
   players: RosterPlayer[]
-  /** Seconds allowed for one Turn once the Describer taps Start. */
-  turnDurationSec?: number
+  /** Seconds allowed for one Turn once the Describer taps Start, one per Round (issue 85). */
+  turnDurationsSec?: TurnDurationsSec
   /** Seconds of Turn recap auto-confirm backstop. */
   recapDurationSec?: number
   /** Seconds of scoreboard pause between Rounds. */
@@ -290,9 +290,15 @@ export interface PlayerRenamedPayload {
   nickname: string
 }
 
+/**
+ * One Turn length in seconds per Round (issue 85): index 0 is Round 1. Each value is the full
+ * clock for its Round, not an override of a shared base.
+ */
+export type TurnDurationsSec = readonly [number, number, number]
+
 export interface SettingsChangedPayload {
   entriesPerPlayer: number
-  turnDurationSec: number
+  turnDurationsSec: TurnDurationsSec
   playFormat: PlayFormat
   round2Mode: Round2Mode
   penaltyMode: PenaltyMode
@@ -575,7 +581,8 @@ export interface RemoveTeamPayload {
 
 export interface UpdateSettingsPayload {
   entriesPerPlayer?: number
-  turnDurationSec?: number
+  /** All three Rounds at once; the engines reject a partial or out-of-bounds set. */
+  turnDurationsSec?: TurnDurationsSec
   round2Mode?: Round2Mode
   penaltyMode?: PenaltyMode
 }

@@ -78,13 +78,13 @@ export function foldSnapshot(view: GameView, snapshot: Snapshot): GameView {
       snapshot.recapDeadline ?? snapshot.turn?.recapDeadline ?? null,
     roundScores: snapshot.roundScores ?? [],
     intermissionDeadline: snapshot.intermissionDeadline ?? null,
-    turnDurationSec: snapshot.turnDurationSec ?? view.turnDurationSec,
+    turnDurationsSec: snapshot.turnDurationsSec ?? view.turnDurationsSec,
     intermissionDurationSec:
       snapshot.intermissionDurationSec ?? view.intermissionDurationSec,
     scoreboard: snapshot.scoreboard ?? null,
     stats: snapshot.stats ?? null,
     playFormat: snapshot.playFormat ?? 'teams',
-    round2Mode: snapshot.round2Mode ?? 'charades',
+    round2Mode: snapshot.round2Mode ?? 'drawing',
     penaltyMode: snapshot.penaltyMode ?? 'easy',
   })
 }
@@ -243,7 +243,7 @@ export function foldDelta(view: GameView, env: Envelope): FoldDeltaResult {
         view: reconcileHost({
           ...view,
           entriesPerPlayer: payload.entriesPerPlayer,
-          turnDurationSec: payload.turnDurationSec,
+          turnDurationsSec: payload.turnDurationsSec,
           playFormat: payload.playFormat,
           round2Mode: payload.round2Mode,
           penaltyMode: payload.penaltyMode,

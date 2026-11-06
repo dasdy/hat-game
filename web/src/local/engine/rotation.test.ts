@@ -1,10 +1,10 @@
+import { DEFAULT_TURN_DURATIONS_SEC } from '../../game/turnDurations'
 import { describe, expect, it } from 'vitest'
 import { emptyPlayFields } from './lifecycle'
 import { endTurn, readyNextDescriber } from './rotation'
 import {
   DEFAULT_ENTRIES,
   DEFAULT_INTERMISSION_SEC,
-  DEFAULT_TURN_SEC,
   type LocalEngineState,
 } from './types'
 
@@ -34,7 +34,7 @@ function playState(
       { id: 'p3', nickname: 'Marie', teamId: TEAM_B, isHost: false },
     ],
     entriesPerPlayer: DEFAULT_ENTRIES,
-    turnDurationSec: DEFAULT_TURN_SEC,
+    turnDurationsSec: DEFAULT_TURN_DURATIONS_SEC,
     intermissionDurationSec: DEFAULT_INTERMISSION_SEC,
     playFormat: 'teams',
     round2Mode: 'charades',

@@ -1,6 +1,7 @@
 # Drawing-round canvas: live stroke relay, per-Entry buffer, outside the event log
 
-Round 2 is Host-configurable as **Charades** (the default) or **Drawing**, a skribbl-style
+Round 2 is Host-configurable as **Charades** or **Drawing** (the default since 2026-11; it was
+Charades when this ADR was written), a skribbl-style
 shared canvas. Drawing reuses the existing Turn loop, with verbal guessing, the Describer
 tapping **Got it**, and the same scoring; only the way the Entry is conveyed changes.
 Everyone in the Game sees the live canvas, and only the Describer draws.

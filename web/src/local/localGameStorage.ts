@@ -8,6 +8,7 @@ import type {
   Round2Mode,
   Stage,
   TeamWire,
+  TurnDurationsSec,
 } from '../game/protocol'
 import type {
   GameTelemetry,
@@ -48,7 +49,7 @@ export interface PersistedLocalGameV2 {
   teams: TeamWire[]
   players: LocalPlayerPersisted[]
   entriesPerPlayer: number
-  turnDurationSec: number
+  turnDurationsSec: TurnDurationsSec
   intermissionDurationSec: number
   playFormat: PlayFormat
   round2Mode: Round2Mode

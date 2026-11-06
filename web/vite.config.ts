@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Dev ports. `make dev HAT_BE_PORT=9000 HAT_FE_PORT=3000` sets both; the proxy follows the backend.
+const bePort = process.env.HAT_BE_PORT ?? '8080'
+const fePort = Number(process.env.HAT_FE_PORT ?? '5173')
+
 export default defineConfig({
   plugins: [
     react(),
@@ -23,9 +27,11 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    port: fePort,
+    strictPort: true,
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/ws': { target: 'ws://localhost:8080', ws: true },
+      '/api': `http://localhost:${bePort}`,
+      '/ws': { target: `ws://localhost:${bePort}`, ws: true },
     },
   },
 })

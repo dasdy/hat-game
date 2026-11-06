@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton } from '../ui/primitives'
+import { ChunkyButton, SegmentedControl } from '../ui/primitives'
 import type { PlayFormat } from './protocol'
 
 interface PlayFormatControlProps {
@@ -47,47 +47,13 @@ export default function PlayFormatControl({
   }
 
   return (
-    <div>
-      <div className="mb-1.5 text-sm font-semibold opacity-60">
-        {t('flow.lobby.playFormat')}
-      </div>
-      <div className="flex gap-2">
-        {(['teams', 'freeForAll'] as const).map((format) => {
-          const active = playFormat === format
-          const labelKey =
-            format === 'teams'
-              ? 'flow.lobby.playFormatTeams'
-              : 'flow.lobby.playFormatFreeForAll'
-          if (hostControls) {
-            return (
-              <button
-                key={format}
-                type="button"
-                onClick={() => {
-                  onRequest(format)
-                }}
-                className={`flex-1 rounded-xl border-3 px-2 py-2 text-sm font-bold ${
-                  active
-                    ? 'border-ink bg-toy-yellow'
-                    : 'border-ink/30 bg-white opacity-70'
-                }`}
-              >
-                {t(labelKey)}
-              </button>
-            )
-          }
-          return (
-            <span
-              key={format}
-              className={`flex-1 rounded-xl border-3 px-2 py-2 text-center text-sm font-bold ${
-                active ? 'border-ink bg-white' : 'border-transparent opacity-40'
-              }`}
-            >
-              {t(labelKey)}
-            </span>
-          )
-        })}
-      </div>
-    </div>
+    <SegmentedControl
+      value={playFormat}
+      onSelect={hostControls ? onRequest : undefined}
+      options={[
+        { value: 'teams', label: t('flow.lobby.playFormatTeams') },
+        { value: 'freeForAll', label: t('flow.lobby.playFormatFreeForAll') },
+      ]}
+    />
   )
 }

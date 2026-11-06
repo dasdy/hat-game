@@ -1,4 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import PrototypeSwitcher, { readParam } from '../PrototypeSwitcher'
+import {
+  TurnTimersBarSlot,
+  TurnTimersBelowSlot,
+  usePrototypeTimers,
+  VARIANTS,
+} from './PerRoundTurnTimers.prototype'
 import { useTranslation } from 'react-i18next'
 import ConnectionBanner from '../../game/ConnectionBanner'
 import FinishedView from '../../game/FinishedView'
@@ -11,15 +18,12 @@ import SplashView from '../../game/SplashView'
 import SubmissionView from '../../game/SubmissionView'
 import {
   MAX_ENTRIES_PER_PLAYER,
-  MAX_TURN_DURATION_SEC,
   MIN_ENTRIES_PER_PLAYER,
   MIN_TEAMS,
-  MIN_TURN_DURATION_SEC,
-  TURN_DURATION_STEP_SEC,
 } from '../../game/lobbyBounds'
 import type { PenaltyMode, PlayFormat, Round2Mode } from '../../game/protocol'
 import { teamColor } from '../../game/teamColors'
-import { ChunkyButton, Sticker, Stepper } from '../../ui/primitives'
+import { ChunkyButton, Sticker, Stepper, CloseIcon } from '../../ui/primitives'
 import {
   describerView,
   drawingView,
@@ -120,7 +124,21 @@ export function LobbyScreen() {
   const [round2Mode, setRound2Mode] = useState<Round2Mode>('charades')
   const [penaltyMode, setPenaltyMode] = useState<PenaltyMode>('easy')
   const [entriesPerPlayer, setEntriesPerPlayer] = useState(5)
-  const [turnDurationSec, setTurnDurationSec] = useState(60)
+  // PROTOTYPE (issue 85): per-Round timers replace the single Turn length; see the slots below.
+  const timers = usePrototypeTimers()
+  const [variant, setVariant] = useState(() => readParam('variant') ?? 'A')
+  const [host, setHost] = useState(() => readParam('host') !== '0')
+  useEffect(() => {
+    const sync = () => {
+      setVariant(readParam('variant') ?? 'A')
+      setHost(readParam('host') !== '0')
+    }
+    window.addEventListener('popstate', sync)
+    return () => {
+      window.removeEventListener('popstate', sync)
+    }
+  }, [])
+  const slot = { ...timers, host, round2Mode, variant }
 
   const isFFA = playFormat === 'freeForAll'
   const allPlayers = [...teams.flatMap((team) => team.players), ...bench]
@@ -296,7 +314,7 @@ export function LobbyScreen() {
                         aria-label={t('flow.lobby.removeTeam')}
                         className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/20 text-lg font-bold text-white"
                       >
-                        ×
+                        <CloseIcon />
                       </button>
                     )}
                     <span className="rounded-full bg-white/25 px-3 py-px text-lg font-bold">
@@ -366,7 +384,7 @@ export function LobbyScreen() {
       <Sticker className="flex flex-wrap items-end gap-5 p-4">
         <PlayFormatControl
           playFormat={playFormat}
-          hostControls
+          hostControls={host}
           pendingFormat={null}
           onRequest={setPlayFormat}
           onConfirm={noop}
@@ -374,12 +392,12 @@ export function LobbyScreen() {
         />
         <Round2ModeControl
           round2Mode={round2Mode}
-          hostControls
+          hostControls={host}
           onSelect={setRound2Mode}
         />
         <PenaltyModeControl
           penaltyMode={penaltyMode}
-          hostControls
+          hostControls={host}
           onSelect={setPenaltyMode}
         />
         <Stepper
@@ -394,29 +412,15 @@ export function LobbyScreen() {
           decrementDisabled={entriesPerPlayer <= MIN_ENTRIES_PER_PLAYER}
           incrementDisabled={entriesPerPlayer >= MAX_ENTRIES_PER_PLAYER}
         />
-        <Stepper
-          label={t('flow.lobby.turnLength')}
-          value={t('flow.lobby.turnLengthSec', { count: turnDurationSec })}
-          valueWidth="w-20"
-          onDecrement={() => {
-            setTurnDurationSec((n) =>
-              Math.max(MIN_TURN_DURATION_SEC, n - TURN_DURATION_STEP_SEC),
-            )
-          }}
-          onIncrement={() => {
-            setTurnDurationSec((n) =>
-              Math.min(MAX_TURN_DURATION_SEC, n + TURN_DURATION_STEP_SEC),
-            )
-          }}
-          decrementDisabled={turnDurationSec <= MIN_TURN_DURATION_SEC}
-          incrementDisabled={turnDurationSec >= MAX_TURN_DURATION_SEC}
-        />
+        <TurnTimersBarSlot {...slot} />
         <div className="flex flex-1 flex-col items-end gap-1.5">
           <ChunkyButton className="rounded-2xl border-4 py-3.5 text-xl">
             {t('flow.lobby.lockStart')}
           </ChunkyButton>
         </div>
       </Sticker>
+      <TurnTimersBelowSlot {...slot} />
+      <PrototypeSwitcher variants={VARIANTS} current={variant} host={host} />
 
       {/* Footer (mirrors LobbyFooter) */}
       <div className="mt-6 flex justify-end">

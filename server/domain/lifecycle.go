@@ -26,7 +26,8 @@ const (
 	MaxEntriesPerPlayer     = 10
 	DefaultEntriesPerPlayer = 5
 
-	// DefaultTurnDuration is the timed window for one Turn (CONTEXT.md default 60s).
+	// DefaultTurnDuration is the timed window for one Turn in every Round (CONTEXT.md default
+	// 60s); each Round's value is tuned independently from there (issue 85).
 	DefaultTurnDuration = 60 * time.Second
 	// minTurnDuration allows short durations in automated tests while keeping a sensible floor.
 	minTurnDuration = time.Second
@@ -50,43 +51,84 @@ const (
 	SettingsBoundsCode = "SETTINGS_BOUNDS"
 )
 
-// GameParams optional per-Game timing overrides applied at creation. Zero values pick defaults.
+// TurnDurations holds one Turn length per Round (issue 85): index 0 is Round 1. Each value is
+// the full clock for its Round, not an override of a shared base.
+type TurnDurations [TotalRounds]time.Duration
+
+// DefaultTurnDurations gives every Round the default Turn length.
+func DefaultTurnDurations() TurnDurations {
+	return TurnDurations{DefaultTurnDuration, DefaultTurnDuration, DefaultTurnDuration}
+}
+
+// ForRound returns the Turn length for a 1-based Round. Out-of-range Rounds clamp to the
+// nearest Round so a caller outside Play still gets a usable clock.
+func (d TurnDurations) ForRound(round int) time.Duration {
+	return d[min(max(round, 1), TotalRounds)-1]
+}
+
+// Seconds converts the per-Round lengths to whole seconds for the wire.
+func (d TurnDurations) Seconds() [TotalRounds]int {
+	var out [TotalRounds]int
+	for i, v := range d {
+		out[i] = int(v.Seconds())
+	}
+	return out
+}
+
+// GameParams optional per-Game timing overrides applied at creation. Zero values pick defaults;
+// for TurnDurations that is decided per Round.
 type GameParams struct {
-	TurnDuration         time.Duration
+	TurnDurations        TurnDurations
 	IntermissionDuration time.Duration
 	RecapDuration        time.Duration
 }
 
 func NormalizeGameParams(params GameParams) (GameParams, error) {
-	turn := params.TurnDuration
-	if turn == 0 {
-		turn = DefaultTurnDuration
-	} else if turn < minTurnDuration || turn > maxTurnDuration {
-		return GameParams{}, CommandError{Code: SettingsBoundsCode}
+	turns := params.TurnDurations
+	for i, turn := range turns {
+		normalized, err := normalizeDuration(turn, DefaultTurnDuration, minTurnDuration, maxTurnDuration)
+		if err != nil {
+			return GameParams{}, err
+		}
+		turns[i] = normalized
 	}
-	intermission := params.IntermissionDuration
-	if intermission == 0 {
-		intermission = DefaultIntermissionDuration
-	} else if intermission < minIntermissionDuration || intermission > maxIntermissionDuration {
-		return GameParams{}, CommandError{Code: SettingsBoundsCode}
+	intermission, err := normalizeDuration(params.IntermissionDuration,
+		DefaultIntermissionDuration, minIntermissionDuration, maxIntermissionDuration)
+	if err != nil {
+		return GameParams{}, err
 	}
-	recap := params.RecapDuration
-	if recap == 0 {
-		recap = DefaultRecapDuration
-	} else if recap < minRecapDuration || recap > maxRecapDuration {
-		return GameParams{}, CommandError{Code: SettingsBoundsCode}
+	recap, err := normalizeDuration(params.RecapDuration, DefaultRecapDuration, minRecapDuration, maxRecapDuration)
+	if err != nil {
+		return GameParams{}, err
 	}
-	return GameParams{TurnDuration: turn, IntermissionDuration: intermission, RecapDuration: recap}, nil
+	return GameParams{TurnDurations: turns, IntermissionDuration: intermission, RecapDuration: recap}, nil
+}
+
+// normalizeDuration picks def for a zero value and rejects anything outside [lo, hi].
+func normalizeDuration(value, def, lo, hi time.Duration) (time.Duration, error) {
+	if value == 0 {
+		return def, nil
+	}
+	if value < lo || value > hi {
+		return 0, CommandError{Code: SettingsBoundsCode}
+	}
+	return value, nil
 }
 
 // GameParamsFromSeconds converts optional second counts from the create API into GameParams.
-func GameParamsFromSeconds(turnSec, intermissionSec *int) (GameParams, error) {
+// turnSecs, when set, carries one value per Round.
+func GameParamsFromSeconds(turnSecs []int, intermissionSec *int) (GameParams, error) {
 	var params GameParams
-	if turnSec != nil {
-		if *turnSec <= 0 {
+	if turnSecs != nil {
+		if len(turnSecs) != TotalRounds {
 			return GameParams{}, CommandError{Code: SettingsBoundsCode}
 		}
-		params.TurnDuration = time.Duration(*turnSec) * time.Second
+		for i, sec := range turnSecs {
+			if sec <= 0 {
+				return GameParams{}, CommandError{Code: SettingsBoundsCode}
+			}
+			params.TurnDurations[i] = time.Duration(sec) * time.Second
+		}
 	}
 	if intermissionSec != nil {
 		if *intermissionSec <= 0 {
@@ -158,16 +200,21 @@ func ValidateEntriesPerPlayer(n int) error {
 	return nil
 }
 
-// ValidateLobbyTurnDuration rejects turn lengths outside the lobby bounds or off the 15s step.
-func ValidateLobbyTurnDuration(d time.Duration) error {
-	sec := int(d.Seconds())
-	if sec < LobbyMinTurnDurationSec || sec > LobbyMaxTurnDurationSec {
-		return CommandError{Code: SettingsBoundsCode}
+// LobbyTurnDurations validates the Host's per-Round Turn lengths (issue 85): exactly one value
+// per Round, each inside the lobby bounds and on the 15s step. Any bad value rejects the whole
+// set.
+func LobbyTurnDurations(secs []int) (TurnDurations, error) {
+	var out TurnDurations
+	if len(secs) != TotalRounds {
+		return out, CommandError{Code: SettingsBoundsCode}
 	}
-	if sec%turnDurationStepSec != 0 {
-		return CommandError{Code: SettingsBoundsCode}
+	for i, sec := range secs {
+		if sec < LobbyMinTurnDurationSec || sec > LobbyMaxTurnDurationSec || sec%turnDurationStepSec != 0 {
+			return TurnDurations{}, CommandError{Code: SettingsBoundsCode}
+		}
+		out[i] = time.Duration(sec) * time.Second
 	}
-	return nil
+	return out, nil
 }
 
 // TeamAssignment is where one Player landed after a bulk roster change (issue 96). The Team

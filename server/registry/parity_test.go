@@ -38,7 +38,7 @@ type parityScript struct {
 	PlayFormat          string              `json:"playFormat"`
 	PenaltyMode         string              `json:"penaltyMode"`
 	Round2Mode          string              `json:"round2Mode"`
-	TurnDurationSec     int                 `json:"turnDurationSec"`
+	TurnDurationsSec    []int               `json:"turnDurationsSec"`
 	Players             []string            `json:"players"`
 	Teams               map[string][]string `json:"teams"`
 	Entries             []parityEntry       `json:"entries"`
@@ -253,8 +253,12 @@ func (rig *parityRig) setup(t *testing.T, script parityScript) {
 // pre-lock.
 func (rig *parityRig) applyGameSettings(t *testing.T, game *domain.Game, script parityScript) {
 	t.Helper()
-	if script.TurnDurationSec > 0 {
-		game.TurnDuration = time.Duration(script.TurnDurationSec) * time.Second
+	if script.TurnDurationsSec != nil {
+		turns, err := domain.LobbyTurnDurations(script.TurnDurationsSec)
+		if err != nil {
+			t.Fatalf("turnDurationsSec %v: %v", script.TurnDurationsSec, err)
+		}
+		game.TurnDurations = turns
 	}
 	switch script.Round2Mode {
 	case "", "charades":

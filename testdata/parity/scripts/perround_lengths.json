@@ -1,0 +1,25 @@
+{
+  "description": "Per-Round Turn lengths (issue 85) with a hatEmpty carry (ADR 0016). Round 1 is 30s, Round 2 is 90s. The unit empties the Hat 4s into Round 1 and carries 26s into Round 2: the resumed Turn expires at now+26s, NOT now+90s (the timeout at 37000 lands). The next unit then gets Round 2's own full 90s (the timeout at 100000 is a no-op, so the Turn is still in progress).",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationsSec": [30, 90, 45],
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 5000, "do": "gotIt" },
+    { "do": "confirmRecap" },
+    { "at": 10000, "do": "startTurn" },
+    { "at": 37000, "do": "timeout" },
+    { "do": "confirmRecap" },
+    { "at": 40000, "do": "startTurn" },
+    { "at": 100000, "do": "timeout" }
+  ]
+}

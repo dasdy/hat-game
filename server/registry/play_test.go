@@ -36,15 +36,20 @@ func TestStartTurnDrawsEntryAndSetsServerDeadline(t *testing.T) {
 func TestStartTurnHonorsConfiguredTurnDuration(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 6, 24, 12, 0, 0, 0, time.UTC)
-	lobbyTurn := 90
+	// Round 1's own length arms the first Turn; the other Rounds' values must not leak in.
 	cases := []struct {
 		name     string
 		params   []domain.GameParams
-		lobbySec *int
+		lobbySec []int
 		want     time.Duration
 	}{
-		{"create params", []domain.GameParams{{TurnDuration: 3 * time.Second}}, nil, 3 * time.Second},
-		{"lobby settings", nil, &lobbyTurn, 90 * time.Second},
+		{
+			"create params",
+			[]domain.GameParams{{TurnDurations: domain.TurnDurations{3 * time.Second, 7 * time.Second}}},
+			nil,
+			3 * time.Second,
+		},
+		{"lobby settings", nil, []int{90, 30, 120}, 90 * time.Second},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

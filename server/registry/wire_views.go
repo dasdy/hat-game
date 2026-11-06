@@ -39,7 +39,7 @@ func teamsWire(game *domain.Game) []TeamWire {
 func settingsWire(game *domain.Game) SettingsWire {
 	return SettingsWire{
 		EntriesPerPlayer: game.EntriesPerPlayer,
-		TurnDurationSec:  int(game.TurnDuration.Seconds()),
+		TurnDurationsSec: game.TurnDurations.Seconds(),
 		PlayFormat:       game.PlayFormat.String(),
 		Round2Mode:       game.Round2Mode.String(),
 		PenaltyMode:      game.PenaltyMode.String(),
@@ -175,7 +175,7 @@ func buildSnapshot(game *domain.Game) SnapshotPayload {
 		PenaltyMode:             game.PenaltyMode.String(),
 		Teams:                   teamsWire(game),
 		Players:                 players,
-		TurnDurationSec:         int(game.TurnDuration.Seconds()),
+		TurnDurationsSec:        game.TurnDurations.Seconds(),
 		RecapDurationSec:        int(game.RecapDuration.Seconds()),
 		IntermissionDurationSec: int(game.IntermissionDuration.Seconds()),
 		EntriesPerPlayer:        game.EntriesPerPlayer,

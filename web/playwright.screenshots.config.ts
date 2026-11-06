@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
-const port = 5173
+// Matches the Vite dev server port (vite.config.ts); `make screenshots HAT_FE_PORT=...`.
+const port = Number(process.env.HAT_FE_PORT ?? '5173')
 const baseURL = `http://localhost:${String(port)}`
 
 export default defineConfig({

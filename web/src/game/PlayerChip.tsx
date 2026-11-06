@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RosterPlayer } from './protocol'
 import { useLobbySelectionContext } from './useLobbySelectionContext'
+import { CloseIcon } from '../ui/primitives'
 
 interface PlayerChipProps {
   player: RosterPlayer
@@ -181,7 +182,7 @@ export default function PlayerChip({
           aria-label={t('flow.lobby.kickPlayerAria', { name: player.nickname })}
           className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-[#ffe8e8] text-lg font-bold text-[#c0392b]"
         >
-          ×
+          <CloseIcon />
         </button>
       )}
     </div>

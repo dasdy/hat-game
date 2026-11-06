@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton } from '../ui/primitives'
+import { ChunkyButton, CloseIcon } from '../ui/primitives'
 import type { MyEntry } from './gameView'
 import { MAX_ENTRY_LEN } from './lobbyBounds'
 
@@ -132,7 +132,7 @@ export default function SubmissionEntries({
                 aria-label={t('flow.submission.removeEntry')}
                 className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-black/5 text-lg font-bold disabled:cursor-default disabled:opacity-30"
               >
-                ×
+                <CloseIcon />
               </button>
             </>
           )}

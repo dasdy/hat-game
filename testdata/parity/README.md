@@ -42,7 +42,7 @@ behavior changes):
   "playFormat": "teams" | "freeForAll",
   "penaltyMode": "easy" | "hard",
   "round2Mode": "charades" | "drawing",   // optional, default "charades"
-  "turnDurationSec": 60,
+  "turnDurationsSec": [60, 60, 60],     // one Turn length per Round (issue 85)
   "players": ["Host", "Bea", "Cy", "Dee"],   // first player is the Host
   "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },  // omit for freeForAll
   "entries": [ { "by": "Host", "text": "Marie Curie" }, ... ],
@@ -65,7 +65,7 @@ Command `do` verbs (both drivers understand all of them):
 
 | verb | effect |
 |------|--------|
-| `startTurn` | active describer starts the Turn (deadline = `at` + `turnDurationSec`) |
+| `startTurn` | active describer starts the Turn (deadline = `at` + the current Round's `turnDurationsSec`, or the carried leftover) |
 | `gotIt` | credit the in-hand Entry as guessed (`guesser` = nickname, FFA only) |
 | `penalty` | Describer discards the in-hand Entry (Easy) / penalizes it (Hard) |
 | `timeout` | advance the clock past the deadline so the Turn expires into recap |

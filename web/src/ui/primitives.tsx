@@ -68,7 +68,8 @@ export function Pill({ children, className = '' }: PillProps) {
 }
 
 interface StepperProps {
-  label: string
+  /** Omit when the surrounding layout supplies the label (the lobby settings rows). */
+  label?: string
   value: string
   valueWidth?: string
   onDecrement?: () => void
@@ -89,7 +90,9 @@ export function Stepper({
 }: StepperProps) {
   return (
     <div>
-      <div className="mb-1.5 text-sm font-semibold opacity-60">{label}</div>
+      {label && (
+        <div className="mb-1.5 text-sm font-semibold opacity-60">{label}</div>
+      )}
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -113,6 +116,77 @@ export function Stepper({
           +
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * A geometric × for round remove buttons. The text glyph sits off the vertical
+ * center in the display font, so draw the cross instead of typing it.
+ */
+export function CloseIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 10 10"
+      aria-hidden="true"
+      className={`h-2.5 w-2.5 ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+    >
+      <path d="M2 2l6 6M8 2l-6 6" />
+    </svg>
+  )
+}
+
+interface SegmentedOption<T extends string> {
+  value: T
+  label: string
+}
+
+/**
+ * A one-of-N choice as a single bordered pill with a fixed height; labels never wrap. With
+ * `onSelect` each option is a button; without it the control is read-only text with the
+ * inactive options faded.
+ */
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onSelect,
+}: {
+  options: SegmentedOption<T>[]
+  value: T
+  onSelect?: (value: T) => void
+}) {
+  return (
+    <div className="border-ink flex h-11 w-fit rounded-xl border-[3px] bg-white p-0.5">
+      {options.map((option) => {
+        const active = option.value === value
+        const cls = `flex items-center rounded-lg px-3 text-sm font-bold whitespace-nowrap ${
+          active ? 'bg-toy-yellow' : 'opacity-50'
+        }`
+        if (!onSelect) {
+          return (
+            <span key={option.value} className={cls}>
+              {option.label}
+            </span>
+          )
+        }
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              onSelect(option.value)
+            }}
+            className={`${cls} cursor-pointer ${active ? '' : 'hover:opacity-80'}`}
+          >
+            {option.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

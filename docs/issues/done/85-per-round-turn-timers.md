@@ -72,19 +72,19 @@ long for the final Round. There is no way to say "Round 2 gets 90s, Round 3 gets
 
 ## Acceptance criteria
 
-- [ ] Game-setup screen shows three Turn-length inputs (one per Round) instead of one,
+- [x] Game-setup screen shows three Turn-length inputs (one per Round) instead of one,
       each within the existing 30-120s bounds on the 15s step
-- [ ] Each Round's Turn clock uses that Round's configured length in both engines
-- [ ] Settings frozen at roster lock. Non-Hosts and post-lock views are read-only
-- [ ] The single `turnDurationSec` field is fully replaced by the three per-Round values. No
+- [x] Each Round's Turn clock uses that Round's configured length in both engines
+- [x] Settings frozen at roster lock. Non-Hosts and post-lock views are read-only
+- [x] The single `turnDurationSec` field is fully replaced by the three per-Round values. No
       readers of the old scalar remain (server, wire, Local engine, tests, fixtures, e2e)
-- [ ] Defaults reproduce today's behavior (all Rounds 60s) unless the Host changes them
-- [ ] Round-boundary carry (ADR 0016): a `hatEmpty` mid-Turn bump still carries leftover time
+- [x] Defaults reproduce today's behavior (all Rounds 60s) unless the Host changes them
+- [x] Round-boundary carry (ADR 0016): a `hatEmpty` mid-Turn bump still carries leftover time
       to the same unit (not a fresh next-Round clock). A timeout-ended Round hands the next
       unit that next Round's full length
-- [ ] Server-authoritative online (ADR 0002). Client-owned clock local (ADR 0006). No divergence
-- [ ] i18n for all new copy (ADR 0004). Errors as codes translated client-side
-- [ ] Tests in both engines cover per-Round selection and the Round-boundary carry with differing
+- [x] Server-authoritative online (ADR 0002). Client-owned clock local (ADR 0006). No divergence
+- [x] i18n for all new copy (ADR 0004). Errors as codes translated client-side
+- [x] Tests in both engines cover per-Round selection and the Round-boundary carry with differing
       lengths
 
 ## Relationships

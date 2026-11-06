@@ -1,4 +1,8 @@
 import { MIN_PLAYERS_PER_TEAM } from './lobbyBounds'
+import {
+  DEFAULT_TURN_DURATIONS_SEC,
+  turnDurationSecForRound,
+} from './turnDurations'
 import type {
   EntryWire,
   GameStats,
@@ -10,6 +14,7 @@ import type {
   SubmissionProgress,
   Stage,
   TeamWire,
+  TurnDurationsSec,
   TurnWire,
   TurnRecapSummary,
 } from './protocol'
@@ -51,7 +56,7 @@ export interface GameView {
   turnGuessed?: string[]
   roundScores: Record<string, number>[]
   intermissionDeadline: number | null
-  turnDurationSec: number
+  turnDurationsSec: TurnDurationsSec
   intermissionDurationSec: number
   scoreboard: Scoreboard | null
   /** Set only once the Game is Finished: the fun-stats / awards payload (issues 79, 80). */
@@ -96,12 +101,12 @@ export const emptyGameView: GameView = {
   turnGuessed: [],
   roundScores: [],
   intermissionDeadline: null,
-  turnDurationSec: 60,
+  turnDurationsSec: DEFAULT_TURN_DURATIONS_SEC,
   intermissionDurationSec: 8,
   scoreboard: null,
   stats: null,
   playFormat: 'teams',
-  round2Mode: 'charades',
+  round2Mode: 'drawing',
   penaltyMode: 'easy',
   turnRecap: null,
   recapDeadline: null,
@@ -178,6 +183,11 @@ export function allPlayersSubmitted(view: GameView): boolean {
 }
 
 /** Whether this client may send Host commands (ADR 0007 shared-device Host seat). */
+/** The current Round's full Turn length: the timer dial's full circle (issue 85). */
+export function currentTurnDurationSec(view: GameView): number {
+  return turnDurationSecForRound(view.turnDurationsSec, view.round)
+}
+
 export function canHostCommands(view: GameView): boolean {
   if (!view.hostId) {
     return false

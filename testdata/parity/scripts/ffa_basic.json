@@ -3,7 +3,7 @@
   "playFormat": "freeForAll",
   "penaltyMode": "easy",
   "round2Mode": "charades",
-  "turnDurationSec": 60,
+  "turnDurationsSec": [60, 60, 60],
   "players": ["Host", "Theo", "Iris"],
   "entries": [
     { "by": "Host", "text": "Alpha" },

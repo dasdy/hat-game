@@ -192,7 +192,7 @@ type removeTeamCmd struct {
 
 type updateSettingsCmd struct {
 	EntriesPerPlayer *int    `json:"entriesPerPlayer,omitempty"`
-	TurnDurationSec  *int    `json:"turnDurationSec,omitempty"`
+	TurnDurationsSec []int   `json:"turnDurationsSec,omitempty"`
 	Round2Mode       *string `json:"round2Mode,omitempty"`
 	PenaltyMode      *string `json:"penaltyMode,omitempty"`
 }

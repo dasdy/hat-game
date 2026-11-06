@@ -1,0 +1,25 @@
+{
+  "description": "Per-Round Turn lengths (issue 85) across a timeout Round end (ADR 0016). Round 1 is 90s, Round 2 is 30s. The timeout at 61001 is a no-op on Round 1's 90s; Round 1 then times out with the last Entry in hand, which is credited in recap, so the Round ends with no leftover and goes to the intermission. The next unit then describes Round 2 on Round 2's own 30s: the timeout at 152000 lands (it would be a no-op on a 90s clock), so the Turn is in recap.",
+  "playFormat": "teams",
+  "penaltyMode": "easy",
+  "round2Mode": "charades",
+  "turnDurationsSec": [90, 30, 45],
+  "players": ["Host", "Bea", "Cy", "Dee"],
+  "teams": { "Team 1": ["Host", "Bea"], "Team 2": ["Cy", "Dee"] },
+  "entries": [
+    { "by": "Host", "text": "Alpha" },
+    { "by": "Host", "text": "Bravo" }
+  ],
+  "rotationPermutation": "identity",
+  "commands": [
+    { "at": 1000, "do": "startTurn" },
+    { "at": 3000, "do": "gotIt" },
+    { "at": 61001, "do": "timeout" },
+    { "at": 91001, "do": "timeout" },
+    { "do": "revise", "rows": [ { "entry": "Bravo", "outcome": "got" } ] },
+    { "do": "confirmRecap" },
+    { "at": 120000, "do": "advanceIntermission" },
+    { "at": 121000, "do": "startTurn" },
+    { "at": 152000, "do": "timeout" }
+  ]
+}

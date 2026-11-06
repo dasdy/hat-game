@@ -2,7 +2,6 @@ package registry
 
 import (
 	"strings"
-	"time"
 
 	"github.com/dasdy/hat-game/server/domain"
 	"github.com/dasdy/hat-game/server/internal/logging"
@@ -155,13 +154,13 @@ type settingsResult struct {
 func (r *Registry) UpdateSettings(
 	gameID, hostActorID string,
 	entriesPerPlayer *int,
-	turnDurationSec *int,
+	turnDurationsSec []int,
 	round2Mode *string,
 	penaltyMode *string,
 ) (settingsResult, error) {
 	return mutateLocked(r, gameID, func(game lockedGame) (settingsResult, error) {
 		nextEntries := game.EntriesPerPlayer
-		nextTurn := game.TurnDuration
+		nextTurns := game.TurnDurations
 		nextRound2 := game.Round2Mode
 		nextPenalty := game.PenaltyMode
 		if entriesPerPlayer != nil {
@@ -170,15 +169,12 @@ func (r *Registry) UpdateSettings(
 			}
 			nextEntries = *entriesPerPlayer
 		}
-		if turnDurationSec != nil {
-			if *turnDurationSec <= 0 {
-				return settingsResult{}, domain.CommandError{Code: domain.SettingsBoundsCode}
-			}
-			d := time.Duration(*turnDurationSec) * time.Second
-			if err := domain.ValidateLobbyTurnDuration(d); err != nil {
+		if turnDurationsSec != nil {
+			turns, err := domain.LobbyTurnDurations(turnDurationsSec)
+			if err != nil {
 				return settingsResult{}, err
 			}
-			nextTurn = d
+			nextTurns = turns
 		}
 		if round2Mode != nil {
 			mode, err := domain.ParseRound2Mode(*round2Mode)
@@ -195,7 +191,7 @@ func (r *Registry) UpdateSettings(
 			nextPenalty = mode
 		}
 		game.EntriesPerPlayer = nextEntries
-		game.TurnDuration = nextTurn
+		game.TurnDurations = nextTurns
 		game.Round2Mode = nextRound2
 		game.PenaltyMode = nextPenalty
 		return settingsResult{Settings: settingsWire(game.Game), Seq: game.nextEventSeq()}, nil

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { RosterPlayer } from './protocol'
+import { CloseIcon } from '../ui/primitives'
 
 interface DeviceSeatListProps {
   players: RosterPlayer[]
@@ -53,7 +54,7 @@ export default function DeviceSeatList({
               })}
               className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-[#ffe8e8] text-lg font-bold text-[#c0392b]"
             >
-              ×
+              <CloseIcon />
             </button>
           )}
         </li>

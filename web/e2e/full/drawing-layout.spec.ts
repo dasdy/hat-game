@@ -8,7 +8,7 @@ test(
   async ({ browser, request }) => {
     // A generous turn so the Round 1 describer can empty the hat without timing out mid-credit.
     const lobby = await openTwoPlayerGame(browser, request, {
-      turnDurationSec: 120,
+      turnDurationsSec: [120, 120, 120],
       intermissionDurationSec: 1,
     })
 

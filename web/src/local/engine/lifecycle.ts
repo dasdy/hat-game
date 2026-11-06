@@ -4,12 +4,9 @@
 // persistence.ts; runtime command mutations live in the command modules.
 
 import type { TeamWire } from '../../game/protocol'
+import { DEFAULT_TURN_DURATIONS_SEC } from '../../game/turnDurations'
 import type { LocalEngineState } from './types'
-import {
-  DEFAULT_ENTRIES,
-  DEFAULT_INTERMISSION_SEC,
-  DEFAULT_TURN_SEC,
-} from './types'
+import { DEFAULT_ENTRIES, DEFAULT_INTERMISSION_SEC } from './types'
 import { emptyGameTelemetry } from './telemetry'
 import { randomId } from './util'
 
@@ -112,10 +109,11 @@ export function createLocalGame(
       },
     ],
     entriesPerPlayer: DEFAULT_ENTRIES,
-    turnDurationSec: DEFAULT_TURN_SEC,
+    turnDurationsSec: DEFAULT_TURN_DURATIONS_SEC,
     intermissionDurationSec: DEFAULT_INTERMISSION_SEC,
     playFormat: 'teams',
-    round2Mode: 'charades',
+    // Mirrors registry.Create: Drawing is the default Round 2 mode.
+    round2Mode: 'drawing',
     penaltyMode: 'easy',
     submissions: {},
     hat: [],

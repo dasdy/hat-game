@@ -18,10 +18,11 @@ func (g *Game) ArmAwaitingStart() {
 
 // StartTurnProgress begins the inProgress phase with a server-owned deadline. A carry-over Turn
 // (issue 75, ADR 0016) runs for the leftover time the unit carried across the Round boundary
-// instead of the full TurnDuration; the carry is consumed here so the following Turn is full again.
+// instead of the current Round's full Turn duration (issue 85): the leftover is never re-armed
+// from the new Round's length. The carry is consumed here so the following Turn is full again.
 func (g *Game) StartTurnProgress(now time.Time) {
 	g.Phase = PhaseInProgress
-	duration := g.TurnDuration
+	duration := g.TurnDurations.ForRound(g.Round)
 	if g.CarryRemaining > 0 {
 		duration = g.CarryRemaining
 		g.CarryRemaining = 0

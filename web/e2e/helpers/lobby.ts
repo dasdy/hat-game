@@ -201,7 +201,8 @@ export async function setRound2Mode(
   hostPage: Page,
   mode: 'Charades' | 'Drawing',
 ): Promise<void> {
-  await hostPage.getByRole('button', { name: mode }).click()
+  // Exact: the Turn length button's accessible name also mentions the Round 2 mode.
+  await hostPage.getByRole('button', { name: mode, exact: true }).click()
 }
 
 export async function expectLockStartDisabled(hostPage: Page): Promise<void> {
