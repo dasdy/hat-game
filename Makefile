@@ -90,7 +90,7 @@ clean: ## Delete build output, node_modules and coverage
 	rm -rf bin/
 	rm -rf $(WEB_DIR)/node_modules $(WEB_DIR)/dist $(WEB_DIR)/coverage
 	rm -rf $(STATIC_DIR)
-	rm -f coverage.out coverage.html
+	rm -f coverage.out coverage.html go-test.log
 
 ##@ Test
 
@@ -102,8 +102,12 @@ test: build-web ## Vitest + go test
 # (gitignored). Go profile: coverage.out at repo root (gitignored). Local HTML:
 #   go tool cover -html=coverage.out
 test-coverage: build-web ## Same, with frontend threshold gates + Go cover summary (CI)
-	cd $(WEB_DIR) && npm run test:coverage
-	go test -race -coverprofile=coverage.out ./server/... && go tool cover -func=coverage.out | tail -1
+	@cd $(WEB_DIR) && npm run test:coverage || { \
+		echo >&2; \
+		echo "make test-coverage: the web step failed. Look above for a failing Vitest test or an" >&2; \
+		echo "'ERROR: Coverage for ... does not meet global threshold' line (thresholds: $(WEB_DIR)/vitest.config.ts)." >&2; \
+		exit 1; }
+	@./scripts/go-test-coverage.sh
 
 e2e: build ## @smoke Playwright suite (builds binary first)
 	cd $(WEB_DIR) && npm run test:e2e:smoke

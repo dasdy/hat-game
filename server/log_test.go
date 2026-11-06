@@ -4,10 +4,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/dasdy/hat-game/server/internal/logging"
+	"github.com/dasdy/hat-game/server/internal/testutil"
 )
 
 func TestMain(m *testing.M) {
-	logging.Init()
+	testutil.InitTestLogging()
 	os.Exit(m.Run())
 }
