@@ -164,6 +164,7 @@ function settingRows(
           turnDurationsSec={view.turnDurationsSec}
           round2Mode={view.round2Mode}
           currentRound={view.round}
+          className="justify-end"
         />
       ),
     },

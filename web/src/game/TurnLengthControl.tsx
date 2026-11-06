@@ -38,14 +38,16 @@ export function TurnLengthsChip({
   turnDurationsSec,
   round2Mode,
   currentRound,
+  className = '',
 }: {
   turnDurationsSec: TurnDurationsSec
   round2Mode: Round2Mode
   currentRound?: number
+  className?: string
 }) {
   const { t } = useTranslation()
   return (
-    <span className="flex items-center gap-1.5">
+    <span className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {ROUNDS.map((round, i) => {
         const label = `${t('flow.play.roundBanner', { round })} · ${t(ruleKeyForRound(round, round2Mode))}`
         const current = currentRound === round
