@@ -80,7 +80,7 @@ Architecture details: `[docs/adr/](./docs/adr/)`. Domain glossary: `[CONTEXT.md]
 
 ## Development
 
-Prerequisites: Make, plus the Go / Node / golangci-lint versions pinned in `mise.toml`.
+Prerequisites: Make, plus the Go / Node / golangci-lint / govulncheck versions pinned in `mise.toml`.
 Optional: [pre-commit](https://pre-commit.com/).
 
 The simplest way to get exactly those versions — the same ones CI installs — is
@@ -126,6 +126,7 @@ make e2e-setup   # install Playwright browsers (once)
 make e2e         # @smoke Playwright suite (builds binary first)
 make e2e-full    # @full Playwright matrix (builds binary first)
 make test-coverage  # same, with frontend threshold gates + Go cover summary
+make audit    # npm audit (prod tree) + govulncheck (CI gate)
 make build    # produce bin/hat
 make run      # build and start on :8080 (HAT_BE_PORT overrides)
 make fmt      # golangci-lint fmt + Prettier

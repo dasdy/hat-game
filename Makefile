@@ -41,7 +41,7 @@ export LOG_FORMAT
 HAT_BE_PORT ?= 8080
 HAT_FE_PORT ?= 5173
 
-.PHONY: help deps dev dev-web dev-server ensure-static build build-web run test test-coverage \
+.PHONY: help deps audit dev dev-web dev-server ensure-static build build-web run test test-coverage \
         e2e e2e-full e2e-setup screenshots fmt lint check clean \
         prod-build prod-up prod-down prod-restart prod-deploy prod-status prod-logs prod-shell \
         prod-reload prod-units
@@ -119,6 +119,13 @@ e2e-setup: ## Install Playwright browsers (once)
 	cd $(WEB_DIR) && npm run test:e2e:install
 
 ##@ Code quality
+
+# npm ci already prints an advisory dump (audit=true) but does not fail the install.
+# This target is the gate: production npm tree plus Go call-graph vulns. CI runs it.
+# --omit=dev matches what we ship; tooling advisories stay visible in the ci dump.
+audit: deps ## Fail on npm (prod) and Go dependency vulnerabilities
+	cd $(WEB_DIR) && npm audit --omit=dev
+	govulncheck ./server/...
 
 fmt: ## golangci-lint fmt + Prettier
 	golangci-lint fmt ./server/...
