@@ -9,6 +9,7 @@ import {
   sizeCanvasContainer,
 } from '../drawing/drawingTestSetup'
 import * as strokeRenderer from '../drawing/strokeRenderer'
+import { DRAWING_PALETTE, DRAWING_PALETTE_PRIMARY } from '../drawing/constants'
 import DrawingBoard from './DrawingBoard'
 
 function surfaceContainerFrom(root: HTMLElement): HTMLElement {
@@ -49,7 +50,8 @@ describe('DrawingBoard', () => {
   })
 
   it('shows describer tools and honor reminder when isDescriber is true', () => {
-    render(<DrawingBoard {...boardProps({ isDescriber: true })} />)
+    // `fill` is the play easel; without matchMedia (jsdom) it lays the tools out as the lg+ rail.
+    render(<DrawingBoard {...boardProps({ isDescriber: true, fill: true })} />)
 
     expect(screen.getByText(/Draw — no letters or numbers/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pen' })).toBeInTheDocument()
@@ -63,12 +65,52 @@ describe('DrawingBoard', () => {
   })
 
   it('disables the brush-size slider while the fill tool is active', () => {
-    render(<DrawingBoard {...boardProps({ isDescriber: true })} />)
+    render(<DrawingBoard {...boardProps({ isDescriber: true, fill: true })} />)
 
     const slider = screen.getByRole('slider', { name: 'Brush size' })
     expect(slider).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Fill' }))
     expect(slider).toBeDisabled()
+  })
+
+  it('rail shows eight colors up front and the rest behind "more"', () => {
+    render(<DrawingBoard {...boardProps({ isDescriber: true, fill: true })} />)
+
+    expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(
+      DRAWING_PALETTE_PRIMARY.length,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More colors and tools' }),
+    )
+    expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(
+      DRAWING_PALETTE.length,
+    )
+  })
+
+  it('dock keeps brush size and Clear behind "more", and a color leaves the eraser', () => {
+    render(<DrawingBoard {...boardProps({ isDescriber: true })} />)
+
+    expect(
+      screen.queryByRole('slider', { name: 'Brush size' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Clear' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eraser' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More colors and tools' }),
+    )
+    expect(
+      screen.getByRole('slider', { name: 'Brush size' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Use the #/ })[0])
+    expect(screen.getByRole('button', { name: 'Pen' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('hides describer tools and keeps the canvas read-only for guessers', () => {

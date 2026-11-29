@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DRAWING_PALETTE } from '../drawing/constants'
+import { DRAWING_PALETTE, DRAWING_PALETTE_PRIMARY } from '../drawing/constants'
 import i18n from '../i18n'
 import type { GameView } from './gameView'
 import PlayView from './PlayView'
@@ -536,6 +536,13 @@ describe('PlayView Round 2 Drawing', () => {
     expect(
       screen.getByRole('slider', { name: 'Brush size' }),
     ).toBeInTheDocument()
+    // Drawing layout A: eight colors up front, the rest behind "more".
+    expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(
+      DRAWING_PALETTE_PRIMARY.length,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More colors and tools' }),
+    )
     expect(screen.getAllByRole('button', { name: /Use the #/ })).toHaveLength(
       DRAWING_PALETTE.length,
     )

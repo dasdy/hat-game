@@ -23,6 +23,21 @@ export const DRAWING_PALETTE = [
   '#5d4037', // dark brown
 ] as const
 
+/**
+ * The swatches shown up front in the Describer's tool rail (Drawing layout A). The rest of
+ * {@link DRAWING_PALETTE} sits behind the "more colors" popover.
+ */
+export const DRAWING_PALETTE_PRIMARY = [
+  '#1a1a2e', // ink
+  '#ff5a5f', // toy red
+  '#ffd23f', // toy yellow
+  '#2ec27e', // toy green
+  '#3d8bff', // toy blue
+  '#9b6dff', // toy purple
+  '#ff8c42', // orange
+  '#795548', // brown
+] as const
+
 export const BRUSH_SIZES = {
   small: 3,
   medium: 5,

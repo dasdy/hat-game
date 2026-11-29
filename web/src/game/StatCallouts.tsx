@@ -1,18 +1,7 @@
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RosterPlayer, StatCallout } from './protocol'
 import { selectCallouts } from './selectCallouts'
-
-/**
- * The Finished-screen fun-stats / awards surface (issues 79, 80): a row of playful callout cards
- * rendered from a typed payload. Adding a stat means contributing a `StatCallout` (a new `code`) to
- * the payload — never editing this layout. Player subjects resolve to nicknames (awards key on the
- * describing Player, so this works in both Teams and Free-for-all, ADR 0008); Entry subjects show
- * the revealed word (public only at Finished, ADR 0002).
- *
- * Each card carries a one-line `blurb` explaining what the award actually measures, so the playful
- * label isn't the only clue. A new `code` therefore needs BOTH `flow.finished.stats.<code>.label`
- * and `.blurb` in every locale.
- */
 
 /** Icons per stat code. Emojis aren't translatable, so they live here, not in the locale files. */
 const STAT_ICONS: Record<string, string> = {
@@ -37,6 +26,72 @@ interface StatCalloutsProps {
   players: RosterPlayer[]
 }
 
+/**
+ * One Player award (Win layout A): icon, label, the name large, the value. The blurb that says
+ * what the award measures stays out of the way: the card flips to it on tap (no hover on a
+ * phone), and it is always wired up as the card's accessible description.
+ */
+function PlayerAwardCard({
+  callout,
+  subject,
+  value,
+}: {
+  callout: StatCallout
+  subject: string
+  value: string | null
+}) {
+  const { t } = useTranslation()
+  const [flipped, setFlipped] = useState(false)
+  const blurbId = useId()
+  const label = t(`flow.finished.stats.${callout.code}.label`)
+  return (
+    <button
+      type="button"
+      aria-pressed={flipped}
+      aria-describedby={blurbId}
+      onClick={() => {
+        setFlipped((was) => !was)
+      }}
+      className="border-ink flex min-h-[132px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] border-[3px] bg-white px-3 py-3 text-center shadow-[4px_4px_0_#1a1a2e]"
+    >
+      <span aria-hidden className="text-2xl leading-none">
+        {STAT_ICONS[callout.code] ?? '🎯'}
+      </span>
+      <span className="text-xs font-semibold tracking-wide uppercase opacity-55">
+        {label}
+      </span>
+      {!flipped && (
+        <>
+          <span className="max-w-full text-xl leading-tight font-bold break-words">
+            {subject}
+          </span>
+          {value && (
+            <span className="text-sm font-semibold opacity-70">{value}</span>
+          )}
+        </>
+      )}
+      <span
+        id={blurbId}
+        className={
+          flipped ? 'text-sm leading-snug font-medium text-balance' : 'sr-only'
+        }
+      >
+        {t(`flow.finished.stats.${callout.code}.blurb`)}
+      </span>
+    </button>
+  )
+}
+
+/**
+ * The Finished-screen awards shelf (issues 79, 80; Win layout A). Player awards sit in a 2×2 grid
+ * with the name large. Word awards are grouped by their Entry, so when one word wins several
+ * (slowest guess, hardest word, tough cookie) it gets a single "word of the night" card instead of
+ * three cards naming the same word. Adding a stat still means contributing a `StatCallout` (a new
+ * `code`) to the payload, plus `flow.finished.stats.<code>.label` and `.blurb` in every locale.
+ * Player subjects resolve to nicknames (awards key on the describing Player, so this works in both
+ * Teams and Free-for-all, ADR 0008); Entry subjects show the revealed word (public only at
+ * Finished, ADR 0002).
+ */
 export function StatCallouts({ callouts, players }: StatCalloutsProps) {
   const { t } = useTranslation()
   if (callouts.length === 0) {
@@ -67,36 +122,82 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
     return String(callout.value)
   }
 
+  const isPlayerAward = (callout: StatCallout) =>
+    callout.subjects.some((subject) => subject.kind === 'player')
+  const playerAwards = shown.filter(isPlayerAward)
+  const wordGroups = new Map<string, StatCallout[]>()
+  for (const callout of shown.filter((c) => !isPlayerAward(c))) {
+    const word = subjectLabel(callout)
+    wordGroups.set(word, [...(wordGroups.get(word) ?? []), callout])
+  }
+
   return (
-    <section className="flex flex-col items-center gap-3">
-      <div className="text-lg font-bold opacity-70">
-        {t('flow.finished.statsHeading')}
-      </div>
-      <div className="flex flex-wrap justify-center gap-3">
-        {shown.map((callout) => {
-          const value = valueLabel(callout)
-          return (
-            <div
-              key={callout.code}
-              className="border-ink flex w-[160px] flex-col items-center gap-1 rounded-[18px] border-[3px] bg-white px-3 py-3 text-center shadow-[4px_4px_0_#1a1a2e]"
-            >
-              <div className="text-3xl">{STAT_ICONS[callout.code] ?? '🎯'}</div>
-              <div className="text-xs font-semibold tracking-wide uppercase opacity-55">
-                {t(`flow.finished.stats.${callout.code}.label`)}
+    <section className="flex min-w-0 flex-col gap-5">
+      <h2 className="sr-only">{t('flow.finished.statsHeading')}</h2>
+      {playerAwards.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <h3 className="text-base font-bold opacity-70">
+            {t('flow.finished.playersOfTheNight')}
+          </h3>
+          <div className="grid grid-cols-2 gap-3">
+            {playerAwards.map((callout) => (
+              <PlayerAwardCard
+                key={callout.code}
+                callout={callout}
+                subject={subjectLabel(callout)}
+                value={valueLabel(callout)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      {wordGroups.size > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <h3 className="text-base font-bold opacity-70">
+            {t('flow.finished.wordsOfTheNight', { count: wordGroups.size })}
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+            {[...wordGroups].map(([word, group]) => (
+              <div
+                key={word}
+                className="border-ink bg-toy-yellow flex min-w-0 flex-col gap-2 rounded-[18px] border-[3px] px-4 py-3 shadow-[4px_4px_0_#1a1a2e]"
+              >
+                <div className="text-2xl leading-tight font-bold break-words">
+                  {word}
+                </div>
+                <ul className="flex flex-col gap-1.5">
+                  {group.map((callout) => {
+                    const value = valueLabel(callout)
+                    return (
+                      <li
+                        key={callout.code}
+                        className="flex items-baseline gap-2 text-sm"
+                      >
+                        <span aria-hidden>
+                          {STAT_ICONS[callout.code] ?? '🎯'}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="font-bold">
+                            {t(`flow.finished.stats.${callout.code}.label`)}
+                          </span>
+                          <span className="block text-xs leading-snug font-medium opacity-60">
+                            {t(`flow.finished.stats.${callout.code}.blurb`)}
+                          </span>
+                        </span>
+                        {value && (
+                          <span className="font-bold tabular-nums">
+                            {value}
+                          </span>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
               </div>
-              <div className="text-base leading-tight font-bold break-words">
-                {subjectLabel(callout)}
-              </div>
-              {value && (
-                <div className="text-sm font-semibold opacity-70">{value}</div>
-              )}
-              <div className="border-ink/15 mt-auto w-full border-t pt-1.5 text-[11px] leading-snug text-balance opacity-55">
-                {t(`flow.finished.stats.${callout.code}.blurb`)}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

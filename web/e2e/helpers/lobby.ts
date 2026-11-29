@@ -53,7 +53,7 @@ export async function assignPlayerToTeam(
 }
 
 function teamColumnFor(page: Page, teamName: string) {
-  return page.locator('div.min-h-\\[232px\\]').filter({ hasText: teamName })
+  return page.locator('[data-team-column]').filter({ hasText: teamName })
 }
 
 function teamHeader(page: Page, teamName: string) {

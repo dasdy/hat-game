@@ -1,4 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
 import FinishedView from './FinishedView'
@@ -13,13 +19,46 @@ beforeEach(async () => {
 })
 
 describe('FinishedView', () => {
+  const players = [
+    { id: 'p1', nickname: 'Mara', teamId: 't1', isHost: true, connected: true },
+    {
+      id: 'p2',
+      nickname: 'Theo',
+      teamId: 't2',
+      isHost: false,
+      connected: true,
+    },
+  ]
+
   it('declares the cumulative winner and shows per-round subtotals', () => {
     render(<FinishedView view={finishedStageView({})} onLeave={vi.fn()} />)
 
-    expect(screen.getByText(/Reds wins/)).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
-    expect(screen.getByText('2 · 0 · 2')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Reds wins/ }),
+    ).toBeInTheDocument()
+    // The labeled Round table replaces the old unlabeled "2 · 0 · 2" breakdown.
+    const table = screen.getByRole('table', { name: 'Score by Round' })
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Team', 'R1', 'R2', 'R3', 'Total'])
+    const reds = within(table).getByRole('row', { name: /Reds/ })
+    expect(
+      within(reds)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['2', '0', '2', '4'])
+  })
+
+  it('shows the Players of each unit on the podium', () => {
+    render(
+      <FinishedView view={finishedStageView({ players })} onLeave={vi.fn()} />,
+    )
+
+    const podium = screen.getAllByRole('list')[0]
+    expect(within(podium).getByText('Mara')).toBeInTheDocument()
+    expect(within(podium).getByText('Theo')).toBeInTheDocument()
   })
 
   it('ranks players (not teams) in Free-for-all', () => {
@@ -54,10 +93,19 @@ describe('FinishedView', () => {
     })
     render(<FinishedView view={view} onLeave={vi.fn()} />)
 
-    expect(screen.getByText(/Mara wins/)).toBeInTheDocument()
-    expect(screen.getByText('Theo')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Mara wins/ }),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Reds')).not.toBeInTheDocument()
-    expect(screen.getByText('10')).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Score by Round' })
+    expect(
+      within(table).getByRole('columnheader', { name: 'Player' }),
+    ).toBeInTheDocument()
+    expect(
+      within(within(table).getByRole('row', { name: /Theo/ }))
+        .getAllByRole('cell')
+        .at(-1)?.textContent,
+    ).toBe('8')
   })
 
   it('shows co-winners on a tie', () => {
@@ -73,17 +121,6 @@ describe('FinishedView', () => {
 
     expect(screen.getByText(/Reds & Blues tie for the win/)).toBeInTheDocument()
   })
-
-  const players = [
-    { id: 'p1', nickname: 'Mara', teamId: 't1', isHost: true, connected: true },
-    {
-      id: 'p2',
-      nickname: 'Theo',
-      teamId: 't2',
-      isHost: false,
-      connected: true,
-    },
-  ]
 
   it.each([
     {
@@ -103,7 +140,8 @@ describe('FinishedView', () => {
         },
       ],
       texts: [
-        'Fun stats',
+        'Players of the night',
+        'Word of the night',
         'Best describer',
         'Mara',
         '9',
@@ -159,7 +197,8 @@ describe('FinishedView', () => {
       />,
     )
     for (const text of texts) {
-      expect(screen.getByText(text)).toBeInTheDocument()
+      // Nicknames also sit on the podium, so a name may render more than once.
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0)
     }
   })
 
@@ -209,6 +248,65 @@ describe('FinishedView', () => {
     expect(
       screen.getByText('Landed a word with the least time left on the clock.'),
     ).toBeInTheDocument()
+  })
+
+  it('merges word awards for the same Entry into one card', () => {
+    const view = finishedStageView({
+      players,
+      stats: {
+        callouts: [
+          {
+            code: 'slowestGuess',
+            subjects: [{ kind: 'entry', text: 'бутерброд' }],
+            value: 22000,
+            valueFormat: 'durationMs',
+          },
+          {
+            code: 'toughCookie',
+            subjects: [{ kind: 'entry', text: 'бутерброд' }],
+            value: 5,
+            valueFormat: 'count',
+          },
+          {
+            code: 'fastestGuess',
+            subjects: [{ kind: 'entry', text: 'космодром' }],
+            value: 700,
+            valueFormat: 'durationMs',
+          },
+        ],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    expect(screen.getAllByText('бутерброд')).toHaveLength(1)
+    expect(screen.getByText('Words of the night')).toBeInTheDocument()
+    expect(screen.getByText('Slowest guess')).toBeInTheDocument()
+    expect(screen.getByText('Tough cookie')).toBeInTheDocument()
+  })
+
+  it('flips a Player award to its blurb on tap', () => {
+    const view = finishedStageView({
+      players,
+      stats: {
+        callouts: [
+          {
+            code: 'bestDescriber',
+            subjects: [{ kind: 'player', playerId: 'p1' }],
+            value: 9,
+            valueFormat: 'count',
+          },
+        ],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    const card = screen.getByRole('button', {
+      description: 'Most words landed per turn described.',
+    })
+    expect(within(card).getByText('9')).toBeInTheDocument()
+    fireEvent.click(card)
+    expect(card).toHaveAttribute('aria-pressed', 'true')
+    expect(within(card).queryByText('9')).not.toBeInTheDocument()
   })
 
   it('renders no stats section when there are no callouts', () => {

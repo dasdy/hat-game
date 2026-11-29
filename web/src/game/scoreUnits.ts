@@ -1,3 +1,4 @@
+import { teamColor } from './teamColors'
 import type { GameView } from './gameView'
 
 /** One scoreboard column's identity: a Team (with its member chips) or, in Free-for-all, a Player. */
@@ -28,4 +29,21 @@ export function scoreUnits(view: GameView): ScoreUnit[] {
       .filter((player) => player.teamId === team.id)
       .map((player) => ({ id: player.id, text: player.nickname })),
   }))
+}
+
+/**
+ * The identity color of the unit whose Turn it is: the Team's roster color, or in Free-for-all the
+ * Describer's own color. Same roster-order rule as the boards and RunningScoreCard, so the
+ * changeover screen turns the color that unit carries everywhere else.
+ */
+export function activeUnitColor(view: GameView): string {
+  const turn = view.turn
+  if (!turn) {
+    return teamColor(0)
+  }
+  const index =
+    view.playFormat === 'freeForAll'
+      ? view.players.findIndex((player) => player.id === turn.describerId)
+      : view.teams.findIndex((team) => team.id === turn.teamId)
+  return teamColor(Math.max(0, index))
 }

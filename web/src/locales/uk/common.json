@@ -90,6 +90,10 @@
       "turnLengthTip": "Дайте Раунду 2 більше часу на пантоміму чи малюнок, а Раунд 3 зробіть бліцом.",
       "turnLengthReset": "Скинути все до {{count}} с",
       "lockStart": "Зафіксувати й почати ▶",
+      "rules": "Правила",
+      "rulesDone": "Готово",
+      "rulesEntriesEach": "по {{count}}",
+      "rulesTurnLengths": "{{list}} с",
       "moving": "переміщення…",
       "selected": "обрано",
       "startBlockedUnassigned": "{{count}} гравець(ів) ще без команди",
@@ -136,6 +140,9 @@
       "tapWhenHolding": "Натискай лише коли {{name}} тримає пристрій",
       "pickTeam": "Обери команду для {{name}}"
     },
+    "switch": {
+      "unitTurn": "Зараз грає: {{name}}"
+    },
     "submission": {
       "title": "Кинь свої {{count}} слів",
       "titleNamed": "{{name}}, кинь свої {{count}} слів",
@@ -180,6 +187,8 @@
         "fill": "Заливка"
       },
       "brushSize": "Розмір пензля",
+      "moreColors": "Більше кольорів і інструментів",
+      "moreColorsShort": "+ ще",
       "ruleOneWord": "Еліас одним словом",
       "ruleOneWordHint": "Одне слово — і жодного більше, навіть якщо дуже хочеться",
       "secondsLeft": "секунд лишилось",
@@ -267,6 +276,12 @@
       "roundShort": "Р{{round}}",
       "total": "Усього",
       "statsHeading": "Цікаві факти",
+      "roundTable": "Рахунок за раундами",
+      "playersOfTheNight": "Гравці вечора",
+      "wordsOfTheNight_one": "Слово вечора",
+      "wordsOfTheNight_few": "Слова вечора",
+      "wordsOfTheNight_many": "Слова вечора",
+      "wordsOfTheNight_other": "Слова вечора",
       "statSeconds": "{{seconds}} с",
       "stats": {
         "bestDescriber": {

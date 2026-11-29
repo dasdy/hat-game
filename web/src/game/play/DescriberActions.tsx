@@ -21,6 +21,7 @@ export function DescriberActionRow({
   gotItLabel,
   penaltyMode,
   compact = false,
+  showHint = true,
   actionsDisabled = false,
   onGotIt,
   onPenalty,
@@ -28,6 +29,8 @@ export function DescriberActionRow({
   gotItLabel: string
   penaltyMode: PenaltyMode
   compact?: boolean
+  /** The phone drawing layout drops the one-line hint to keep the Turn on one screen. */
+  showHint?: boolean
   actionsDisabled?: boolean
   onGotIt: () => void
   onPenalty: () => void
@@ -67,9 +70,11 @@ export function DescriberActionRow({
           {t(copy.label)}
         </ChunkyButton>
       </div>
-      <p className="max-w-[540px] text-center text-sm font-medium opacity-55">
-        {t(copy.hint)}
-      </p>
+      {showHint && (
+        <p className="max-w-[540px] text-center text-sm font-medium opacity-55">
+          {t(copy.hint)}
+        </p>
+      )}
     </div>
   )
 }
@@ -78,6 +83,7 @@ export function FFADescriberActions({
   guessers,
   penaltyMode,
   compact = false,
+  showHint = true,
   actionsDisabled = false,
   onCredit,
   onPenalty,
@@ -85,6 +91,7 @@ export function FFADescriberActions({
   guessers: { id: string; nickname: string }[]
   penaltyMode: PenaltyMode
   compact?: boolean
+  showHint?: boolean
   actionsDisabled?: boolean
   onCredit: (guesserId: string) => void
   onPenalty: () => void
@@ -97,6 +104,7 @@ export function FFADescriberActions({
         gotItLabel={t('flow.play.gotIt')}
         penaltyMode={penaltyMode}
         compact={compact}
+        showHint={showHint}
         actionsDisabled={actionsDisabled}
         onGotIt={() => {
           if (guessers[0]) {
@@ -139,9 +147,11 @@ export function FFADescriberActions({
       >
         {t(copy.label)}
       </ChunkyButton>
-      <p className="text-center text-sm font-medium opacity-55">
-        {t(copy.hint)}
-      </p>
+      {showHint && (
+        <p className="text-center text-sm font-medium opacity-55">
+          {t(copy.hint)}
+        </p>
+      )}
     </div>
   )
 }

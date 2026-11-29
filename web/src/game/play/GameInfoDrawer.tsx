@@ -9,13 +9,20 @@ import GameInfoPanel from './GameInfoPanel'
  * (PlayView sidebar or DrawingPlayLayout timer column); this drawer is the narrow-viewport fallback.
  *
  * `initialOpen` is a dev-only affordance for screenshot gallery captures below the lg breakpoint.
+ *
+ * `inline` is for the screens that own their chrome at every width (the drawing easel and the
+ * Turn changeover, layouts A): the trigger renders in place as a small ⓘ pill instead of the
+ * floating bottom-right button, and the drawer opens on lg+ too, since those screens drop the
+ * inline info sidebar.
  */
 export default function GameInfoDrawer({
   view,
   initialOpen = false,
+  inline = false,
 }: {
   view: GameView
   initialOpen?: boolean
+  inline?: boolean
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(initialOpen)
@@ -58,16 +65,23 @@ export default function GameInfoDrawer({
           setOpen(true)
         }}
         aria-expanded={open}
-        className="border-ink bg-toy-yellow text-ink fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border-4 py-2.5 pr-4 pl-3 text-base font-bold shadow-[4px_4px_0_#1a1a2e] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#1a1a2e] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_#1a1a2e] motion-reduce:transition-none lg:hidden"
+        className={
+          inline
+            ? 'border-ink text-ink flex shrink-0 items-center gap-1.5 rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e]'
+            : 'border-ink bg-toy-yellow text-ink fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border-4 py-2.5 pr-4 pl-3 text-base font-bold shadow-[4px_4px_0_#1a1a2e] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#1a1a2e] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_#1a1a2e] motion-reduce:transition-none lg:hidden'
+        }
       >
-        <span aria-hidden className="text-xl leading-none">
-          ℹ️
+        <span
+          aria-hidden
+          className={inline ? 'leading-none' : 'text-xl leading-none'}
+        >
+          {inline ? 'ⓘ' : 'ℹ️'}
         </span>
         {t('flow.play.info.open')}
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className={`fixed inset-0 z-40 ${inline ? '' : 'lg:hidden'}`}>
           <button
             type="button"
             tabIndex={-1}

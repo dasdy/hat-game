@@ -77,7 +77,8 @@ export default function TeamColumn({
         endDrag()
         setIsDragOver(false)
       }}
-      className={`min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e] transition-shadow ${
+      data-team-column={team.id}
+      className={`min-h-[140px] min-w-[200px] flex-[1_1_220px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e] transition-shadow lg:min-h-[232px] ${
         isDragOver
           ? 'outline-ink border-white outline-4 outline-offset-2 outline-dashed'
           : 'border-ink'
