@@ -162,7 +162,7 @@ the first commit. Hooks run formatters and linters; re-stage if they auto-fix fi
 
 ## Production deployment
 
-Hat ships as a single container with optional [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`docker-compose.yml`). TLS and WAF are expected at the edge; the app adds transport hardening for public exposure.
+Hat ships as a single container with optional [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`docker-compose.yml`). The container publishes no ports: the tunnel is the only entry point (for direct local access, `make dev` binds the backend to localhost itself). TLS and WAF are expected at the edge; the app adds transport hardening for public exposure.
 
 ```bash
 cp .env.example .env   # set TUNNEL_TOKEN and optional hardening vars

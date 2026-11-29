@@ -30,10 +30,9 @@ services:
       # Production: restrict WebSocket origins and trust the tunnel for client IP.
       # HAT_ALLOWED_ORIGINS: https://hat.example.com
       # HAT_TRUST_PROXY: "true"
-    expose:
-      - "8080"
-    ports:
-      - "${HAT_BE_PORT:-8080}:8080"
+    # No published ports: the Cloudflare tunnel is the only entry point
+    # (cloudflared shares hat's network namespace). For direct local access,
+    # run `make dev` instead.
     healthcheck:
       test:
         ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/health"]
