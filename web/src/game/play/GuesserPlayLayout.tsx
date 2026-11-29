@@ -32,7 +32,7 @@ export default function GuesserPlayLayout({
     <section
       className={`flex min-h-full flex-col items-center justify-center gap-6 p-10 ${PLAY_GRADIENT}`}
     >
-      <Pill className="bg-toy-blue text-[17px] text-white">{banner}</Pill>
+      <Pill className="bg-toy-blue text-ink text-[17px]">{banner}</Pill>
       <TimerDial
         size={280}
         seconds={remaining}

@@ -29,7 +29,7 @@ export function TurnHud({ turnScore }: { turnScore: number }) {
   const scoreLabel =
     turnScore >= 0 ? `+${String(turnScore)}` : String(turnScore)
   return (
-    <span className="border-ink bg-toy-green rounded-full border-4 px-[18px] py-1.5 text-lg font-bold text-white">
+    <span className="border-ink bg-toy-green text-ink rounded-full border-4 px-[18px] py-1.5 text-lg font-bold">
       {t('flow.play.turnScore', { score: scoreLabel })}
     </span>
   )

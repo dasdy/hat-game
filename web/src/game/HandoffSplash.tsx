@@ -22,9 +22,9 @@ export default function HandoffSplash({
   return (
     <section className="flex min-h-full flex-col items-center justify-center gap-6 px-8 py-12 text-center [background:radial-gradient(circle_at_50%_36%,#fff,#fff6e0)]">
       {context && (
-        <Pill className="bg-toy-blue text-base text-white">{context}</Pill>
+        <Pill className="bg-toy-blue text-ink text-base">{context}</Pill>
       )}
-      <div className="border-ink bg-toy-red flex h-20 w-20 items-center justify-center rounded-full border-[5px] text-3xl font-bold text-white shadow-[6px_6px_0_#1a1a2e]">
+      <div className="border-ink bg-toy-red text-ink flex h-20 w-20 items-center justify-center rounded-full border-[5px] text-3xl font-bold shadow-[6px_6px_0_#1a1a2e]">
         {playerName.charAt(0).toUpperCase()}
       </div>
       <div>

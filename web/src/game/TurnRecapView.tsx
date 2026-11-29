@@ -244,7 +244,7 @@ function RecapWordRow({
     >
       <div className="flex items-center gap-2.5">
         <span
-          className={`border-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] text-white ${style.badge}`}
+          className={`border-ink text-ink flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[13px] font-bold ${style.badge}`}
         >
           {style.icon}
         </span>
@@ -294,7 +294,7 @@ function RecapWordRow({
               onClick={() => {
                 onSetGuesser(g.id)
               }}
-              className={`border-ink rounded-lg border-2 px-2 py-0.5 text-xs font-bold ${entry.guesserId === g.id ? 'bg-toy-green text-white' : 'bg-white'}`}
+              className={`border-ink rounded-lg border-2 px-2 py-0.5 text-xs font-bold ${entry.guesserId === g.id ? 'bg-toy-green text-ink' : 'bg-white'}`}
             >
               {g.nickname}
             </button>
@@ -326,7 +326,7 @@ function EveryoneRecapPanel({
       <div className="max-w-[360px] text-base font-medium opacity-60">
         {t('flow.recap.secretBody', { name: describerName })}
       </div>
-      <div className="border-ink bg-toy-red rounded-2xl border-4 px-[22px] py-2.5 text-xl font-bold text-white">
+      <div className="border-ink bg-toy-red text-ink rounded-2xl border-4 px-[22px] py-2.5 text-xl font-bold">
         {isFFA
           ? t('flow.recap.playerScored', {
               name: describerName,

@@ -56,3 +56,4 @@ server/static/
 
 # Local git worktrees
 .worktrees/
+/node_modules

@@ -143,11 +143,11 @@ export default function PlayerChip({
         )}
       </button>
       {isPicked && isMoving ? (
-        <span className="rounded-lg bg-[#3d8bff] px-2 py-0.5 text-xs font-bold text-white">
+        <span className="border-ink text-ink rounded-lg border-2 bg-[#3d8bff] px-2 py-0.5 text-xs font-bold">
           {t('flow.lobby.moving')}
         </span>
       ) : isPicked ? (
-        <span className="rounded-lg border-2 border-[#3d8bff] bg-white px-2 py-0.5 text-xs font-bold text-[#3d8bff]">
+        <span className="text-ink rounded-lg border-2 border-[#3d8bff] bg-white px-2 py-0.5 text-xs font-bold">
           {t('flow.lobby.selected')}
         </span>
       ) : player.isHost ? (

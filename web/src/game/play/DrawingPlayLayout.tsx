@@ -53,7 +53,7 @@ export default function DrawingPlayLayout({
   // canvas left; timer rail + game info share one scrollable right column.
   const roleHeader = isDescriber ? (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      <Pill className="bg-toy-red text-[15px] text-white">
+      <Pill className="bg-toy-red text-ink text-[15px]">
         {youName
           ? t('flow.play.youDescribeNamed', { name: youName })
           : t('flow.play.youDescribeFFA')}
@@ -64,7 +64,7 @@ export default function DrawingPlayLayout({
       />
     </div>
   ) : (
-    <Pill className="bg-toy-blue text-center text-[15px] text-white lg:text-[17px]">
+    <Pill className="bg-toy-blue text-ink text-center text-[15px] lg:text-[17px]">
       {banner}
     </Pill>
   )

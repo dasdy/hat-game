@@ -2,8 +2,53 @@
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
+/*
+ * Fredoka ships no Cyrillic. Nunito's Cyrillic subset (self-hosted, rounded terminals like
+ * Fredoka's) fills in for Ukrainian under its own family name; its unicode-range keeps it
+ * from ever touching Latin text, so English still renders entirely in Fredoka.
+ * Nunito draws lighter than Fredoka at the same weight, so each CSS weight maps to the
+ * Nunito instance one step heavier (400 -> 500 ... 700 -> 800). The files are static
+ * instances cut from Nunito's variable Cyrillic subset (fonttools varLib.instancer).
+ */
+@font-face {
+  font-family: 'Hat Cyrillic';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-cyrillic-500.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Hat Cyrillic';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-cyrillic-600.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Hat Cyrillic';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-cyrillic-700.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Hat Cyrillic';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/nunito-cyrillic-800.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
 @theme {
-  --font-sans: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans:
+    'Fredoka', 'Hat Cyrillic', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Toybox palette */
   --color-ink: #1a1a2e;
@@ -55,6 +100,10 @@
   }
 }
 
+/*
+ * Looping motion is decorative. Components opt in with Tailwind's motion-safe: variant;
+ * the dots below predate that and keep their own guard.
+ */
 @media (prefers-reduced-motion: reduce) {
   .writing-dots > * {
     animation: none !important;
@@ -64,4 +113,34 @@
 
 body {
   font-family: var(--font-sans);
+}
+
+@layer base {
+  /*
+   * One focus ring for every control: an ink outline set off the piece by a gap, so it
+   * reads as a second ring around the piece's own ink border instead of merging with it.
+   * Ink clears 3:1 against cream, white, and every toy color.
+   */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  /* Text fields show the ring on any focus, pointer included, so typing has a home. */
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-toy-yellow);
+    color: var(--color-ink);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-ink);
+  }
 }

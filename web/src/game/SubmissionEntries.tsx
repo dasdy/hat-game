@@ -80,7 +80,7 @@ export default function SubmissionEntries({
             entry.pending ? 'opacity-50' : ''
           }`}
         >
-          <span className="border-ink bg-toy-green flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm text-white">
+          <span className="border-ink bg-toy-green text-ink flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-bold">
             ✓
           </span>
           {editingId === entry.id ? (
@@ -104,7 +104,7 @@ export default function SubmissionEntries({
                   cancelEdit()
                 }
               }}
-              className="border-ink text-ink min-w-0 flex-1 rounded-[10px] border-[3px] bg-white px-2.5 py-1 text-lg font-semibold outline-none"
+              className="border-ink text-ink min-w-0 flex-1 rounded-[10px] border-[3px] bg-white px-2.5 py-1 text-lg font-semibold"
             />
           ) : (
             <>
@@ -141,7 +141,7 @@ export default function SubmissionEntries({
       ))}
 
       {canAddMore && (
-        <div className="border-ink bg-cream flex items-center gap-3 rounded-2xl border-4 px-4 py-3 shadow-[4px_4px_0_#ffd23f]">
+        <div className="border-ink bg-cream focus-within:outline-ink flex items-center gap-3 rounded-2xl border-4 px-4 py-3 shadow-[4px_4px_0_#ffd23f] focus-within:outline-[3px] focus-within:outline-offset-[3px]">
           <span className="border-ink flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-bold">
             {myCount + 1}
           </span>
@@ -159,7 +159,7 @@ export default function SubmissionEntries({
             placeholder={t('flow.submission.placeholder', {
               n: myCount + 1,
             })}
-            className="text-ink flex-1 bg-transparent text-lg font-semibold outline-none"
+            className="text-ink placeholder:text-ink/65 flex-1 bg-transparent text-lg font-semibold focus:outline-none focus-visible:outline-none"
           />
           <ChunkyButton
             variant="yellow"

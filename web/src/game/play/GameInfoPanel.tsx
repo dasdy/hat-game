@@ -35,7 +35,7 @@ export default function GameInfoPanel({
             {guessed.map((word, i) => (
               <li
                 key={`${word}-${String(i)}`}
-                className="border-ink bg-toy-green rounded-lg border-[3px] px-3 py-1 text-sm font-semibold text-white"
+                className="border-ink bg-toy-green text-ink rounded-lg border-[3px] px-3 py-1 text-sm font-bold"
               >
                 {word}
               </li>
@@ -81,7 +81,7 @@ export default function GameInfoPanel({
                   className="border-ink overflow-hidden rounded-xl border-[3px]"
                 >
                   <div
-                    className="flex items-center gap-2 px-3 py-1.5 text-sm font-bold text-white"
+                    className="text-ink flex items-center gap-2 px-3 py-1.5 text-sm font-bold"
                     style={{ background: teamColor(index) }}
                   >
                     <span>{team.name}</span>

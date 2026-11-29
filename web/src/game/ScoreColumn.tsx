@@ -28,7 +28,7 @@ export function ScoreColumn({
         </div>
       )}
       <div
-        className="border-ink flex min-h-[72px] w-[130px] items-start justify-center rounded-[18px] border-[5px] pt-4 text-5xl font-bold text-white shadow-[5px_5px_0_#1a1a2e]"
+        className="border-ink text-ink flex min-h-[72px] w-[130px] items-start justify-center rounded-[18px] border-[5px] pt-4 text-5xl font-bold shadow-[5px_5px_0_#1a1a2e]"
         style={{ background: color, height }}
       >
         {score}
