@@ -60,7 +60,7 @@ export default function DescriberPlayLayout({
     >
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Pill className="bg-toy-yellow text-ink text-[15px]">{roundLabel}</Pill>
-        <Pill className="bg-toy-red text-[15px] text-white">{roleLabel}</Pill>
+        <Pill className="bg-toy-red text-ink text-[15px]">{roleLabel}</Pill>
         <PenaltyBadge count={penaltyCount} penaltyMode={penaltyMode} />
         <TurnHud turnScore={turnScore} />
       </div>

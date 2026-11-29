@@ -26,7 +26,7 @@ export function Sticker({ children, className = '', style }: StickerProps) {
 type Variant = 'green' | 'yellow' | 'red-outline' | 'white'
 
 const variantClasses: Record<Variant, string> = {
-  green: 'border-ink bg-toy-green text-white shadow-[6px_6px_0_#1a1a2e]',
+  green: 'border-ink bg-toy-green text-ink shadow-[6px_6px_0_#1a1a2e]',
   yellow: 'border-ink bg-toy-yellow text-ink shadow-[6px_6px_0_#1a1a2e]',
   'red-outline':
     'border-toy-red bg-white text-toy-red shadow-[6px_6px_0_#ff5a5f]',

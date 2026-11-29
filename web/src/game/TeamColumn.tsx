@@ -78,11 +78,13 @@ export default function TeamColumn({
         setIsDragOver(false)
       }}
       className={`min-h-[232px] min-w-[240px] flex-[1_1_240px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e] transition-shadow ${
-        isDragOver ? 'border-white' : 'border-ink'
+        isDragOver
+          ? 'outline-ink border-white outline-4 outline-offset-2 outline-dashed'
+          : 'border-ink'
       }`}
       style={{ background: color, maxWidth: 360 }}
     >
-      <div className="mb-3.5 flex items-center justify-between gap-2 text-white">
+      <div className="text-ink mb-3.5 flex items-center justify-between gap-2">
         {editing === team.id ? (
           <input
             value={draftName}
@@ -105,12 +107,12 @@ export default function TeamColumn({
           <button
             type="button"
             onClick={startRename}
-            className="flex cursor-pointer items-center gap-2 text-[22px] font-bold text-white"
+            className="flex cursor-pointer items-center gap-2 rounded-lg text-[22px] font-bold"
           >
-            {team.name} <span className="text-sm opacity-60">✎</span>
+            {team.name} <span className="text-sm opacity-70">✎</span>
           </button>
         ) : (
-          <span className="text-[22px] font-bold text-white">{team.name}</span>
+          <span className="text-[22px] font-bold">{team.name}</span>
         )}
         <div className="flex items-center gap-1.5">
           {canRemove && (
@@ -118,12 +120,12 @@ export default function TeamColumn({
               type="button"
               onClick={onRemove}
               aria-label={t('flow.lobby.removeTeam')}
-              className="flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/20 text-lg font-bold text-white"
+              className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-white/40 text-lg font-bold"
             >
               <CloseIcon />
             </button>
           )}
-          <span className="rounded-full bg-white/25 px-3 py-px text-lg font-bold">
+          <span className="rounded-full bg-white/40 px-3 py-px text-lg font-bold">
             {players.length}
           </span>
         </div>
@@ -138,13 +140,13 @@ export default function TeamColumn({
             onClick={() => {
               assignToTeam(team.id)
             }}
-            className="cursor-pointer rounded-[14px] border-[3px] border-dashed border-white bg-white/20 px-3.5 py-2.5 text-left text-base font-bold text-white transition-colors hover:bg-white/35"
+            className="border-ink cursor-pointer rounded-[14px] border-[3px] border-dashed bg-white/40 px-3.5 py-2.5 text-left text-base font-bold transition-colors hover:bg-white/60"
           >
             {t('flow.lobby.moveHere', { name: pickedPlayerName || 'player' })}
           </button>
         )}
         {players.length === 0 && !showDropTarget(team.id) && (
-          <div className="rounded-[13px] border-[3px] border-dashed border-white/60 px-3.5 py-4 text-center text-sm font-bold text-white/90">
+          <div className="border-ink/50 rounded-[13px] border-[3px] border-dashed px-3.5 py-4 text-center text-sm font-bold">
             {t('flow.lobby.dropHere')}
           </div>
         )}

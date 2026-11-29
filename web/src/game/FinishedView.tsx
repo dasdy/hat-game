@@ -44,7 +44,7 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
   return (
     <section className="flex min-h-full flex-col items-center gap-7 px-8 py-10">
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="[animation:tbbob_2.4s_ease-in-out_infinite] text-[52px]">
+        <div className="text-[52px] motion-safe:[animation:tbbob_2.4s_ease-in-out_infinite]">
           🏆
         </div>
         <Pill className="bg-toy-green text-ink text-lg">

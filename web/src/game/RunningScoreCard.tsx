@@ -43,7 +43,7 @@ export default function RunningScoreCard({
 
   return (
     <div
-      className={`border-ink bg-toy-red rounded-[22px] border-[5px] p-[18px] text-white shadow-[6px_6px_0_#1a1a2e] ${className}`}
+      className={`border-ink bg-toy-red text-ink rounded-[22px] border-[5px] p-[18px] shadow-[6px_6px_0_#1a1a2e] ${className}`}
     >
       <div className="text-center text-sm font-bold opacity-85">
         {t('flow.recap.runningScore')}
@@ -55,7 +55,7 @@ export default function RunningScoreCard({
           return (
             <li
               key={unit.id}
-              className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${isLeader ? 'bg-white/15' : ''}`}
+              className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${isLeader ? 'bg-white/30' : ''}`}
             >
               <span className="border-ink flex h-4 w-4 flex-none items-center justify-center rounded-full border-2 bg-white">
                 <span
