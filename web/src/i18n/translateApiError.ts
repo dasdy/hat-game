@@ -53,7 +53,7 @@ export function translateErrorCode(
   params?: Record<string, string | number>,
 ): string {
   const key = errorKeys[code] ?? 'errors:unknown'
-  return i18n.t(key, params)
+  return i18n.t(key, params ?? {})
 }
 
 /** translateApiError localizes a thrown error, mapping ApiError codes through translateErrorCode. */

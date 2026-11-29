@@ -147,7 +147,7 @@ export default function LobbyHostSettings({
           <>
             {startBlock && (
               <p className="mr-auto text-sm font-medium opacity-60">
-                {t(startBlock.key, startBlock.params)}
+                {t(startBlock.key, startBlock.params ?? {})}
               </p>
             )}
             <ChunkyButton
