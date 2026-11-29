@@ -306,7 +306,8 @@ describe('FinishedView', () => {
     expect(within(card).getByText('9')).toBeInTheDocument()
     fireEvent.click(card)
     expect(card).toHaveAttribute('aria-pressed', 'true')
-    expect(within(card).queryByText('9')).not.toBeInTheDocument()
+    // The name and value stay readable to screen readers, just visually hidden.
+    expect(within(card).getByText('9')).toHaveClass('sr-only')
   })
 
   it('renders no stats section when there are no callouts', () => {

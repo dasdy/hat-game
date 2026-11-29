@@ -60,15 +60,21 @@ function PlayerAwardCard({
       <span className="text-xs font-semibold tracking-wide uppercase opacity-55">
         {label}
       </span>
-      {!flipped && (
-        <>
-          <span className="max-w-full text-xl leading-tight font-bold break-words">
-            {subject}
-          </span>
-          {value && (
-            <span className="text-sm font-semibold opacity-70">{value}</span>
-          )}
-        </>
+      <span
+        className={
+          flipped
+            ? 'sr-only'
+            : 'max-w-full text-xl leading-tight font-bold break-words'
+        }
+      >
+        {subject}
+      </span>
+      {value && (
+        <span
+          className={flipped ? 'sr-only' : 'text-sm font-semibold opacity-70'}
+        >
+          {value}
+        </span>
       )}
       <span
         id={blurbId}

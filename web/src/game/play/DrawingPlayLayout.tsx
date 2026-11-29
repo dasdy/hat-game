@@ -38,6 +38,7 @@ export default function DrawingPlayLayout({
   describerName,
   teamName,
   remaining,
+  actionsDisabled = false,
   onLeave,
 }: {
   view: GameView
@@ -51,6 +52,7 @@ export default function DrawingPlayLayout({
   describerName: string
   teamName: string
   remaining: number
+  actionsDisabled?: boolean
   onLeave: () => void
 }) {
   const { t } = useTranslation()
@@ -103,6 +105,7 @@ export default function DrawingPlayLayout({
       guessers={view.players.filter((player) => player.id !== view.youId)}
       penaltyMode={view.penaltyMode}
       showHint={wide}
+      actionsDisabled={actionsDisabled}
       onGotIt={() => {
         actions.gotIt()
       }}
@@ -126,6 +129,25 @@ export default function DrawingPlayLayout({
     />
   )
 
+  // The phone header has no room for the HUD pills, so the Describer's running Turn score and
+  // discard/penalty tally ride in one short line beside Game info.
+  const turnScore = view.turnScore ?? 0
+  const penaltyCount = view.turnPenaltyCount ?? 0
+  const turnTally = [
+    t('flow.play.turnScore', {
+      score: turnScore >= 0 ? `+${String(turnScore)}` : String(turnScore),
+    }),
+    penaltyCount > 0 &&
+      t(
+        view.penaltyMode === 'easy'
+          ? 'flow.play.discardBadge'
+          : 'flow.play.penaltyBadge',
+        { count: penaltyCount },
+      ),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   const infoAndLeave = (
     <div className="flex items-center gap-3">
       <GameInfoDrawer view={view} inline />
@@ -139,7 +161,14 @@ export default function DrawingPlayLayout({
         className={`flex h-full flex-col gap-2.5 overflow-hidden px-3 pt-3 pb-3 ${PLAY_GRADIENT}`}
       >
         {/* Leaves room on the right for the global language switcher. */}
-        <div className="pr-20">{infoAndLeave}</div>
+        <div className="flex items-center justify-between gap-2 pr-20">
+          {infoAndLeave}
+          {isDescriber && (
+            <span className="text-sm font-bold whitespace-nowrap tabular-nums">
+              {turnTally}
+            </span>
+          )}
+        </div>
         <div className="flex shrink-0 items-center gap-3">
           <div className="shrink-0">{dial(64)}</div>
           {isDescriber ? (

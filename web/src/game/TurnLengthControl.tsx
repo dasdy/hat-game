@@ -105,19 +105,21 @@ export default function TurnLengthControl({
     />
   )
 
-  // Escape discards the draft, as GameInfoDrawer closes on Escape.
+  // Escape discards the draft, as GameInfoDrawer closes on Escape. It listens in the capture
+  // phase and marks the event handled, so the phone rules sheet around it stays open.
   useEffect(() => {
     if (!open) {
       return
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         setDraft(null)
       }
     }
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     return () => {
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [open])
 

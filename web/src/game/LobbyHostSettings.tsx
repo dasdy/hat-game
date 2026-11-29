@@ -1,6 +1,7 @@
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Stepper } from '../ui/primitives'
+import { LG_QUERY, useMediaQuery } from '../ui/useMediaQuery'
 import type { GameActions } from './connection'
 import type { GameView } from './gameView'
 import { MAX_ENTRIES_PER_PLAYER, MIN_ENTRIES_PER_PLAYER } from './lobbyBounds'
@@ -54,9 +55,11 @@ function SettingRow({
  */
 function RulesSummary({
   view,
+  buttonRef,
   onOpen,
 }: {
   view: GameView
+  buttonRef: RefObject<HTMLButtonElement | null>
   onOpen: () => void
 }) {
   const { t } = useTranslation()
@@ -77,6 +80,7 @@ function RulesSummary({
   ]
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
@@ -116,21 +120,37 @@ export default function LobbyHostSettings({
 }: LobbyHostSettingsProps) {
   const { t } = useTranslation()
   const titleId = useId()
+  const summaryRef = useRef<HTMLButtonElement>(null)
+  const doneRef = useRef<HTMLButtonElement>(null)
+  // The sheet is a phone-only mode: crossing to lg (a tablet rotating) puts the settings back in
+  // the rail, so drop the sheet rather than leave a modal dialog wrapped around the rail.
+  const wide = useMediaQuery(LG_QUERY, false)
+  const sheetShown = sheetOpen && !wide
 
   useEffect(() => {
-    if (!sheetOpen) {
+    if (sheetOpen && wide) {
+      onCloseSheet()
+    }
+  }, [sheetOpen, wide, onCloseSheet])
+
+  useEffect(() => {
+    if (!sheetShown) {
       return
     }
+    doneRef.current?.focus()
+    const summary = summaryRef.current
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      // A control inside the sheet (the Turn length editor) may claim Escape for itself.
+      if (event.key === 'Escape' && !event.defaultPrevented) {
         onCloseSheet()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
+      summary?.focus()
     }
-  }, [sheetOpen, onCloseSheet])
+  }, [sheetShown, onCloseSheet])
 
   const rows = (
     <>
@@ -208,15 +228,15 @@ export default function LobbyHostSettings({
 
   return (
     <>
-      <RulesSummary view={view} onOpen={onOpenSheet} />
+      <RulesSummary view={view} buttonRef={summaryRef} onOpen={onOpenSheet} />
       <div
         className={
-          sheetOpen
+          sheetShown
             ? 'max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:flex max-lg:flex-col max-lg:justify-end'
             : 'max-lg:hidden'
         }
       >
-        {sheetOpen && (
+        {sheetShown && (
           <button
             type="button"
             tabIndex={-1}
@@ -226,9 +246,9 @@ export default function LobbyHostSettings({
           />
         )}
         <div
-          role={sheetOpen ? 'dialog' : undefined}
-          aria-modal={sheetOpen || undefined}
-          aria-labelledby={sheetOpen ? titleId : undefined}
+          role={sheetShown ? 'dialog' : undefined}
+          aria-modal={sheetShown || undefined}
+          aria-labelledby={sheetShown ? titleId : undefined}
           className="max-lg:border-ink relative max-lg:max-h-[85vh] max-lg:overflow-y-auto max-lg:rounded-t-[22px] max-lg:border-x-[5px] max-lg:border-t-[5px] max-lg:bg-white max-lg:px-5 max-lg:pt-4 max-lg:pb-6"
         >
           <div className="flex items-center justify-between gap-3 lg:hidden">
@@ -236,6 +256,7 @@ export default function LobbyHostSettings({
               {t('flow.lobby.rules')}
             </h2>
             <button
+              ref={doneRef}
               type="button"
               onClick={onCloseSheet}
               className="border-ink bg-toy-yellow rounded-xl border-[3px] px-3 py-1 text-sm font-bold"

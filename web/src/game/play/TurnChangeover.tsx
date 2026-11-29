@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GameView } from '../gameView'
-import { activeUnitColor } from '../scoreUnits'
+import { activeUnitColor, scoreUnits } from '../scoreUnits'
 import { teamColor } from '../teamColors'
 import GameInfoDrawer from './GameInfoDrawer'
 import PlayLeaveButton from './PlayLeaveButton'
@@ -30,17 +30,10 @@ export default function TurnChangeover({
   const isFFA = view.playFormat === 'freeForAll'
   const activeTeam = view.teams.find((team) => team.id === view.turn?.teamId)
   const activeUnitId = isFFA ? view.turn?.describerId : view.turn?.teamId
-  const units = isFFA
-    ? view.players.map((player, index) => ({
-        id: player.id,
-        name: player.nickname,
-        color: teamColor(index),
-      }))
-    : view.teams.map((team, index) => ({
-        id: team.id,
-        name: team.name,
-        color: teamColor(index),
-      }))
+  const units = scoreUnits(view).map((unit, index) => ({
+    ...unit,
+    color: teamColor(index),
+  }))
 
   return (
     <section

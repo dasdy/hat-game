@@ -11,7 +11,7 @@ export interface ScoreUnit {
 
 /**
  * The ordered scoreboard units for a view: Players in Free-for-all, else Teams with member chips.
- * Shared by the intermission and finished boards so the two stay in lockstep (issue 63). Callers
+ * Shared by the intermission and finished boards and the Turn changeover so they stay in lockstep (issue 63). Callers
  * apply colors and scores themselves (the intermission colors by roster order, the finished board
  * by rank), so this returns only the stable identity of each column.
  */

@@ -252,6 +252,7 @@ function PlayViewBody({
         describerName={describerName}
         teamName={activeTeam?.name ?? ''}
         remaining={remaining}
+        actionsDisabled={connectionOffline}
         onLeave={onLeave}
       />
     )
