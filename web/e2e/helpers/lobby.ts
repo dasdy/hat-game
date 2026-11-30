@@ -191,7 +191,7 @@ export async function setPlayFormat(
   format: 'Teams' | 'Free-for-all',
   options: { confirm?: boolean } = {},
 ): Promise<void> {
-  const button = hostPage.getByRole('button', { name: format })
+  const button = hostPage.getByRole('button', { name: format, exact: true })
   await button.scrollIntoViewIfNeeded()
   await button.click()
   if (options.confirm) {

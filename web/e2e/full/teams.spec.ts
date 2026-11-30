@@ -117,7 +117,7 @@ const startBlockCases: {
       ['Guest1', 'Team 1'],
       ['Guest2', 'Team 2'],
     ],
-    blocked: /still need a team/,
+    blocked: /1 player still needs a team/,
   },
   {
     title: 'E2E-C07: start blocked while team has fewer than two players',

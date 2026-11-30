@@ -59,9 +59,11 @@ export async function expectRosterLockedError(page: Page): Promise<void> {
 }
 
 export async function expectNoPlayFormatControls(page: Page): Promise<void> {
-  await expect(page.getByRole('button', { name: 'Teams' })).not.toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Free-for-all' }),
+    page.getByRole('button', { name: 'Teams', exact: true }),
+  ).not.toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Free-for-all', exact: true }),
   ).not.toBeVisible()
 }
 
@@ -81,10 +83,10 @@ export async function expectReadOnlyPlayFormat(
   const settings = page.locator('text=Play format').locator('xpath=..')
   await expect(settings.getByText(format, { exact: true })).toBeVisible()
   await expect(
-    settings.getByRole('button', { name: 'Teams' }),
+    settings.getByRole('button', { name: 'Teams', exact: true }),
   ).not.toBeVisible()
   await expect(
-    settings.getByRole('button', { name: 'Free-for-all' }),
+    settings.getByRole('button', { name: 'Free-for-all', exact: true }),
   ).not.toBeVisible()
 }
 
