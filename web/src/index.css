@@ -86,13 +86,20 @@
   }
 }
 
+/*
+ * Entry-card breathe. A scale on a thick rounded border re-rasterizes corner ticks into the
+ * yellow fill and flickers the word (issue 149), so the card lifts its hard offset shadow
+ * instead — same 3s ease, no transform: scale on the plate.
+ */
 @keyframes tbpulse {
   0%,
   100% {
-    transform: scale(1);
+    box-shadow: 9px 9px 0 #1a1a2e;
+    transform: translate(0, 0);
   }
   50% {
-    transform: scale(1.04);
+    box-shadow: 12px 12px 0 #1a1a2e;
+    transform: translate(-2px, -2px);
   }
 }
 

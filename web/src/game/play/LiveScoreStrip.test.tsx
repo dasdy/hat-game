@@ -178,6 +178,19 @@ describe('LiveScoreStrip', () => {
     const tag = screen.getByText('Your team')
     expect(tag.closest('li')).toHaveTextContent('Blues')
     expect(screen.getAllByText('Your team')).toHaveLength(1)
+    // Tag sits under the name so a long locale cannot shove the score (issue 149).
+    expect(tag.parentElement).toHaveClass('flex-col')
+  })
+
+  it('keeps the Ukrainian your-team tag under the name', async () => {
+    await i18n.changeLanguage('uk')
+    const view = baseView({ youId: 'p3', scores: { t1: 3, t2: 1 } })
+
+    render(<LiveScoreStrip view={view} isGuesser />)
+
+    const tag = screen.getByText('Твоя команда')
+    expect(tag.closest('li')).toHaveTextContent('Blues')
+    expect(tag.parentElement).toHaveClass('flex-col')
   })
 
   it('tags the viewer as You in Free-for-all', () => {

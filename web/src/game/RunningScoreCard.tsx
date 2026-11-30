@@ -7,7 +7,8 @@ import { teamColor } from './teamColors'
  * in the guesser's live play view. Ranks every team (or every player in
  * Free-for-all) by score; the leader is emphasized and the unit whose turn it
  * is gets an underline. The viewer's own unit carries a written "Your team" /
- * "You" tag, so it is never marked by decoration alone.
+ * "You" tag under the name, so it is never marked by decoration alone and a long
+ * locale cannot break the narrow score row.
  *
  * The card is paper: each unit's identity lives in its chip, colored by roster
  * order via {@link teamColor} like the intermission and finished boards, so no
@@ -73,14 +74,18 @@ export default function RunningScoreCard({
                 className="border-ink h-5 w-5 flex-none rounded-full border-[3px]"
                 style={{ backgroundColor: unit.color }}
               />
-              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              {/*
+                Tag stacks under the name so a long locale ("Твоя команда") cannot shove the
+                score or clip the row in the narrow recap sidebar / live strip (issue 149).
+              */}
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                 <span
-                  className={`truncate text-left text-sm font-semibold ${isLeader ? '' : 'opacity-85'}`}
+                  className={`max-w-full truncate text-left text-sm font-semibold ${isLeader ? '' : 'opacity-85'}`}
                 >
                   {unit.name}
                 </span>
                 {isYours && (
-                  <span className="border-ink bg-cream flex-none rounded-md border-2 px-1.5 text-[13px] leading-4 font-bold tracking-wide uppercase">
+                  <span className="border-ink bg-cream max-w-full truncate rounded-md border-2 px-1.5 text-[11px] leading-4 font-bold tracking-wide uppercase">
                     {isFFA
                       ? t('flow.recap.youTag')
                       : t('flow.recap.yourTeamTag')}
