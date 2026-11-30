@@ -14,7 +14,8 @@ interface FinishedViewProps {
 /** The podium shows the top three; the Round table below always lists every unit. */
 const PODIUM_SIZE = 3
 const PODIUM_MAX_HEIGHT = 200
-const PODIUM_MIN_HEIGHT = 64
+/** The shortest bar still holds its score inside the border, at the largest (sm) text size. */
+const PODIUM_MIN_HEIGHT = 88
 
 interface RankedUnit extends ScoreUnit {
   color: string
@@ -75,10 +76,12 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
           <ol className="flex items-end justify-center gap-3 sm:gap-4">
             {podium.map((unit) => {
               const isWinner = board.winners.includes(unit.id)
-              const height = Math.max(
-                PODIUM_MIN_HEIGHT,
-                (unit.total / maxTotal) * PODIUM_MAX_HEIGHT,
-              )
+              // Scale above the floor rather than clamping to it, so a zero still reads as a
+              // block that holds its number and the bars stay ordered by score.
+              const height =
+                PODIUM_MIN_HEIGHT +
+                (Math.max(0, unit.total) / maxTotal) *
+                  (PODIUM_MAX_HEIGHT - PODIUM_MIN_HEIGHT)
               return (
                 <li
                   key={unit.id}

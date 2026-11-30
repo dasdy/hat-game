@@ -52,7 +52,7 @@ function PlayerAwardCard({
       onClick={() => {
         setFlipped((was) => !was)
       }}
-      className="border-ink flex min-h-[132px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] border-[3px] bg-white px-3 py-3 text-center shadow-[4px_4px_0_#1a1a2e]"
+      className="border-ink flex min-h-[132px] min-w-0 cursor-pointer flex-col items-center justify-start gap-1 rounded-[18px] border-[3px] bg-white px-3 pt-4 pb-3 text-center shadow-[4px_4px_0_#1a1a2e]"
     >
       <span aria-hidden className="text-2xl leading-none">
         {STAT_ICONS[callout.code] ?? '🎯'}
@@ -60,29 +60,35 @@ function PlayerAwardCard({
       <span className="text-xs font-semibold tracking-wide uppercase opacity-55">
         {label}
       </span>
-      <span
-        className={
-          flipped
-            ? 'sr-only'
-            : 'max-w-full text-xl leading-tight font-bold break-words'
-        }
-      >
-        {subject}
-      </span>
-      {value && (
+      {/* Icon and label stay pinned to the top; only this body swaps between the name and the
+          blurb, so flipping never moves the title. */}
+      <span className="flex w-full flex-1 flex-col items-center justify-center gap-1">
         <span
-          className={flipped ? 'sr-only' : 'text-sm font-semibold opacity-70'}
+          className={
+            flipped
+              ? 'sr-only'
+              : 'max-w-full text-xl leading-tight font-bold break-words'
+          }
         >
-          {value}
+          {subject}
         </span>
-      )}
-      <span
-        id={blurbId}
-        className={
-          flipped ? 'text-sm leading-snug font-medium text-balance' : 'sr-only'
-        }
-      >
-        {t(`flow.finished.stats.${callout.code}.blurb`)}
+        {value && (
+          <span
+            className={flipped ? 'sr-only' : 'text-sm font-semibold opacity-70'}
+          >
+            {value}
+          </span>
+        )}
+        <span
+          id={blurbId}
+          className={
+            flipped
+              ? 'text-sm leading-snug font-medium text-balance'
+              : 'sr-only'
+          }
+        >
+          {t(`flow.finished.stats.${callout.code}.blurb`)}
+        </span>
       </span>
     </button>
   )
