@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, SegmentedControl } from '../ui/primitives'
+import InlineConfirm from '../ui/InlineConfirm'
+import { SegmentedControl } from '../ui/primitives'
 import type { PlayFormat } from './protocol'
 
 interface PlayFormatControlProps {
@@ -26,23 +27,13 @@ export default function PlayFormatControl({
   // there is no confirm-to-Teams message.
   if (pendingFormat === 'freeForAll') {
     return (
-      <div className="rounded-xl border-3 border-[#ff9f43] bg-[#fff8ef] p-3">
-        <p className="mb-3 text-sm font-medium">
-          {t('flow.lobby.confirmFormatToFFA')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <ChunkyButton className="px-3 py-1.5 text-sm" onClick={onConfirm}>
-            {t('flow.lobby.confirmFormatConfirm')}
-          </ChunkyButton>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="text-sm font-semibold underline opacity-60"
-          >
-            {t('flow.lobby.confirmFormatCancel')}
-          </button>
-        </div>
-      </div>
+      <InlineConfirm
+        message={t('flow.lobby.confirmFormatToFFA')}
+        confirmLabel={t('flow.lobby.confirmFormatConfirm')}
+        cancelLabel={t('flow.lobby.confirmFormatCancel')}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
   }
 

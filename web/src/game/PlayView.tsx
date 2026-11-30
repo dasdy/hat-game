@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import Centered from '../components/Centered'
+import SystemScreen from '../components/SystemScreen'
 import type { CanvasView } from './connection'
 import { currentTurnDurationSec, type GameView } from './gameView'
 import HandoffPrompt from './HandoffPrompt'
@@ -12,18 +12,14 @@ import type { GameActions } from './useGame'
 import AwaitingStartPanel from './play/AwaitingStartPanel'
 import DescriberPlayLayout from './play/DescriberPlayLayout'
 import DrawingPlayLayout from './play/DrawingPlayLayout'
-import GameInfoDrawer from './play/GameInfoDrawer'
+import DescriberDockActions from './play/DescriberDockActions'
 import GameInfoPanel from './play/GameInfoPanel'
 import GuesserPlayLayout from './play/GuesserPlayLayout'
-import HatCountPill from './play/HatCountPill'
+import { PlayDock, PlayTopBar } from './play/PlayChrome'
 import IntermissionBoard from './play/IntermissionBoard'
 import TurnChangeover from './play/TurnChangeover'
-import {
-  roundLabel,
-  ruleHintKey,
-  ruleKeyForView,
-  useCountdown,
-} from './play/playUtils'
+import TurnClockAnnouncer from './play/TurnClockAnnouncer'
+import { ruleHintKey, ruleKeyForView, useCountdown } from './play/playUtils'
 
 interface PlayViewProps {
   view: GameView
@@ -42,59 +38,45 @@ interface PlayViewProps {
  * the role-scoped state — the Describer sees the in-hand Entry and "Got it", guessers and watchers
  * see the countdown and who is describing — never the Entry (ADR 0002).
  *
- * Extension points: Penalty → play/DescriberActions; Turn recap → TurnRecapView (early return below).
+ * Extension points: Penalty → play/DescriberActions (docked by PlayFrame); Turn recap → TurnRecapView (early return below).
  */
 export default function PlayView(props: PlayViewProps) {
-  // The drawing easel (Drawing layout A) and the Turn changeover (Team switch layout A) render
-  // their own Hat count and info button, so the global pill, the floating info button, and the
-  // inline sidebar all step aside for them.
-  const ownsChrome =
-    isDrawingInProgress(props.view) || playRoute(props.view) === 'awaitingStart'
-
   return (
     <>
-      <PlayWithInlineInfo view={props.view} skipInlineInfo={ownsChrome}>
-        <PlayViewBody {...props} />
-      </PlayWithInlineInfo>
-      {!ownsChrome && (
-        <>
-          <HatCountPill view={props.view} />
-          <GameInfoDrawer
-            view={props.view}
-            initialOpen={props.initialInfoOpen}
-          />
-        </>
-      )}
+      <TurnClockAnnouncer view={props.view} />
+      <PlayViewBody {...props} />
     </>
   )
 }
 
-function isDrawingInProgress(view: GameView): boolean {
-  const turn = view.turn
-  return (
-    view.round2Mode === 'drawing' &&
-    view.round === 2 &&
-    turn?.phase === 'inProgress'
-  )
-}
-
-function PlayWithInlineInfo({
+/**
+ * PlayFrame is the chrome of every play screen that does not own its own: the top bar (Round, Hat
+ * count, language), the content, and the bottom dock (the screen's actions plus Game info). On lg+
+ * Game info is also shown inline as a sidebar, so the dock keeps only the actions there. The
+ * drawing easel and the Turn changeover (layouts A) render their own chrome and skip this frame.
+ */
+function PlayFrame({
   view,
-  skipInlineInfo,
+  dock,
+  initialInfoOpen,
   children,
 }: {
   view: GameView
-  skipInlineInfo: boolean
+  dock?: React.ReactNode
+  initialInfoOpen?: boolean
   children: React.ReactNode
 }) {
-  if (skipInlineInfo) {
-    return children
-  }
-
   return (
     <div className="flex min-h-full w-full">
-      <div className="min-w-0 flex-1">{children}</div>
-      <aside className="border-ink hidden shrink-0 flex-col overflow-y-auto border-l-[5px] bg-white lg:flex lg:w-[300px]">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PlayTopBar view={view} />
+        {/* The screen's own root fills whatever the bars leave. */}
+        <div className="flex flex-1 flex-col *:flex-1">{children}</div>
+        <PlayDock view={view} initialInfoOpen={initialInfoOpen}>
+          {dock}
+        </PlayDock>
+      </div>
+      <aside className="border-ink hidden shrink-0 flex-col overflow-y-auto border-l-[5px] bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[300px]">
         <GameInfoPanel view={view} />
       </aside>
     </div>
@@ -108,6 +90,7 @@ function PlayViewBody({
   strokeTraffic,
   connectionOffline = false,
   onLeave,
+  initialInfoOpen,
 }: PlayViewProps) {
   const { t } = useTranslation()
   const youId = view.youId
@@ -127,19 +110,17 @@ function PlayViewBody({
   if (route === 'intermission') {
     const intermissionDeadline = view.intermissionDeadline
     if (intermissionDeadline == null) {
-      return (
-        <Centered>
-          <p className="text-xl font-bold">{t('flow.play.loading')}</p>
-        </Centered>
-      )
+      return <SystemScreen title={t('flow.play.loading')} />
     }
     return (
-      <IntermissionBoard
-        view={view}
-        deadline={intermissionDeadline}
-        actionsDisabled={connectionOffline}
-        onStartNextRound={actions.startNextRound}
-      />
+      <PlayFrame view={view} initialInfoOpen={initialInfoOpen}>
+        <IntermissionBoard
+          view={view}
+          deadline={intermissionDeadline}
+          actionsDisabled={connectionOffline}
+          onStartNextRound={actions.startNextRound}
+        />
+      </PlayFrame>
     )
   }
 
@@ -168,22 +149,20 @@ function PlayViewBody({
     }
 
     return (
-      <TurnRecapView
-        view={view}
-        actions={actions}
-        isDescriber={isDescriber}
-        actionsDisabled={connectionOffline}
-        onLeave={onLeave}
-      />
+      <PlayFrame view={view} initialInfoOpen={initialInfoOpen}>
+        <TurnRecapView
+          view={view}
+          actions={actions}
+          isDescriber={isDescriber}
+          actionsDisabled={connectionOffline}
+          onLeave={onLeave}
+        />
+      </PlayFrame>
     )
   }
 
   if (route === 'loading' || !turn) {
-    return (
-      <Centered>
-        <p className="text-xl font-bold">{t('flow.play.loading')}</p>
-      </Centered>
-    )
+    return <SystemScreen title={t('flow.play.loading')} />
   }
 
   const isDescriber = turn.describerId === youId
@@ -203,7 +182,7 @@ function PlayViewBody({
       <TurnChangeover view={view}>
         <HandoffPrompt
           playerName={describerName}
-          actionLabel={t('flow.play.startTurn')}
+          actionLabel={t('flow.play.handoffStart', { name: describerName })}
           avatarColor={activeUnitColor(view)}
           onConfirm={() => {
             actions.activatePlayer(turn.describerId)
@@ -263,46 +242,61 @@ function PlayViewBody({
   if (isDescriber) {
     const hasInHandEntry = Boolean(turn.entry?.id)
     return (
-      <DescriberPlayLayout
-        youName={youName}
-        teamName={activeTeam?.name ?? ''}
-        isFFA={isFFA}
-        roundLabel={roundLabel(view, t)}
-        remaining={remaining}
-        totalSeconds={currentTurnDurationSec(view)}
-        entryText={turn.entry?.text ?? ''}
-        hasInHandEntry={hasInHandEntry}
-        ruleHint={t(ruleHintKey(ruleKey))}
-        guessers={view.players.filter((player) => player.id !== youId)}
-        penaltyCount={view.turnPenaltyCount ?? 0}
-        penaltyMode={view.penaltyMode}
-        turnScore={view.turnScore ?? 0}
-        actionsDisabled={connectionOffline}
-        onGotIt={() => {
-          actions.gotIt()
-        }}
-        onCredit={(guesserId) => {
-          actions.gotIt(guesserId)
-        }}
-        onPenalty={() => {
-          actions.penalty()
-        }}
-        onLeave={onLeave}
-      />
+      <PlayFrame
+        view={view}
+        initialInfoOpen={initialInfoOpen}
+        dock={
+          hasInHandEntry && (
+            <DescriberDockActions
+              hasInHandEntry
+              isFFA={isFFA}
+              guessers={view.players.filter((player) => player.id !== youId)}
+              penaltyMode={view.penaltyMode}
+              actionsDisabled={connectionOffline}
+              onGotIt={() => {
+                actions.gotIt()
+              }}
+              onCredit={(guesserId) => {
+                actions.gotIt(guesserId)
+              }}
+              onPenalty={() => {
+                actions.penalty()
+              }}
+            />
+          )
+        }
+      >
+        <DescriberPlayLayout
+          youName={youName}
+          teamName={activeTeam?.name ?? ''}
+          unitColor={activeUnitColor(view)}
+          isFFA={isFFA}
+          remaining={remaining}
+          totalSeconds={currentTurnDurationSec(view)}
+          entryText={turn.entry?.text ?? ''}
+          hasInHandEntry={hasInHandEntry}
+          ruleHint={t(ruleHintKey(ruleKey))}
+          penaltyCount={view.turnPenaltyCount ?? 0}
+          penaltyMode={view.penaltyMode}
+          turnScore={view.turnScore ?? 0}
+          onLeave={onLeave}
+        />
+      </PlayFrame>
     )
   }
 
   return (
-    <GuesserPlayLayout
-      view={view}
-      youName={youName}
-      describerName={describerName}
-      teamName={activeTeam?.name ?? ''}
-      isFFA={isFFA}
-      isGuesser={isGuesser}
-      remaining={remaining}
-      roundLabel={roundLabel(view, t)}
-      onLeave={onLeave}
-    />
+    <PlayFrame view={view} initialInfoOpen={initialInfoOpen}>
+      <GuesserPlayLayout
+        view={view}
+        youName={youName}
+        describerName={describerName}
+        teamName={activeTeam?.name ?? ''}
+        isFFA={isFFA}
+        isGuesser={isGuesser}
+        remaining={remaining}
+        onLeave={onLeave}
+      />
+    </PlayFrame>
   )
 }

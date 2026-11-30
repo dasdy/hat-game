@@ -12,8 +12,8 @@ export interface ScoreUnit {
 /**
  * The ordered scoreboard units for a view: Players in Free-for-all, else Teams with member chips.
  * Shared by the intermission and finished boards and the Turn changeover so they stay in lockstep (issue 63). Callers
- * apply colors and scores themselves (the intermission colors by roster order, the finished board
- * by rank), so this returns only the stable identity of each column.
+ * apply colors and scores themselves, always by roster index (the position in this list) and never
+ * by rank, so a unit keeps one color all Game.
  */
 export function scoreUnits(view: GameView): ScoreUnit[] {
   if (view.playFormat === 'freeForAll') {

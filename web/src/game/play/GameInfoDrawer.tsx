@@ -10,19 +10,23 @@ import GameInfoPanel from './GameInfoPanel'
  *
  * `initialOpen` is a dev-only affordance for screenshot gallery captures below the lg breakpoint.
  *
- * `inline` is for the screens that own their chrome at every width (the drawing easel and the
- * Turn changeover, layouts A): the trigger renders in place as a small ⓘ pill instead of the
- * floating bottom-right button, and the drawer opens on lg+ too, since those screens drop the
- * inline info sidebar.
+ * `trigger` picks the button: `pill` is the small labelled ⓘ pill the changeover header uses, `icon`
+ * is the square ⓘ button that sits at the end of the play dock beside Got it and Discard.
+ *
+ * `allWidths` is for screens that drop the lg+ inline sidebar (the drawing easel and the Turn
+ * changeover): the trigger and the drawer stay available on lg+ too. Without it both hide on lg+,
+ * where PlayView shows the same content as a sidebar.
  */
 export default function GameInfoDrawer({
   view,
   initialOpen = false,
-  inline = false,
+  trigger = 'icon',
+  allWidths = false,
 }: {
   view: GameView
   initialOpen?: boolean
-  inline?: boolean
+  trigger?: 'pill' | 'icon'
+  allWidths?: boolean
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(initialOpen)
@@ -65,23 +69,21 @@ export default function GameInfoDrawer({
           setOpen(true)
         }}
         aria-expanded={open}
+        aria-label={trigger === 'icon' ? t('flow.play.info.open') : undefined}
         className={
-          inline
-            ? 'border-ink text-ink flex shrink-0 items-center gap-1.5 rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e]'
-            : 'border-ink bg-toy-yellow text-ink fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border-4 py-2.5 pr-4 pl-3 text-base font-bold shadow-[4px_4px_0_#1a1a2e] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#1a1a2e] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_#1a1a2e] motion-reduce:transition-none lg:hidden'
+          trigger === 'pill'
+            ? `border-ink text-ink flex shrink-0 items-center gap-1.5 rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e] ${allWidths ? '' : 'lg:hidden'}`
+            : `border-ink text-ink flex min-h-14 w-14 shrink-0 items-center justify-center self-stretch rounded-2xl border-4 bg-white text-2xl leading-none font-bold shadow-[4px_4px_0_#1a1a2e] transition-[transform,box-shadow] duration-150 active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_#1a1a2e] motion-reduce:transition-none ${allWidths ? '' : 'lg:hidden'}`
         }
       >
-        <span
-          aria-hidden
-          className={inline ? 'leading-none' : 'text-xl leading-none'}
-        >
-          {inline ? 'ⓘ' : 'ℹ️'}
+        <span aria-hidden className="leading-none">
+          ⓘ
         </span>
-        {t('flow.play.info.open')}
+        {trigger === 'pill' && t('flow.play.info.open')}
       </button>
 
       {open && (
-        <div className={`fixed inset-0 z-40 ${inline ? '' : 'lg:hidden'}`}>
+        <div className={`fixed inset-0 z-40 ${allWidths ? '' : 'lg:hidden'}`}>
           <button
             type="button"
             tabIndex={-1}

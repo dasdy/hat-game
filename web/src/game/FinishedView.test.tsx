@@ -34,7 +34,7 @@ describe('FinishedView', () => {
     render(<FinishedView view={finishedStageView({})} onLeave={vi.fn()} />)
 
     expect(
-      screen.getByRole('heading', { level: 1, name: /Reds wins/ }),
+      screen.getByRole('heading', { level: 1, name: /The win goes to Reds/ }),
     ).toBeInTheDocument()
     // The labeled Round table replaces the old unlabeled "2 · 0 · 2" breakdown.
     const table = screen.getByRole('table', { name: 'Score by Round' })
@@ -49,6 +49,69 @@ describe('FinishedView', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual(['2', '0', '2', '4'])
+  })
+
+  it('offers the Host a rematch as the primary action, with Leave beside it', () => {
+    const onRematch = vi.fn()
+    render(
+      <FinishedView
+        view={finishedStageView({ players, hostId: 'p1', youId: 'p1' })}
+        onLeave={vi.fn()}
+        onRematch={onRematch}
+      />,
+    )
+
+    const rematch = screen.getByRole('button', { name: 'Rematch' })
+    expect(
+      screen.getByText('Same players and Teams. Everyone writes new Entries.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Leave' })).toBeInTheDocument()
+
+    fireEvent.click(rematch)
+    expect(onRematch).toHaveBeenCalledTimes(1)
+    // A second tap before the reset lands must not send a second rematch.
+    expect(rematch).toBeDisabled()
+  })
+
+  it('tells a guest the Host can call the rematch, without offering the button', () => {
+    render(
+      <FinishedView
+        view={finishedStageView({ players, hostId: 'p1', youId: 'p2' })}
+        onLeave={vi.fn()}
+        onRematch={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: 'Rematch' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Mara can call a rematch: same players, new Entries.'),
+    ).toBeInTheDocument()
+  })
+
+  it('colors each unit by roster index, not by rank (issue 3 of the critique)', () => {
+    // Blues sit second on the roster but win, so they lead the podium. They keep Team 2's red.
+    const view = finishedStageView({
+      scores: { t1: 1, t2: 5 },
+      scoreboard: {
+        cumulative: { t1: 1, t2: 5 },
+        perRound: [{ t1: 1, t2: 5 }],
+        winners: ['t2'],
+      },
+    })
+    render(<FinishedView view={view} onLeave={vi.fn()} />)
+
+    const podium = screen.getAllByRole('list')[0]
+    const [first, second] = within(podium).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Blues')
+    expect(within(first).getByText('5')).toHaveStyle({
+      background: '#ff5a5f',
+    })
+    expect(second).toHaveTextContent('Reds')
+    expect(within(second).getByText('1')).toHaveStyle({
+      background: '#3d8bff',
+    })
   })
 
   it('shows the Players of each unit on the podium', () => {
@@ -94,7 +157,7 @@ describe('FinishedView', () => {
     render(<FinishedView view={view} onLeave={vi.fn()} />)
 
     expect(
-      screen.getByRole('heading', { level: 1, name: /Mara wins/ }),
+      screen.getByRole('heading', { level: 1, name: /The win goes to Mara/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Reds')).not.toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Score by Round' })

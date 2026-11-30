@@ -3,6 +3,7 @@ name: Hat (Шляпа)
 description: A chunky, sticker-bright party game table for friends on a video call.
 colors:
   ink: "#1a1a2e"
+  ink-muted: "#55556a"
   cream: "#fff6e0"
   paper: "#ffffff"
   toy-green: "#2ec27e"
@@ -16,7 +17,7 @@ colors:
   picked-tint: "#e8f2ff"
   peach-tint: "#fff8ef"
   danger-tint: "#ffe8e8"
-  danger-ink: "#c0392b"
+  danger-ink: "#a8231f"
   slate: "#9aa0b0"
 typography:
   display:
@@ -63,7 +64,7 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.toy-green}"
-    textColor: "{colors.paper}"
+    textColor: "{colors.ink}"
     typography: "{typography.title}"
     rounded: "{rounded.button}"
     padding: "16px 32px"
@@ -81,7 +82,7 @@ components:
     padding: "16px 32px"
   button-danger-outline:
     backgroundColor: "{colors.paper}"
-    textColor: "{colors.toy-red}"
+    textColor: "{colors.danger-ink}"
     typography: "{typography.title}"
     rounded: "{rounded.button}"
     padding: "16px 32px"
@@ -146,7 +147,7 @@ screen has to read at a glance while people talk over each other. Type is round,
 large. The entry card is the biggest thing on the Describer's screen. The timer dial sits
 right above it. Status lives in pills along the top edge. The density is low and the
 hierarchy is blunt: the one thing you need now is huge, and everything else steps back to
-60% opacity.
+Muted Ink, a solid grey-violet that still clears AA.
 
 Personality comes from color and from how the pieces are built, not from decoration. Five
 toy colors carry meaning: green is go and Got it, yellow is the active choice and the
@@ -157,8 +158,8 @@ uses.
 **Key Characteristics:**
 - Thick ink outlines on every interactive piece (3px on small controls, 4–6px on cards and
   primary buttons).
-- Hard offset shadows with no blur, sized by importance (3px for pills, 6px for cards, 9px
-  for the entry card).
+- Hard offset shadows with no blur, sized by the piece's border (3px for pills, 4px for
+  small pieces, 6px for cards, 7px for the Got it pair, 9px for a screen's one focal card).
 - One rounded display face, Fredoka, set bold almost everywhere.
 - Flat toy-color fills that carry game meaning. Gradients are only an ambient warm wash on
   the play table.
@@ -172,35 +173,50 @@ game job.
 
 ### Primary
 - **Go Green** (toy-green): the primary action fill. Used for Lock & start, Got it, Resume,
-  and the "guessed this turn" chips. A green piece moves the game forward.
+  and the "guessed this turn" chips. It is also the stroke of every Timer Dial, for every
+  role: the running clock is the game moving forward. A green piece moves the game forward.
 
 ### Secondary
 - **Hat Yellow** (toy-yellow): the selected state and the secret. It fills the active
-  segmented option, stepper buttons, the Host tag, the info-drawer trigger, the Round pill,
-  and the Describer's entry card. It is also the secondary button fill.
+  segmented option, stepper buttons, the Host tag, the info-drawer trigger, the Round pill
+  (yellow on every screen and for every role), and the Describer's entry card. It is also the secondary button fill.
 
 ### Tertiary
-- **Rule-Break Red** (toy-red): Penalty, Discard, the Describer-identity pill, the join code,
-  and the connection spinner. On a button it appears as an outline (red border, red text,
-  red shadow on white) rather than a fill, so it never competes with Got it.
+- **Rule-Break Red** (toy-red): Penalty, Discard, the join code, and the connection spinner.
+  It is not a timer color or a card fill. On a button it appears as an outline (red border,
+  red shadow, Danger Ink label on white) rather than a fill, so it never competes with Got it.
+  Toy-red is never a text color: it measures 3.0:1 on Paper and 2.1:1 on yellow. Red words use
+  Danger Ink.
 
 ### Team Colors
 Team identity cycles through a fixed six-step list: **Team Blue** (toy-blue), **Rule-Break
 Red** (toy-red), **Go Green** (toy-green), **Toy Purple** (toy-purple), **Tangerine**
-(toy-orange), and **Pool Cyan** (toy-cyan). A Team column fills with its color and its
-roster header bar takes the same color. Blue doubles as the "picked to move" signal in the
+(toy-orange), and **Pool Cyan** (toy-cyan). A unit's color is always picked by its **roster
+index** (Team order in Teams, Player order in Free-for-all), never by rank or by who is
+playing, so a Team keeps one color all Game: roster column and header, the changeover table,
+the Describer pill, score chips, the recap score chip, and the Finished podium and table.
+Score cards are Paper with a Team-colored chip per row, so no chip sinks into a fill of its own
+color. Team colors never mark tool selection; the drawing swatch ring is ink. Blue doubles as the "picked to move" signal in the
 lobby, together with **Picked Tint** (picked-tint) and a soft 2px halo.
 
 ### Neutral
-- **Ink** (ink): all text, every outline, and every default shadow. Ink at 50% opacity is
-  the drawer scrim, and ink at 12% is the timer track.
+- **Ink** (ink): primary text, every outline, and every default shadow. Ink at 50% opacity
+  is the drawer scrim, and ink at 12% is the timer track. Those are surfaces, not text.
+- **Muted Ink** (ink-muted): all secondary text: help lines, subtitles, kickers, stat labels,
+  table headers, inactive segment labels, row indexes, placeholders, and quiet links. It is a
+  solid color, never ink at an opacity, and measures 6.7:1 on cream, 7.3:1 on Paper, and 5.0:1
+  on Hat Yellow. It fails on Team fills (2.1–3.6:1), so text on a Team color stays full ink.
 - **Table Cream** (cream): the page background, and the fill for inputs, recap rows, and
   footers inside white cards. A cream input reads as "write here" against a white card.
 - **Paper** (paper): card, row, and pill fill.
 - **Putty** (putty): dashed outlines for empty and droppable slots.
 - **Peach Tint** (peach-tint) with a Tangerine 3px border: inline explainer callouts in the
   lobby, such as play-format help.
-- **Danger Tint / Danger Ink** (danger-tint, danger-ink): the round kick button.
+- **Danger Ink** (danger-ink): every red word. That covers the red-outline button label, error
+  and alert lines, the join code, the Penalty score in the recap, and the kick ×. It measures
+  7.2:1 on Paper, 6.7:1 on cream, 6.1:1 on Danger Tint, and 5.0:1 on Hat Yellow. Toy-red keeps
+  the red border, fill, and shadow beside it.
+- **Danger Tint** (danger-tint): the fill of the round kick button.
 - **Slate** (slate): the neutral recap badge for a missed Entry.
 
 ### Named Rules
@@ -208,7 +224,8 @@ lobby, together with **Picked Tint** (picked-tint) and a soft 2px halo.
 is selected or secret, and red is a rule break. Do not reuse them as decoration.
 
 **The Red Outline Rule.** Destructive and penalty actions are red outlines on white and are
-never red fills. Got it is the only filled action next to them.
+never red fills. Got it is the only filled action next to them. The outline and shadow are
+toy-red; the label is Danger Ink.
 
 ## Typography
 
@@ -216,8 +233,8 @@ never red fills. Got it is the only filled action next to them.
 **Body Font:** Fredoka (same stack)
 
 **Character:** Fredoka is one rounded, friendly sans used at every level. Hierarchy comes
-from size and weight (500–700) and from dimming secondary text to 55–60% opacity, never from
-a second family.
+from size, weight (500–700), and two text colors: Ink for what you act on and Muted Ink for
+everything that supports it. It never comes from a second family or from text opacity.
 
 ### Hierarchy
 - **Display** (700, 56–60px, line-height 1): the Splash title and the secret Entry on the
@@ -226,12 +243,21 @@ a second family.
   intermission heading.
 - **Title** (700, 20–30px): button labels and the timer and stepper values. Numbers use
   `tabular-nums`.
-- **Body** (500–600, 16–18px): prompts, player names, and help text. Help text sits at 55–60%
-  opacity with a maximum width of about 540px.
-- **Label** (600, 13–14px): field labels, tags, and offline marks. Section headers in the
-  info panel are uppercase with wide tracking.
+- **Body** (500–600, 16–18px): prompts, player names, and help text. Help text is Muted Ink
+  with a maximum width of about 540px.
+- **Label** (600, 13–14px): field labels, tags, badges, stat blurbs, and offline marks. Section
+  headers in the info panel are uppercase with wide tracking.
 
 ### Named Rules
+**The Two Inks Rule.** Secondary text is Muted Ink, a solid token. Never dim text with
+`opacity-*` or `text-ink/NN`. Translucent ink blends with whatever sits behind it, and at
+55–60% it lands at 3.2–3.9:1, which fails AA on every surface in the game. Opacity still
+fades a whole piece for a state (disabled 40%, offline 45%, pending 50%), never a text role.
+
+**The 13px Floor.** No text renders below 13px (`text-[13px]`). Tailwind's `text-xs` (12px) and
+anything smaller are off the scale. That includes badges, tags, stat blurbs, and axis ticks.
+Labels sit at 13–14px, and everything a Player reads while the clock runs is 16px or more.
+
 **The Bold Default Rule.** Weight 700 is the resting weight for anything you can tap or need
 to read across a room. Weight 500 is reserved for supporting sentences.
 
@@ -264,23 +290,31 @@ There are no soft shadows, no tonal layering, and no blur anywhere, except a tra
 scrim behind the drawer. The offset distance encodes importance.
 
 ### Shadow Vocabulary
-- **Tag lift** (`box-shadow: 3px 3px 0 #1a1a2e`): the Hat count pill and small floating pills.
-- **Piece lift** (`box-shadow: 4px 4px 0 #1a1a2e`): the drawer trigger at rest and inline
-  pieces. A yellow variant (`4px 4px 0 #ffd23f`) marks your own submitted entries.
-- **Card lift** (`box-shadow: 6px 6px 0 #1a1a2e`): Sticker cards, Team columns, and default
-  ChunkyButtons.
-- **Action lift** (`box-shadow: 7px 7px 0 #1a1a2e` / `7px 7px 0 #ff5a5f`): the Got it and
-  Penalty pair.
-- **Hero lift** (`box-shadow: 9px 9px 0 #1a1a2e`): the secret entry card only.
+The step follows the piece's border, so the two ladders read as one:
+
+| Step | Shadow | Border | Pieces |
+|---|---|---|---|
+| Press | `2px 2px 0` | any | the pressed state of a pressable piece (The Press Rule) |
+| Tag lift | `3px 3px 0` | 2–3px | small floating pills, the compact info trigger, the invite copy button, the changeover pills, inline confirms |
+| Piece lift | `4px 4px 0` | 4px | the drawer trigger at rest, small ChunkyButtons, the drawing-tools popover, the Finished table, inline pieces |
+| Card lift | `6px 6px 0` | 5px | Sticker cards, Team columns, score columns, avatars, and default ChunkyButtons (red: `6px 6px 0 #ff5a5f`) |
+| Action lift | `7px 7px 0` | 6px | the Got it (ink) and Penalty or Discard (`#ff5a5f`) pair |
+| Hero lift | `9px 9px 0` | 5–6px | a screen's one focal card: the secret entry card and the Turn changeover card |
+
+Shadows are ink (`#1a1a2e`) unless the outline is colored. Submitted Entries use the colored
+Piece-lift variants: `4px 4px 0 #2ec27e` marks an Entry you saved, and `4px 4px 0 #ffd23f`
+marks the row where you write the next one. No other step exists. A piece that seems to want 5px or 8px takes the step its
+border names.
 
 ### Named Rules
 **The Structural Sticker Rule.** Every primary surface carries an offset shadow, because the
-shadow is what makes it a piece. Pick the step by importance, not by taste. A colored
+shadow is what makes it a piece. Pick the step from the piece's border, not by taste. A colored
 outline takes a shadow in the same color (Red Outline: red shadow).
 
-**The Press Rule.** On the one piece with a live press state, the drawer trigger, hover lifts
-it (−2px translate, shadow grows to 6px) and press sinks it (+2px translate, shadow shrinks
-to 2px). Extend the same physics to new pressable pieces.
+**The Press Rule.** A pressable piece sinks into its shadow: on press it translates toward
+the shadow and the shadow shrinks to 2px. The drawer trigger moves 2px and the invite copy
+button 1px, with the transition dropped under reduced motion. Hover adds no lift, so no
+shadow ever leaves the ladder. Give new pressable pieces the same press.
 
 ## Shapes
 
@@ -299,17 +333,19 @@ and a white wash (40–45% opacity).
 ### Buttons (ChunkyButton)
 Chunky and tactile, readable across a video call.
 - **Shape:** 20px radius, 5px border, 16px × 32px padding, bold 20px label.
-- **Primary (green):** Go Green fill, ink label, ink border, card lift.
+- **Primary (green):** Go Green fill, ink label (never white: 2.3:1), ink border, card lift.
 - **Secondary (yellow):** Hat Yellow fill, ink label.
 - **Plain (white):** Paper fill, ink label, for neutral choices.
-- **Danger outline:** Paper fill, red border, red label, red 6px shadow.
+- **Danger outline:** Paper fill, toy-red border, Danger Ink label, toy-red 6px shadow.
 - **Got it / Penalty pair:** 24px radius, 6px border, 7px shadow. Got it is green and filled,
   and Penalty or Discard is the red outline.
-- **Disabled:** 40% opacity with a not-allowed cursor.
+- **Disabled:** 40% opacity on the whole button with a not-allowed cursor. This is a state
+  fade, which WCAG exempts, not a text color.
 
 ### Pills
 - **Style:** full radius, 4px ink border, bold 16–18px label, 8px × 20px padding.
-- **Use:** the Round banner (yellow), the Describer pill (red), the discard tally (ink fill),
+- **Use:** the Round banner (yellow), the Describer pill (the describing unit's Team color),
+  the discard tally (ink fill),
   this-turn score (green), and the Hat count (white with tag lift).
 
 ### Cards / Containers (Sticker)
@@ -331,8 +367,8 @@ Chunky and tactile, readable across a video call.
 
 ### Segmented Control
 A single 3px ink pill on white, 44px tall, with labels that never wrap. The active option
-fills Hat Yellow. Inactive options sit at 50% opacity. In read-only mode it is plain text
-with the same fade.
+fills Hat Yellow. Inactive option labels are Muted Ink and turn Ink on hover. In read-only
+mode it is plain text in the same two inks.
 
 ### Stepper
 Two 40px yellow squares (12px radius, 3px border) holding − and +, around a bold 30px
@@ -340,8 +376,8 @@ Two 40px yellow squares (12px radius, 3px border) holding − and +, around a bo
 
 ### Player Row / Chip
 A white 14px-radius row with a 3px ink border and a semibold name (bold for you). Trailing
-tags: Host (yellow), Moving (blue fill), Selected (blue outline), and you (55% text). A
-round 26px kick button uses Danger Tint with an ink border and a drawn × icon. A disconnected
+tags: Host (yellow), Moving (blue fill), Selected (blue outline), and you (Muted Ink). A
+round 26px kick button uses a Danger Tint fill, an ink border, and a Danger Ink ×. A disconnected
 player drops to 45% opacity. A picked row turns blue: blue border, Picked Tint fill, and a 2px
 blue halo.
 
@@ -352,15 +388,16 @@ card.
 
 ### Secret Entry Card (signature)
 The largest piece in the app. It has a Hat Yellow fill, a 6px ink border, a 28px radius, and
-hero lift. A small tracked "Describe this" label sits at 55% opacity above the Entry in 56px
-bold. The card breathes on a slow 3s `tbpulse` (scale 1 → 1.04), held still under reduced
+hero lift. A small tracked "Describe this" label in Muted Ink (5.0:1 on the yellow) sits
+above the Entry in 56px bold. The card breathes on a slow 3s `tbpulse` (scale 1 → 1.04), held still under reduced
 motion. Only the Describer's
 screen ever renders it.
 
 ### Timer Dial (signature)
 An SVG ring, stroke 9/100 with a round cap, over an ink track at 12% opacity. The ring
 starts at 12 o'clock and the seconds sit centered in bold `tabular-nums` at 30% of the dial
-size. The stroke color comes from the caller (the Team or Describer color).
+size. The stroke is Go Green for every role; the low-time state is a paper disc and a bigger
+numeral, never a color change.
 
 ## Do's and Don'ts
 
@@ -370,7 +407,7 @@ size. The stroke color comes from the caller (the Team or Describer color).
 - **Do** keep the cream table (`cream`) as the background of every game screen and Paper as
   the fill of every piece placed on it.
 - **Do** put the one thing the current Player must act on at display or headline size, and
-  dim the rest to 55–60% opacity.
+  set the rest in Muted Ink.
 - **Do** use putty dashed outlines for empty, droppable, or add slots.
 - **Do** wrap new looping motion (spin, bob, pulse, typing dots) in a reduced-motion guard,
   usually Tailwind's `motion-safe:` variant on the animation class.
@@ -381,6 +418,8 @@ size. The stroke color comes from the caller (the Team or Describer color).
   offset only (the drawer scrim is the single translucency).
 - **Don't** fill a destructive or Penalty button red. Use the red outline.
 - **Don't** add a second typeface or set interactive labels below weight 600.
+- **Don't** dim text with opacity or translucent ink, set red words in toy-red, or set any
+  text below 13px. Use Muted Ink, Danger Ink, and the 13px floor.
 - **Don't** use sharp corners or hairline (1px) borders on game pieces.
 - **Don't** put white text on a toy color. Text on any toy fill is ink, which measures 4.9:1
   or better on every one of them. White measures 1.4–3.5:1, which fails AA at body sizes

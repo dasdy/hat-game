@@ -57,7 +57,7 @@ function PlayerAwardCard({
       <span aria-hidden className="text-2xl leading-none">
         {STAT_ICONS[callout.code] ?? '🎯'}
       </span>
-      <span className="text-xs font-semibold tracking-wide uppercase opacity-55">
+      <span className="text-ink-muted text-[13px] font-semibold tracking-wide uppercase">
         {label}
       </span>
       {/* Icon and label stay pinned to the top; only this body swaps between the name and the
@@ -74,7 +74,9 @@ function PlayerAwardCard({
         </span>
         {value && (
           <span
-            className={flipped ? 'sr-only' : 'text-sm font-semibold opacity-70'}
+            className={
+              flipped ? 'sr-only' : 'text-ink-muted text-sm font-semibold'
+            }
           >
             {value}
           </span>
@@ -148,7 +150,7 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
       <h2 className="sr-only">{t('flow.finished.statsHeading')}</h2>
       {playerAwards.length > 0 && (
         <div className="flex flex-col gap-2.5">
-          <h3 className="text-base font-bold opacity-70">
+          <h3 className="text-ink-muted text-base font-bold">
             {t('flow.finished.playersOfTheNight')}
           </h3>
           <div className="grid grid-cols-2 gap-3">
@@ -165,7 +167,7 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
       )}
       {wordGroups.size > 0 && (
         <div className="flex flex-col gap-2.5">
-          <h3 className="text-base font-bold opacity-70">
+          <h3 className="text-ink-muted text-base font-bold">
             {t('flow.finished.wordsOfTheNight', { count: wordGroups.size })}
           </h3>
           <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
@@ -192,7 +194,7 @@ export function StatCallouts({ callouts, players }: StatCalloutsProps) {
                           <span className="font-bold">
                             {t(`flow.finished.stats.${callout.code}.label`)}
                           </span>
-                          <span className="block text-xs leading-snug font-medium opacity-60">
+                          <span className="text-ink-muted block text-[13px] leading-snug font-medium">
                             {t(`flow.finished.stats.${callout.code}.blurb`)}
                           </span>
                         </span>

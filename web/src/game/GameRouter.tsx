@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveCode } from '../api'
-import Centered from '../components/Centered'
+import SystemScreen from '../components/SystemScreen'
 import DevPanel from '../dev/DevPanel'
 import {
   translateApiError,
   translateErrorCode,
 } from '../i18n/translateApiError'
 import { ChunkyButton } from '../ui/primitives'
+import { ConfirmLeaveContext } from './confirmLeaveContext'
 import ConnectionBanner from './ConnectionBanner'
 import { isOnline, isReconnecting } from './connectionUx'
 import type { DevActions } from './devActions'
@@ -59,12 +60,12 @@ function GameStageShell({
       {inlineError && (
         <div
           role="alert"
-          className="bg-toy-red/10 text-toy-red flex items-center justify-between gap-3 px-4 py-2 text-sm font-bold"
+          className="bg-toy-red/10 text-danger-ink flex items-center justify-between gap-3 px-4 py-2 text-sm font-bold"
         >
           <span>{translateErrorCode(inlineError)}</span>
           <button
             type="button"
-            className="underline opacity-70 hover:opacity-100"
+            className="text-ink-muted hover:text-ink underline"
             onClick={onDismissError}
           >
             ×
@@ -126,10 +127,10 @@ export default function GameRouter({
 
   if (status === 'error') {
     return (
-      <Centered>
-        <p role="alert" className="text-toy-red text-xl font-bold">
-          {retryError ?? translateErrorCode(errorCode ?? 'unknown')}
-        </p>
+      <SystemScreen
+        alert
+        title={retryError ?? translateErrorCode(errorCode ?? 'unknown')}
+      >
         <ChunkyButton
           variant="green"
           className="py-3"
@@ -138,10 +139,10 @@ export default function GameRouter({
         >
           {t('flow.connection.retry')}
         </ChunkyButton>
-        <ChunkyButton variant="yellow" className="py-3" onClick={onLeave}>
+        <ChunkyButton variant="white" className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
-      </Centered>
+      </SystemScreen>
     )
   }
 
@@ -151,47 +152,42 @@ export default function GameRouter({
         ? t('flow.connection.lost')
         : t('flow.lobby.ended')
     return (
-      <Centered>
-        <p className="text-xl font-bold">{endedMessage}</p>
-        <ChunkyButton className="py-3" onClick={onLeave}>
+      <SystemScreen title={endedMessage}>
+        <ChunkyButton variant="white" className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
-      </Centered>
+      </SystemScreen>
     )
   }
 
   if (status === 'superseded') {
     return (
-      <Centered>
-        <p role="alert" className="text-xl font-bold">
-          {t('flow.lobby.supersededTitle')}
-        </p>
-        <p className="text-base font-medium opacity-60">
-          {t('flow.lobby.supersededBody')}
-        </p>
+      <SystemScreen
+        alert
+        title={t('flow.lobby.supersededTitle')}
+        body={t('flow.lobby.supersededBody')}
+      >
         <ChunkyButton variant="green" className="py-3" onClick={takeOver}>
           {t('flow.lobby.supersededAction')}
         </ChunkyButton>
-        <ChunkyButton variant="yellow" className="py-3" onClick={onLeave}>
+        <ChunkyButton variant="white" className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
-      </Centered>
+      </SystemScreen>
     )
   }
 
   if (status === 'kicked') {
     return (
-      <Centered>
-        <p role="alert" className="text-xl font-bold">
-          {t('flow.lobby.kickedTitle')}
-        </p>
-        <p className="text-base font-medium opacity-60">
-          {t('flow.lobby.kickedBody')}
-        </p>
-        <ChunkyButton variant="yellow" className="py-3" onClick={onLeave}>
+      <SystemScreen
+        alert
+        title={t('flow.lobby.kickedTitle')}
+        body={t('flow.lobby.kickedBody')}
+      >
+        <ChunkyButton variant="white" className="py-3" onClick={onLeave}>
           {t('flow.lobby.leave')}
         </ChunkyButton>
-      </Centered>
+      </SystemScreen>
     )
   }
 
@@ -211,40 +207,48 @@ export default function GameRouter({
       </GameStageShell>
     ) : null
 
+  // Past roster lock, Leave drops the rejoin token and the Player cannot come back, so it asks
+  // first (ConfirmLeaveContext). The Lobby and Finished leave at once.
   if (view?.stage === 'submission') {
     return shell(
-      <SubmissionView
-        view={view}
-        actions={actions}
-        connectionOffline={connectionOffline}
-        onLeave={onLeave}
-      />,
+      <ConfirmLeaveContext value={true}>
+        <SubmissionView
+          view={view}
+          actions={actions}
+          connectionOffline={connectionOffline}
+          onLeave={onLeave}
+        />
+      </ConfirmLeaveContext>,
     )
   }
 
   if (view?.stage === 'play') {
     return shell(
-      <PlayView
-        view={view}
-        actions={actions}
-        canvas={canvas}
-        strokeTraffic={strokeTraffic}
-        connectionOffline={connectionOffline}
-        onLeave={onLeave}
-      />,
+      <ConfirmLeaveContext value={true}>
+        <PlayView
+          view={view}
+          actions={actions}
+          canvas={canvas}
+          strokeTraffic={strokeTraffic}
+          connectionOffline={connectionOffline}
+          onLeave={onLeave}
+        />
+      </ConfirmLeaveContext>,
     )
   }
 
   if (view?.stage === 'finished') {
-    return shell(<FinishedView view={view} onLeave={onLeave} />)
+    return shell(
+      <FinishedView
+        view={view}
+        onLeave={onLeave}
+        onRematch={actions.rematch}
+      />,
+    )
   }
 
   if (!view) {
-    return (
-      <Centered>
-        <p className="text-xl font-bold">{t('flow.connection.joining')}</p>
-      </Centered>
-    )
+    return <SystemScreen title={t('flow.connection.joining')} />
   }
 
   return shell(

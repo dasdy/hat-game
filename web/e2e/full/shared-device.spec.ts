@@ -202,7 +202,9 @@ test(
       ['Guest2', 'Team 2'],
     ])
 
-    await host.page.getByRole('button', { name: /Lock & start/ }).click()
+    await host.page
+      .getByRole('button', { name: /Lock teams & write words/ })
+      .click()
     await expect(
       host.page.getByRole('heading', { name: /toss in your \d+ entries/i }),
     ).toBeVisible({ timeout: 15_000 })

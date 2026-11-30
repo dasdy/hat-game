@@ -92,9 +92,8 @@ export interface DescriberTelemetry {
   /** Σ in-hand ms of this Player's confirmed Got it as Guesser (FFA only) — Lightning Guesser. */
   sumGuessedMs: number
   /**
-   * Fumble tally — Butterfingers. Hard mode: penalties folded from the confirmed recap log (so recap
-   * corrections adjust it); Easy mode: discards counted live at discard time (no log row). A Game is
-   * one mode (frozen at roster lock), so the two sources never mix.
+   * Fumble tally — Butterfingers: Hard-mode penalties folded from the confirmed recap log (so recap
+   * corrections adjust it). An Easy-mode discard costs nothing and is not a fumble.
    */
   penaltyCount: number
   /**

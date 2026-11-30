@@ -30,7 +30,9 @@ test(
   async ({ page }) => {
     await openLocalLobby(page)
     await addLocalPlayer(page, 'Player2')
-    await page.getByRole('button', { name: 'Free-for-all' }).click()
+    await page
+      .getByRole('button', { name: 'Free-for-all', exact: true })
+      .click()
     await setEntriesPerPlayer(page, 3)
     await lockRoster(page)
 
@@ -76,7 +78,9 @@ test(
     await addLocalPlayer(page, 'Player2')
     await addLocalPlayer(page, 'Player3')
 
-    await page.getByRole('button', { name: 'Free-for-all' }).click()
+    await page
+      .getByRole('button', { name: 'Free-for-all', exact: true })
+      .click()
     await expectNoTeamColumns(page)
     await expect(page.getByText('3 in the lobby')).toBeVisible()
   },
@@ -140,7 +144,7 @@ test(
       if (await heading.isVisible().catch(() => false)) {
         await page
           .getByRole('button', {
-            name: new RegExp(`I'm ${seat.nickname} — continue ▶`),
+            name: new RegExp(`I'm ${seat.nickname} ▶`),
           })
           .click()
       }
@@ -172,7 +176,7 @@ test(
     ]
     await submitAllEntriesWithHandoff(page, 3, seats)
     await startPlay(page)
-    await handoffIfVisible(page, 'Host', /Start my turn/)
+    await handoffIfVisible(page, 'Host')
     const startTurnButton = page.getByRole('button', { name: /Start my turn/ })
     if (await startTurnButton.isVisible().catch(() => false)) {
       await startTurn(page)

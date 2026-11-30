@@ -80,7 +80,7 @@ describe('GameApp routing', () => {
     expect(
       await screen.findByRole('heading', { name: "What's your name?" }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Joining game HATX7')).toBeInTheDocument()
+    expect(screen.getByText('Your game HATX7')).toBeInTheDocument()
     expect(window.location.search).toBe('?code=HATX7')
 
     fireEvent.change(screen.getByLabelText('Your nickname'), {
@@ -179,7 +179,9 @@ describe('GameApp routing', () => {
       await i18n.changeLanguage('uk')
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    // Raw textContent: Ukrainian binds em dashes with a no-break space, which
+    // toHaveTextContent would normalize away on one side only.
+    expect(screen.getByRole('alert').textContent).toContain(
       i18n.t('errors:createFailed'),
     )
     expect(screen.getByRole('alert').textContent).not.toBe(english)

@@ -115,8 +115,8 @@ func TestBuildGameStatsCoWinnersAndExtremes(t *testing.T) {
 	}
 }
 
-// TestBuildGameStatsNewPlayerAwards seeds telemetry via foldTurn/creditDiscard hooks and checks
-// Word Machine co-winners and Butterfingers.
+// TestBuildGameStatsNewPlayerAwards seeds telemetry via foldTurn and checks Word Machine
+// co-winners and Butterfingers (Hard-mode penalty rows).
 func TestBuildGameStatsNewPlayerAwards(t *testing.T) {
 	t.Parallel()
 	game := threePlayerGame()
@@ -130,12 +130,11 @@ func TestBuildGameStatsNewPlayerAwards(t *testing.T) {
 		{Text: testWordParasolka, Outcome: TurnOutcomeGot, InHandMs: 3000},
 		{Text: testWordKosmodrom, Outcome: TurnOutcomeGot, InHandMs: 3000},
 	})
+	penalty := TurnLogEntry{Text: testWordParasolka, Outcome: TurnOutcomePenalty}
 	tel.foldTurn("p2", []TurnLogEntry{
 		{Text: testWordButerbrod, Outcome: TurnOutcomeGot, InHandMs: 5000},
+		penalty, penalty, penalty, penalty,
 	})
-	for range 4 {
-		tel.creditDiscard("p2")
-	}
 
 	stats := tel.buildGameStats(game.Players, game.SealedEntries)
 	if stats == nil {

@@ -20,8 +20,14 @@ import type {
   TeamWire,
 } from '../../game/protocol'
 import { handoffSafe } from './flow'
-import { err, guardConfiguration, guardSubmission, ok } from './guards'
-import { nextDefaultTeamName } from './lifecycle'
+import {
+  err,
+  guardConfiguration,
+  guardFinished,
+  guardSubmission,
+  ok,
+} from './guards'
+import { nextDefaultTeamName, rematchState } from './lifecycle'
 import type { EngineResult, LocalEngineState, LocalPlayer } from './types'
 import { bumpSeq, randomId, type ShuffleFn } from './util'
 import { engineToGameView } from './view'
@@ -567,6 +573,22 @@ export function handleLockRoster(
     ],
     now,
   )
+}
+
+/**
+ * Rematch: a Finished Game goes back to the lobby with the same roster and settings and fresh
+ * Entries (rematchState). Online, the server answers with a fresh snapshot rather than an event;
+ * the local view is rebuilt from state, so no event is needed here either.
+ */
+export function handleRematch(
+  state: LocalEngineState,
+  now: number,
+): EngineResult {
+  const stageErr = guardFinished(state)
+  if (stageErr) {
+    return err(stageErr)
+  }
+  return ok(rematchState(state, now), [], now)
 }
 
 export function handleSubmitEntry(

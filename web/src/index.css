@@ -52,8 +52,18 @@
 
   /* Toybox palette */
   --color-ink: #1a1a2e;
+  /*
+   * Secondary text. Solid, never ink at an opacity: 6.7:1 on cream, 7.3:1 on paper, 5.0:1 on
+   * Hat Yellow. It fails on Team colors, so text on a Team fill stays full ink.
+   */
+  --color-ink-muted: #55556a;
   --color-cream: #fff6e0;
   --color-toy-red: #ff5a5f;
+  /*
+   * Red text. toy-red is 3.0:1 on paper, so it keeps borders, fills and shadows, and every red
+   * word uses this: 7.2:1 on paper, 6.7:1 on cream, 5.0:1 on Hat Yellow.
+   */
+  --color-danger-ink: #a8231f;
   --color-toy-blue: #3d8bff;
   --color-toy-yellow: #ffd23f;
   --color-toy-green: #2ec27e;
@@ -83,6 +93,116 @@
   }
   50% {
     transform: scale(1.04);
+  }
+}
+
+/*
+ * Low-time Timer Dial (last 10 seconds). The paper disc pops onto the dial once, then the
+ * numeral knocks on every second. Both are motion-safe only; the disc and the bigger numeral
+ * stay as the static cue under reduced motion.
+ */
+@keyframes tbpop {
+  from {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes tbknock {
+  from {
+    transform: scale(1.24);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Zero on the dial: one short buzz, like an alarm clock rattling on the table. */
+@keyframes tbbuzz {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-7deg);
+  }
+  40% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+
+/* The recap "Time!" headline lands like a rubber stamp. */
+@keyframes tbstamp {
+  from {
+    transform: scale(1.45) rotate(-5deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+/*
+ * A Round is done: the hat tips to the table, lifting off its brim and settling back, like
+ * doffing a hat to the group. Starts and ends at rest, so it is visible before and after.
+ */
+@keyframes tbtip {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  35% {
+    transform: translateY(-14px) rotate(-20deg);
+  }
+  65% {
+    transform: translateY(-8px) rotate(-14deg);
+  }
+}
+
+/*
+ * Round scoreboard bars rise out of the table. clip-path rather than a scale, so the score
+ * inside never squashes; the negative insets leave room for the offset shadow.
+ */
+@keyframes tbrise {
+  from {
+    clip-path: inset(100% -12px -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+
+@keyframes tbfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Reduced-motion stand-in for tbspin: no rotation, just a slow opacity breathe. */
+@keyframes tbbreathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
   }
 }
 

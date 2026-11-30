@@ -1,7 +1,11 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 import TimerDial from './TimerDial'
 import { TIMER_DIAL_CIRCUMFERENCE, timerDialOffset } from './timerDialUtils'
+
+afterEach(() => {
+  cleanup()
+})
 
 describe('TimerDial', () => {
   it('renders the remaining seconds', () => {
@@ -39,5 +43,23 @@ describe('TimerDial', () => {
       'stroke-dasharray',
       String(TIMER_DIAL_CIRCUMFERENCE),
     )
+  })
+
+  it('exposes the remaining time as a timer for screen readers', () => {
+    render(
+      <TimerDial size={80} seconds={42} stroke="#e63946" totalSeconds={60} />,
+    )
+    expect(screen.getByRole('timer')).toHaveAccessibleName('42 seconds left')
+  })
+
+  it('stays calm above 10 seconds and enters low time at 10', () => {
+    const { rerender } = render(
+      <TimerDial size={80} seconds={11} stroke="#e63946" totalSeconds={60} />,
+    )
+    expect(screen.getByRole('timer')).not.toHaveAttribute('data-low-time')
+    rerender(
+      <TimerDial size={80} seconds={10} stroke="#e63946" totalSeconds={60} />,
+    )
+    expect(screen.getByRole('timer')).toHaveAttribute('data-low-time', 'true')
   })
 })

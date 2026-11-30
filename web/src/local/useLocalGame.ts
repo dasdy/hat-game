@@ -148,6 +148,11 @@ function bindLocalActions(transportRef: {
         actions.lockRoster()
       })
     },
+    rematch: () => {
+      send((actions) => {
+        actions.rematch()
+      })
+    },
     submitEntry: (text) => {
       send((actions) => {
         actions.submitEntry(text)

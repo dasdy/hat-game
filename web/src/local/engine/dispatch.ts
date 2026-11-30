@@ -16,6 +16,7 @@ import {
   handleAssignTeam,
   handleLockRoster,
   handlePickTeam,
+  handleRematch,
   handleRemovePlayer,
   handleRemoveTeam,
   handleRenamePlayer,
@@ -112,6 +113,8 @@ export function dispatch(
       return handleShuffleAssignments(state, now, shuffle)
     case 'lockRoster':
       return handleLockRoster(state, now)
+    case 'rematch':
+      return handleRematch(state, now)
     case 'submitEntry':
       return handleSubmitEntry(state, command.payload as { text: string }, now)
     case 'editEntry':

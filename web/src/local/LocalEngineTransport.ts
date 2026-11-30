@@ -172,6 +172,9 @@ export class LocalEngineTransport implements GameTransport {
       lockRoster: () => {
         this.send({ type: 'lockRoster' })
       },
+      rematch: () => {
+        this.send({ type: 'rematch' })
+      },
       submitEntry: (text) => {
         this.send({ type: 'submitEntry', payload: { text } })
       },

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from 'react'
 
 /**
  * Shipped Hat UI primitives — chunky ink border plus a hard offset shadow (no blur).
@@ -26,26 +26,44 @@ export function Sticker({ children, className = '', style }: StickerProps) {
 type Variant = 'green' | 'yellow' | 'red-outline' | 'white'
 
 const variantClasses: Record<Variant, string> = {
-  green: 'border-ink bg-toy-green text-ink shadow-[6px_6px_0_#1a1a2e]',
-  yellow: 'border-ink bg-toy-yellow text-ink shadow-[6px_6px_0_#1a1a2e]',
-  'red-outline':
-    'border-toy-red bg-white text-toy-red shadow-[6px_6px_0_#ff5a5f]',
-  white: 'border-ink bg-white text-ink shadow-[6px_6px_0_#1a1a2e]',
+  green: 'border-ink bg-toy-green text-ink',
+  yellow: 'border-ink bg-toy-yellow text-ink',
+  'red-outline': 'border-toy-red bg-white text-danger-ink',
+  white: 'border-ink bg-white text-ink',
 }
 
-type ChunkyButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+/** The lift follows the size; the red outline casts a red shadow, every other variant ink. */
+const sizeClasses = {
+  md: {
+    box: 'rounded-[20px] border-[5px] px-8 py-4 text-xl',
+    shadow: 'shadow-[6px_6px_0_#1a1a2e]',
+    redShadow: 'shadow-[6px_6px_0_#ff5a5f]',
+  },
+  // Inline confirms and other secondary pieces: still a 44px tap target, on the Piece lift.
+  sm: {
+    box: 'min-h-11 rounded-[14px] border-4 px-4 py-1.5 text-base',
+    shadow: 'shadow-[4px_4px_0_#1a1a2e]',
+    redShadow: 'shadow-[4px_4px_0_#ff5a5f]',
+  },
+} as const
+
+type ChunkyButtonProps = ComponentPropsWithRef<'button'> & {
   variant?: Variant
+  size?: keyof typeof sizeClasses
 }
 
 /** A big tactile action button in one of the Hat color variants. */
 export function ChunkyButton({
   variant = 'green',
+  size = 'md',
   className = '',
   ...props
 }: ChunkyButtonProps) {
+  const sized = sizeClasses[size]
+  const shadow = variant === 'red-outline' ? sized.redShadow : sized.shadow
   return (
     <button
-      className={`cursor-pointer rounded-[20px] border-[5px] px-8 py-4 text-xl font-bold ${variantClasses[variant]} ${className}`}
+      className={`cursor-pointer font-bold text-balance ${sized.box} ${variantClasses[variant]} ${shadow} ${className}`}
       {...props}
     />
   )
@@ -54,12 +72,15 @@ export function ChunkyButton({
 interface PillProps {
   children: ReactNode
   className?: string
+  /** For a runtime fill, such as a unit's roster color. */
+  style?: CSSProperties
 }
 
 /** A rounded chip/badge used for round banners and role tags. */
-export function Pill({ children, className = '' }: PillProps) {
+export function Pill({ children, className = '', style }: PillProps) {
   return (
     <span
+      style={style}
       className={`border-ink inline-flex items-center gap-2 rounded-full border-4 px-5 py-2 font-bold ${className}`}
     >
       {children}
@@ -91,7 +112,9 @@ export function Stepper({
   return (
     <div>
       {label && (
-        <div className="mb-1.5 text-sm font-semibold opacity-60">{label}</div>
+        <div className="text-ink-muted mb-1.5 text-sm font-semibold">
+          {label}
+        </div>
       )}
       <div className="flex items-center gap-3">
         <button
@@ -164,7 +187,7 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => {
         const active = option.value === value
         const cls = `flex items-center rounded-lg px-3 text-sm font-bold whitespace-nowrap ${
-          active ? 'bg-toy-yellow' : 'opacity-50'
+          active ? 'bg-toy-yellow' : 'text-ink-muted'
         }`
         if (!onSelect) {
           return (
@@ -181,7 +204,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               onSelect(option.value)
             }}
-            className={`${cls} cursor-pointer ${active ? '' : 'hover:opacity-80'}`}
+            className={`${cls} cursor-pointer ${active ? '' : 'hover:text-ink'}`}
           >
             {option.label}
           </button>

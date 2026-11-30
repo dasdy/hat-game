@@ -26,7 +26,7 @@ export default function PenaltyModeControl({
           { value: 'hard', label: t('flow.lobby.penaltyModeHard') },
         ]}
       />
-      <p className="text-xs leading-snug font-medium opacity-60">
+      <p className="text-ink-muted text-[13px] leading-snug font-medium">
         {t(
           penaltyMode === 'easy'
             ? 'flow.lobby.penaltyModeEasyHint'

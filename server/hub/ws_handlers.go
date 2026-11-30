@@ -25,6 +25,7 @@ var commandHandlers = map[string]commandHandler{
 	"resetAssignments":   (*Hub).handleResetAssignments,
 	"shuffleAssignments": (*Hub).handleShuffleAssignments,
 	"lockRoster":         (*Hub).handleLockRoster,
+	"rematch":            (*Hub).handleRematch,
 	"submitEntry":        (*Hub).handleSubmitEntry,
 	"editEntry":          (*Hub).handleEditEntry,
 	"removeEntry":        (*Hub).handleRemoveEntry,

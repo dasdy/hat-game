@@ -42,7 +42,7 @@ function SettingRow({
   const id = useId()
   return (
     <div className="border-ink/15 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b-2 border-dashed py-2.5 last:border-b-0">
-      <div id={id} className="text-sm font-semibold opacity-60">
+      <div id={id} className="text-ink-muted text-sm font-semibold">
         {label}
       </div>
       <div
@@ -97,7 +97,7 @@ function RulesSummary({
         <span className="block text-base font-bold">
           {t('flow.lobby.rules')}
         </span>
-        <span className="block truncate text-sm font-medium opacity-60">
+        <span className="text-ink-muted block truncate text-sm font-medium">
           {parts.join(' · ')}
         </span>
       </span>

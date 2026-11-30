@@ -4,6 +4,8 @@ import { ChunkyButton, Sticker } from '../ui/primitives'
 
 interface NicknameViewProps {
   joinCode: string
+  /** True for the Host who just created this game: they are not "joining" it. */
+  createdByYou?: boolean
   initialNickname: string
   onConfirm: (nickname: string) => void
   onBack: () => void
@@ -15,6 +17,7 @@ interface NicknameViewProps {
  */
 export default function NicknameView({
   joinCode,
+  createdByYou = false,
   initialNickname,
   onConfirm,
   onBack,
@@ -34,8 +37,13 @@ export default function NicknameView({
     <section className="flex min-h-full flex-col items-center justify-center gap-7 p-14 text-center">
       <div>
         <h1 className="text-4xl font-bold">{t('flow.nickname.title')}</h1>
-        <p className="mt-2 text-lg font-medium opacity-60">
-          {t('flow.nickname.subtitle', { code: joinCode })}
+        <p className="text-ink-muted mt-2 text-lg font-medium">
+          {t(
+            createdByYou
+              ? 'flow.nickname.subtitleHost'
+              : 'flow.nickname.subtitle',
+            { code: joinCode },
+          )}
         </p>
       </div>
 
@@ -65,7 +73,7 @@ export default function NicknameView({
       <button
         type="button"
         onClick={onBack}
-        className="text-base font-semibold underline opacity-60"
+        className="text-ink-muted text-base font-semibold underline"
       >
         {t('flow.nickname.back')}
       </button>

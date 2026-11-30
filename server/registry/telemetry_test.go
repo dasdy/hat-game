@@ -244,9 +244,9 @@ func TestButterfingersHardPenaltyRevertedNotCounted(t *testing.T) {
 	}
 }
 
-// TestButterfingersEasyDiscardCountedLive discards in Easy mode (no recap row) and checks the
-// Describer's Butterfingers tally increments live per discard, keyed by the describing Player.
-func TestButterfingersEasyDiscardCountedLive(t *testing.T) {
+// TestButterfingersIgnoresEasyDiscards discards in Easy mode and checks no Butterfingers award
+// follows: an Easy discard costs nothing (ADR 0014), so it is not a fumble either.
+func TestButterfingersIgnoresEasyDiscards(t *testing.T) {
 	t.Parallel()
 	reg := NewRegistry()
 	gameID, _, _, _ := reachPlay(t, reg, testWordKosmodrom, testWordButerbrod) //nolint:dogsled // game id only
@@ -260,10 +260,8 @@ func TestButterfingersEasyDiscardCountedLive(t *testing.T) {
 			t.Fatalf("Penalty (discard %d): %v", i, err)
 		}
 	}
-	butter := calloutsByCode(reg.Get(gameID).BuildStats())[domain.StatButterfingers]
-	if len(butter.Subjects) != 1 || butter.Subjects[0].PlayerID != describer ||
-		butter.Value == nil || *butter.Value != 2 {
-		t.Fatalf("butterfingers = %+v, want describer/2 (two Easy discards counted live)", butter)
+	if butter, ok := calloutsByCode(reg.Get(gameID).BuildStats())[domain.StatButterfingers]; ok {
+		t.Fatalf("butterfingers = %+v, want none for Easy discards", butter)
 	}
 }
 

@@ -2,19 +2,13 @@ import { useTranslation } from 'react-i18next'
 import type { CSSProperties } from 'react'
 import { ChunkyButton } from '../../ui/primitives'
 import type { PenaltyMode } from '../protocol'
+import { penaltyCopy } from './penaltyCopy'
 
 const compactActionStyle: CSSProperties = {
   padding: '1.25rem 0.5rem',
   fontSize: '1.125rem',
   lineHeight: 1.25,
   overflowWrap: 'anywhere',
-}
-
-// Easy mode reframes the rule-break button as a frictionless discard (issue 69, ADR 0014).
-function penaltyCopy(penaltyMode: PenaltyMode) {
-  return penaltyMode === 'easy'
-    ? { label: 'flow.play.discard', hint: 'flow.play.discardHint' }
-    : { label: 'flow.play.penalty', hint: 'flow.play.penaltyHint' }
 }
 
 export function DescriberActionRow({
@@ -71,7 +65,7 @@ export function DescriberActionRow({
         </ChunkyButton>
       </div>
       {showHint && (
-        <p className="max-w-[540px] text-center text-sm font-medium opacity-55">
+        <p className="text-ink-muted max-w-[540px] text-center text-sm font-medium">
           {t(copy.hint)}
         </p>
       )}
@@ -119,7 +113,7 @@ export function FFADescriberActions({
     <div
       className={`flex w-full max-w-md flex-col gap-3 ${compact ? 'min-w-0 pr-2' : ''}`}
     >
-      <p className="text-center text-sm font-semibold opacity-60">
+      <p className="text-ink-muted text-center text-sm font-semibold">
         {t('flow.play.whoGuessed')}
       </p>
       <div className="grid grid-cols-2 gap-2">
@@ -148,7 +142,7 @@ export function FFADescriberActions({
         {t(copy.label)}
       </ChunkyButton>
       {showHint && (
-        <p className="text-center text-sm font-medium opacity-55">
+        <p className="text-ink-muted text-center text-sm font-medium">
           {t(copy.hint)}
         </p>
       )}

@@ -27,7 +27,7 @@ function AwaitingStart({
   const { t } = useTranslation()
   if (hatEmpty) {
     return (
-      <p className="text-center text-lg font-semibold opacity-70">
+      <p className="text-ink-muted text-center text-lg font-semibold">
         {t('flow.play.hatEmpty')}
       </p>
     )
@@ -37,7 +37,7 @@ function AwaitingStart({
   if (carrySeconds != null) {
     return (
       <>
-        <p className="text-center text-base font-medium opacity-70">
+        <p className="text-ink-muted text-center text-base font-medium">
           {t('flow.play.carryHeading')}
         </p>
         {isDescriber ? (
@@ -50,11 +50,11 @@ function AwaitingStart({
               disabled={actionsDisabled}
               onClick={onStart}
             >
-              {t('flow.play.startTurn')}
+              {t('flow.play.resumeTurn', { seconds: carrySeconds })}
             </ChunkyButton>
           </>
         ) : (
-          <p className="text-center text-lg font-semibold opacity-70">
+          <p className="text-ink-muted text-center text-lg font-semibold">
             {t('flow.play.carryDescriberContinues', {
               name: describerName,
               seconds: carrySeconds,
@@ -67,7 +67,7 @@ function AwaitingStart({
   if (isDescriber) {
     return (
       <>
-        <p className="text-center text-lg font-semibold opacity-70">
+        <p className="text-ink-muted text-center text-lg font-semibold">
           {isFFA
             ? t('flow.play.youDescribeFFA')
             : t('flow.play.youDescribeFor', { team: teamName })}
@@ -83,7 +83,7 @@ function AwaitingStart({
     )
   }
   return (
-    <p className="text-center text-lg font-semibold opacity-70">
+    <p className="text-ink-muted text-center text-lg font-semibold">
       {isFFA
         ? t('flow.play.waitingForStartFFA', { name: describerName })
         : t('flow.play.waitingForStart', {
@@ -128,7 +128,7 @@ export default function AwaitingStartPanel({
     <TurnChangeover view={view} onLeave={onLeave}>
       <div
         aria-hidden
-        className="border-ink text-ink flex h-16 w-16 items-center justify-center rounded-full border-[5px] text-2xl font-bold shadow-[5px_5px_0_#1a1a2e]"
+        className="border-ink text-ink flex h-16 w-16 items-center justify-center rounded-full border-[5px] text-2xl font-bold shadow-[6px_6px_0_#1a1a2e]"
         style={{ background: activeUnitColor(view) }}
       >
         {describerName.charAt(0).toUpperCase()}

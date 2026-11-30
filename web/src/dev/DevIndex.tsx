@@ -10,11 +10,11 @@ export default function DevIndex() {
     <div className="bg-cream text-ink min-h-screen w-full overflow-auto px-6 py-10">
       <div className="mx-auto max-w-2xl">
         <header className="mb-8">
-          <p className="text-sm font-bold tracking-wide uppercase opacity-50">
+          <p className="text-ink-muted text-sm font-bold tracking-wide uppercase">
             Dev only
           </p>
           <h1 className="text-3xl font-black">Toybox &amp; demos</h1>
-          <p className="mt-2 text-sm opacity-70">
+          <p className="text-ink-muted mt-2 text-sm">
             These routes ship only in dev builds. Use them to preview screens
             and interactions without a live game.
           </p>
@@ -29,16 +29,20 @@ export default function DevIndex() {
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-lg font-bold">{route.label}</span>
-                  <code className="text-xs opacity-50">{route.path}</code>
+                  <code className="text-ink-muted text-[13px]">
+                    {route.path}
+                  </code>
                 </div>
-                <p className="mt-1 text-sm opacity-70">{route.description}</p>
+                <p className="text-ink-muted mt-1 text-sm">
+                  {route.description}
+                </p>
               </a>
             </li>
           ))}
         </ul>
 
         <footer className="mt-10">
-          <a href="/" className="text-sm font-bold underline opacity-70">
+          <a href="/" className="text-ink-muted text-sm font-bold underline">
             ← Back to the game
           </a>
         </footer>

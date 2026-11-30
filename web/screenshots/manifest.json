@@ -11,5 +11,7 @@
   { "id": "finished", "filename": "10-finished.png", "height": 950 },
   { "id": "splash-resume", "filename": "11-splash-resume.png" },
   { "id": "play-handoff", "filename": "12-play-handoff.png" },
-  { "id": "play-info", "filename": "13-play-info.png" }
+  { "id": "play-info", "filename": "13-play-info.png" },
+  { "id": "lobby-alone", "filename": "14-lobby-alone.png" },
+  { "id": "system", "filename": "15-system.png" }
 ]

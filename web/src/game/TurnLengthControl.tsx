@@ -60,9 +60,13 @@ export function TurnLengthsChip({
             aria-current={current || undefined}
             className={`border-ink flex items-center gap-1 rounded-xl border-[3px] px-2 py-1 font-bold whitespace-nowrap tabular-nums ${
               current ? 'bg-toy-yellow' : 'bg-white'
-            } ${faded ? 'opacity-50' : ''}`}
+            } ${faded ? 'text-ink-muted' : ''}`}
           >
-            <span aria-hidden className="text-[0.85em]">
+            {/* Other Rounds step back: muted label, faded emoji. The text stays solid for AA. */}
+            <span
+              aria-hidden
+              className={`text-[0.85em] ${faded ? 'opacity-50' : ''}`}
+            >
               {roundEmoji(round, round2Mode)}
             </span>
             {t('flow.lobby.turnLengthSec', { count: turnDurationsSec[i] })}
@@ -175,7 +179,7 @@ export default function TurnLengthControl({
           <div className="text-sm font-bold">
             {t('flow.lobby.turnLengthPerRound')}
           </div>
-          <p className="mb-3 text-xs font-medium opacity-60">
+          <p className="text-ink-muted mb-3 text-[13px] font-medium">
             {t('flow.lobby.turnLengthTip')}
           </p>
           {ROUNDS.map((round, i) => {
@@ -206,7 +210,7 @@ export default function TurnLengthControl({
                 />
                 <span
                   aria-hidden
-                  className="flex justify-between text-[10px] font-semibold opacity-40"
+                  className="text-ink-muted flex justify-between text-[13px] font-semibold"
                 >
                   {SLIDER_STOPS.map((sec) => (
                     <span key={sec}>{sec}</span>
@@ -220,7 +224,7 @@ export default function TurnLengthControl({
             onClick={() => {
               setDraft(DEFAULT_TURN_DURATIONS_SEC)
             }}
-            className="cursor-pointer text-sm font-semibold underline opacity-60"
+            className="text-ink-muted cursor-pointer text-sm font-semibold underline"
           >
             {t('flow.lobby.turnLengthReset', {
               count: DEFAULT_TURN_DURATION_SEC,

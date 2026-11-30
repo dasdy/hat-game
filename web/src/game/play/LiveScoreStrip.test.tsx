@@ -170,6 +170,34 @@ describe('LiveScoreStrip', () => {
     expect(screen.getByText('1')).toBeInTheDocument()
   })
 
+  it("writes out the viewer's own Team, not just a color or underline", () => {
+    const view = baseView({ youId: 'p3', scores: { t1: 3, t2: 1 } })
+
+    render(<LiveScoreStrip view={view} isGuesser />)
+
+    const tag = screen.getByText('Your team')
+    expect(tag.closest('li')).toHaveTextContent('Blues')
+    expect(screen.getAllByText('Your team')).toHaveLength(1)
+  })
+
+  it('tags the viewer as You in Free-for-all', () => {
+    const view = baseView({
+      playFormat: 'freeForAll',
+      youId: 'p2',
+      scores: { p1: 1, p2: 0, p3: 0 },
+      turn: {
+        phase: 'inProgress',
+        teamId: 'p1',
+        describerId: 'p1',
+        deadline: Date.now() + 60000,
+      },
+    })
+
+    render(<LiveScoreStrip view={view} isGuesser />)
+
+    expect(screen.getByText('You').closest('li')).toHaveTextContent('Theo')
+  })
+
   it('shows nothing for an in-turn teams watcher', () => {
     const view = baseView({
       youId: 'p3',

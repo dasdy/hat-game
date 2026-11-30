@@ -72,7 +72,9 @@ export async function startPlay(hostPage: Page): Promise<void> {
 
 export async function findDescriberPage(pages: Page[]): Promise<Page> {
   for (const page of pages) {
-    const startTurn = page.getByRole('button', { name: /Start my turn/ })
+    const startTurn = page.getByRole('button', {
+      name: /Start my turn|Resume — /,
+    })
     if (await startTurn.isVisible().catch(() => false)) {
       return page
     }
@@ -82,9 +84,10 @@ export async function findDescriberPage(pages: Page[]): Promise<Page> {
 
 export async function startTurn(page: Page): Promise<void> {
   await page
-    .getByRole('button', { name: /Start my turn/ })
+    .getByRole('button', { name: /Start my turn|Resume — / })
     .click({ timeout: ACTION_MS })
-  await expect(page.getByText('Describe this')).toBeVisible({
+  // The drawing Round labels the card "Draw this"; every other Round says "Describe this".
+  await expect(page.getByText(/^(Describe|Draw) this$/)).toBeVisible({
     timeout: ASSERT_MS,
   })
 }
@@ -97,10 +100,12 @@ export async function markGotIt(page: Page): Promise<void> {
 
 export async function confirmRecap(page: Page): Promise<void> {
   await expect(
-    page.getByRole('button', { name: /Confirm · next turn/ }),
+    page.getByRole('button', {
+      name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/,
+    }),
   ).toBeVisible({ timeout: ASSERT_MS })
   await page
-    .getByRole('button', { name: /Confirm · next turn/ })
+    .getByRole('button', { name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/ })
     .click({ timeout: ACTION_MS })
 }
 
@@ -162,7 +167,9 @@ export async function reachTeamsTurnInProgress(
   )
   await markGotIt(describerPage)
   await expect(
-    describerPage.getByRole('button', { name: /Confirm · next turn/ }),
+    describerPage.getByRole('button', {
+      name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/,
+    }),
   ).toBeVisible({ timeout: ASSERT_MS })
   return { describerPage, otherPages }
 }
@@ -175,7 +182,7 @@ async function waitForDescriberPage(
   while (Date.now() < deadline) {
     for (const page of pages) {
       const startTurnButton = page.getByRole('button', {
-        name: /Start my turn/,
+        name: /Start my turn|Resume — /,
       })
       if (await startTurnButton.isVisible().catch(() => false)) {
         return page
@@ -227,7 +234,7 @@ export async function reachRound2DrawingTurn(
   await startTurn(round1Describer)
   const creditButton = round1Describer.getByRole('button', { name: /Got it/ })
   const recapButton = round1Describer.getByRole('button', {
-    name: /Confirm · next turn/,
+    name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/,
   })
   // Credit until the hat empties and the turn ends into recap. Each credit draws the next Entry and
   // re-renders the describer view, so the "Got it" button is detached mid-loop; swallow that and
@@ -367,11 +374,11 @@ export async function submitAllEntriesWithHandoff(
     const handoffNickname = await readHandoffNickname(page)
     if (handoffNickname) {
       if (pending.has(handoffNickname)) {
-        await performHandoff(page, handoffNickname, /continue ▶/)
+        await performHandoff(page, handoffNickname, /^I'm .+ ▶$/)
         continue
       }
       await page
-        .getByRole('button', { name: /continue ▶/ })
+        .getByRole('button', { name: /^I'm .+ ▶$/ })
         .click({ timeout: ACTION_MS })
         .catch(() => undefined)
       continue
@@ -427,12 +434,14 @@ export async function reachLocalTeamsTurn(
       name: new RegExp(`${seat.nickname} — you're up`),
     })
     if (await handoffHeading.isVisible().catch(() => false)) {
-      await performHandoff(page, seat.nickname, /Start my turn/)
+      await performHandoff(page, seat.nickname)
       break
     }
   }
 
-  const startTurnButton = page.getByRole('button', { name: /Start my turn/ })
+  const startTurnButton = page.getByRole('button', {
+    name: /Start my turn|Resume — /,
+  })
   if (await startTurnButton.isVisible().catch(() => false)) {
     await startTurn(page)
   }
@@ -458,8 +467,10 @@ export async function reachLocalFFATurn(
   await startPlay(page)
 
   const describer = nicknames[0]
-  await handoffIfVisible(page, describer, /Start my turn/)
-  const startTurnButton = page.getByRole('button', { name: /Start my turn/ })
+  await handoffIfVisible(page, describer)
+  const startTurnButton = page.getByRole('button', {
+    name: /Start my turn|Resume — /,
+  })
   if (await startTurnButton.isVisible().catch(() => false)) {
     await startTurn(page)
   }
@@ -545,7 +556,7 @@ export async function reachTeamsTurnTimeout(
   await describerPage.waitForTimeout(waitMs)
 
   const recapButton = describerPage.getByRole('button', {
-    name: /Confirm · next turn/,
+    name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/,
   })
   if (await recapButton.isVisible().catch(() => false)) {
     await recapButton.click()
@@ -597,7 +608,7 @@ export async function reachFinished(
 
     for (const page of pages) {
       const startTurnButton = page.getByRole('button', {
-        name: /Start my turn/,
+        name: /Start my turn|Resume — /,
       })
       if (await startTurnButton.isVisible().catch(() => false)) {
         await startTurnButton
@@ -610,7 +621,9 @@ export async function reachFinished(
         await gotIt.click({ timeout: ACTION_MS }).catch(() => undefined)
       }
 
-      const recap = page.getByRole('button', { name: /Confirm · next turn/ })
+      const recap = page.getByRole('button', {
+        name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/,
+      })
       if (await recap.isVisible().catch(() => false)) {
         await recap.click({ timeout: ACTION_MS }).catch(() => undefined)
       }
@@ -651,7 +664,7 @@ export async function reachRound2CharadesTurn(
   await startTurn(round1Describer)
   const creditButton = round1Describer.getByRole('button', { name: /Got it/ })
   const recapButton = round1Describer.getByRole('button', {
-    name: /Confirm · next turn/,
+    name: /^Confirm ([+−-]?\d+ for .+|results) ▶$/,
   })
   for (let guard = 0; guard < hatSize * 2 + 4; guard += 1) {
     if (await recapButton.isVisible().catch(() => false)) {

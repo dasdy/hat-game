@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DRAWING_PALETTE, DRAWING_PALETTE_PRIMARY } from '../drawing/constants'
 import i18n from '../i18n'
@@ -406,7 +412,7 @@ describe('PlayView', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
     expect(
-      screen.getByText(/Iris, watch and wait — Reds is up/),
+      screen.getByText(/Iris, watch and wait — it.s Reds.s turn/),
     ).toBeInTheDocument()
   })
 
@@ -431,14 +437,11 @@ describe('PlayView', () => {
       />,
     )
 
-    const maraInScoreboard = screen
-      .getAllByText('Mara')
-      .find((el) => el.closest('[class*="bg-toy-red"]'))
-    const irisInScoreboard = screen
-      .getAllByText('Iris')
-      .find((el) => el.closest('[class*="bg-toy-red"]'))
-    expect(maraInScoreboard).toBeDefined()
-    expect(irisInScoreboard).toBeDefined()
+    const scoreboard = within(
+      screen.getByRole('list', { name: 'Running score' }),
+    )
+    expect(scoreboard.getByText('Mara')).toBeInTheDocument()
+    expect(scoreboard.getByText('Iris')).toBeInTheDocument()
     expect(screen.queryByText('Reds')).not.toBeInTheDocument()
   })
 
@@ -464,10 +467,13 @@ describe('PlayView', () => {
       />,
     )
 
-    expect(screen.getByText(/Round 1 of 3 complete/)).toBeInTheDocument()
-    expect(screen.getByText('Round scoreboard')).toBeInTheDocument()
     expect(
-      screen.getByText(/All entries return to the hat/),
+      screen.getByRole('heading', { name: 'Round 1 done!' }),
+    ).toBeInTheDocument()
+    // The Round's top scorer is named in words, not by bar height alone.
+    expect(screen.getByText('This Round goes to Reds')).toBeInTheDocument()
+    expect(
+      screen.getByText(/All entries go back in the hat/),
     ).toBeInTheDocument()
     // The upcoming Round's mode and the persistent Hat count both show at intermission (issue 74).
     expect(screen.getByText('Next up: Round 2 · Charades')).toBeInTheDocument()
@@ -599,7 +605,7 @@ describe('PlayView Round 2 Drawing', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByText(/Mara is describing/)).toBeInTheDocument()
     expect(
-      screen.getByText(/Iris, watch and wait — Reds is up/),
+      screen.getByText(/Iris, watch and wait — it.s Reds.s turn/),
     ).toBeInTheDocument()
   })
 

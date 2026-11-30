@@ -10,6 +10,7 @@ import {
   confirmTurnRecap,
   gotIt,
   lockRoster,
+  rematch,
   penalty,
   pickTeam,
   recordStrokeBaselineSample,
@@ -259,6 +260,10 @@ export class GameConnection {
 
   lockRoster(): boolean {
     return lockRoster(this.commandCtx)
+  }
+
+  rematch(): boolean {
+    return rematch(this.commandCtx)
   }
 
   // Entry mutations apply optimistically so the list updates instantly; the server's sequenced echo

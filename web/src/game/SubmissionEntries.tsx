@@ -70,7 +70,7 @@ export default function SubmissionEntries({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
+    <div className="flex min-w-0 flex-1 flex-col gap-3">
       {entries.map((entry, index) => (
         <div
           key={entry.id}
@@ -80,7 +80,7 @@ export default function SubmissionEntries({
             entry.pending ? 'opacity-50' : ''
           }`}
         >
-          <span className="border-ink bg-toy-green text-ink flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-bold">
+          <span className="border-ink bg-toy-green text-ink flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold">
             ✓
           </span>
           {editingId === entry.id ? (
@@ -108,8 +108,10 @@ export default function SubmissionEntries({
             />
           ) : (
             <>
-              <span className="flex-1 text-lg font-semibold">{entry.text}</span>
-              <span className="text-sm opacity-40">
+              <span className="min-w-0 flex-1 text-lg font-semibold [overflow-wrap:anywhere]">
+                {entry.text}
+              </span>
+              <span className="text-ink-muted shrink-0 text-sm whitespace-nowrap max-sm:hidden">
                 {t('flow.submission.chars', { count: entry.text.length })}
               </span>
               <button
@@ -119,7 +121,7 @@ export default function SubmissionEntries({
                 }}
                 disabled={connectionOffline || entry.pending}
                 aria-label={t('flow.submission.editEntry')}
-                className="text-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center text-base opacity-50 hover:opacity-100 disabled:cursor-default disabled:opacity-20"
+                className="text-ink-muted hover:text-ink flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center text-base disabled:cursor-default disabled:opacity-20"
               >
                 ✎
               </button>
@@ -130,19 +132,21 @@ export default function SubmissionEntries({
                 }}
                 disabled={connectionOffline || entry.pending}
                 aria-label={t('flow.submission.removeEntry')}
-                className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-black/5 text-lg font-bold disabled:cursor-default disabled:opacity-30"
+                className="border-ink flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-full border-2 bg-black/5 text-lg font-bold disabled:cursor-default disabled:opacity-30"
               >
                 <CloseIcon />
               </button>
             </>
           )}
-          <span className="text-sm font-bold opacity-40">{index + 1}</span>
+          <span className="text-ink-muted shrink-0 text-sm font-bold">
+            {index + 1}
+          </span>
         </div>
       ))}
 
       {canAddMore && (
         <div className="border-ink bg-cream focus-within:outline-ink flex items-center gap-3 rounded-2xl border-4 px-4 py-3 shadow-[4px_4px_0_#ffd23f] focus-within:outline-[3px] focus-within:outline-offset-[3px]">
-          <span className="border-ink flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-bold">
+          <span className="border-ink flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold">
             {myCount + 1}
           </span>
           <input
@@ -159,11 +163,11 @@ export default function SubmissionEntries({
             placeholder={t('flow.submission.placeholder', {
               n: myCount + 1,
             })}
-            className="text-ink placeholder:text-ink/65 flex-1 bg-transparent text-lg font-semibold focus:outline-none focus-visible:outline-none"
+            className="text-ink placeholder:text-ink-muted min-w-0 flex-1 bg-transparent text-lg font-semibold focus:outline-none focus-visible:outline-none"
           />
           <ChunkyButton
             variant="yellow"
-            className="px-3 py-1 text-sm"
+            className="shrink-0 px-3 py-1 text-sm"
             onClick={submitDraft}
             disabled={!draft.trim() || connectionOffline}
           >
@@ -173,7 +177,7 @@ export default function SubmissionEntries({
       )}
 
       {!canAddMore && (
-        <p className="text-center text-base font-medium opacity-55">
+        <p className="text-ink-muted text-center text-base font-medium">
           {t('flow.submission.allDone')}
         </p>
       )}

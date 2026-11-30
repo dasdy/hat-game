@@ -57,7 +57,7 @@ function Swatch({
       onClick={onPick}
       className={`border-ink h-7 w-7 shrink-0 rounded-full border-[3px] transition-transform disabled:cursor-not-allowed disabled:opacity-40 ${
         active ? 'cursor-pointer' : ''
-      } ${selected ? 'ring-toy-purple scale-110 ring-2 ring-offset-2' : ''}`}
+      } ${selected ? 'ring-ink scale-110 ring-[3px] ring-offset-2' : ''}`}
       style={
         swatch === DRAWING_WHITE
           ? {
@@ -145,7 +145,9 @@ export default function DrawingTools({
         onTool(item)
       }}
       className={`${pillBase} ${
-        isRail ? 'w-full flex-col gap-0.5 py-1.5 text-xs' : 'h-9 w-9 text-lg'
+        isRail
+          ? 'w-full flex-col gap-0.5 py-1.5 text-[13px]'
+          : 'h-9 w-9 text-lg'
       } ${tool === item ? 'bg-toy-yellow' : 'bg-white'}`}
     >
       <span aria-hidden className={isRail ? 'text-lg leading-none' : ''}>
@@ -227,7 +229,7 @@ export default function DrawingTools({
         setMoreOpen(false)
         onClear()
       }}
-      className={`${pillBase} border-toy-red text-toy-red w-full bg-white py-1.5 text-sm`}
+      className={`${pillBase} border-toy-red text-danger-ink w-full bg-white py-1.5 text-sm`}
     >
       {t('flow.play.clear')}
     </button>
@@ -247,7 +249,7 @@ export default function DrawingTools({
       <div
         role="dialog"
         aria-label={t('flow.play.moreColors')}
-        className={`border-ink absolute z-40 flex w-56 flex-col gap-3 rounded-[18px] border-4 bg-white p-3 shadow-[5px_5px_0_#1a1a2e] ${
+        className={`border-ink absolute z-40 flex w-56 flex-col gap-3 rounded-[18px] border-4 bg-white p-3 shadow-[4px_4px_0_#1a1a2e] ${
           isRail ? 'bottom-0 left-full ml-3' : 'right-0 bottom-full mb-3'
         }`}
       >

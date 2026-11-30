@@ -26,12 +26,12 @@ export default function LobbyStartBar({
       {hostControls ? (
         <>
           {startBlock && (
-            <p className="text-sm font-medium opacity-60">
+            <p className="text-ink-muted text-sm font-medium">
               {t(startBlock.key, startBlock.params ?? {})}
             </p>
           )}
           <ChunkyButton
-            className="w-full rounded-2xl border-4 px-3 py-3 text-xl"
+            className="w-full rounded-2xl border-4 px-3 py-3 text-xl lg:text-lg"
             disabled={!canStart}
             onClick={onStart}
           >
@@ -39,7 +39,7 @@ export default function LobbyStartBar({
           </ChunkyButton>
         </>
       ) : (
-        <p className="text-sm font-medium opacity-60">
+        <p className="text-ink-muted text-sm font-medium">
           {t('flow.lobby.waiting')}
         </p>
       )}

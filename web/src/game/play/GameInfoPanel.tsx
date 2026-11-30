@@ -21,28 +21,33 @@ export default function GameInfoPanel({
   const isFFA = view.playFormat === 'freeForAll'
   const settings = useMemo(() => settingRows(view, t), [view, t])
   const guessed = view.turnGuessed ?? []
+  // The guessed list belongs to the live Turn: the recap and the intermission clear it, so outside
+  // one "Nothing guessed yet" would contradict the recap's own Got rows. Hide the section there.
+  const turnLive = view.turn?.phase === 'inProgress'
 
   return (
     <div className={`flex flex-col gap-6 px-5 py-5 ${className}`}>
-      <section>
-        <SectionLabel>{t('flow.play.info.guessed')}</SectionLabel>
-        {guessed.length === 0 ? (
-          <p className="text-sm font-medium opacity-55">
-            {t('flow.play.info.guessedEmpty')}
-          </p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {guessed.map((word, i) => (
-              <li
-                key={`${word}-${String(i)}`}
-                className="border-ink bg-toy-green text-ink rounded-lg border-[3px] px-3 py-1 text-sm font-bold"
-              >
-                {word}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {turnLive && (
+        <section>
+          <SectionLabel>{t('flow.play.info.guessed')}</SectionLabel>
+          {guessed.length === 0 ? (
+            <p className="text-ink-muted text-sm font-medium">
+              {t('flow.play.info.guessedEmpty')}
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {guessed.map((word, i) => (
+                <li
+                  key={`${word}-${String(i)}`}
+                  className="border-ink bg-toy-green text-ink rounded-lg border-[3px] px-3 py-1 text-sm font-bold"
+                >
+                  {word}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section>
         <SectionLabel>{t('flow.play.info.settings')}</SectionLabel>
@@ -52,7 +57,9 @@ export default function GameInfoPanel({
               key={row.label}
               className="flex items-center justify-between gap-3 border-b border-dashed border-[#1a1a2e]/15 pb-1.5 last:border-0"
             >
-              <dt className="text-sm font-medium opacity-60">{row.label}</dt>
+              <dt className="text-ink-muted text-sm font-medium">
+                {row.label}
+              </dt>
               <dd className="text-sm font-bold">{row.value}</dd>
             </div>
           ))}
@@ -85,7 +92,7 @@ export default function GameInfoPanel({
                     style={{ background: teamColor(index) }}
                   >
                     <span>{team.name}</span>
-                    <span className="ml-auto rounded-full bg-white/85 px-2 text-xs text-[#1a1a2e]">
+                    <span className="ml-auto rounded-full bg-white/85 px-2 text-[13px] text-[#1a1a2e]">
                       {members.length}
                     </span>
                   </div>
@@ -108,7 +115,7 @@ export default function GameInfoPanel({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="mb-2 text-xs font-bold tracking-wide uppercase opacity-50">
+    <h3 className="text-ink-muted mb-2 text-[13px] font-bold tracking-wide uppercase">
       {children}
     </h3>
   )
@@ -130,10 +137,10 @@ function MemberChip({
       {player.nickname}
       {player.isHost && <span aria-hidden>👑</span>}
       {player.id === youId && (
-        <span className="opacity-60">{t('flow.lobby.you')}</span>
+        <span className="text-ink-muted">{t('flow.lobby.you')}</span>
       )}
       {!player.connected && (
-        <span className="opacity-60">{t('flow.lobby.offline')}</span>
+        <span className="text-ink-muted">{t('flow.lobby.offline')}</span>
       )}
     </span>
   )

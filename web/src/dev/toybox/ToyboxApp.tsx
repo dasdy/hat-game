@@ -77,7 +77,7 @@ export default function ToyboxApp() {
             {t('toybox.brand')}
           </div>
         </div>
-        <div className="mb-3.5 text-xs font-medium tracking-wide opacity-55">
+        <div className="text-ink-muted mb-3.5 text-[13px] font-medium tracking-wide">
           {t('toybox.flowLabel')}
         </div>
         <nav className="flex flex-col gap-1">
@@ -92,14 +92,14 @@ export default function ToyboxApp() {
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-[15px] font-semibold ${isActive ? 'bg-toy-yellow text-ink' : 'text-cream'}`}
               >
-                <span className="w-[18px] text-[11px] font-semibold opacity-50">
+                <span className="text-ink-muted w-[18px] text-[13px] font-semibold">
                   {s.num}
                 </span>
                 <span className="flex-1 text-left">
                   {t(`toybox.nav.${s.id}`)}
                 </span>
                 {s.isNew && (
-                  <span className="bg-toy-green rounded-md px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">
+                  <span className="bg-toy-green rounded-md px-1.5 py-0.5 text-[13px] font-bold tracking-wide text-white">
                     {t('toybox.tagNew')}
                   </span>
                 )}

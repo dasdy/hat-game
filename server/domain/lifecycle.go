@@ -312,3 +312,34 @@ func ValidateMaxLenText(text string, maxLen int, code string) (string, error) {
 	}
 	return trimmed, nil
 }
+
+// ResetForRematch sends a Finished Game back to Configuration for a rematch: the same join code,
+// seats, Teams (with every Player's assignment), Host and lobby settings, with the Entries,
+// Scores, Play state and fun-stats telemetry cleared so the group writes fresh Entries. The
+// pre-Play reaper clock restarts from now, because the rematch is a new Game in all but identity.
+// EventSeq and CanvasGen keep counting up so no client can mistake a stale frame for a new one.
+// Mirrors rematchState in web/src/local/engine/lifecycle.ts.
+//
+// It rebuilds the Game from the fields that survive rather than zeroing the rest one by one, so a
+// Play field added later is cleared by default instead of leaking into the rematch.
+func (g *Game) ResetForRematch(now time.Time) {
+	*g = Game{
+		ID:                   g.ID,
+		JoinCode:             g.JoinCode,
+		Stage:                StageConfiguration,
+		EventSeq:             g.EventSeq,
+		CanvasGen:            g.CanvasGen + 1,
+		Players:              g.Players,
+		Teams:                g.Teams,
+		PlayFormat:           g.PlayFormat,
+		Round2Mode:           g.Round2Mode,
+		PenaltyMode:          g.PenaltyMode,
+		HostID:               g.HostID,
+		CreatedAt:            now,
+		LastProgressAt:       now,
+		TurnDurations:        g.TurnDurations,
+		RecapDuration:        g.RecapDuration,
+		IntermissionDuration: g.IntermissionDuration,
+		EntriesPerPlayer:     g.EntriesPerPlayer,
+	}
+}

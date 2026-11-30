@@ -25,6 +25,7 @@ export const noopActions: GameActions = {
   resetAssignments: noop,
   shuffleAssignments: noop,
   lockRoster: noop,
+  rematch: noop,
   submitEntry: noop,
   editEntry: noop,
   removeEntry: noop,
@@ -131,8 +132,8 @@ const basePlayers = [
 ] as const
 
 const baseTeams = [
-  { id: 't1', name: 'Reds' },
-  { id: 't2', name: 'Blues' },
+  { id: 't1', name: 'Blues' },
+  { id: 't2', name: 'Reds' },
 ] as const
 
 function baseView(overrides: Partial<GameView>): GameView {
@@ -168,6 +169,12 @@ function baseView(overrides: Partial<GameView>): GameView {
 }
 
 export const lobbyView: GameView = baseView({ stage: 'configuration' })
+
+/** The Host alone in a fresh online lobby: the share-the-code empty state. */
+export const lobbyAloneView: GameView = baseView({
+  stage: 'configuration',
+  players: [{ ...basePlayers[0], teamId: '' }],
+})
 
 export const submissionView: GameView = baseView({
   stage: 'submission',
@@ -389,6 +396,8 @@ export type ScreenshotId =
   | 'splash-resume'
   | 'play-handoff'
   | 'play-info'
+  | 'lobby-alone'
+  | 'system'
 
 export interface ScreenshotManifestEntry {
   id: ScreenshotId

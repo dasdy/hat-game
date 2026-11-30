@@ -143,6 +143,10 @@ regeneration names both: `go test ./server ./server/hub -run TestProtocol -updat
 
 ## Lifecycle
 
+A Rematch (ADR 0020) sends a Finished Game back to Configuration with the same roster and
+settings and restarts that pre-Play clock. Online, the server answers it with a fresh scoped
+snapshot to every connection, not a new event.
+
 Before Play, a Game has 1 hour to reach Play or it is reaped. During Play a 1-hour no-progress
 clock applies, reset by turn or round progress; reaping emits `gameEnded`. Online games keep a
 rejoin token in `localStorage` and allow roughly 30s of disconnect grace before host transfer.

@@ -85,6 +85,13 @@ func guardSubmission(g lockedGame) error {
 	return nil
 }
 
+func guardFinished(g lockedGame) error {
+	if g.Stage != domain.StageFinished {
+		return domain.CommandError{Code: "WRONG_STAGE"}
+	}
+	return nil
+}
+
 // guardConfigurationRoster rejects roster edits after Configuration (shared-device path).
 func guardConfigurationRoster(g lockedGame) error {
 	if g.Stage != domain.StageConfiguration {

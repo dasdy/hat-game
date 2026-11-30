@@ -25,8 +25,8 @@ import (
 )
 
 // Stage is the lifecycle stage of a Game. Stages are strict and advance in order
-// (see CLAUDE.md): Configuration -> Submission -> Play -> Finished. Only the type is
-// established here; no transitions are implemented in this slice.
+// (see CLAUDE.md): Configuration -> Submission -> Play -> Finished. The one way back is a
+// Rematch, Finished -> Configuration (ADR 0020, Game.ResetForRematch).
 type Stage int
 
 const (

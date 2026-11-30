@@ -30,7 +30,7 @@ export default function HandoffPrompt({
         {playerName.charAt(0).toUpperCase()}
       </div>
       <div>
-        <div className="text-lg font-semibold opacity-55">
+        <div className="text-ink-muted text-lg font-semibold">
           {t('flow.handoff.passTo')}
         </div>
         <h2 className="text-4xl leading-tight font-bold text-balance">
@@ -43,7 +43,7 @@ export default function HandoffPrompt({
       >
         {actionLabel ?? t('flow.handoff.confirm', { name: playerName })}
       </ChunkyButton>
-      <p className="text-sm font-medium opacity-50">
+      <p className="text-ink-muted text-sm font-medium">
         {t('flow.handoff.tapWhenHolding', { name: playerName })}
       </p>
     </div>

@@ -165,7 +165,7 @@ export default function DrawingDemo() {
           ⏱ {timeLeft}s
         </div>
         {!inProgress && (
-          <div className="text-sm font-semibold opacity-50">
+          <div className="text-ink-muted text-sm font-semibold">
             {t('demo.drawing.awaitingStart')}
           </div>
         )}
@@ -173,12 +173,12 @@ export default function DrawingDemo() {
 
       <main className="flex min-h-0 flex-1 flex-col gap-8 px-4 pb-6 md:flex-row md:gap-6 md:px-10 md:pb-8">
         <section className="flex min-h-[320px] flex-1 flex-col items-center gap-4 md:min-h-0">
-          <h2 className="self-start text-sm font-bold tracking-wide uppercase opacity-55">
+          <h2 className="text-ink-muted self-start text-sm font-bold tracking-wide uppercase">
             {t('demo.drawing.describerPane')}
           </h2>
           {inProgress && (
             <div className="border-ink bg-toy-yellow w-full max-w-xl rounded-[28px] border-[6px] px-8 py-5 text-center shadow-[9px_9px_0_#1a1a2e]">
-              <div className="mb-1.5 text-sm font-bold tracking-widest opacity-55">
+              <div className="text-ink-muted mb-1.5 text-sm font-bold tracking-widest">
                 {t('flow.play.describeThis')}
               </div>
               <div className="text-[28px] font-bold md:text-[32px]">
@@ -213,7 +213,7 @@ export default function DrawingDemo() {
         </section>
 
         <section className="flex min-h-[320px] flex-1 flex-col items-center gap-4 md:min-h-0">
-          <h2 className="self-start text-sm font-bold tracking-wide uppercase opacity-55">
+          <h2 className="text-ink-muted self-start text-sm font-bold tracking-wide uppercase">
             {t('demo.drawing.watcherPane')}
           </h2>
           <DrawingBoard

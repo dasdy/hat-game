@@ -95,7 +95,7 @@ test(
       host.page.getByRole('button', { name: /Local2/ }),
     ).not.toBeVisible()
     await expect(
-      host.page.getByRole('button', { name: /Lock & start/ }),
+      host.page.getByRole('button', { name: /Lock teams & write words/ }),
     ).toBeVisible()
 
     await closePlayers([host, remote])

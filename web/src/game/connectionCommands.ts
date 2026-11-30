@@ -139,6 +139,11 @@ export function lockRoster(ctx: ConnectionCommandContext): boolean {
   return ctx.send({ type: 'lockRoster' })
 }
 
+/** Host-only, from Finished: back to the lobby with the same roster and settings. */
+export function rematch(ctx: ConnectionCommandContext): boolean {
+  return ctx.send({ type: 'rematch' })
+}
+
 export function submitEntry(
   ctx: ConnectionCommandContext,
   text: string,
@@ -333,6 +338,8 @@ export function sendCommand(
       return shuffleAssignments(ctx)
     case 'lockRoster':
       return lockRoster(ctx)
+    case 'rematch':
+      return rematch(ctx)
     case 'submitEntry':
       return submitEntry(ctx, (command.payload as SubmitEntryPayload).text)
     case 'editEntry': {

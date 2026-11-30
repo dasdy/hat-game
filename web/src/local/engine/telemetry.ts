@@ -56,23 +56,6 @@ function cloneTelemetry(telemetry: GameTelemetry): GameTelemetry {
 }
 
 /**
- * Credit one Easy-mode discard to a Describer's fumble tally (Butterfingers). Easy discards leave no
- * recap-log row, so — unlike Hard-mode penalties, which fold at confirm — the discard command calls
- * this live. Returns a new telemetry (immutable). Mirrors the Go describerStat(id).PenaltyCount++ in
- * Registry.Penalty's Easy branch.
- */
-export function creditDiscard(
-  telemetry: GameTelemetry,
-  describerId: string,
-): GameTelemetry {
-  const next = cloneTelemetry(telemetry)
-  const d = next.describers[describerId] ?? emptyDescriberTelemetry()
-  d.penaltyCount++
-  next.describers[describerId] = d
-  return next
-}
-
-/**
  * Fold the CONFIRMED (post-revision) Turn recap log into the Game-wide telemetry. Called at
  * confirm before the log is cleared — reading the final log is what makes a recap correction
  * update the tallies (ADR 0010). Easy-mode discards leave no log row, so their in-hand interval is
@@ -406,8 +389,7 @@ function lightningGuesserCallout(state: LocalEngineState): StatCallout | null {
 }
 
 /**
- * Butterfingers: most fumbles (Hard-mode Penalties or Easy-mode discards; see
- * DescriberTelemetry.penaltyCount). Omitted when nobody fumbled. Co-winners share the top count.
+ * Butterfingers: most fumbles (Hard-mode Penalties; see DescriberTelemetry.penaltyCount). Omitted when nobody fumbled. Co-winners share the top count.
  */
 function butterfingersCallout(state: LocalEngineState): StatCallout | null {
   const best = Math.max(

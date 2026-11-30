@@ -45,7 +45,7 @@ test(
     await expect(page).toHaveURL(/\?code=[A-Z0-9]+/)
     await expect(page.getByText('1 in the lobby')).toBeVisible()
     await expect(
-      page.getByRole('button', { name: /Lock & start/ }),
+      page.getByRole('button', { name: /Lock teams & write words/ }),
     ).toBeVisible()
 
     await page.reload()
@@ -54,7 +54,7 @@ test(
     })
     await expect(page.getByText('Host', { exact: true })).toBeVisible()
     await expect(
-      page.getByRole('button', { name: /Lock & start/ }),
+      page.getByRole('button', { name: /Lock teams & write words/ }),
     ).toBeVisible()
   },
 )
