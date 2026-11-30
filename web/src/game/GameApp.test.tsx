@@ -168,6 +168,23 @@ describe('GameApp routing', () => {
     expect(screen.getByRole('heading', { name: 'The Hat' })).toBeInTheDocument()
   })
 
+  it('re-translates a splash error after a language switch', async () => {
+    createGame.mockRejectedValue(new ApiError('CREATE_FAILED', { status: 500 }))
+    render(<GameApp />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Create game' }))
+    const alert = await screen.findByRole('alert')
+    const english = alert.textContent
+
+    await act(async () => {
+      await i18n.changeLanguage('uk')
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      i18n.t('errors:createFailed'),
+    )
+    expect(screen.getByRole('alert').textContent).not.toBe(english)
+  })
+
   it('returns to the splash and clears the error from the nickname screen', async () => {
     createGame.mockResolvedValue({
       id: 'g1',
