@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Pill } from '../ui/primitives'
+import { ChunkyButton } from '../ui/primitives'
 
 interface HandoffPromptProps {
   playerName: string
@@ -10,11 +10,11 @@ interface HandoffPromptProps {
 }
 
 /**
- * The "pass the device" prompt itself: avatar, who to pass to, and the explicit confirm tap.
- * {@link HandoffSplash} frames it on its own; the Turn changeover (Team switch layout A) puts it
- * on the paper card over the incoming unit's color.
+ * The "pass the device" prompt on a shared device: avatar, who to pass to, and the explicit
+ * confirm tap that activates the Player (issue 10). It shows before author-private or
+ * Describer-private data, always on the color takeover's paper card (`ChangeoverFrame`).
  */
-export function HandoffPrompt({
+export default function HandoffPrompt({
   playerName,
   actionLabel,
   avatarColor = '#ff5a5f',
@@ -47,27 +47,5 @@ export function HandoffPrompt({
         {t('flow.handoff.tapWhenHolding', { name: playerName })}
       </p>
     </div>
-  )
-}
-
-interface HandoffSplashProps extends HandoffPromptProps {
-  context?: string
-}
-
-/**
- * Neutral ready splash before author-private or Describer-private data flows on a shared device.
- * Requires an explicit tap to activatePlayer (issue 10).
- */
-export default function HandoffSplash({
-  context,
-  ...prompt
-}: HandoffSplashProps) {
-  return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-6 px-8 py-12 text-center [background:radial-gradient(circle_at_50%_36%,#fff,#fff6e0)]">
-      {context && (
-        <Pill className="bg-toy-blue text-ink text-base">{context}</Pill>
-      )}
-      <HandoffPrompt {...prompt} />
-    </section>
   )
 }

@@ -32,18 +32,34 @@ export function scoreUnits(view: GameView): ScoreUnit[] {
 }
 
 /**
+ * A Player's identity color: their Team's roster color in Teams, or in Free-for-all (and before a
+ * Player has a Team) their own roster-order color. Same rule as the boards and RunningScoreCard,
+ * so every handoff turns the color that unit carries everywhere else.
+ */
+export function playerUnitColor(view: GameView, playerId: string): string {
+  if (view.playFormat !== 'freeForAll') {
+    const teamId = view.players.find((player) => player.id === playerId)?.teamId
+    const teamIndex = view.teams.findIndex((team) => team.id === teamId)
+    if (teamIndex >= 0) {
+      return teamColor(teamIndex)
+    }
+  }
+  const index = view.players.findIndex((player) => player.id === playerId)
+  return teamColor(Math.max(0, index))
+}
+
+/**
  * The identity color of the unit whose Turn it is: the Team's roster color, or in Free-for-all the
- * Describer's own color. Same roster-order rule as the boards and RunningScoreCard, so the
- * changeover screen turns the color that unit carries everywhere else.
+ * Describer's own color.
  */
 export function activeUnitColor(view: GameView): string {
   const turn = view.turn
   if (!turn) {
     return teamColor(0)
   }
-  const index =
-    view.playFormat === 'freeForAll'
-      ? view.players.findIndex((player) => player.id === turn.describerId)
-      : view.teams.findIndex((team) => team.id === turn.teamId)
+  if (view.playFormat === 'freeForAll') {
+    return playerUnitColor(view, turn.describerId)
+  }
+  const index = view.teams.findIndex((team) => team.id === turn.teamId)
   return teamColor(Math.max(0, index))
 }

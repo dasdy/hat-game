@@ -7,15 +7,87 @@ import GameInfoDrawer from './GameInfoDrawer'
 import PlayLeaveButton from './PlayLeaveButton'
 import { roundLabel, ruleHintKey, ruleKeyForView } from './playUtils'
 
+/** The yellow pill at the top left of a changeover: the Round, or the stage before Play. */
+export function ChangeoverPill({ children }: { children: ReactNode }) {
+  return (
+    <span className="border-ink bg-toy-yellow text-ink rounded-full border-[3px] px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e]">
+      {children}
+    </span>
+  )
+}
+
 /**
- * The changeover between Turns (Team switch layout A, "color takeover"): the whole table turns
- * the incoming unit's color, so across a room or over a call the switch reads before anyone reads
- * a word. One paper card carries the unit, the Describer, and the action, so text never sits on a
- * toy color; the Team name is always written out, so the change is never shown by color alone.
- * The score sits in a bottom strip and Game info behind an ⓘ button.
+ * The "color takeover" frame every shared-device handoff uses: the whole table turns the incoming
+ * unit's color and one paper card carries the text, so text never sits on a toy color. The slots
+ * let the Turn changeover add Game chrome (pills, rule hint, score strip) and let the submission
+ * handoff, which runs before Play, leave it out.
+ */
+export function ChangeoverFrame({
+  color,
+  topStart,
+  topEnd,
+  kicker,
+  note,
+  bottom,
+  children,
+  onLeave,
+}: {
+  color: string
+  topStart?: ReactNode
+  topEnd?: ReactNode
+  /** Written-out unit name above the card body, so the change is never shown by color alone. */
+  kicker?: ReactNode
+  /** A dashed-rule footnote at the bottom of the card. */
+  note?: ReactNode
+  /** Content below the card, e.g. the score strip. */
+  bottom?: ReactNode
+  children: ReactNode
+  onLeave?: () => void
+}) {
+  return (
+    <section
+      className="flex min-h-full flex-col gap-5 px-4 pt-14 pb-6 transition-colors duration-500 motion-reduce:transition-none sm:px-8"
+      style={{ background: color }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {topStart ?? <span />}
+        {topEnd}
+      </div>
+
+      <div className="flex flex-1 items-center justify-center">
+        <div className="border-ink flex w-full max-w-md flex-col items-center gap-4 rounded-[28px] border-[5px] bg-white px-6 py-7 text-center shadow-[8px_8px_0_#1a1a2e]">
+          {kicker && (
+            <div className="text-sm font-bold tracking-wide uppercase opacity-60">
+              {kicker}
+            </div>
+          )}
+          {children}
+          {note && (
+            <p className="border-ink/15 w-full border-t-2 border-dashed pt-3 text-sm font-medium opacity-60">
+              {note}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {bottom}
+      {onLeave && (
+        <div className="flex justify-center">
+          <PlayLeaveButton onLeave={onLeave} className="" />
+        </div>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The changeover between Turns (Team switch layout A): the color takeover over the incoming unit's
+ * color, with the Round and Hat pills, the Team name written out, the Round's rule hint, and the
+ * score in a bottom strip. Game info sits behind an ⓘ button.
  *
- * Both the local "pass the device" handoff and the online "waiting for X to start" panel render
- * inside it. PlayView skips its global Hat pill and floating info button for this screen.
+ * The local "pass the device" handoff (before a Turn and before the recap) and the online "waiting
+ * for X to start" panel render inside it. PlayView skips its global Hat pill and floating info
+ * button for this screen.
  */
 export default function TurnChangeover({
   view,
@@ -36,62 +108,49 @@ export default function TurnChangeover({
   }))
 
   return (
-    <section
-      className="flex min-h-full flex-col gap-5 px-4 pt-14 pb-6 transition-colors duration-500 motion-reduce:transition-none sm:px-8"
-      style={{ background: activeUnitColor(view) }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="border-ink bg-toy-yellow text-ink rounded-full border-[3px] px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e]">
-          {roundLabel(view, t)}
-        </span>
+    <ChangeoverFrame
+      color={activeUnitColor(view)}
+      topStart={<ChangeoverPill>{roundLabel(view, t)}</ChangeoverPill>}
+      topEnd={
         <div className="flex items-center gap-2">
           <span className="border-ink rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e]">
             {t('flow.play.hatLeft', { count: view.hatSize })}
           </span>
           <GameInfoDrawer view={view} inline />
         </div>
-      </div>
-
-      <div className="flex flex-1 items-center justify-center">
-        <div className="border-ink flex w-full max-w-md flex-col items-center gap-4 rounded-[28px] border-[5px] bg-white px-6 py-7 text-center shadow-[8px_8px_0_#1a1a2e]">
-          {!isFFA && activeTeam && (
-            <div className="text-sm font-bold tracking-wide uppercase opacity-60">
-              {t('flow.switch.unitTurn', { name: activeTeam.name })}
-            </div>
-          )}
-          {children}
-          <p className="border-ink/15 w-full border-t-2 border-dashed pt-3 text-sm font-medium opacity-60">
-            {t(ruleHintKey(ruleKeyForView(view)))}
-          </p>
-        </div>
-      </div>
-
-      <ul
-        aria-label={t('flow.recap.runningScore')}
-        className="flex flex-wrap justify-center gap-2"
-      >
-        {units.map((unit) => (
-          <li
-            key={unit.id}
-            className={`border-ink flex items-center gap-2 rounded-full border-[3px] bg-white px-3 py-1 text-sm font-semibold ${
-              unit.id === activeUnitId ? 'shadow-[3px_3px_0_#1a1a2e]' : ''
-            }`}
-          >
-            <span
-              aria-hidden
-              className="border-ink h-3 w-3 rounded-full border-2"
-              style={{ background: unit.color }}
-            />
-            {unit.name}
-            <b className="tabular-nums">{view.scores[unit.id] ?? 0}</b>
-          </li>
-        ))}
-      </ul>
-      {onLeave && (
-        <div className="flex justify-center">
-          <PlayLeaveButton onLeave={onLeave} className="" />
-        </div>
-      )}
-    </section>
+      }
+      kicker={
+        !isFFA && activeTeam
+          ? t('flow.switch.unitTurn', { name: activeTeam.name })
+          : undefined
+      }
+      note={t(ruleHintKey(ruleKeyForView(view)))}
+      bottom={
+        <ul
+          aria-label={t('flow.recap.runningScore')}
+          className="flex flex-wrap justify-center gap-2"
+        >
+          {units.map((unit) => (
+            <li
+              key={unit.id}
+              className={`border-ink flex items-center gap-2 rounded-full border-[3px] bg-white px-3 py-1 text-sm font-semibold ${
+                unit.id === activeUnitId ? 'shadow-[3px_3px_0_#1a1a2e]' : ''
+              }`}
+            >
+              <span
+                aria-hidden
+                className="border-ink h-3 w-3 rounded-full border-2"
+                style={{ background: unit.color }}
+              />
+              {unit.name}
+              <b className="tabular-nums">{view.scores[unit.id] ?? 0}</b>
+            </li>
+          ))}
+        </ul>
+      }
+      onLeave={onLeave}
+    >
+      {children}
+    </ChangeoverFrame>
   )
 }

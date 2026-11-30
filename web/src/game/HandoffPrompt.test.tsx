@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import HandoffSplash from './HandoffSplash'
+import HandoffPrompt from './HandoffPrompt'
 
 afterEach(() => {
   cleanup()
@@ -11,10 +11,10 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-describe('HandoffSplash', () => {
+describe('HandoffPrompt', () => {
   it('prompts to pass the device to the named player and confirms on tap', () => {
     const onConfirm = vi.fn()
-    render(<HandoffSplash playerName="Theo" onConfirm={onConfirm} />)
+    render(<HandoffPrompt playerName="Theo" onConfirm={onConfirm} />)
 
     expect(screen.getByText('Pass the device to')).toBeInTheDocument()
     expect(
@@ -27,17 +27,15 @@ describe('HandoffSplash', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('renders the optional context pill and a custom action label', () => {
+  it('renders a custom action label', () => {
     render(
-      <HandoffSplash
+      <HandoffPrompt
         playerName="Iris"
-        context="Submission"
         actionLabel="Start describing"
         onConfirm={vi.fn()}
       />,
     )
 
-    expect(screen.getByText('Submission')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Start describing' }),
     ).toBeInTheDocument()

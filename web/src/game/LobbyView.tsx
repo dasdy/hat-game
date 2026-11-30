@@ -210,7 +210,7 @@ export default function LobbyView({
         </div>
 
         <aside className="lg:border-ink contents lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)] lg:flex-col lg:rounded-[22px] lg:border-[5px] lg:bg-white lg:shadow-[6px_6px_0_#1a1a2e]">
-          <div className="border-ink lg:border-ink/20 order-1 rounded-[18px] border-4 bg-white px-4 py-3 shadow-[4px_4px_0_#1a1a2e] lg:rounded-none lg:border-0 lg:border-b-4 lg:border-dashed lg:px-5 lg:py-4 lg:shadow-none">
+          <div className="border-ink lg:border-ink/20 order-1 rounded-[18px] border-4 bg-white px-4 py-3 shadow-[4px_4px_0_#1a1a2e] lg:rounded-t-[17px] lg:rounded-b-none lg:border-0 lg:border-b-4 lg:border-dashed lg:px-5 lg:py-4 lg:shadow-none">
             <LobbyInvite
               isLocal={isLocal}
               joinCode={joinCode}

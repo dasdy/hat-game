@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   MAX_TURN_DURATION_SEC,
@@ -97,6 +97,16 @@ export default function TurnLengthControl({
     setDraft(null)
   }
   const open = hostControls && draft !== null
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  // In the lg host rail the editor opens in flow inside a scrolling column, so bring it into view.
+  useEffect(() => {
+    const dialog = dialogRef.current
+    // jsdom has no scrollIntoView.
+    if (open && dialog && typeof dialog.scrollIntoView === 'function') {
+      dialog.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open])
 
   const chip = (
     <TurnLengthsChip
@@ -157,9 +167,10 @@ export default function TurnLengthControl({
       )}
       {draft && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-label={t('flow.lobby.turnLengthPerRound')}
-          className="border-ink z-20 mt-3 w-full rounded-[22px] border-[5px] bg-white p-4 shadow-[6px_6px_0_#1a1a2e] sm:absolute sm:bottom-full sm:left-0 sm:mt-0 sm:mb-3 sm:w-[360px]"
+          className="border-ink z-20 mt-3 w-full rounded-[22px] border-[5px] bg-white p-4 shadow-[6px_6px_0_#1a1a2e] sm:absolute sm:bottom-full sm:left-0 sm:mt-0 sm:mb-3 sm:w-[360px] lg:static lg:mt-3 lg:mb-2 lg:w-full"
         >
           <div className="text-sm font-bold">
             {t('flow.lobby.turnLengthPerRound')}

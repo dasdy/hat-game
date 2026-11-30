@@ -188,6 +188,26 @@ export const submissionView: GameView = baseView({
   },
 })
 
+/**
+ * Shared-device submission: Mara (active) is done and Theo, seated on the same device, is not, so
+ * SubmissionView routes to the color-takeover handoff for Theo.
+ */
+export const submissionHandoffView: GameView = baseView({
+  stage: 'submission',
+  youId: 'p1',
+  seatedPlayerIds: ['p1', 'p2'],
+  submissionProgress: {
+    doneCount: 1,
+    totalPlayers: 4,
+    players: [
+      { playerId: 'p1', count: 5, done: true },
+      { playerId: 'p2', count: 0, done: false },
+      { playerId: 'p3', count: 0, done: false },
+      { playerId: 'p4', count: 0, done: false },
+    ],
+  },
+})
+
 function playView(overrides: Partial<GameView>): GameView {
   return baseView({
     stage: 'play',

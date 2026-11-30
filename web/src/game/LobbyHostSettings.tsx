@@ -31,9 +31,12 @@ interface LobbyHostSettingsProps {
  */
 function SettingRow({
   label,
+  wide = false,
   children,
 }: {
   label: string
+  /** Give the control the row's full width in the rail, for controls that expand in place. */
+  wide?: boolean
   children: ReactNode
 }) {
   const id = useId()
@@ -42,7 +45,11 @@ function SettingRow({
       <div id={id} className="text-sm font-semibold opacity-60">
         {label}
       </div>
-      <div role="group" aria-labelledby={id} className="min-w-0">
+      <div
+        role="group"
+        aria-labelledby={id}
+        className={`min-w-0 ${wide ? 'lg:basis-full' : ''}`}
+      >
         {children}
       </div>
     </div>
@@ -213,7 +220,7 @@ export default function LobbyHostSettings({
           }}
         />
       </SettingRow>
-      <SettingRow label={t('flow.lobby.turnLength')}>
+      <SettingRow label={t('flow.lobby.turnLength')} wide>
         <TurnLengthControl
           turnDurationsSec={view.turnDurationsSec}
           round2Mode={view.round2Mode}

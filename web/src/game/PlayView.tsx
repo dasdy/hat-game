@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import type { CanvasView } from './connection'
 import { currentTurnDurationSec, type GameView } from './gameView'
-import HandoffSplash, { HandoffPrompt } from './HandoffSplash'
+import HandoffPrompt from './HandoffPrompt'
 import { activeUnitColor } from './scoreUnits'
 import TurnRecapView from './TurnRecapView'
 import { playRoute } from './playPhase'
@@ -154,14 +154,16 @@ function PlayViewBody({
 
     if (needsRecapHandoff) {
       return (
-        <HandoffSplash
-          playerName={describerName}
-          context={roundLabel(view, t)}
-          actionLabel={t('flow.recap.confirmHandoff')}
-          onConfirm={() => {
-            actions.activatePlayer(turn.describerId)
-          }}
-        />
+        <TurnChangeover view={view}>
+          <HandoffPrompt
+            playerName={describerName}
+            actionLabel={t('flow.recap.confirmHandoff')}
+            avatarColor={activeUnitColor(view)}
+            onConfirm={() => {
+              actions.activatePlayer(turn.describerId)
+            }}
+          />
+        </TurnChangeover>
       )
     }
 
