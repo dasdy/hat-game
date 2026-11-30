@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { emptyCanvasView } from '../drawing/canvasStore'
 import type { CanvasView } from '../game/connection'
 import type { GameActions } from '../game/gameActions'
@@ -29,14 +29,25 @@ export function useLocalGame(
   const [canvas, setCanvas] = useState<CanvasView>(emptyCanvasView)
   const transportRef = useRef<LocalEngineTransport | null>(null)
 
-  useLocalReaper(onDiscarded)
+  // Latest-ref so a new onDiscarded identity (e.g. a parent useCallback over `t`, which changes
+  // on a language switch) never re-runs the transport effect. Re-running it with resume=false
+  // would create a fresh game and persist it over the current one.
+  const onDiscardedRef = useRef(onDiscarded)
+  useEffect(() => {
+    onDiscardedRef.current = onDiscarded
+  })
+  const discard = useCallback(() => {
+    onDiscardedRef.current()
+  }, [])
+
+  useLocalReaper(discard)
 
   useEffect(() => {
     const transport = resume
       ? restoreLocalEngineTransport()
       : createLocalEngineTransport(hostNickname)
     if (!transport) {
-      onDiscarded()
+      discard()
       return
     }
     transportRef.current = transport
@@ -52,7 +63,7 @@ export function useLocalGame(
       unsubscribe()
       transportRef.current = null
     }
-  }, [hostNickname, resume, onDiscarded])
+  }, [hostNickname, resume, discard])
 
   const actions = useMemo(
     () =>

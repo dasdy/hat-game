@@ -1,8 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api'
 import i18n from '../i18n'
-import { LOCAL_GAME_KEY, writeLocalGame } from '../local/localGameStorage'
+import {
+  LOCAL_GAME_KEY,
+  readLocalGame,
+  writeLocalGame,
+} from '../local/localGameStorage'
 import { createLocalGame, toPersisted } from '../local/localEngine'
 import { writeNickname } from '../storage'
 import GameApp from './GameApp'
@@ -187,6 +191,20 @@ describe('GameApp routing', () => {
       await screen.findByRole('heading', { name: 'Lobby' }),
     ).toBeInTheDocument()
     expect(localStorage.getItem(LOCAL_GAME_KEY)).toBeTruthy()
+  })
+
+  it('keeps the local game when the language changes', async () => {
+    render(<GameApp />)
+    fireEvent.click(screen.getByRole('button', { name: 'Play on this device' }))
+    await screen.findByRole('heading', { name: 'Lobby' })
+    const before = readLocalGame()
+    expect(before).not.toBeNull()
+
+    await act(async () => {
+      await i18n.changeLanguage('uk')
+    })
+
+    expect(readLocalGame()?.id).toBe(before?.id)
   })
 
   it('offers Resume when a persisted local game exists', () => {
