@@ -26,6 +26,7 @@ export const noopActions: GameActions = {
   resetAssignments: noop,
   shuffleAssignments: noop,
   lockRoster: noop,
+  rematch: noop,
   submitEntry: noop,
   editEntry: noop,
   removeEntry: noop,

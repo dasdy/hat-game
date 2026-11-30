@@ -244,11 +244,8 @@ func (r *Registry) Penalty(gameID, playerID string, seatEpoch ...uint64) (GotItR
 			game.Hat = append(game.Hat, returned)
 			domain.ShuffleEntries(game.Hat, r.shuffle)
 			game.CurrentEntry = nil
-			// Easy discards leave no recap row, so the Butterfingers fumble tally is credited to the
-			// current Describer live here (Hard-mode Penalties fold from the log instead, telemetry.go).
-			if game.DescriberID != "" {
-				game.CreditDescriberDiscard()
-			}
+			// An Easy discard costs nothing, so it is not a fumble: Butterfingers counts Hard-mode
+			// Penalties only (folded from the confirmed log, telemetry.go).
 			r.recordProgressLocked(game)
 			result := r.resolveEntryOutcomeLocked(game, now)
 			result.Seq = game.nextEventSeq()

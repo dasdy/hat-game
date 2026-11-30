@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createGame, resolveCode } from '../api'
-import LanguageSwitcher from '../components/LanguageSwitcher'
+import { LanguageSlotProvider } from '../components/LanguageSlot'
 import { translateApiError } from '../i18n/translateApiError'
 import { DEV_INDEX_PATH } from '../devRoutes'
 import { clearLocalGame } from '../local/localGameStorage'
@@ -16,7 +16,13 @@ import SplashView from './SplashView'
 
 type Phase =
   | { name: 'splash' }
-  | { name: 'nickname'; gameId: string; joinCode: string; link: string }
+  | {
+      name: 'nickname'
+      gameId: string
+      joinCode: string
+      link: string
+      createdByYou?: boolean
+    }
   | {
       name: 'lobby'
       gameId: string
@@ -127,6 +133,7 @@ export default function GameApp() {
         gameId: game.id,
         joinCode: game.joinCode,
         link: game.link,
+        createdByYou: true,
       })
     } catch (err) {
       setError({ kind: 'api', cause: err })
@@ -182,67 +189,66 @@ export default function GameApp() {
       {import.meta.env.DEV && (
         <a
           href={DEV_INDEX_PATH}
-          className="bg-cream/80 text-ink absolute top-4 left-4 z-10 rounded-lg px-2.5 py-1 text-xs font-bold underline opacity-60 hover:opacity-100"
+          className="bg-cream/80 text-ink-muted hover:text-ink absolute top-4 left-4 z-10 rounded-lg px-2.5 py-1 text-[13px] font-bold underline"
         >
           dev
         </a>
       )}
 
-      <div className="bg-cream/80 absolute top-4 right-4 z-10 rounded-lg px-2.5 py-1">
-        <LanguageSwitcher />
-      </div>
+      <LanguageSlotProvider>
+        {phase.name === 'splash' && (
+          <SplashView
+            initialCode={codeFromUrl()}
+            busy={busy}
+            error={
+              error === null
+                ? null
+                : error.kind === 'idleEnded'
+                  ? t('flow.local.idleEnded')
+                  : translateApiError(error.cause)
+            }
+            hasResumableGame={hasResumableGame}
+            onCreate={() => void handleCreate()}
+            onJoin={(code) => void handleJoin(code)}
+            onPlayLocal={handlePlayLocal}
+            onResumeLocal={handleResumeLocal}
+            onAbandonResumableGame={handleAbandonResumableGame}
+          />
+        )}
 
-      {phase.name === 'splash' && (
-        <SplashView
-          initialCode={codeFromUrl()}
-          busy={busy}
-          error={
-            error === null
-              ? null
-              : error.kind === 'idleEnded'
-                ? t('flow.local.idleEnded')
-                : translateApiError(error.cause)
-          }
-          hasResumableGame={hasResumableGame}
-          onCreate={() => void handleCreate()}
-          onJoin={(code) => void handleJoin(code)}
-          onPlayLocal={handlePlayLocal}
-          onResumeLocal={handleResumeLocal}
-          onAbandonResumableGame={handleAbandonResumableGame}
-        />
-      )}
+        {phase.name === 'nickname' && (
+          <NicknameView
+            joinCode={phase.joinCode}
+            createdByYou={phase.createdByYou}
+            initialNickname={readNickname()}
+            onConfirm={handleConfirm}
+            onBack={backToSplashFromNickname}
+          />
+        )}
 
-      {phase.name === 'nickname' && (
-        <NicknameView
-          joinCode={phase.joinCode}
-          initialNickname={readNickname()}
-          onConfirm={handleConfirm}
-          onBack={backToSplashFromNickname}
-        />
-      )}
+        {phase.name === 'lobby' && (
+          <GameRouter
+            gameId={phase.gameId}
+            joinCode={phase.joinCode}
+            link={phase.link}
+            nickname={phase.nickname}
+            onLeave={() => {
+              leaveOnlineGame(phase.gameId)
+            }}
+          />
+        )}
 
-      {phase.name === 'lobby' && (
-        <GameRouter
-          gameId={phase.gameId}
-          joinCode={phase.joinCode}
-          link={phase.link}
-          nickname={phase.nickname}
-          onLeave={() => {
-            leaveOnlineGame(phase.gameId)
-          }}
-        />
-      )}
-
-      {phase.name === 'local' && (
-        <LocalGameRouter
-          hostNickname={defaultHostNickname()}
-          resume={phase.resume}
-          onLeave={() => {
-            refreshSplash()
-          }}
-          onDiscarded={handleLocalDiscarded}
-        />
-      )}
+        {phase.name === 'local' && (
+          <LocalGameRouter
+            hostNickname={defaultHostNickname()}
+            resume={phase.resume}
+            onLeave={() => {
+              refreshSplash()
+            }}
+            onDiscarded={handleLocalDiscarded}
+          />
+        )}
+      </LanguageSlotProvider>
     </div>
   )
 }

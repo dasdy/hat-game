@@ -40,7 +40,7 @@ describe('HandoffScreen', () => {
 
     expect(screen.getByText('Now playing: Team Blue')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Start my turn/ }),
+      screen.getByRole('button', { name: /^I'm .+ ▶$/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
   })

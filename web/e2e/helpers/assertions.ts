@@ -12,7 +12,7 @@ export async function expectWaitingForHost(page: Page): Promise<void> {
 
 export async function expectNoLockRoster(page: Page): Promise<void> {
   await expect(
-    page.getByRole('button', { name: /Lock & start/ }),
+    page.getByRole('button', { name: /Lock teams & write words/ }),
   ).not.toBeVisible()
 }
 
@@ -99,7 +99,7 @@ export async function expectRound2Mode(
 export async function expectFinished(page: Page): Promise<void> {
   await expect(page.getByText('Game over')).toBeVisible({ timeout: 30_000 })
   await expect(
-    page.getByRole('heading', { name: /wins!|tie for the win/ }),
+    page.getByRole('heading', { name: /The win goes to|tie for the win/ }),
   ).toBeVisible()
 }
 

@@ -4,7 +4,12 @@ import type { GameView } from '../gameView'
 import { ScoreColumn } from '../ScoreColumn'
 import { scoreUnits } from '../scoreUnits'
 import { teamColor } from '../teamColors'
+import HatTip from './HatTip'
 import { roundLabelForRound, useCountdown } from './playUtils'
+
+/** Bars rise one after another, left to right, in roster order. */
+const RISE_STAGGER_MS = 90
+const RISE_START_MS = 220
 
 export default function IntermissionBoard({
   view,
@@ -25,25 +30,28 @@ export default function IntermissionBoard({
   const hasNextRound = nextRound <= 3
 
   const units = scoreUnits(view)
-  const maxRoundScore = Math.max(
-    1,
-    ...units.map((unit) => subtotals[unit.id] ?? 0),
-  )
+  const roundScores = units.map((unit) => subtotals[unit.id] ?? 0)
+  const best = Math.max(...roundScores)
+  const leaders = units.filter((_, index) => roundScores[index] === best)
+  const maxRoundScore = Math.max(1, ...roundScores)
   const maxHeight = 200
 
   return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-6 px-8 py-9 text-center">
-      <div>
-        <div className="text-[17px] font-semibold opacity-50">
-          {t('flow.intermission.complete', { round: finishedRound })}
-        </div>
-        <h2 className="text-[42px] font-bold">
-          {t('flow.intermission.heading')}
+    <section className="flex min-h-full flex-col items-center justify-center gap-6 px-4 py-9 text-center sm:px-8">
+      <div className="flex flex-col items-center gap-1">
+        <HatTip />
+        <h2 className="text-[36px] leading-tight font-bold text-balance motion-safe:[animation:tbstamp_460ms_cubic-bezier(0.16,1,0.3,1)] motion-reduce:[animation:tbfade_200ms_ease-out] sm:text-[42px]">
+          {t('flow.intermission.heading', { round: finishedRound })}
         </h2>
+        <p className="text-ink-muted text-[19px] font-bold text-balance">
+          {leaders.length === 1
+            ? t('flow.intermission.roundWinner', { name: leaders[0].name })
+            : t('flow.intermission.roundTie')}
+        </p>
       </div>
       <div className="flex flex-wrap items-end justify-center gap-[22px]">
         {units.map((unit, index) => {
-          const roundScore = subtotals[unit.id] ?? 0
+          const roundScore = roundScores[index]
           return (
             <ScoreColumn
               key={unit.id}
@@ -52,17 +60,18 @@ export default function IntermissionBoard({
               score={roundScore}
               height={Math.max(72, (roundScore / maxRoundScore) * maxHeight)}
               chips={unit.chips}
+              riseDelayMs={RISE_START_MS + index * RISE_STAGGER_MS}
             />
           )
         })}
       </div>
       <div className="flex flex-col items-center gap-1">
         <div className="text-4xl font-bold tabular-nums">{remaining}</div>
-        <div className="text-sm font-semibold opacity-55">
+        <div className="text-ink-muted text-sm font-semibold">
           {t('flow.play.nextRoundIn')}
         </div>
         {hasNextRound && (
-          <div className="text-sm font-bold opacity-70">
+          <div className="text-ink-muted text-sm font-bold">
             {t('flow.intermission.nextUp', {
               label: roundLabelForRound(view, t, nextRound),
             })}

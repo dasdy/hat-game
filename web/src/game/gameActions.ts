@@ -17,6 +17,7 @@ type GameCommandMethod =
   | 'resetAssignments'
   | 'shuffleAssignments'
   | 'lockRoster'
+  | 'rematch'
   | 'submitEntry'
   | 'editEntry'
   | 'removeEntry'
@@ -95,6 +96,7 @@ export function bindGameActions(
     resetAssignments: send((c) => c.resetAssignments()),
     shuffleAssignments: send((c) => c.shuffleAssignments()),
     lockRoster: send((c) => c.lockRoster()),
+    rematch: send((c) => c.rematch()),
     submitEntry: send((c, text) => c.submitEntry(text)),
     editEntry: send((c, id, text) => c.editEntry(id, text)),
     removeEntry: send((c, id) => c.removeEntry(id)),
@@ -152,6 +154,7 @@ export function guardGameActions(
     resetAssignments: guard(actions.resetAssignments),
     shuffleAssignments: guard(actions.shuffleAssignments),
     lockRoster: guard(actions.lockRoster),
+    rematch: guard(actions.rematch),
     submitEntry: guard(actions.submitEntry),
     editEntry: guard(actions.editEntry),
     removeEntry: guard(actions.removeEntry),

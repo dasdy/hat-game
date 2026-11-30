@@ -101,13 +101,15 @@ describe('localEngine fun-stats telemetry (issues 79, 80)', () => {
     })
   })
 
-  it('counts Easy discards live in the Describer Butterfingers tally', () => {
+  it('never counts an Easy discard as a Butterfingers fumble', () => {
     let state = startedTurn(reachPlay(['космодром', 'бутерброд'])) // Easy default
-    const describer = state.describerId
-    // Two discards: the Entry returns to the Hat and is redrawable, each fumble counting once.
+    // A discard costs nothing (ADR 0014), so it must not earn the fumble award either.
     state = apply(state, { type: 'penalty' }, BASE_NOW + 1000)
     state = apply(state, { type: 'penalty' }, BASE_NOW + 2000)
-    expect(state.telemetry.describers[describer].penaltyCount).toBe(2)
+    const fumbles = Object.values(state.telemetry.describers).map(
+      (stat) => stat.penaltyCount,
+    )
+    expect(fumbles.every((count) => count === 0)).toBe(true)
   })
 
   it('folds a Hard penalty into Butterfingers and drops one reverted to Got it', () => {

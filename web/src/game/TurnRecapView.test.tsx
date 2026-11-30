@@ -23,7 +23,10 @@ describe('TurnRecapView', () => {
       />,
     )
     expect(screen.getByText('Marie Curie')).toBeInTheDocument()
-    expect(screen.getByText(/next turn/i)).toBeInTheDocument()
+    // The confirm button is green and says what it settles (critique 2026-11-30, issue 6).
+    expect(
+      screen.getByRole('button', { name: /^Confirm \+\d+ for .+ ▶$/ }),
+    ).toBeInTheDocument()
     // Recap names which Round/mode it belongs to (issue 74).
     expect(screen.getByText('Round 1 · Alias')).toBeInTheDocument()
   })
@@ -42,6 +45,81 @@ describe('TurnRecapView', () => {
     )
     expect(screen.getByText(/words stay secret/i)).toBeInTheDocument()
     expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
+  })
+
+  it('tells non-Describers who they are waiting for and when the recap auto-confirms', () => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({
+          youId: 'p2',
+          recapDeadline: Date.now() + 12_000,
+          turnRecap: { turnScore: 2, wordsReturning: 0 },
+        })}
+        actions={mockGameActions()}
+        isDescriber={false}
+        onLeave={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Waiting for Mara to confirm…/,
+    )
+    expect(screen.getByText(/Auto-confirms in 1[12]s/)).toBeInTheDocument()
+  })
+
+  it('hides the auto-confirm countdown when there is no deadline (local game)', () => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({
+          youId: 'p2',
+          recapDeadline: null,
+          turnRecap: { turnScore: 2, wordsReturning: 0 },
+        })}
+        actions={mockGameActions()}
+        isDescriber={false}
+        onLeave={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/Waiting for Mara to confirm…/)).toBeInTheDocument()
+    expect(screen.queryByText(/Auto-confirms/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    {
+      name: 'a timeout',
+      recap: { reason: 'timeout' as const, turnScore: 1, wordsReturning: 1 },
+      round: 1,
+      headline: 'Time!',
+    },
+    {
+      name: 'an emptied Hat that ends the Round',
+      recap: { reason: 'hatEmpty' as const, turnScore: 3, wordsReturning: 0 },
+      round: 1,
+      headline: 'Hat empty — Round 1 done!',
+    },
+    {
+      name: 'an emptied Hat on the final Round',
+      recap: { reason: 'hatEmpty' as const, turnScore: 3, wordsReturning: 0 },
+      round: 3,
+      headline: 'Hat empty — that was the last Round!',
+    },
+    {
+      name: 'an emptied Hat with Entries still coming back',
+      recap: { reason: 'hatEmpty' as const, turnScore: 1, wordsReturning: 2 },
+      round: 1,
+      headline: 'Hat empty for now!',
+    },
+  ])('headlines $name from the recap reason', ({ recap, round, headline }) => {
+    render(
+      <TurnRecapView
+        view={turnRecapView({ round, turnRecap: recap })}
+        actions={mockGameActions()}
+        isDescriber={false}
+        onLeave={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      headline,
+    )
   })
 
   it.each([
@@ -92,7 +170,8 @@ describe('TurnRecapView', () => {
         onLeave={vi.fn()}
       />,
     )
-    // The missed row is editable: it exposes the outcome controls like any other row.
+    // The missed row is labelled and editable: it exposes the outcome controls like any other row.
+    expect(screen.getByText('missed')).toBeInTheDocument()
     expect(screen.getByText('back in hat')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Got' }))
     expect(act.reviseTurnOutcome).toHaveBeenCalledWith([

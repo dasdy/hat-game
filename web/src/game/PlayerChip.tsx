@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RosterPlayer } from './protocol'
 import { useLobbySelectionContext } from './useLobbySelectionContext'
+import InlineConfirm from '../ui/InlineConfirm'
 import { CloseIcon } from '../ui/primitives'
 
 interface PlayerChipProps {
@@ -44,6 +45,10 @@ export default function PlayerChip({
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState(player.nickname)
 
+  // Kick asks first, in place: the chip becomes the confirm, with Keep as the safe primary.
+  const [confirmingKick, setConfirmingKick] = useState(false)
+  const refocusKick = useRef(false)
+
   // While editing, freeze pick/drag so the two interactions can't fight.
   const canPick = !readOnly && !editing && canPickChip(player)
   const isMoving = isPicked && player.teamId !== ''
@@ -64,7 +69,7 @@ export default function PlayerChip({
   const container = `${
     isChip
       ? 'inline-flex items-center gap-1.5 rounded-[14px] px-3.5 py-2 text-base'
-      : 'flex w-full items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-lg'
+      : 'flex w-full items-center gap-1.5 rounded-[14px] px-2.5 py-2 text-base lg:gap-2 lg:px-3.5 lg:py-2.5 lg:text-lg'
   } ${isYou ? 'font-bold' : 'font-semibold'} ${
     isPicked
       ? 'border-[3px] border-[#3d8bff] bg-[#e8f2ff] shadow-[0_0_0_2px_rgba(61,139,255,0.25)]'
@@ -105,6 +110,25 @@ export default function PlayerChip({
     )
   }
 
+  if (confirmingKick && canKickPlayer(player)) {
+    return (
+      <InlineConfirm
+        className={isChip ? 'inline-block max-w-72' : 'w-full'}
+        message={t('flow.lobby.kickConfirm', { name: player.nickname })}
+        confirmLabel={t('flow.lobby.kickConfirmYes')}
+        cancelLabel={t('flow.lobby.kickConfirmNo')}
+        onConfirm={() => {
+          setConfirmingKick(false)
+          kickPlayer(player.id)
+        }}
+        onCancel={() => {
+          refocusKick.current = true
+          setConfirmingKick(false)
+        }}
+      />
+    )
+  }
+
   return (
     <div className={container}>
       <button
@@ -131,31 +155,39 @@ export default function PlayerChip({
               }
             : undefined
         }
-        className={`min-w-0 bg-transparent text-left ${
+        className={`min-w-0 truncate bg-transparent text-left ${
           isChip ? '' : 'flex-1'
         } ${canPick ? 'cursor-grab' : 'cursor-default'}`}
       >
         {player.nickname}
         {!player.connected && (
-          <span className="ml-2 text-xs font-semibold opacity-55">
+          <span className="text-ink-muted ml-2 text-[13px] font-semibold">
             {t('flow.lobby.offline')}
           </span>
         )}
       </button>
       {isPicked && isMoving ? (
-        <span className="border-ink text-ink rounded-lg border-2 bg-[#3d8bff] px-2 py-0.5 text-xs font-bold">
+        <span className="border-ink text-ink shrink-0 rounded-lg border-2 bg-[#3d8bff] px-2 py-0.5 text-[13px] font-bold">
           {t('flow.lobby.moving')}
         </span>
       ) : isPicked ? (
-        <span className="text-ink rounded-lg border-2 border-[#3d8bff] bg-white px-2 py-0.5 text-xs font-bold">
+        <span className="text-ink shrink-0 rounded-lg border-2 border-[#3d8bff] bg-white px-2 py-0.5 text-[13px] font-bold">
           {t('flow.lobby.selected')}
         </span>
       ) : player.isHost ? (
-        <span className="border-ink bg-toy-yellow rounded-lg border-2 px-2 py-px text-[13px] font-semibold">
-          {t('flow.lobby.host')}
+        // On a phone two Team cards share the width, so the badge shrinks to the crown alone and
+        // the nickname keeps the room ("ОРГАНІЗАТОР" filled the whole row).
+        <span
+          title={t('flow.lobby.host')}
+          className="border-ink bg-toy-yellow shrink-0 rounded-lg border-2 px-1.5 py-px text-[13px] font-semibold lg:px-2"
+        >
+          <span className="max-lg:sr-only">{t('flow.lobby.host')}</span>
+          <span aria-hidden className="lg:hidden">
+            👑
+          </span>
         </span>
       ) : isYou || isOnDevice ? (
-        <span className="text-[13px] font-semibold opacity-55">
+        <span className="text-ink-muted shrink-0 text-[13px] font-semibold">
           {t('flow.lobby.you')}
         </span>
       ) : null}
@@ -167,20 +199,27 @@ export default function PlayerChip({
             startRename()
           }}
           aria-label={t('flow.lobby.renameAria', { name: player.nickname })}
-          className="cursor-pointer text-sm opacity-55 hover:opacity-90"
+          className="text-ink-muted hover:text-ink cursor-pointer text-sm"
         >
           ✎
         </button>
       )}
       {canKickPlayer(player) && (
         <button
+          ref={(node) => {
+            if (node && refocusKick.current) {
+              refocusKick.current = false
+              node.focus()
+            }
+          }}
           type="button"
           onClick={(event) => {
             event.stopPropagation()
-            kickPlayer(player.id)
+            setConfirmingKick(true)
           }}
           aria-label={t('flow.lobby.kickPlayerAria', { name: player.nickname })}
-          className="border-ink flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-2 bg-[#ffe8e8] text-lg font-bold text-[#c0392b]"
+          // 32px (36px on lg) visual inside the chip's row; the ::before pad takes the tap area to 44px.
+          className="border-toy-red text-danger-ink relative flex h-8 w-8 flex-none cursor-pointer items-center justify-center rounded-full border-[3px] bg-white text-lg font-bold before:absolute before:-inset-1.5 before:content-[''] lg:h-9 lg:w-9 lg:before:-inset-1"
         >
           <CloseIcon />
         </button>

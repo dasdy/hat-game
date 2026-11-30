@@ -127,7 +127,7 @@ const startBlockCases: {
       ['Guest2', 'Team 2'],
       ['Guest3', 'Team 2'],
     ],
-    blocked: /Team 1 needs at least 2 players/,
+    blocked: /Add players to Team 1/,
   },
   {
     title: 'E2E-C08: start enabled when all teams have two or more players',

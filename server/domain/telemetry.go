@@ -46,10 +46,9 @@ type describerTelemetry struct {
 	SumGotMs       int64 // Σ in-hand intervals of this Player's confirmed Got it (Quickest Describer)
 	GuessedCount   int   // confirmed Got it credited to this Player as Guesser (FFA only; Sharpest Guesser)
 	SumGuessedMs   int64 // Σ in-hand intervals of this Player's confirmed Got it as Guesser (FFA; Lightning Guesser)
-	// PenaltyCount is this Player's fumble tally (Butterfingers). In Hard mode it is folded from the
-	// CONFIRMED recap log (penalty rows, so recap corrections adjust it); in Easy mode discards leave
-	// no log row, so creditDiscard increments it live at discard time. A Game is one mode (frozen at
-	// roster lock), so the two sources never mix.
+	// PenaltyCount is this Player's fumble tally (Butterfingers): Hard-mode Penalties folded from the
+	// CONFIRMED recap log (penalty rows, so recap corrections adjust it). An Easy-mode discard costs
+	// nothing and is not a fumble, so an Easy Game never awards Butterfingers.
 	PenaltyCount int
 	// BestDrawingPoints is the most sampled points in any single FINAL Round-2 drawing this Player
 	// made (Picasso, issue 85). Captured at the word boundary from committedBufferPointCount(),
@@ -120,16 +119,6 @@ func (t *gameTelemetry) describerStat(playerID string) *describerTelemetry {
 func (t *gameTelemetry) reset() {
 	t.entryStats = make(map[string]*entryTelemetry)
 	t.describerStats = make(map[string]*describerTelemetry)
-}
-
-// creditDiscard credits one Easy-mode discard to a Describer's fumble tally (Butterfingers). Easy
-// discards leave no recap-log row, so — unlike Hard-mode penalties, which fold at confirm — the
-// discard command calls this live. Mirrors creditDiscard() in TS.
-func (t *gameTelemetry) creditDiscard(describerID string) {
-	if describerID == "" {
-		return
-	}
-	t.describerStat(describerID).PenaltyCount++
 }
 
 // captureDrawingPoints records an in-hand Entry's FINAL drawing complexity (Picasso + Masterpiece,
@@ -204,7 +193,7 @@ func (t *gameTelemetry) foldTurn(describerID string, log []TurnLogEntry) {
 		case TurnOutcomePenalty:
 			// Hard-mode Penalty: credit the fumble to the describing Player (Butterfingers). Folded
 			// from the confirmed log so a recap correction (penalty→got/neutral) stops counting it.
-			// Easy-mode discards have no log row and are counted live via creditDiscard instead.
+			// Easy-mode discards have no log row and are deliberately not fumbles.
 			if describerID != "" {
 				t.describerStat(describerID).PenaltyCount++
 			}
@@ -509,8 +498,8 @@ func (t *gameTelemetry) lightningGuesserCallout(players []*Player) *StatCallout 
 	}
 }
 
-// butterfingersCallout awards the Player with the most fumbles (Hard-mode Penalties or Easy-mode
-// discards; see describerTelemetry.PenaltyCount). Omitted when nobody fumbled. Co-winners share the
+// butterfingersCallout awards the Player with the most fumbles (Hard-mode Penalties; see
+// describerTelemetry.PenaltyCount). Omitted when nobody fumbled. Co-winners share the
 // top count.
 func (t *gameTelemetry) butterfingersCallout(players []*Player) *StatCallout {
 	best := 0
@@ -811,10 +800,6 @@ func (t *gameTelemetry) seedDemo(players []*Player, teamOrder []string, scores m
 
 // ResetTelemetry starts a fresh accumulator for a new Play session.
 func (g *Game) ResetTelemetry() { g.telemetry.reset() }
-
-// CreditDescriberDiscard tallies an Easy-mode discard against the current Describer (issue 85).
-// Easy discards are counted live because they have no recap row to fold later (ADR 0014).
-func (g *Game) CreditDescriberDiscard() { g.telemetry.creditDiscard(g.DescriberID) }
 
 // FoldConfirmedTurn folds the CONFIRMED Turn recap log into the tallies. Recap is the scoring
 // authority (ADR 0010), so this runs at confirm and never on live provisional outcomes -- which

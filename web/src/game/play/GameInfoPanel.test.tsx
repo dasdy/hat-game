@@ -2,7 +2,11 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import i18n from '../../i18n'
 import GameInfoPanel from './GameInfoPanel'
-import { ffaInProgressView, playInProgressView } from '../testFixtures'
+import {
+  ffaInProgressView,
+  playInProgressView,
+  turnRecapView,
+} from '../testFixtures'
 
 afterEach(() => {
   cleanup()
@@ -52,6 +56,12 @@ describe('GameInfoPanel', () => {
   it('shows the empty state when nothing has been guessed this Turn', () => {
     render(<GameInfoPanel view={playInProgressView({ turnGuessed: [] })} />)
     expect(screen.getByText('Nothing guessed yet')).toBeInTheDocument()
+  })
+
+  it('drops the guessed section outside a live Turn so the recap is not contradicted', () => {
+    render(<GameInfoPanel view={turnRecapView({ turnGuessed: [] })} />)
+    expect(screen.queryByText('Guessed this turn')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing guessed yet')).not.toBeInTheDocument()
   })
 
   it('lists the FFA Player roster (no Teams) in Free-for-all', () => {

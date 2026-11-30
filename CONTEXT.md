@@ -42,6 +42,12 @@ A lifecycle phase of a Game: Configuration, Submission, Play, Finished. Distinct
 **Round** (one Hat pass within Play) and **Turn** (one team's timed window within a Round).
 _Avoid_: phase (when meaning lifecycle)
 
+**Rematch**:
+The Host's action on a Finished Game that sends it back to Configuration with the same join
+code, Players, Teams and settings, and with no Entries, Scores or stats. The group writes fresh
+Entries and plays again. The only way a Stage moves backwards (ADR 0020).
+_Avoid_: restart, replay, new game (a new Game has a new join code)
+
 **Entry**:
 A single item authored by a Player during Submission: a name, a character, a phrase,
 anything. Each Player writes N of them, where N is a Game setting.
@@ -327,6 +333,9 @@ _Уникати_: складність, режим штрафів.
 **No Points → «Нічого»** (the `neutral` recap outcome): the Entry had no result, for 0 Score
 and 0 Penalty, back in the Hat.
 _Уникати_: Нейтрально, Пусто, Скасувати.
+
+**Rematch → «Реванш»**: the Host's play-again action on the Finished screen.
+_Уникати_: Рестарт, Ще раз, Нова гра.
 
 **Team → «Команда»**.
 _Уникати_: група, сторона.

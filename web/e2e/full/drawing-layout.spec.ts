@@ -55,7 +55,7 @@ test(
     expect(actionOverflow.buttons).toBeLessThanOrEqual(0)
 
     const entryCardBounds = await describerPage
-      .getByText('Опиши це', { exact: true })
+      .getByText('Намалюй це', { exact: true })
       .locator('..')
       .evaluate((card) => {
         card.style.animation = 'none'

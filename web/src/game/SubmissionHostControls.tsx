@@ -41,7 +41,7 @@ export default function SubmissionHostControls({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-center text-sm font-medium opacity-55">
+      <p className="text-ink-muted text-center text-sm font-medium">
         {t('flow.submission.startPlayAnywayHint')}
       </p>
       <ChunkyButton

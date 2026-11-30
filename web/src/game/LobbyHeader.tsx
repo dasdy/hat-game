@@ -4,6 +4,8 @@ import type { GameStatus } from './useGame'
 interface LobbyHeaderProps {
   status: GameStatus
   isFFA: boolean
+  /** Nobody but the Host online: there is nobody to move yet, so the hint points at the invite. */
+  alone?: boolean
   hintMovingName?: string
   autoSelectPlayer: boolean
 }
@@ -12,6 +14,7 @@ interface LobbyHeaderProps {
 export default function LobbyHeader({
   status,
   isFFA,
+  alone = false,
   hintMovingName,
   autoSelectPlayer,
 }: LobbyHeaderProps) {
@@ -20,6 +23,8 @@ export default function LobbyHeader({
   let hint: string
   if (status === 'closed') {
     hint = t('flow.lobby.disconnected')
+  } else if (alone) {
+    hint = t('flow.lobby.hintAlone')
   } else if (isFFA) {
     hint = t('flow.lobby.hintFFA')
   } else if (hintMovingName && !autoSelectPlayer) {
@@ -33,7 +38,9 @@ export default function LobbyHeader({
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
       <h1 className="text-4xl font-bold">{t('flow.lobby.title')}</h1>
-      <p className="text-base font-medium text-balance opacity-60">{hint}</p>
+      <p className="text-ink-muted text-base font-medium text-balance">
+        {hint}
+      </p>
     </div>
   )
 }

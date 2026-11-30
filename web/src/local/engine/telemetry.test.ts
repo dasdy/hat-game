@@ -1,7 +1,7 @@
 import { DEFAULT_TURN_DURATIONS_SEC } from '../../game/turnDurations'
 import { describe, expect, it } from 'vitest'
 import { emptyPlayFields } from './lifecycle'
-import { buildGameStats, creditDiscard, foldTurnTelemetry } from './telemetry'
+import { buildGameStats, foldTurnTelemetry } from './telemetry'
 import {
   DEFAULT_ENTRIES,
   DEFAULT_INTERMISSION_SEC,
@@ -157,13 +157,15 @@ describe('foldTurnTelemetry and buildGameStats', () => {
       got('e2', WORD_PARASOLKA, 3000),
       got('e0', WORD_KOSMODROM, 3000),
     ])
-    state = foldTurn(state, 'p2', [got('e1', WORD_BUTERBROD, 5000)])
-    for (let i = 0; i < 4; i++) {
-      state = {
-        ...state,
-        telemetry: creditDiscard(state.telemetry, 'p2'),
-      }
-    }
+    state = foldTurn(state, 'p2', [
+      got('e1', WORD_BUTERBROD, 5000),
+      ...['e0', 'e1', 'e2', 'e0'].map((entryId): TurnLogEntry => ({
+        entryId,
+        text: WORD_PARASOLKA,
+        outcome: 'penalty',
+        inHandMs: 0,
+      })),
+    ])
 
     const callouts = byCode(buildGameStats(state)?.callouts)
     expect(callouts.wordMachine).toEqual({

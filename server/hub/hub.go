@@ -387,6 +387,26 @@ func (c *wsConn) enqueueTerminal(msg envelope) {
 func (h *Hub) sendSnapshot(reg *registry.Registry, gameID string, conn *wsConn) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.sendSnapshotLocked(reg, gameID, conn)
+}
+
+// resnapshotGame pushes a fresh scoped snapshot to every connection watching the Game, under one
+// hub-lock hold so no broadcast interleaves between two recipients. It is for a mutation that
+// replaces most of the view at once (a rematch), where a snapshot is the honest fold: each client
+// adopts it as its new baseline, and any older delta still queued behind it is dropped by the
+// client's seq check.
+func (h *Hub) resnapshotGame(reg *registry.Registry, gameID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for conn := range h.conns[gameID] {
+		if !h.sendSnapshotLocked(reg, gameID, conn) {
+			return
+		}
+	}
+}
+
+// sendSnapshotLocked is sendSnapshot's body; the caller holds h.mu.
+func (h *Hub) sendSnapshotLocked(reg *registry.Registry, gameID string, conn *wsConn) bool {
 	scoped, seq, ok := reg.ScopedSnapshot(gameID, conn.recipientPlayerID())
 	if !ok {
 		return false

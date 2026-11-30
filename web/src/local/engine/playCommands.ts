@@ -15,7 +15,6 @@ import { drawEntry, inHandMs, mergePenaltyHold } from './hat'
 import {
   buildGameStats,
   captureUnguessedAtRoundEnd,
-  creditDiscard,
   emptyGameTelemetry,
   foldTurnTelemetry,
 } from './telemetry'
@@ -309,8 +308,8 @@ export function handlePenalty(
     // Easy discard (issue 69, ADR 0014): return the Entry to the Hat immediately (reshuffled),
     // redrawable this Turn (possibly the same Entry twice) — no deduction, no Penalty hold, no draw
     // restriction, no recap row. Only the running discard tally advances (turnPenaltyCount), which
-    // the HUD and recap relabel as "discarded". The fumble is credited live to the Describer's
-    // Butterfingers tally here, since there is no log row to fold at confirm (mirrors server play.go).
+    // the HUD and recap relabel as "discarded". A discard costs nothing, so it is not a fumble:
+    // Butterfingers counts Hard-mode Penalties only (mirrors server play.go).
     const returned: HatEntry = {
       id: state.currentEntry.id,
       text: state.currentEntry.text,
@@ -319,7 +318,6 @@ export function handlePenalty(
       ...state,
       hat: shuffle([...state.hat, returned]),
       turnPenaltyCount: state.turnPenaltyCount + 1,
-      telemetry: creditDiscard(state.telemetry, state.describerId),
       currentEntry: null,
     }
   } else {

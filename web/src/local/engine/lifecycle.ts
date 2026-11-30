@@ -8,7 +8,7 @@ import { DEFAULT_TURN_DURATIONS_SEC } from '../../game/turnDurations'
 import type { LocalEngineState } from './types'
 import { DEFAULT_ENTRIES, DEFAULT_INTERMISSION_SEC } from './types'
 import { emptyGameTelemetry } from './telemetry'
-import { randomId } from './util'
+import { bumpSeq, randomId } from './util'
 
 /**
  * The Play-only fields, reset to their pre-Play defaults. Used by
@@ -64,6 +64,31 @@ export function emptyPlayFields(): Pick<
     inRecap: false,
     carryRemainingMs: 0,
     telemetry: emptyGameTelemetry(),
+  }
+}
+
+/**
+ * A Finished Game sent back to Configuration for a rematch: the same Players, Teams (with every
+ * assignment), Host and lobby settings, with Entries, Scores, Play state and telemetry cleared so
+ * the group writes fresh Entries. The pre-Play reaper clock restarts from now. Mirrors the Go
+ * Game.ResetForRematch (server/domain/lifecycle.go).
+ */
+export function rematchState(
+  state: LocalEngineState,
+  now: number,
+): LocalEngineState {
+  return {
+    ...state,
+    seq: bumpSeq(state),
+    stage: 'configuration',
+    createdAt: now,
+    lastProgressAt: now,
+    rosterLocked: false,
+    submissions: {},
+    hat: [],
+    round: 0,
+    scores: {},
+    ...emptyPlayFields(),
   }
 }
 

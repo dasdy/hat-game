@@ -226,6 +226,20 @@ func (r *Registry) LockRoster(gameID, hostActorID string) (string, int, uint64, 
 	return out.stage, out.quota, out.seq, err
 }
 
+// Rematch sends a Finished Game back to Configuration with the same roster, Teams and settings
+// and fresh Entries (domain.Game.ResetForRematch). It returns the sequence number the reset
+// claims; the hub then pushes every connection a fresh scoped snapshot stamped with it, because a
+// rematch replaces nearly the whole view and a snapshot is the one fold that already does that.
+// Host-only, and only from Finished: a rematch never interrupts a Game in progress.
+func (r *Registry) Rematch(gameID, hostActorID string) (uint64, error) {
+	return mutateLocked(r, gameID, func(game lockedGame) (uint64, error) {
+		from := game.Stage
+		game.ResetForRematch(r.now())
+		logging.StageChange(gameID, from.String(), domain.StageConfiguration.String())
+		return game.nextEventSeq(), nil
+	}, guardHost(hostActorID), guardFinished)
+}
+
 // assignmentBatch is a set of Team moves with one EventSeq per broadcast row.
 type assignmentBatch struct {
 	Changed []domain.TeamAssignment

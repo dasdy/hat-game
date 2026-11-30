@@ -78,14 +78,14 @@ export default function TeamColumn({
         setIsDragOver(false)
       }}
       data-team-column={team.id}
-      className={`min-h-[140px] min-w-[200px] flex-[1_1_220px] rounded-[22px] border-[5px] p-4 shadow-[6px_6px_0_#1a1a2e] transition-shadow lg:min-h-[232px] ${
+      className={`min-w-[150px] flex-[1_1_150px] rounded-[22px] border-[5px] p-3 shadow-[6px_6px_0_#1a1a2e] transition-shadow lg:min-h-[232px] lg:min-w-[200px] lg:flex-[1_1_220px] lg:p-4 ${
         isDragOver
           ? 'outline-ink border-white outline-4 outline-offset-2 outline-dashed'
           : 'border-ink'
       }`}
       style={{ background: color, maxWidth: 360 }}
     >
-      <div className="text-ink mb-3.5 flex items-center justify-between gap-2">
+      <div className="text-ink mb-2.5 flex items-center justify-between gap-2 lg:mb-3.5">
         {editing === team.id ? (
           <input
             value={draftName}
@@ -108,12 +108,14 @@ export default function TeamColumn({
           <button
             type="button"
             onClick={startRename}
-            className="flex cursor-pointer items-center gap-2 rounded-lg text-[22px] font-bold"
+            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg text-xl font-bold [overflow-wrap:anywhere] lg:text-[22px]"
           >
-            {team.name} <span className="text-sm opacity-70">✎</span>
+            {team.name} <span className="text-sm">✎</span>
           </button>
         ) : (
-          <span className="text-[22px] font-bold">{team.name}</span>
+          <span className="min-w-0 text-xl font-bold [overflow-wrap:anywhere] lg:text-[22px]">
+            {team.name}
+          </span>
         )}
         <div className="flex items-center gap-1.5">
           {canRemove && (
@@ -126,12 +128,12 @@ export default function TeamColumn({
               <CloseIcon />
             </button>
           )}
-          <span className="rounded-full bg-white/40 px-3 py-px text-lg font-bold">
+          <span className="shrink-0 rounded-full bg-white/40 px-2.5 py-px text-lg font-bold">
             {players.length}
           </span>
         </div>
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2 lg:gap-2.5">
         {players.map((player) => (
           <PlayerChip key={player.id} player={player} teamId={team.id} />
         ))}

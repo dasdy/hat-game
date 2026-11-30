@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import Centered from '../components/Centered'
+import SystemScreen from '../components/SystemScreen'
 import { ChunkyButton } from '../ui/primitives'
+import { canHostCommands } from './gameView'
 import { StatCallouts } from './StatCallouts'
 import { scoreUnits, type ScoreUnit } from './scoreUnits'
 import { teamColor } from './teamColors'
@@ -9,7 +11,15 @@ import type { GameView } from './gameView'
 interface FinishedViewProps {
   view: GameView
   onLeave: () => void
+  /** Host-only: send the Game back to the lobby with the same roster and settings. */
+  onRematch?: () => void
 }
+
+/**
+ * How long a sent rematch keeps its button disabled. The reset replaces this screen when it
+ * lands; if it never does (offline, or the Host role moved), the button comes back.
+ */
+const REMATCH_PENDING_MS = 4000
 
 /** The podium shows the top three; the Round table below always lists every unit. */
 const PODIUM_SIZE = 3
@@ -28,16 +38,29 @@ interface RankedUnit extends ScoreUnit {
  * for everyone, and the awards beside it. Identity colors follow roster order, so a Team keeps
  * the color it played under all Game (the same rule as the intermission and running score).
  */
-export default function FinishedView({ view, onLeave }: FinishedViewProps) {
+export default function FinishedView({
+  view,
+  onLeave,
+  onRematch,
+}: FinishedViewProps) {
   const { t } = useTranslation()
   const board = view.scoreboard
+  const [rematchPending, setRematchPending] = useState(false)
+
+  useEffect(() => {
+    if (!rematchPending) {
+      return
+    }
+    const timer = setTimeout(() => {
+      setRematchPending(false)
+    }, REMATCH_PENDING_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [rematchPending])
 
   if (!board) {
-    return (
-      <Centered>
-        <p className="text-xl font-bold">{t('flow.play.loading')}</p>
-      </Centered>
-    )
+    return <SystemScreen title={t('flow.play.loading')} />
   }
 
   const isFFA = view.playFormat === 'freeForAll'
@@ -55,11 +78,14 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
   const maxTotal = Math.max(1, ...podium.map((unit) => unit.total))
   const rounds = board.perRound.map((_, index) => index + 1)
   const hasStats = (view.stats?.callouts.length ?? 0) > 0
+  const canRematch = onRematch !== undefined && canHostCommands(view)
+  const hostName =
+    view.players.find((player) => player.id === view.hostId)?.nickname ?? ''
 
   return (
     <section className="mx-auto flex min-h-full w-full max-w-6xl flex-col items-center gap-8 px-4 pt-14 pb-10 sm:px-8">
       <header className="flex flex-col items-center gap-1 text-center">
-        <div className="text-base font-semibold opacity-60">
+        <div className="text-ink-muted text-base font-semibold">
           {t('flow.finished.title')}
         </div>
         <h1 className="text-[34px] leading-tight font-bold text-balance sm:text-[44px]">
@@ -92,7 +118,7 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
                       {unit.chips.map((chip) => (
                         <span
                           key={chip.id}
-                          className="border-ink max-w-full truncate rounded-lg border-2 bg-white px-1.5 py-0.5 text-xs font-semibold sm:text-[13px]"
+                          className="border-ink max-w-full truncate rounded-lg border-2 bg-white px-1.5 py-0.5 text-[13px] font-semibold"
                         >
                           {chip.text}
                         </span>
@@ -123,7 +149,7 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
                 {t('flow.finished.roundTable')}
               </caption>
               <thead>
-                <tr className="text-sm font-semibold opacity-60">
+                <tr className="text-ink-muted text-sm font-semibold">
                   <th scope="col" className="px-3 py-2 text-left">
                     {isFFA
                       ? t('flow.finished.player')
@@ -176,9 +202,36 @@ export default function FinishedView({ view, onLeave }: FinishedViewProps) {
         />
       </div>
 
-      <ChunkyButton variant="yellow" className="px-10 py-3" onClick={onLeave}>
-        {t('flow.lobby.leave')}
-      </ChunkyButton>
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-4">
+          {canRematch && (
+            <ChunkyButton
+              className="px-12 text-2xl"
+              disabled={rematchPending}
+              onClick={() => {
+                setRematchPending(true)
+                onRematch()
+              }}
+            >
+              {t('flow.finished.rematch')}
+            </ChunkyButton>
+          )}
+          <ChunkyButton
+            variant="white"
+            className="px-10 py-3"
+            onClick={onLeave}
+          >
+            {t('flow.lobby.leave')}
+          </ChunkyButton>
+        </div>
+        {(canRematch || hostName) && (
+          <p className="text-ink-muted max-w-md text-center text-base font-semibold text-balance">
+            {canRematch
+              ? t('flow.finished.rematchHint')
+              : t('flow.finished.rematchWaiting', { host: hostName })}
+          </p>
+        )}
+      </div>
     </section>
   )
 }

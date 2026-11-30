@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import LanguageSwitcher from '../components/LanguageSwitcher'
+import { LanguageSlotProvider } from '../components/LanguageSlot'
+import SystemScreen from '../components/SystemScreen'
 import FinishedView from '../game/FinishedView'
 import LobbyView from '../game/LobbyView'
 import NicknameView from '../game/NicknameView'
@@ -8,6 +9,7 @@ import PlayView from '../game/PlayView'
 import SplashView from '../game/SplashView'
 import SubmissionView from '../game/SubmissionView'
 import i18n from '../i18n'
+import { ChunkyButton } from '../ui/primitives'
 import { SCREENSHOTS_PATH } from '../devRoutes'
 import {
   emptyCanvas,
@@ -16,6 +18,7 @@ import {
   intermissionView,
   isScreenshotId,
   joinCode,
+  lobbyAloneView,
   lobbyStatus,
   lobbyView,
   noopActions,
@@ -166,7 +169,40 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
         />
       )
     case 'finished':
-      return <FinishedView view={finishedView} onLeave={noopCallback} />
+      return (
+        <FinishedView
+          view={finishedView}
+          onLeave={noopCallback}
+          onRematch={noopCallback}
+        />
+      )
+    case 'lobby-alone':
+      return (
+        <LobbyView
+          joinCode={joinCode}
+          link={shareLink}
+          status={lobbyStatus}
+          view={lobbyAloneView}
+          actions={noopActions}
+          onLeave={noopCallback}
+        />
+      )
+    case 'system':
+      // The system-screen shape (GameRouter's superseded state): one Sticker on the cream table.
+      return (
+        <SystemScreen
+          alert
+          title={i18n.t('flow.lobby.supersededTitle')}
+          body={i18n.t('flow.lobby.supersededBody')}
+        >
+          <ChunkyButton variant="green" className="py-3">
+            {i18n.t('flow.lobby.supersededAction')}
+          </ChunkyButton>
+          <ChunkyButton variant="white" className="py-3">
+            {i18n.t('flow.lobby.leave')}
+          </ChunkyButton>
+        </SystemScreen>
+      )
   }
 }
 
@@ -175,7 +211,9 @@ export default function ScreenshotGallery() {
   const screenId = screenIdFromPath(window.location.pathname)
 
   useEffect(() => {
-    void i18n.changeLanguage('en')
+    // `?lang=uk` renders a fixture in Ukrainian for the locale pass; the captured set stays English.
+    const lang = new URLSearchParams(window.location.search).get('lang')
+    void i18n.changeLanguage(lang === 'uk' ? 'uk' : 'en')
   }, [])
 
   return (
@@ -183,21 +221,19 @@ export default function ScreenshotGallery() {
       className="bg-cream text-ink relative h-screen w-full overflow-auto"
       data-screenshot-ready={screenId ? '' : undefined}
     >
-      <div className="bg-cream/80 absolute top-4 right-4 z-10 rounded-lg px-2.5 py-1">
-        <LanguageSwitcher />
-      </div>
-
-      {screenId ? (
-        <ScreenshotScreen id={screenId} />
-      ) : (
-        <section className="flex min-h-full flex-col items-center justify-center gap-4 p-14 text-center">
-          <h1 className="text-3xl font-bold">{t('flow.splash.title')}</h1>
-          <p className="text-lg font-medium opacity-60">
-            Unknown screenshot id. Use /screenshots/splash, /screenshots/lobby,
-            etc.
-          </p>
-        </section>
-      )}
+      <LanguageSlotProvider>
+        {screenId ? (
+          <ScreenshotScreen id={screenId} />
+        ) : (
+          <section className="flex min-h-full flex-col items-center justify-center gap-4 p-14 text-center">
+            <h1 className="text-3xl font-bold">{t('flow.splash.title')}</h1>
+            <p className="text-ink-muted text-lg font-medium">
+              Unknown screenshot id. Use /screenshots/splash,
+              /screenshots/lobby, etc.
+            </p>
+          </section>
+        )}
+      </LanguageSlotProvider>
     </div>
   )
 }

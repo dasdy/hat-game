@@ -45,14 +45,14 @@ export default function SubmissionProgress({ view }: SubmissionProgressProps) {
         <div className="text-3xl font-bold">
           {myCount} / {limit}
         </div>
-        <div className="text-sm font-medium opacity-70">
+        <div className="text-ink-muted text-sm font-medium">
           {t('flow.submission.yourEntriesIn')}
         </div>
       </Sticker>
 
       {progress && (
         <Sticker className="p-4">
-          <div className="mb-2 text-sm font-bold opacity-55">
+          <div className="text-ink-muted mb-2 text-sm font-bold">
             {t('flow.submission.playersDone')}
           </div>
           <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export default function SubmissionProgress({ view }: SubmissionProgressProps) {
             </span>
           </div>
           {waiting.length === 1 && (
-            <p className="mt-2 flex items-center gap-1.5 text-sm font-medium opacity-55">
+            <p className="text-ink-muted mt-2 flex items-center gap-1.5 text-sm font-medium">
               {t('flow.submission.waitingOn', { name: waiting[0].name })}
               <WritingDots />
             </p>
@@ -75,7 +75,7 @@ export default function SubmissionProgress({ view }: SubmissionProgressProps) {
 
           {waiting.length > 1 && (
             <div className="mt-2">
-              <p className="flex items-center gap-1.5 text-sm font-bold opacity-55">
+              <p className="text-ink-muted flex items-center gap-1.5 text-sm font-bold">
                 {t('flow.submission.waitingOnMany', {
                   count: waiting.length,
                 })}
@@ -85,7 +85,7 @@ export default function SubmissionProgress({ view }: SubmissionProgressProps) {
                 {waiting.map((player) => (
                   <span
                     key={player.id}
-                    className="border-ink rounded-full border-2 bg-white px-2.5 py-0.5 text-xs font-semibold"
+                    className="border-ink rounded-full border-2 bg-white px-2.5 py-0.5 text-[13px] font-semibold"
                   >
                     {player.name}
                   </span>

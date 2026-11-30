@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import Centered from '../components/Centered'
+import SystemScreen from '../components/SystemScreen'
 import { emptyStrokeTrafficSnapshot } from '../drawing/strokeTraffic'
 import FinishedView from '../game/FinishedView'
 import LobbyView from '../game/LobbyView'
@@ -34,13 +34,7 @@ export default function LocalGameRouter({
   )
 
   if (!view) {
-    return (
-      <Centered>
-        <p className="text-xl font-bold">
-          {t('flow.lobby.startBlockedWaiting')}
-        </p>
-      </Centered>
-    )
+    return <SystemScreen title={t('flow.lobby.startBlockedWaiting')} />
   }
 
   let stageView
@@ -62,6 +56,7 @@ export default function LocalGameRouter({
     stageView = (
       <FinishedView
         view={view}
+        onRematch={actions.rematch}
         onLeave={() => {
           clearLocalGame()
           onLeave()
@@ -87,7 +82,7 @@ export default function LocalGameRouter({
       {errorCode && (
         <div
           role="alert"
-          className="bg-toy-red/10 text-toy-red border-toy-red border-b-4 px-6 py-3 text-center text-base font-semibold"
+          className="bg-toy-red/10 text-danger-ink border-toy-red border-b-4 px-6 py-3 text-center text-base font-semibold"
         >
           {translateErrorCode(errorCode)}
         </div>

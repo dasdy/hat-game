@@ -10,10 +10,10 @@ export async function enterLobby(page: Page, nickname: string): Promise<void> {
 export async function createGameViaUI(page: Page): Promise<string> {
   await page.goto('/')
   await page.getByRole('button', { name: '+ Create game' }).click()
-  await expect(page.getByText(/Joining game [A-Z0-9]+/)).toBeVisible()
+  await expect(page.getByText(/Your game [A-Z0-9]+/)).toBeVisible()
   const joinCode =
-    (await page.getByText(/Joining game [A-Z0-9]+/).textContent())?.match(
-      /Joining game ([A-Z0-9]+)/,
+    (await page.getByText(/Your game [A-Z0-9]+/).textContent())?.match(
+      /Your game ([A-Z0-9]+)/,
     )?.[1] ?? ''
   if (!joinCode) {
     throw new Error('createGameViaUI: could not read join code')
@@ -141,7 +141,9 @@ export async function setEntriesPerPlayer(
 }
 
 export async function lockRoster(hostPage: Page): Promise<void> {
-  await hostPage.getByRole('button', { name: /Lock & start/ }).click()
+  await hostPage
+    .getByRole('button', { name: /Lock teams & write words/ })
+    .click()
   await expect(
     hostPage.getByRole('heading', { name: /toss in your \d+ entries/i }),
   ).toBeVisible({ timeout: 15_000 })
@@ -207,13 +209,13 @@ export async function setRound2Mode(
 
 export async function expectLockStartDisabled(hostPage: Page): Promise<void> {
   await expect(
-    hostPage.getByRole('button', { name: /Lock & start/ }),
+    hostPage.getByRole('button', { name: /Lock teams & write words/ }),
   ).toBeDisabled()
 }
 
 export async function expectLockStartEnabled(hostPage: Page): Promise<void> {
   await expect(
-    hostPage.getByRole('button', { name: /Lock & start/ }),
+    hostPage.getByRole('button', { name: /Lock teams & write words/ }),
   ).toBeEnabled()
 }
 

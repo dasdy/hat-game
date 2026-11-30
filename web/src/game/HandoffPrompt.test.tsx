@@ -21,9 +21,7 @@ describe('HandoffPrompt', () => {
       screen.getByRole('heading', { name: "Theo — you're up" }),
     ).toBeInTheDocument()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: "I'm Theo — continue ▶" }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: "I'm Theo ▶" }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 

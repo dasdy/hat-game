@@ -3,15 +3,15 @@ import type { PenaltyMode } from '../protocol'
 import { DescriberActionRow, FFADescriberActions } from './DescriberActions'
 
 /**
- * Got it and Discard/Penalty for the drawing Describer. The Round rule is not repeated here: in
- * Drawing layout A it appears once, as the sticker on the canvas.
+ * Got it and Discard/Penalty in their compact form, for the play dock (Alias and Charades) and the
+ * drawing rail. Neither repeats the Round rule: the screen shows it once, above the dock.
  */
-export default function DrawingDescriberControls({
+export default function DescriberDockActions({
   hasInHandEntry,
   isFFA,
   guessers,
   penaltyMode,
-  showHint,
+  showHint = false,
   actionsDisabled = false,
   onGotIt,
   onCredit,
@@ -21,7 +21,7 @@ export default function DrawingDescriberControls({
   isFFA: boolean
   guessers: { id: string; nickname: string }[]
   penaltyMode: PenaltyMode
-  showHint: boolean
+  showHint?: boolean
   actionsDisabled?: boolean
   onGotIt: () => void
   onCredit: (guesserId: string) => void

@@ -7,7 +7,7 @@ export default function LobbyFooter({ onLeave }: { onLeave: () => void }) {
       <button
         type="button"
         onClick={onLeave}
-        className="text-base font-semibold underline opacity-60"
+        className="text-ink-muted text-base font-semibold underline"
       >
         {t('flow.lobby.leave')}
       </button>

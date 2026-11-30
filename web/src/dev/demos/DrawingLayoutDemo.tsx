@@ -166,6 +166,7 @@ export default function DrawingLayoutDemo() {
       resetAssignments: noop,
       shuffleAssignments: noop,
       lockRoster: noop,
+      rematch: noop,
       submitEntry: noop,
       editEntry: noop,
       removeEntry: noop,
@@ -208,7 +209,7 @@ export default function DrawingLayoutDemo() {
     <div className="bg-cream text-ink relative h-screen w-full overflow-auto">
       <div className="bg-cream/80 absolute top-4 right-4 z-10 flex items-center gap-3 rounded-lg px-2.5 py-1">
         <label className="flex items-center gap-2 text-sm font-bold">
-          <span className="opacity-60">Role</span>
+          <span className="text-ink-muted">Role</span>
           <select
             className="border-ink rounded-lg border-2 bg-white px-2 py-1"
             value={role}

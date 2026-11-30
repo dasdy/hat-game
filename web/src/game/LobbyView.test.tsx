@@ -66,12 +66,38 @@ describe('LobbyView', () => {
     },
   ])('lock and start $name', ({ overrides, enabled }) => {
     renderLobby(overrides)
-    const startButton = screen.getByRole('button', { name: /Lock & start/ })
+    const startButton = screen.getByRole('button', {
+      name: /Lock teams & write words/,
+    })
     if (enabled) {
       expect(startButton).not.toBeDisabled()
     } else {
       expect(startButton).toBeDisabled()
     }
+  })
+
+  it('turns the invite into the share-the-code state while the Host is alone online', () => {
+    const view = lobbyReadyView()
+    renderLobby({ view: { ...view, players: view.players.slice(0, 1) } })
+    expect(
+      screen.getByRole('heading', { name: 'Share this code in the call chat' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Nobody else is here yet/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Copy invite link' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the compact invite once a second Player joins', () => {
+    renderLobby()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Share this code in the call chat',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Copy invite link' }),
+    ).toBeInTheDocument()
   })
 
   it('shows disconnected hint in the lobby header when closed', () => {
@@ -117,7 +143,7 @@ describe('LobbyView', () => {
     })
 
     expect(
-      screen.getByRole('button', { name: /Lock & start/ }),
+      screen.getByRole('button', { name: /Lock teams & write words/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Pass the device to/i)).not.toBeInTheDocument()
   })
@@ -278,7 +304,7 @@ describe('LobbyView', () => {
     ).toBeInTheDocument()
   })
 
-  it('disables the bench reset when nobody has a team', () => {
+  it('hides the bench reset when nobody has a team', () => {
     renderLobby({
       view: lobbyReadyView({
         players: lobbyReadyView().players.map((player) => ({
@@ -289,8 +315,8 @@ describe('LobbyView', () => {
     })
 
     expect(
-      screen.getByRole('button', { name: 'Everyone to the Bench' }),
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Everyone to the Bench' }),
+    ).not.toBeInTheDocument()
     // Shuffle stays live — the Bench is exactly the roster it exists to deal out.
     expect(
       screen.getByRole('button', { name: 'Shuffle players' }),
@@ -363,11 +389,11 @@ describe('LobbyView', () => {
   it('adds a guest on this device from the bench', () => {
     renderLobby()
 
-    fireEvent.click(screen.getByRole('button', { name: '+ guest' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Add player' }))
     fireEvent.change(screen.getByPlaceholderText(/name/i), {
       target: { value: 'Priya' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Add seat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(mockActions.addPlayer).toHaveBeenCalledWith('Priya')
   })
@@ -438,11 +464,34 @@ describe('LobbyView', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Remove Iris from the lobby' }),
       )
+      // Kick asks first; Keep is focused so a second tap or Enter changes nothing.
+      expect(mockActions.removePlayer).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Keep' })).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
       expect(mockActions.removePlayer).toHaveBeenCalledWith('p3')
     } else {
       expect(
         screen.queryByRole('button', { name: /Remove .* from the lobby/ }),
       ).not.toBeInTheDocument()
     }
+  })
+
+  it('cancels a kick with Keep or Escape and returns focus to the kick control', () => {
+    renderLobby({
+      view: lobbyReadyView({ youId: 'p1', seatedPlayerIds: ['p1'] }),
+    })
+    const kick = () =>
+      screen.getByRole('button', { name: 'Remove Iris from the lobby' })
+
+    fireEvent.click(kick())
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(kick()).toHaveFocus()
+
+    fireEvent.click(kick())
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Keep' }), {
+      key: 'Escape',
+    })
+    expect(kick()).toHaveFocus()
+    expect(mockActions.removePlayer).not.toHaveBeenCalled()
   })
 })

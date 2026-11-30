@@ -22,7 +22,7 @@ interface LobbyBenchProps {
 
 /**
  * The 🎒 Bench strip: players waiting for a team (or, in Free-for-all, the whole roster).
- * Chips drag onto a team or tap-to-pick. "+ guest" seats another Player on this
+ * Chips drag onto a team or tap-to-pick. "+ Add player" seats another Player on this
  * device; "manage" expands the on-device seat list (ADR 0007 shared device).
  *
  * Lobby layout A slims it to one line above the teams. The Host's bulk roster controls (issue 96)
@@ -92,7 +92,7 @@ export default function LobbyBench({
         />
       ))}
       {!isFFA && benchPlayers.length === 0 && (
-        <span className="text-[15px] font-semibold opacity-55 max-lg:hidden">
+        <span className="text-ink-muted text-[15px] font-semibold max-lg:hidden">
           {t('flow.lobby.allSeated')}
         </span>
       )}
@@ -108,7 +108,7 @@ export default function LobbyBench({
           >
             <input
               value={nickname}
-              // The Player just clicked "+ guest" to add a seat, so focusing the
+              // The Player just clicked "+ Add player", so focusing the
               // freshly revealed field is the expected continuation, not a grab.
               // eslint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
@@ -116,14 +116,15 @@ export default function LobbyBench({
                 setNickname(event.target.value)
               }}
               className="border-ink rounded-xl border-3 px-3 py-2 text-base font-semibold"
-              placeholder={t('flow.nickname.placeholder')}
+              aria-label={t('flow.lobby.addPlayerPlaceholder')}
+              placeholder={t('flow.lobby.addPlayerPlaceholder')}
             />
             <ChunkyButton className="px-4 py-2 text-sm" type="submit">
               {t('flow.lobby.addPlayerConfirm')}
             </ChunkyButton>
             <button
               type="button"
-              className="text-sm font-semibold underline opacity-60"
+              className="text-ink-muted text-sm font-semibold underline"
               onClick={() => {
                 setAdding(false)
                 setNickname('')
@@ -161,7 +162,7 @@ export default function LobbyBench({
                 setManaging((open) => !open)
               }}
               aria-expanded={managing}
-              className="text-[13px] font-semibold opacity-60"
+              className="text-ink-muted text-[13px] font-semibold"
             >
               {t('flow.lobby.onDeviceCount', { count: deviceCount })}
               <span className="underline"> {t('flow.lobby.manage')}</span>{' '}
@@ -193,7 +194,7 @@ export default function LobbyBench({
                     onClick={() => {
                       setConfirmingReset(false)
                     }}
-                    className="text-sm font-semibold underline opacity-60"
+                    className="text-ink-muted text-sm font-semibold underline"
                   >
                     {t('flow.lobby.confirmResetCancel')}
                   </button>
@@ -201,16 +202,19 @@ export default function LobbyBench({
               </div>
             ) : (
               <>
-                <button
-                  type="button"
-                  disabled={!canReset}
-                  onClick={() => {
-                    setConfirmingReset(true)
-                  }}
-                  className="text-ink rounded-[14px] border-3 border-dashed border-[#b9b09a] bg-white/70 px-3 py-1.5 text-[13px] font-bold disabled:opacity-40"
-                >
-                  {t('flow.lobby.resetAssignments')}
-                </button>
+                {/* With everyone already on the Bench there is nothing to reset, so the
+                    control steps aside instead of sitting there dimmed. */}
+                {canReset && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingReset(true)
+                    }}
+                    className="border-ink text-ink rounded-[14px] border-3 bg-white px-3 py-1.5 text-[13px] font-bold"
+                  >
+                    {t('flow.lobby.resetAssignments')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onShuffleAssignments}

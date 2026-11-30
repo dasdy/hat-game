@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
+import { ConfirmLeaveContext } from './confirmLeaveContext'
 import SubmissionView from './SubmissionView'
 import { mockGameActions, submissionStageView } from './testFixtures'
 
@@ -97,9 +98,7 @@ describe('SubmissionView', () => {
       screen.getByText('Blues').closest('section')?.getAttribute('style'),
     ).toContain('rgb(255, 90, 95)')
 
-    fireEvent.click(
-      screen.getByRole('button', { name: "I'm Iris — continue ▶" }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: "I'm Iris ▶" }))
     expect(actions.activatePlayer).toHaveBeenCalledWith('p3')
   })
 
@@ -113,6 +112,36 @@ describe('SubmissionView', () => {
       />,
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks before an online Leave, with Stay as the focused safe choice', () => {
+    const onLeave = vi.fn()
+    render(
+      <ConfirmLeaveContext value={true}>
+        <SubmissionView
+          view={submissionStageView()}
+          actions={mockGameActions()}
+          onLeave={onLeave}
+        />
+      </ConfirmLeaveContext>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(onLeave).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('group', {
+        name: "Leave this game? You won't be able to rejoin it.",
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stay' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }))
+    expect(screen.getByRole('button', { name: 'Leave' })).toHaveFocus()
+    expect(onLeave).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
     expect(onLeave).toHaveBeenCalledTimes(1)
   })
@@ -157,9 +186,7 @@ describe('SubmissionView', () => {
     expect(
       screen.getByRole('heading', { name: "Theo — you're up" }),
     ).toBeInTheDocument()
-    fireEvent.click(
-      screen.getByRole('button', { name: "I'm Theo — continue ▶" }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: "I'm Theo ▶" }))
     expect(acts.activatePlayer).toHaveBeenCalledWith('p2')
   })
 })

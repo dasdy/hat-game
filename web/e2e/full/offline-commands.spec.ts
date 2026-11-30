@@ -25,7 +25,7 @@ test(
       host.page.getByText('Disconnected — trying to recover'),
     ).toBeVisible({ timeout: ASSERT_MS })
     await expect(
-      host.page.getByRole('button', { name: /Lock & start/ }),
+      host.page.getByRole('button', { name: /Lock teams & write words/ }),
     ).toBeDisabled()
 
     await closePlayers(lobby.all)

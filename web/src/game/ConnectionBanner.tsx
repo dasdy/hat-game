@@ -20,17 +20,22 @@ export default function ConnectionBanner({
       className="border-ink bg-toy-yellow sticky top-0 z-50 flex flex-col items-center gap-2 border-b-4 px-4 py-3 text-center"
     >
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <div className="border-ink/15 border-t-toy-red h-6 w-6 shrink-0 [animation:tbspin_1s_linear_infinite] rounded-full border-4" />
+        {/* Spins when motion is allowed; under reduced motion it breathes in place instead, so the
+            banner still reads as "working" without the rotation. */}
+        <div
+          aria-hidden="true"
+          className="border-ink/15 border-t-toy-red h-6 w-6 shrink-0 rounded-full border-4 motion-safe:[animation:tbspin_1s_linear_infinite] motion-reduce:[animation:tbbreathe_2s_ease-in-out_infinite]"
+        />
         <div className="text-left">
           <p className="text-base font-bold">
             {t('flow.connection.reconnecting')}
           </p>
-          <p className="text-sm font-medium opacity-60">
+          <p className="text-ink-muted text-sm font-medium">
             {t('flow.connection.reconnectingBody')}
           </p>
         </div>
         {joinCode && (
-          <span className="text-toy-red text-sm font-bold tracking-wide">
+          <span className="text-danger-ink text-sm font-bold tracking-wide">
             {joinCode}
           </span>
         )}
@@ -43,7 +48,7 @@ export default function ConnectionBanner({
         </ChunkyButton>
       </div>
       {commandBlocked && (
-        <p role="alert" className="text-toy-red text-sm font-semibold">
+        <p role="alert" className="text-danger-ink text-sm font-semibold">
           {t('flow.connection.commandFailed')}
         </p>
       )}

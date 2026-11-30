@@ -27,7 +27,7 @@ export async function reloadLobbySession(
 }
 
 const PLAY_HUD =
-  /Round \d+|Describe this|Got it|Start my turn|\+\d+ this turn|Time!|RUNNING SCORE|'s turn ·|Confirm · next turn/
+  /Round \d+|Describe this|Got it|Start my turn|Resume — |\+\d+ this turn|Time!|Hat empty|Running score|'s turn ·|Confirm /
 
 async function playHudVisible(page: Page): Promise<boolean> {
   return page
@@ -83,7 +83,9 @@ export async function openSecondTab(
 }
 
 export async function waitForHostControls(page: Page): Promise<void> {
-  await expect(page.getByRole('button', { name: /Lock & start/ })).toBeVisible({
+  await expect(
+    page.getByRole('button', { name: /Lock teams & write words/ }),
+  ).toBeVisible({
     timeout: HOST_TRANSFER_MS,
   })
 }

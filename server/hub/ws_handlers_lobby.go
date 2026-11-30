@@ -245,6 +245,21 @@ func (h *Hub) handleLockRoster(reg *registry.Registry, gameID string, conn *wsCo
 	})
 }
 
+// handleRematch sends a Finished Game back to the lobby with the same roster and settings
+// (Registry.Rematch). The reset touches nearly every field the client folds, so instead of a new
+// event it pushes each connection a fresh scoped snapshot, the resync baseline clients already
+// adopt wholesale.
+func (h *Hub) handleRematch(reg *registry.Registry, gameID string, conn *wsConn, _ json.RawMessage) {
+	hostID, ok := h.requireHost(reg, gameID, conn)
+	if !ok {
+		return
+	}
+	if _, err := reg.Rematch(gameID, hostID); !h.handleDomainError(gameID, conn, err) {
+		return
+	}
+	h.resnapshotGame(reg, gameID)
+}
+
 type boundSeat struct {
 	PlayerID    string `json:"playerId"`
 	RejoinToken string `json:"rejoinToken"`

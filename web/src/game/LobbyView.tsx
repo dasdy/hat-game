@@ -71,6 +71,8 @@ export default function LobbyView({
   const canAddGuest = isLocal
     ? hostControls && view.stage === 'configuration'
     : status === 'joined'
+  // Online with nobody but the Host: the invite turns into the share-the-code empty state.
+  const alone = !isLocal && players.length <= 1
   const canManageSeats =
     !isLocal && status === 'joined' && view.seatedPlayerIds.length > 1
 
@@ -148,6 +150,7 @@ export default function LobbyView({
             <LobbyHeader
               status={status}
               isFFA={isFFA}
+              alone={alone}
               hintMovingName={pickedPlayer?.nickname}
               autoSelectPlayer={selection.autoSelectPlayer}
             />
@@ -216,6 +219,7 @@ export default function LobbyView({
               joinCode={joinCode}
               copied={copied}
               players={players}
+              alone={alone}
               onCopyLink={() => {
                 void copyLink()
               }}

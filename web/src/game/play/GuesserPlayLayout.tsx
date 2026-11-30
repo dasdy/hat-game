@@ -1,10 +1,10 @@
 import TimerDial from '../../components/TimerDial'
-import { Pill } from '../../ui/primitives'
+import { SM_QUERY, useMediaQuery } from '../../ui/useMediaQuery'
 import { currentTurnDurationSec, type GameView } from '../gameView'
 import GuesserHeadlines from './GuesserHeadlines'
 import LiveScoreStrip from './LiveScoreStrip'
 import PlayLeaveButton from './PlayLeaveButton'
-import { TurnHud } from './PlayTurnHud'
+import { TurnTally } from './PlayTurnHud'
 import { PLAY_GRADIENT } from './playUtils'
 
 export default function GuesserPlayLayout({
@@ -15,7 +15,6 @@ export default function GuesserPlayLayout({
   isFFA,
   isGuesser,
   remaining,
-  roundLabel: banner,
   onLeave,
 }: {
   view: GameView
@@ -25,16 +24,16 @@ export default function GuesserPlayLayout({
   isFFA: boolean
   isGuesser: boolean
   remaining: number
-  roundLabel: string
   onLeave: () => void
 }) {
+  const roomy = useMediaQuery(SM_QUERY)
+  // The Round and the Hat count ride in the play top bar (PlayFrame), not here.
   return (
     <section
-      className={`flex min-h-full flex-col items-center justify-center gap-6 p-10 ${PLAY_GRADIENT}`}
+      className={`flex flex-col items-center justify-center gap-5 px-4 py-6 sm:gap-6 sm:p-10 ${PLAY_GRADIENT}`}
     >
-      <Pill className="bg-toy-blue text-ink text-[17px]">{banner}</Pill>
       <TimerDial
-        size={280}
+        size={roomy ? 280 : 200}
         seconds={remaining}
         stroke="#2ec27e"
         totalSeconds={currentTurnDurationSec(view)}
@@ -46,7 +45,7 @@ export default function GuesserPlayLayout({
         isFFA={isFFA}
         isGuesser={isGuesser}
       />
-      <TurnHud turnScore={view.turnScore ?? 0} />
+      <TurnTally turnScore={view.turnScore ?? 0} />
       <LiveScoreStrip view={view} isGuesser={isGuesser} />
       <PlayLeaveButton onLeave={onLeave} />
     </section>

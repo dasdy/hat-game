@@ -508,6 +508,7 @@ export type ClientCommandType =
   | 'resetAssignments'
   | 'shuffleAssignments'
   | 'lockRoster'
+  | 'rematch'
   | 'submitEntry'
   | 'editEntry'
   | 'removeEntry'

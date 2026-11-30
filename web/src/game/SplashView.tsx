@@ -57,7 +57,7 @@ export default function SplashView({
         <h1 className="text-6xl leading-none font-bold">
           {t('flow.splash.title')}
         </h1>
-        <p className="mt-2 text-xl font-medium opacity-60">
+        <p className="text-ink-muted mt-2 text-xl font-medium">
           {t('flow.splash.tagline')}
         </p>
       </div>
@@ -94,13 +94,13 @@ export default function SplashView({
           </p>
           <div className="flex flex-col gap-3">
             <ChunkyButton
+              variant="red-outline"
               className="py-3 text-lg"
               onClick={handleConfirmAbandon}
             >
               {t('flow.splash.abandonConfirmYes')}
             </ChunkyButton>
             <ChunkyButton
-              variant="yellow"
               className="py-3 text-lg"
               onClick={() => {
                 setConfirmStartNew(false)
@@ -135,7 +135,7 @@ export default function SplashView({
             <form onSubmit={submitJoin} className="flex flex-col gap-3">
               <label
                 htmlFor="join-code"
-                className="text-left text-sm font-semibold opacity-60"
+                className="text-ink-muted text-left text-sm font-semibold"
               >
                 {t('flow.splash.codeLabel')}
               </label>
@@ -163,7 +163,7 @@ export default function SplashView({
       )}
 
       {error && (
-        <p role="alert" className="text-toy-red text-base font-semibold">
+        <p role="alert" className="text-danger-ink text-base font-semibold">
           {error}
         </p>
       )}

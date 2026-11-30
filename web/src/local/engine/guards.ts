@@ -19,6 +19,10 @@ export function guardPlay(state: LocalEngineState): string | null {
   return state.stage === 'play' ? null : 'WRONG_STAGE'
 }
 
+export function guardFinished(state: LocalEngineState): string | null {
+  return state.stage === 'finished' ? null : 'WRONG_STAGE'
+}
+
 export function guardDescriber(state: LocalEngineState): string | null {
   if (state.activePlayerId !== state.describerId) {
     return 'NOT_DESCRIBER'

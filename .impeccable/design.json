@@ -19,6 +19,21 @@
           "#eeeef2"
         ]
       },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(45.8% 0.034 285.0)",
+        "tonalRamp": [
+          "#090919",
+          "#242438",
+          "#424355",
+          "#646574",
+          "#878894",
+          "#acadb6",
+          "#d0d0d5",
+          "#eeeef2"
+        ]
+      },
       "cream": {
         "role": "neutral",
         "displayName": "Table Cream",
@@ -217,7 +232,7 @@
       "danger-ink": {
         "role": "neutral",
         "displayName": "Danger Ink",
-        "canonical": "oklch(54.3% 0.174 29.7)",
+        "canonical": "oklch(47.9% 0.170 27.7)",
         "tonalRamp": [
           "#1b0302",
           "#48100a",
@@ -260,7 +275,7 @@
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Prompts, player names, help text (help at 55-60% opacity)."
+        "purpose": "Prompts, player names, help text (help in Muted Ink)."
       },
       "label": {
         "displayName": "Label",
@@ -360,7 +375,7 @@
       "refersTo": "button-primary",
       "description": "Go Green ChunkyButton: Lock & start, Got it, Resume.",
       "html": "<button class=\"ds-btn ds-btn-primary\">Lock &amp; start ▶</button>",
-      "css": ".ds-btn { font-family: Fredoka, system-ui, sans-serif; font-size: 20px; font-weight: 700; padding: 16px 32px; border: 5px solid #1a1a2e; border-radius: 20px; box-shadow: 6px 6px 0 #1a1a2e; cursor: pointer; transition: transform 150ms, box-shadow 150ms; } .ds-btn:hover { transform: translate(-2px,-2px); box-shadow: 8px 8px 0 #1a1a2e; } .ds-btn:active { transform: translate(2px,2px); box-shadow: 3px 3px 0 #1a1a2e; } .ds-btn:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; } .ds-btn-primary { background: #2ec27e; color: #1a1a2e; }"
+      "css": ".ds-btn { font-family: Fredoka, system-ui, sans-serif; font-size: 20px; font-weight: 700; padding: 16px 32px; border: 5px solid #1a1a2e; border-radius: 20px; box-shadow: 6px 6px 0 #1a1a2e; cursor: pointer; transition: transform 150ms, box-shadow 150ms; } .ds-btn:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #1a1a2e; } .ds-btn:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; } .ds-btn-primary { background: #2ec27e; color: #1a1a2e; }"
     },
     {
       "name": "Secondary Button",
@@ -368,7 +383,7 @@
       "refersTo": "button-secondary",
       "description": "Hat Yellow ChunkyButton for the alternative choice.",
       "html": "<button class=\"ds-btn-y\">Start new game</button>",
-      "css": ".ds-btn-y { font-family: Fredoka, system-ui, sans-serif; font-size: 20px; font-weight: 700; padding: 16px 32px; background: #ffd23f; color: #1a1a2e; border: 5px solid #1a1a2e; border-radius: 20px; box-shadow: 6px 6px 0 #1a1a2e; cursor: pointer; transition: transform 150ms, box-shadow 150ms; } .ds-btn-y:hover { transform: translate(-2px,-2px); box-shadow: 8px 8px 0 #1a1a2e; } .ds-btn-y:active { transform: translate(2px,2px); box-shadow: 3px 3px 0 #1a1a2e; } .ds-btn-y:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; }"
+      "css": ".ds-btn-y { font-family: Fredoka, system-ui, sans-serif; font-size: 20px; font-weight: 700; padding: 16px 32px; background: #ffd23f; color: #1a1a2e; border: 5px solid #1a1a2e; border-radius: 20px; box-shadow: 6px 6px 0 #1a1a2e; cursor: pointer; transition: transform 150ms, box-shadow 150ms; } .ds-btn-y:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #1a1a2e; } .ds-btn-y:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; }"
     },
     {
       "name": "Danger Outline Button",
@@ -376,7 +391,7 @@
       "refersTo": "button-danger-outline",
       "description": "Penalty / Discard: red outline on white with a red shadow, never a red fill.",
       "html": "<button class=\"ds-btn-red\">↩ Discard</button>",
-      "css": ".ds-btn-red { font-family: Fredoka, system-ui, sans-serif; font-size: 24px; font-weight: 700; padding: 20px 32px; background: #fff; color: #ff5a5f; border: 6px solid #ff5a5f; border-radius: 24px; box-shadow: 7px 7px 0 #ff5a5f; cursor: pointer; transition: transform 150ms, box-shadow 150ms; } .ds-btn-red:hover { transform: translate(-2px,-2px); box-shadow: 9px 9px 0 #ff5a5f; } .ds-btn-red:active { transform: translate(2px,2px); box-shadow: 3px 3px 0 #ff5a5f; } .ds-btn-red:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; }"
+      "css": ".ds-btn-red { font-family: Fredoka, system-ui, sans-serif; font-size: 24px; font-weight: 700; padding: 20px 32px; background: #fff; color: #a8231f; border: 6px solid #ff5a5f; border-radius: 24px; box-shadow: 7px 7px 0 #ff5a5f; cursor: pointer; transition: transform 150ms, box-shadow 150ms; } .ds-btn-red:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 #ff5a5f; } .ds-btn-red:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; }"
     },
     {
       "name": "Text Input",
@@ -384,7 +399,7 @@
       "refersTo": "text-input",
       "description": "Cream field with a 3px ink border, centered bold text (nickname, join code).",
       "html": "<input class=\"ds-input\" placeholder=\"Your nickname\" value=\"Mara\">",
-      "css": ".ds-input { font-family: Fredoka, system-ui, sans-serif; font-size: 24px; font-weight: 700; text-align: center; color: #1a1a2e; background: #fff6e0; border: 3px solid #1a1a2e; border-radius: 12px; padding: 12px 16px; width: 280px; } .ds-input:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; } .ds-input::placeholder { color: #1a1a2e; opacity: .4; }"
+      "css": ".ds-input { font-family: Fredoka, system-ui, sans-serif; font-size: 24px; font-weight: 700; text-align: center; color: #1a1a2e; background: #fff6e0; border: 3px solid #1a1a2e; border-radius: 12px; padding: 12px 16px; width: 280px; } .ds-input:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; } .ds-input::placeholder { color: #55556a; }"
     },
     {
       "name": "Status Pills",
@@ -400,7 +415,7 @@
       "refersTo": "sticker-card",
       "description": "White piece with 5px ink border, 22px radius and 6px hard shadow.",
       "html": "<div class=\"ds-card\"><p class=\"ds-card-t\">You have a game in progress.</p><p class=\"ds-card-s\">Pick up where you left off?</p></div>",
-      "css": ".ds-card { font-family: Fredoka, system-ui, sans-serif; color: #1a1a2e; background: #fff; border: 5px solid #1a1a2e; border-radius: 22px; box-shadow: 6px 6px 0 #1a1a2e; padding: 20px; width: 300px; } .ds-card-t { margin: 0 0 6px; font-weight: 600; font-size: 16px; } .ds-card-s { margin: 0; font-weight: 500; opacity: .6; }"
+      "css": ".ds-card { font-family: Fredoka, system-ui, sans-serif; color: #1a1a2e; background: #fff; border: 5px solid #1a1a2e; border-radius: 22px; box-shadow: 6px 6px 0 #1a1a2e; padding: 20px; width: 300px; } .ds-card-t { margin: 0 0 6px; font-weight: 600; font-size: 16px; } .ds-card-s { margin: 0; font-weight: 500; color: #55556a; }"
     },
     {
       "name": "Segmented Control",
@@ -408,7 +423,7 @@
       "refersTo": "segmented-option-active",
       "description": "One-of-N choice in a single 3px ink pill; active option fills Hat Yellow.",
       "html": "<div class=\"ds-seg\"><button class=\"ds-seg-o ds-on\" aria-pressed=\"true\">Teams</button><button class=\"ds-seg-o\" aria-pressed=\"false\">Free-for-all</button></div>",
-      "css": ".ds-seg { display: inline-flex; height: 44px; padding: 2px; background: #fff; border: 3px solid #1a1a2e; border-radius: 12px; font-family: Fredoka, system-ui, sans-serif; } .ds-seg-o { font: inherit; font-weight: 700; font-size: 14px; color: #1a1a2e; background: transparent; border: 0; border-radius: 10px; padding: 0 12px; white-space: nowrap; opacity: .5; cursor: pointer; } .ds-seg-o:hover { opacity: .8; } .ds-seg-o.ds-on { background: #ffd23f; opacity: 1; } .ds-seg-o:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; }"
+      "css": ".ds-seg { display: inline-flex; height: 44px; padding: 2px; background: #fff; border: 3px solid #1a1a2e; border-radius: 12px; font-family: Fredoka, system-ui, sans-serif; } .ds-seg-o { font: inherit; font-weight: 700; font-size: 14px; color: #1a1a2e; background: transparent; border: 0; border-radius: 10px; padding: 0 12px; white-space: nowrap; color: #55556a; cursor: pointer; } .ds-seg-o:hover { color: #1a1a2e; } .ds-seg-o.ds-on { background: #ffd23f; color: #1a1a2e; } .ds-seg-o:focus-visible { outline: 3px solid #1a1a2e; outline-offset: 3px; }"
     },
     {
       "name": "Stepper",
@@ -424,7 +439,7 @@
       "refersTo": "entry-card",
       "description": "Signature piece: the Describer's Entry on Hat Yellow with hero lift and a slow pulse.",
       "html": "<div class=\"ds-entry\"><div class=\"ds-entry-l\">Describe this</div><div class=\"ds-entry-t\">Marie Curie</div></div>",
-      "css": ".ds-entry { font-family: Fredoka, system-ui, sans-serif; color: #1a1a2e; text-align: center; background: #ffd23f; border: 6px solid #1a1a2e; border-radius: 28px; box-shadow: 9px 9px 0 #1a1a2e; padding: 28px 48px; animation: ds-pulse 3s ease-in-out infinite; } .ds-entry-l { font-size: 14px; font-weight: 700; letter-spacing: .1em; opacity: .55; margin-bottom: 8px; } .ds-entry-t { font-size: 48px; font-weight: 700; line-height: 1; overflow-wrap: break-word; } @keyframes ds-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } } @media (prefers-reduced-motion: reduce) { .ds-entry { animation: none; } }"
+      "css": ".ds-entry { font-family: Fredoka, system-ui, sans-serif; color: #1a1a2e; text-align: center; background: #ffd23f; border: 6px solid #1a1a2e; border-radius: 28px; box-shadow: 9px 9px 0 #1a1a2e; padding: 28px 48px; animation: ds-pulse 3s ease-in-out infinite; } .ds-entry-l { font-size: 14px; font-weight: 700; letter-spacing: .1em; color: #55556a; margin-bottom: 8px; } .ds-entry-t { font-size: 48px; font-weight: 700; line-height: 1; overflow-wrap: break-word; } @keyframes ds-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } } @media (prefers-reduced-motion: reduce) { .ds-entry { animation: none; } }"
     },
     {
       "name": "Player Row",
@@ -437,7 +452,7 @@
   ],
   "narrative": {
     "northStar": "The Toybox",
-    "overview": "**Creative North Star: \"The Toybox\"**\n\nHat looks like a box of chunky plastic game pieces tipped out onto a cream tabletop. Each surface is a physical piece with a thick ink outline, a flat saturated fill, and a hard offset shadow that lifts it off the table like a die-cut sticker. Nothing is translucent and nothing is blurred. Depth comes from the offset shadow alone. A piece is either on the table or it is not.\n\nThe system is built for a remote game night. A friend group sits on a video call, and each screen has to read at a glance while people talk over each other. Type is round, heavy, and large. The entry card is the biggest thing on the Describer's screen. The timer dial sits right above it. Status lives in pills along the top edge. The density is low and the hierarchy is blunt: the one thing you need now is huge, and everything else steps back to 60% opacity.\n\nPersonality comes from color and from how the pieces are built, not from decoration. Five toy colors carry meaning: green is go and Got it, yellow is the active choice and the secret Entry, red is the danger side of a Penalty or Discard, and blue and purple, with orange and cyan, mark Team identity. The cream table is the only background a game screen uses.",
+    "overview": "**Creative North Star: \"The Toybox\"**\n\nHat looks like a box of chunky plastic game pieces tipped out onto a cream tabletop. Each surface is a physical piece with a thick ink outline, a flat saturated fill, and a hard offset shadow that lifts it off the table like a die-cut sticker. Nothing is translucent and nothing is blurred. Depth comes from the offset shadow alone. A piece is either on the table or it is not.\n\nThe system is built for a remote game night. A friend group sits on a video call, and each screen has to read at a glance while people talk over each other. Type is round, heavy, and large. The entry card is the biggest thing on the Describer's screen. The timer dial sits right above it. Status lives in pills along the top edge. The density is low and the hierarchy is blunt: the one thing you need now is huge, and everything else steps back to Muted Ink, a solid grey-violet that still clears AA.\n\nPersonality comes from color and from how the pieces are built, not from decoration. Five toy colors carry meaning: green is go and Got it, yellow is the active choice and the secret Entry, red is the danger side of a Penalty or Discard, and blue and purple, with orange and cyan, mark Team identity. The cream table is the only background a game screen uses.",
     "keyCharacteristics": [
       "Thick ink outlines on every interactive piece (3px on small controls, 4–6px on cards and primary buttons).",
       "Hard offset shadows with no blur, sized by importance (3px for pills, 6px for cards, 9px for the entry card).",
@@ -481,7 +496,7 @@
     "dos": [
       "Do give every new interactive piece an ink border from the ladder (2/3/4/5/6px) and an offset shadow from the Shadow Vocabulary.",
       "Do keep the cream table (`cream`) as the background of every game screen and Paper as the fill of every piece placed on it.",
-      "Do put the one thing the current Player must act on at display or headline size, and dim the rest to 55–60% opacity.",
+      "Do put the one thing the current Player must act on at display or headline size, and set the rest in Muted Ink.",
       "Do use putty dashed outlines for empty, droppable, or add slots.",
       "Do wrap new looping motion (spin, bob, pulse, typing dots) in a `prefers-reduced-motion` guard. The drawer and the typing dots already have one, but the entry-card pulse and the Finished bob do not.",
       "Do test every screen in Ukrainian, which renders in the system fallback face."

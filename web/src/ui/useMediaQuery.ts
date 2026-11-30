@@ -3,6 +3,9 @@ import { useCallback, useSyncExternalStore } from 'react'
 /** The Tailwind `lg` breakpoint, where the two-column play and lobby layouts kick in. */
 export const LG_QUERY = '(min-width: 1024px)'
 
+/** The Tailwind `sm` breakpoint, above which the play dials take their full size. */
+export const SM_QUERY = '(min-width: 640px)'
+
 /**
  * Tracks a CSS media query. Use it only where the two layouts are different component trees that
  * must not both mount (each would hold its own state or duplicate controls); plain responsive

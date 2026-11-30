@@ -51,19 +51,20 @@ export function ChangeoverFrame({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         {topStart ?? <span />}
-        {topEnd}
+        {/* ml-auto keeps the end group right-aligned when a long locale wraps it to its own row. */}
+        {topEnd && <div className="ml-auto">{topEnd}</div>}
       </div>
 
       <div className="flex flex-1 items-center justify-center">
-        <div className="border-ink flex w-full max-w-md flex-col items-center gap-4 rounded-[28px] border-[5px] bg-white px-6 py-7 text-center shadow-[8px_8px_0_#1a1a2e]">
+        <div className="border-ink flex w-full max-w-md flex-col items-center gap-4 rounded-[28px] border-[5px] bg-white px-6 py-7 text-center shadow-[9px_9px_0_#1a1a2e]">
           {kicker && (
-            <div className="text-sm font-bold tracking-wide uppercase opacity-60">
+            <div className="text-ink-muted text-sm font-bold tracking-wide uppercase">
               {kicker}
             </div>
           )}
           {children}
           {note && (
-            <p className="border-ink/15 w-full border-t-2 border-dashed pt-3 text-sm font-medium opacity-60">
+            <p className="border-ink/15 text-ink-muted w-full border-t-2 border-dashed pt-3 text-sm font-medium">
               {note}
             </p>
           )}
@@ -116,7 +117,7 @@ export default function TurnChangeover({
           <span className="border-ink rounded-full border-[3px] bg-white px-3 py-1 text-sm font-bold shadow-[3px_3px_0_#1a1a2e]">
             {t('flow.play.hatLeft', { count: view.hatSize })}
           </span>
-          <GameInfoDrawer view={view} inline />
+          <GameInfoDrawer view={view} trigger="pill" allWidths />
         </div>
       }
       kicker={

@@ -42,7 +42,7 @@ export default function GuesserHeadlines({
         {headline}
       </div>
       <div
-        className={`mt-1 font-medium opacity-55 ${compact ? 'text-sm' : 'text-[17px]'}`}
+        className={`text-ink-muted mt-1 font-medium ${compact ? 'text-sm' : 'text-[17px]'}`}
       >
         {subline}
       </div>

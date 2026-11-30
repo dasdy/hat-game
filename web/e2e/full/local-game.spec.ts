@@ -140,7 +140,7 @@ test(
       if (await heading.isVisible().catch(() => false)) {
         await page
           .getByRole('button', {
-            name: new RegExp(`I'm ${seat.nickname} — continue ▶`),
+            name: new RegExp(`I'm ${seat.nickname} ▶`),
           })
           .click()
       }
@@ -172,7 +172,7 @@ test(
     ]
     await submitAllEntriesWithHandoff(page, 3, seats)
     await startPlay(page)
-    await handoffIfVisible(page, 'Host', /Start my turn/)
+    await handoffIfVisible(page, 'Host')
     const startTurnButton = page.getByRole('button', { name: /Start my turn/ })
     if (await startTurnButton.isVisible().catch(() => false)) {
       await startTurn(page)

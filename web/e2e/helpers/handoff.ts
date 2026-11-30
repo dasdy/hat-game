@@ -16,7 +16,7 @@ export async function expectHandoffSplash(
 export async function confirmHandoff(
   page: Page,
   nickname: string,
-  action = /continue ▶|Start my turn/,
+  action = /^I'm .+ ▶$/,
 ): Promise<void> {
   const button = page.getByRole('button', { name: action })
   if (await button.isVisible().catch(() => false)) {
@@ -25,12 +25,12 @@ export async function confirmHandoff(
   }
   await expect(
     page.getByRole('button', {
-      name: new RegExp(`I'm ${nickname} — continue ▶`),
+      name: new RegExp(`I'm ${nickname} ▶`),
     }),
   ).toBeVisible({ timeout: ASSERT_SHORT_MS })
   await page
     .getByRole('button', {
-      name: new RegExp(`I'm ${nickname} — continue ▶`),
+      name: new RegExp(`I'm ${nickname} ▶`),
     })
     .click({ timeout: ACTION_MS })
 }

@@ -16,14 +16,14 @@ export default function LanguageSwitcher() {
         const isActive = activeLocale === locale
         return (
           <span key={locale} className="flex items-center gap-1">
-            {index > 0 && <span className="text-neutral-300">|</span>}
+            {index > 0 && <span className="text-ink-muted">|</span>}
             <button
               type="button"
               aria-pressed={isActive}
               className={
                 isActive
-                  ? 'font-semibold text-neutral-900'
-                  : 'text-neutral-500 hover:text-neutral-700'
+                  ? 'text-ink font-semibold'
+                  : 'text-ink-muted hover:text-ink'
               }
               onClick={() => void i18n.changeLanguage(locale)}
             >

@@ -4,12 +4,15 @@ export function ScoreColumn({
   score,
   height,
   chips,
+  riseDelayMs,
 }: {
   label: string
   color: string
   score: number | string
   height: number
   chips?: { id: string; text: string }[]
+  /** When set, the bar rises out of the table after this delay (motion-safe only). */
+  riseDelayMs?: number
 }) {
   return (
     <div className="flex flex-col items-center gap-2.5">
@@ -26,8 +29,18 @@ export function ScoreColumn({
         </div>
       )}
       <div
-        className="border-ink text-ink flex min-h-[72px] w-[130px] items-start justify-center rounded-[18px] border-[5px] pt-4 text-5xl font-bold shadow-[5px_5px_0_#1a1a2e]"
-        style={{ background: color, height }}
+        className={`border-ink text-ink flex min-h-[72px] w-[130px] items-start justify-center rounded-[18px] border-[5px] pt-4 text-5xl font-bold tabular-nums shadow-[6px_6px_0_#1a1a2e] ${
+          riseDelayMs === undefined
+            ? ''
+            : 'motion-safe:[animation:tbrise_700ms_cubic-bezier(0.16,1,0.3,1)_both]'
+        }`}
+        style={{
+          background: color,
+          height,
+          ...(riseDelayMs === undefined
+            ? {}
+            : { animationDelay: `${String(riseDelayMs)}ms` }),
+        }}
       >
         {score}
       </div>

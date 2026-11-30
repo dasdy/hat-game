@@ -28,7 +28,7 @@ test(
     await host.reload()
 
     await expect(
-      host.getByRole('button', { name: /Lock & start/ }),
+      host.getByRole('button', { name: /Lock teams & write words/ }),
     ).toBeVisible({ timeout: 20_000 })
 
     await hostContext.close()
