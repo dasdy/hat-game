@@ -90,6 +90,10 @@
       "turnLengthTip": "Give Round 2 more time to act or draw, and make Round 3 a lightning round.",
       "turnLengthReset": "Reset all to {{count}}s",
       "lockStart": "Lock & start ▶",
+      "rules": "Rules",
+      "rulesDone": "Done",
+      "rulesEntriesEach": "{{count}} each",
+      "rulesTurnLengths": "{{list}}s",
       "moving": "moving…",
       "selected": "selected",
       "startBlockedUnassigned": "{{count}} player(s) still need a team",
@@ -136,6 +140,9 @@
       "tapWhenHolding": "Tap only when {{name}} is holding the device",
       "pickTeam": "Pick a team for {{name}}"
     },
+    "switch": {
+      "unitTurn": "Now playing: {{name}}"
+    },
     "submission": {
       "title": "Toss in your {{count}} entries",
       "titleNamed": "{{name}}, toss in your {{count}} entries",
@@ -180,6 +187,8 @@
         "fill": "Fill"
       },
       "brushSize": "Brush size",
+      "moreColors": "More colors and tools",
+      "moreColorsShort": "+ more",
       "ruleOneWord": "One-word Alias",
       "ruleOneWordHint": "One word only — that's the whole rule",
       "secondsLeft": "seconds left",
@@ -267,6 +276,10 @@
       "roundShort": "R{{round}}",
       "total": "Total",
       "statsHeading": "Fun stats",
+      "roundTable": "Score by Round",
+      "playersOfTheNight": "Players of the night",
+      "wordsOfTheNight_one": "Word of the night",
+      "wordsOfTheNight_other": "Words of the night",
       "statSeconds": "{{seconds}}s",
       "stats": {
         "bestDescriber": {

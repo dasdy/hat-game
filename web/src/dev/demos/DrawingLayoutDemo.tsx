@@ -235,7 +235,6 @@ export default function DrawingLayoutDemo() {
         describerName="Mara"
         teamName="Reds"
         remaining={remaining}
-        ruleKey="flow.play.ruleDrawing"
         onLeave={() => {
           window.location.assign('/')
         }}

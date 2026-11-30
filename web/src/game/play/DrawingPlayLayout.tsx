@@ -1,19 +1,31 @@
 import { useTranslation } from 'react-i18next'
 import TimerDial from '../../components/TimerDial'
 import { Pill } from '../../ui/primitives'
+import { LG_QUERY, useMediaQuery } from '../../ui/useMediaQuery'
 import type { CanvasView } from '../connection'
 import { currentTurnDurationSec, type GameView } from '../gameView'
 import DrawingBoard from '../DrawingBoard'
 import type { StrokeTrafficSnapshot } from '../../drawing/strokeTraffic'
 import type { GameActions } from '../useGame'
 import DrawingDescriberControls from './DrawingDescriberControls'
-import GameInfoPanel from './GameInfoPanel'
+import GameInfoDrawer from './GameInfoDrawer'
 import GuesserHeadlines from './GuesserHeadlines'
 import PlayEntryCard from './PlayEntryCard'
 import PlayLeaveButton from './PlayLeaveButton'
 import { PenaltyBadge, TurnHud } from './PlayTurnHud'
-import { PLAY_GRADIENT, roundLabel, ruleHintKey } from './playUtils'
+import { PLAY_GRADIENT, roundLabel } from './playUtils'
 
+/**
+ * The Round 2 drawing Turn, Drawing layout A ("easel"). On lg+ it is three columns with one job
+ * each: the tool rail hugging the canvas, the full-height canvas, and the Turn rail that reads top
+ * to bottom (clock, Entry, then Got it and Discard where the hand already rests). On a phone the
+ * whole Turn fits one screen with no scroll: timer and Entry header, canvas, a one-row tool dock,
+ * and the action row.
+ *
+ * This screen owns its chrome (PlayView mounts neither the global Hat pill nor the floating info
+ * button for it): the Hat count rides on the canvas as a sticker, and Game info sits behind an
+ * inline ⓘ button.
+ */
 export default function DrawingPlayLayout({
   view,
   canvas,
@@ -26,7 +38,7 @@ export default function DrawingPlayLayout({
   describerName,
   teamName,
   remaining,
-  ruleKey,
+  actionsDisabled = false,
   onLeave,
 }: {
   view: GameView
@@ -40,132 +52,183 @@ export default function DrawingPlayLayout({
   describerName: string
   teamName: string
   remaining: number
-  ruleKey: string
+  actionsDisabled?: boolean
   onLeave: () => void
 }) {
   const { t } = useTranslation()
-  const banner = roundLabel(view, t)
+  const wide = useMediaQuery(LG_QUERY)
   const entryText = view.turn?.entry?.text ?? ''
   const hasInHandEntry = Boolean(view.turn?.entry?.id)
   const timerStroke = isDescriber ? '#ff5a5f' : '#2ec27e'
+  const totalSeconds = currentTurnDurationSec(view)
 
-  // Mobile: role header → canvas → controls (via `contents` wrapper + flex order). Desktop (lg+):
-  // canvas left; timer rail + game info share one scrollable right column.
-  const roleHeader = isDescriber ? (
-    <div className="flex flex-wrap items-center justify-center gap-3">
-      <Pill className="bg-toy-red text-ink text-[15px]">
-        {youName
-          ? t('flow.play.youDescribeNamed', { name: youName })
-          : t('flow.play.youDescribeFFA')}
-      </Pill>
-      <PenaltyBadge
-        count={view.turnPenaltyCount ?? 0}
-        penaltyMode={view.penaltyMode}
-      />
+  const dial = (size: number) => (
+    <TimerDial
+      size={size}
+      seconds={remaining}
+      stroke={timerStroke}
+      totalSeconds={totalSeconds}
+    />
+  )
+
+  const hatSticker = (
+    <span className="border-ink rounded-full border-3 bg-white px-3 py-1 text-sm font-bold">
+      {t('flow.play.hatLeft', { count: view.hatSize })}
+    </span>
+  )
+
+  const board = (
+    <DrawingBoard
+      fill
+      isDescriber={isDescriber}
+      strokes={canvas.strokes}
+      liveStroke={canvas.liveStroke}
+      strokeTraffic={strokeTraffic}
+      clearNonce={canvas.clearNonce}
+      overlay={hatSticker}
+      onStrokeStart={actions.strokeStart}
+      onStrokePoints={actions.strokePoints}
+      onStrokeEnd={actions.strokeEnd}
+      onFill={actions.strokeFill}
+      onUndo={actions.strokeUndo}
+      onClear={actions.strokeClear}
+      onRawSample={
+        import.meta.env.DEV ? actions.recordStrokeBaselineSample : undefined
+      }
+    />
+  )
+
+  const describerActions = isDescriber && (
+    <DrawingDescriberControls
+      hasInHandEntry={hasInHandEntry}
+      isFFA={isFFA}
+      guessers={view.players.filter((player) => player.id !== view.youId)}
+      penaltyMode={view.penaltyMode}
+      showHint={wide}
+      actionsDisabled={actionsDisabled}
+      onGotIt={() => {
+        actions.gotIt()
+      }}
+      onCredit={(guesserId) => {
+        actions.gotIt(guesserId)
+      }}
+      onPenalty={() => {
+        actions.penalty()
+      }}
+    />
+  )
+
+  const guesserHeadlines = (
+    <GuesserHeadlines
+      youName={youName}
+      describerName={describerName}
+      teamName={teamName}
+      isFFA={isFFA}
+      isGuesser={isGuesser}
+      compact
+    />
+  )
+
+  // The phone header has no room for the HUD pills, so the Describer's running Turn score and
+  // discard/penalty tally ride in one short line beside Game info.
+  const turnScore = view.turnScore ?? 0
+  const penaltyCount = view.turnPenaltyCount ?? 0
+  const turnTally = [
+    t('flow.play.turnScore', {
+      score: turnScore >= 0 ? `+${String(turnScore)}` : String(turnScore),
+    }),
+    penaltyCount > 0 &&
+      t(
+        view.penaltyMode === 'easy'
+          ? 'flow.play.discardBadge'
+          : 'flow.play.penaltyBadge',
+        { count: penaltyCount },
+      ),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const infoAndLeave = (
+    <div className="flex items-center gap-3">
+      <GameInfoDrawer view={view} inline />
+      <PlayLeaveButton onLeave={onLeave} className="" />
     </div>
-  ) : (
-    <Pill className="bg-toy-blue text-ink text-center text-[15px] lg:text-[17px]">
-      {banner}
-    </Pill>
   )
 
-  const focusPanel =
-    isDescriber && entryText ? (
-      <PlayEntryCard entryText={entryText} size="compact" />
-    ) : !isDescriber ? (
-      <GuesserHeadlines
-        youName={youName}
-        describerName={describerName}
-        teamName={teamName}
-        isFFA={isFFA}
-        isGuesser={isGuesser}
-        compact
-      />
-    ) : null
-
-  const timerSize = isDescriber ? 150 : 180
-
-  const actionFooter = (
-    <>
-      {isDescriber && (
-        <DrawingDescriberControls
-          ruleHint={t(ruleHintKey(ruleKey))}
-          hasInHandEntry={hasInHandEntry}
-          isFFA={isFFA}
-          guessers={view.players.filter((player) => player.id !== view.youId)}
-          penaltyMode={view.penaltyMode}
-          onGotIt={() => {
-            actions.gotIt()
-          }}
-          onCredit={(guesserId) => {
-            actions.gotIt(guesserId)
-          }}
-          onPenalty={() => {
-            actions.penalty()
-          }}
-        />
-      )}
-      <PlayLeaveButton onLeave={onLeave} />
-    </>
-  )
+  if (!wide) {
+    return (
+      <section
+        className={`flex h-full flex-col gap-2.5 overflow-hidden px-3 pt-3 pb-3 ${PLAY_GRADIENT}`}
+      >
+        {/* Leaves room on the right for the global language switcher. */}
+        <div className="flex items-center justify-between gap-2 pr-20">
+          {infoAndLeave}
+          {isDescriber && (
+            <span className="text-sm font-bold whitespace-nowrap tabular-nums">
+              {turnTally}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <div className="shrink-0">{dial(64)}</div>
+          {isDescriber ? (
+            entryText ? (
+              <PlayEntryCard entryText={entryText} size="inline" />
+            ) : null
+          ) : (
+            <div className="min-w-0 flex-1">{guesserHeadlines}</div>
+          )}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">{board}</div>
+        {describerActions && <div className="shrink-0">{describerActions}</div>}
+      </section>
+    )
+  }
 
   return (
     <section
-      className={`flex min-h-full flex-col items-center gap-4 px-4 py-4 lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:gap-x-8 lg:overflow-hidden lg:px-8 lg:py-6 ${PLAY_GRADIENT}`}
+      className={`grid h-full grid-cols-[minmax(0,1fr)_300px] gap-6 overflow-hidden px-6 pt-14 pb-6 ${PLAY_GRADIENT}`}
     >
-      <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:py-2">
-        <div className="order-1 flex w-full max-w-xl shrink-0 flex-col items-center gap-3 lg:max-w-none">
-          {roleHeader}
-          <TurnHud turnScore={view.turnScore ?? 0} />
-          <div className="flex w-full flex-col items-center gap-4">
-            <div className="shrink-0 lg:hidden">
-              <TimerDial
-                size={96}
-                seconds={remaining}
-                stroke={timerStroke}
-                totalSeconds={currentTurnDurationSec(view)}
-              />
+      <div className="flex min-h-0">{board}</div>
+
+      <aside className="-mr-5 -ml-3 flex min-h-0 flex-col gap-4 overflow-y-auto pr-5 pb-2 pl-3">
+        {isDescriber ? (
+          <>
+            <div className="flex items-center gap-4">
+              <div className="shrink-0">{dial(120)}</div>
+              <div className="flex min-w-0 flex-col items-start gap-2">
+                <TurnHud turnScore={view.turnScore ?? 0} />
+                <PenaltyBadge
+                  count={view.turnPenaltyCount ?? 0}
+                  penaltyMode={view.penaltyMode}
+                />
+                <div className="text-sm font-semibold opacity-60">
+                  {youName
+                    ? t('flow.play.youDescribeNamed', { name: youName })
+                    : t('flow.play.youDescribeFFA')}
+                  {!isFFA && teamName ? ` · ${teamName}` : ''}
+                </div>
+              </div>
             </div>
-            <div className="hidden shrink-0 lg:block">
-              <TimerDial
-                size={timerSize}
-                seconds={remaining}
-                stroke={timerStroke}
-                totalSeconds={currentTurnDurationSec(view)}
-              />
-            </div>
-            {focusPanel}
+            {entryText && (
+              <PlayEntryCard entryText={entryText} size="compact" />
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-4">
+            <Pill className="bg-toy-blue text-ink text-center text-[15px]">
+              {roundLabel(view, t)}
+            </Pill>
+            {dial(150)}
+            {guesserHeadlines}
           </div>
-        </div>
-
-        <div className="order-3 mt-4 flex w-full max-w-xl shrink-0 flex-col items-center gap-4 lg:mt-6 lg:max-w-none">
-          {actionFooter}
-        </div>
-
-        <aside className="border-ink order-4 hidden w-full border-t-[5px] bg-white lg:block">
-          <GameInfoPanel view={view} />
-        </aside>
-      </div>
-
-      <div className="order-2 flex w-full max-w-xl flex-col lg:col-start-1 lg:row-start-1 lg:min-h-0 lg:max-w-none lg:self-stretch">
-        <DrawingBoard
-          fill
-          isDescriber={isDescriber}
-          strokes={canvas.strokes}
-          liveStroke={canvas.liveStroke}
-          strokeTraffic={strokeTraffic}
-          clearNonce={canvas.clearNonce}
-          onStrokeStart={actions.strokeStart}
-          onStrokePoints={actions.strokePoints}
-          onStrokeEnd={actions.strokeEnd}
-          onFill={actions.strokeFill}
-          onUndo={actions.strokeUndo}
-          onClear={actions.strokeClear}
-          onRawSample={
-            import.meta.env.DEV ? actions.recordStrokeBaselineSample : undefined
-          }
-        />
-      </div>
+        )}
+        <div className="flex-1" />
+        {describerActions && (
+          <div className="flex flex-col items-center">{describerActions}</div>
+        )}
+        {infoAndLeave}
+      </aside>
     </section>
   )
 }

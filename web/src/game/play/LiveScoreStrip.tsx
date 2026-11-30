@@ -3,7 +3,6 @@ import RunningScoreCard from '../RunningScoreCard'
 
 interface LiveScoreStripProps {
   view: GameView
-  variant: 'awaiting' | 'inTurn'
   isGuesser?: boolean
 }
 
@@ -14,10 +13,9 @@ interface LiveScoreStripProps {
  */
 export default function LiveScoreStrip({
   view,
-  variant,
   isGuesser = false,
 }: LiveScoreStripProps) {
-  if (variant === 'inTurn' && !isGuesser) {
+  if (!isGuesser) {
     return null
   }
   return <RunningScoreCard view={view} className="w-full max-w-[320px]" />

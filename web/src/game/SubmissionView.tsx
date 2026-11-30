@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { rosterSubmissionProgress } from './connection'
 import type { GameView } from './gameView'
-import HandoffSplash from './HandoffSplash'
+import HandoffPrompt from './HandoffPrompt'
+import { ChangeoverFrame, ChangeoverPill } from './play/TurnChangeover'
+import { playerUnitColor } from './scoreUnits'
 import SubmissionEntries from './SubmissionEntries'
 import SubmissionHostControls from './SubmissionHostControls'
 import SubmissionProgress from './SubmissionProgress'
@@ -28,17 +30,32 @@ export default function SubmissionView({
 
   const submissionHandoffId = submissionHandoffTarget(view)
   if (submissionHandoffId) {
-    const name =
-      view.players.find((player) => player.id === submissionHandoffId)
-        ?.nickname ?? ''
+    const next = view.players.find(
+      (player) => player.id === submissionHandoffId,
+    )
+    const team =
+      view.playFormat === 'freeForAll'
+        ? undefined
+        : view.teams.find((candidate) => candidate.id === next?.teamId)
+    const color = playerUnitColor(view, submissionHandoffId)
     return (
-      <HandoffSplash
-        playerName={name}
-        context={t('flow.submission.title', { count: limit })}
-        onConfirm={() => {
-          actions.activatePlayer(submissionHandoffId)
-        }}
-      />
+      <ChangeoverFrame
+        color={color}
+        topStart={
+          <ChangeoverPill>
+            {t('flow.submission.title', { count: limit })}
+          </ChangeoverPill>
+        }
+        kicker={team?.name}
+      >
+        <HandoffPrompt
+          playerName={next?.nickname ?? ''}
+          avatarColor={color}
+          onConfirm={() => {
+            actions.activatePlayer(submissionHandoffId)
+          }}
+        />
+      </ChangeoverFrame>
     )
   }
 

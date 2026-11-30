@@ -4,14 +4,12 @@ export function ScoreColumn({
   score,
   height,
   chips,
-  breakdown,
 }: {
   label: string
   color: string
   score: number | string
   height: number
   chips?: { id: string; text: string }[]
-  breakdown?: string
 }) {
   return (
     <div className="flex flex-col items-center gap-2.5">
@@ -34,9 +32,6 @@ export function ScoreColumn({
         {score}
       </div>
       <div className="text-[22px] font-bold">{label}</div>
-      {breakdown && (
-        <div className="text-sm font-semibold opacity-55">{breakdown}</div>
-      )}
     </div>
   )
 }

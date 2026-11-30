@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { ChunkyButton, Pill } from '../../ui/primitives'
+import { ChunkyButton } from '../../ui/primitives'
 import type { GameView } from '../gameView'
-import LiveScoreStrip from './LiveScoreStrip'
-import PlayLeaveButton from './PlayLeaveButton'
-import { roundLabel, ruleHintKey, ruleKeyForView } from './playUtils'
+import { activeUnitColor } from '../scoreUnits'
+import TurnChangeover from './TurnChangeover'
 
 function AwaitingStart({
   isDescriber,
@@ -95,6 +94,11 @@ function AwaitingStart({
   )
 }
 
+/**
+ * The online "waiting for X to start" changeover (Team switch layout A): the incoming Describer on
+ * the paper card over their unit's color, with Start for the Describer and the waiting note for
+ * everyone else.
+ */
 export default function AwaitingStartPanel({
   view,
   isDescriber,
@@ -114,8 +118,6 @@ export default function AwaitingStartPanel({
   onStart: () => void
   onLeave: () => void
 }) {
-  const { t } = useTranslation()
-  const ruleKey = ruleKeyForView(view)
   // A pending Round carry-over (issue 75) rides on the awaitingStart Turn as carryRemainingMs; show
   // it as whole seconds so the splash can announce the resumed Turn's remaining time.
   const carryMs = view.turn?.carryRemainingMs
@@ -123,15 +125,18 @@ export default function AwaitingStartPanel({
     carryMs != null && carryMs > 0 ? Math.ceil(carryMs / 1000) : undefined
 
   return (
-    <section className="flex min-h-full flex-col items-center gap-6 px-8 pt-24 pb-9">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <Pill className="bg-toy-yellow text-ink">{roundLabel(view, t)}</Pill>
-        <p className="text-sm font-medium opacity-60">
-          {t(ruleHintKey(ruleKey))}
-        </p>
+    <TurnChangeover view={view} onLeave={onLeave}>
+      <div
+        aria-hidden
+        className="border-ink text-ink flex h-16 w-16 items-center justify-center rounded-full border-[5px] text-2xl font-bold shadow-[5px_5px_0_#1a1a2e]"
+        style={{ background: activeUnitColor(view) }}
+      >
+        {describerName.charAt(0).toUpperCase()}
       </div>
-      <LiveScoreStrip view={view} variant="awaiting" />
-      <div className="flex w-full max-w-md flex-col items-center gap-4">
+      <h2 className="text-4xl leading-tight font-bold break-words">
+        {describerName}
+      </h2>
+      <div className="flex w-full flex-col items-center gap-4">
         <AwaitingStart
           isDescriber={isDescriber}
           describerName={describerName}
@@ -143,7 +148,6 @@ export default function AwaitingStartPanel({
           onStart={onStart}
         />
       </div>
-      <PlayLeaveButton onLeave={onLeave} />
-    </section>
+    </TurnChangeover>
   )
 }

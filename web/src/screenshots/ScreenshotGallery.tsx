@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import FinishedView from '../game/FinishedView'
-import HandoffSplash from '../game/HandoffSplash'
 import LobbyView from '../game/LobbyView'
 import NicknameView from '../game/NicknameView'
 import PlayView from '../game/PlayView'
@@ -27,6 +26,7 @@ import {
   playHandoffView,
   sampleCanvas,
   shareLink,
+  submissionHandoffView,
   submissionView,
   type ScreenshotId,
 } from './fixtures'
@@ -138,10 +138,10 @@ function ScreenshotScreen({ id }: { id: ScreenshotId }) {
       )
     case 'handoff':
       return (
-        <HandoffSplash
-          playerName="Theo"
-          context="Write your entries (5 each)"
-          onConfirm={noopCallback}
+        <SubmissionView
+          view={submissionHandoffView}
+          actions={noopActions}
+          onLeave={noopCallback}
         />
       )
     case 'play-handoff':

@@ -40,6 +40,28 @@ export default defineConfig([
     },
   },
   {
+    // Toybox screens render stage-level views and choose layouts only through GameView fixtures,
+    // so a shipped layout change shows up there with no Toybox edit (see dev/toybox/screens.tsx).
+    files: ['src/dev/toybox/**/*.{ts,tsx}'],
+    ignores: ['**/*.{test,spec}.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex:
+                '/(game|ui)/(?!(SplashView|LobbyView|SubmissionView|PlayView|FinishedView|ConnectionBanner)$)',
+              allowTypeImports: true,
+              message:
+                'Toybox screens render stage-level views (SplashView, LobbyView, SubmissionView, PlayView, FinishedView, ConnectionBanner) and choose layouts through GameView fixtures, so shipped layout changes apply automatically. Add a fixture instead of importing a sub-component.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: [
       'vite.config.ts',
       'vitest.config.ts',

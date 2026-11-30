@@ -26,6 +26,12 @@ type Phase =
     }
   | { name: 'local'; resume: boolean }
 
+/**
+ * What went wrong, not its text: translating at render keeps the message in the
+ * current language after a language switch.
+ */
+type SplashError = { kind: 'api'; cause: unknown } | { kind: 'idleEnded' }
+
 function defaultHostNickname(): string {
   const saved = readNickname().trim()
   return saved || 'Host'
@@ -35,7 +41,7 @@ export default function GameApp() {
   const { t } = useTranslation()
   const [phase, setPhase] = useState<Phase>({ name: 'splash' })
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SplashError | null>(null)
   const [hasResumableGame, setHasResumableGame] = useState(
     () => readResumableLocalGame() !== null,
   )
@@ -71,19 +77,16 @@ export default function GameApp() {
           })
         }
       } catch (err) {
-        setError(translateApiError(err))
+        setError({ kind: 'api', cause: err })
       }
     })()
   }, [])
 
-  const refreshSplash = useCallback(
-    (idleEnded = false) => {
-      setHasResumableGame(readResumableLocalGame() !== null)
-      setError(idleEnded ? t('flow.local.idleEnded') : null)
-      setPhase({ name: 'splash' })
-    },
-    [t],
-  )
+  const refreshSplash = useCallback((idleEnded = false) => {
+    setHasResumableGame(readResumableLocalGame() !== null)
+    setError(idleEnded ? { kind: 'idleEnded' } : null)
+    setPhase({ name: 'splash' })
+  }, [])
 
   function leaveOnlineGame(gameId: string) {
     clearGameCredentials(gameId)
@@ -126,7 +129,7 @@ export default function GameApp() {
         link: game.link,
       })
     } catch (err) {
-      setError(translateApiError(err))
+      setError({ kind: 'api', cause: err })
     } finally {
       setBusy(false)
     }
@@ -146,7 +149,7 @@ export default function GameApp() {
         link: resolved.link,
       })
     } catch (err) {
-      setError(translateApiError(err))
+      setError({ kind: 'api', cause: err })
     } finally {
       setBusy(false)
     }
@@ -193,7 +196,13 @@ export default function GameApp() {
         <SplashView
           initialCode={codeFromUrl()}
           busy={busy}
-          error={error}
+          error={
+            error === null
+              ? null
+              : error.kind === 'idleEnded'
+                ? t('flow.local.idleEnded')
+                : translateApiError(error.cause)
+          }
           hasResumableGame={hasResumableGame}
           onCreate={() => void handleCreate()}
           onJoin={(code) => void handleJoin(code)}

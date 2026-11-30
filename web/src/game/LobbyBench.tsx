@@ -21,14 +21,14 @@ interface LobbyBenchProps {
 }
 
 /**
- * The 🎒 Bench: players waiting for a team (or, in Free-for-all, the whole roster).
+ * The 🎒 Bench strip: players waiting for a team (or, in Free-for-all, the whole roster).
  * Chips drag onto a team or tap-to-pick. "+ guest" seats another Player on this
  * device; "manage" expands the on-device seat list (ADR 0007 shared device).
  *
- * The Host also gets the bulk roster controls here (issue 96): "Shuffle players"
- * deals everyone onto Teams, "Everyone to the Bench" clears the board. They are
- * Teams-only, and the Bench box always renders (falling back to allSeated), so
- * they stay reachable after a Shuffle empties it.
+ * Lobby layout A slims it to one line above the teams. The Host's bulk roster controls (issue 96)
+ * sit at its right end: "Shuffle players" deals everyone onto Teams, "Everyone to the Bench"
+ * clears the board. They are Teams-only. The strip hides only when it would be an empty line:
+ * nobody benched and nothing to do on it.
  */
 export default function LobbyBench({
   isFFA,
@@ -61,6 +61,16 @@ export default function LobbyBench({
   // the roster meanwhile), so the prompt never outlives what it was asking about.
   const showResetConfirm = confirmingReset && canReset
 
+  if (
+    !isFFA &&
+    benchPlayers.length === 0 &&
+    !canAddGuest &&
+    !canManageSeats &&
+    !showRosterControls
+  ) {
+    return null
+  }
+
   function submitGuest() {
     const name = nickname.trim()
     if (name) {
@@ -70,18 +80,80 @@ export default function LobbyBench({
     }
   }
 
+  const benchStrip = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {benchPlayers.map((player) => (
+        <PlayerChip
+          key={player.id}
+          player={player}
+          teamId=""
+          variant="chip"
+          readOnly={isFFA}
+        />
+      ))}
+      {!isFFA && benchPlayers.length === 0 && (
+        <span className="text-[15px] font-semibold opacity-55 max-lg:hidden">
+          {t('flow.lobby.allSeated')}
+        </span>
+      )}
+
+      {canAddGuest &&
+        (adding ? (
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitGuest()
+            }}
+          >
+            <input
+              value={nickname}
+              // The Player just clicked "+ guest" to add a seat, so focusing the
+              // freshly revealed field is the expected continuation, not a grab.
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+              onChange={(event) => {
+                setNickname(event.target.value)
+              }}
+              className="border-ink rounded-xl border-3 px-3 py-2 text-base font-semibold"
+              placeholder={t('flow.nickname.placeholder')}
+            />
+            <ChunkyButton className="px-4 py-2 text-sm" type="submit">
+              {t('flow.lobby.addPlayerConfirm')}
+            </ChunkyButton>
+            <button
+              type="button"
+              className="text-sm font-semibold underline opacity-60"
+              onClick={() => {
+                setAdding(false)
+                setNickname('')
+              }}
+            >
+              {t('flow.nickname.back')}
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(true)
+            }}
+            className="text-ink rounded-[14px] border-3 border-dashed border-[#b9b09a] px-3.5 py-2 text-[15px] font-bold"
+          >
+            {t('flow.lobby.addGuest')}
+          </button>
+        ))}
+    </div>
+  )
+
   return (
-    <div className="mb-5 rounded-[20px] border-4 border-dashed border-[#b9b09a] bg-white/45 p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="rounded-[18px] border-4 border-dashed border-[#b9b09a] bg-white/45 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         <p className="text-[15px] font-bold">
           {isFFA ? t('flow.lobby.benchFFA') : t('flow.lobby.bench')}
-          {!isFFA && (
-            <span className="ml-1 font-medium opacity-55">
-              {t('flow.lobby.benchHint')}
-            </span>
-          )}
         </p>
-        <div className="flex flex-wrap items-center gap-2.5">
+        {benchStrip}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {canManageSeats && (
             <button
               type="button"
@@ -149,70 +221,6 @@ export default function LobbyBench({
               </>
             ))}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        {benchPlayers.map((player) => (
-          <PlayerChip
-            key={player.id}
-            player={player}
-            teamId=""
-            variant="chip"
-            readOnly={isFFA}
-          />
-        ))}
-        {!isFFA && benchPlayers.length === 0 && (
-          <span className="text-[15px] font-semibold opacity-55">
-            {t('flow.lobby.allSeated')}
-          </span>
-        )}
-
-        {canAddGuest &&
-          (adding ? (
-            <form
-              className="flex flex-wrap items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                submitGuest()
-              }}
-            >
-              <input
-                value={nickname}
-                // The Player just clicked "+ guest" to add a seat, so focusing the
-                // freshly revealed field is the expected continuation, not a grab.
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus
-                onChange={(event) => {
-                  setNickname(event.target.value)
-                }}
-                className="border-ink rounded-xl border-3 px-3 py-2 text-base font-semibold"
-                placeholder={t('flow.nickname.placeholder')}
-              />
-              <ChunkyButton className="px-4 py-2 text-sm" type="submit">
-                {t('flow.lobby.addPlayerConfirm')}
-              </ChunkyButton>
-              <button
-                type="button"
-                className="text-sm font-semibold underline opacity-60"
-                onClick={() => {
-                  setAdding(false)
-                  setNickname('')
-                }}
-              >
-                {t('flow.nickname.back')}
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setAdding(true)
-              }}
-              className="text-ink rounded-[14px] border-3 border-dashed border-[#b9b09a] px-3.5 py-2 text-[15px] font-bold"
-            >
-              {t('flow.lobby.addGuest')}
-            </button>
-          ))}
       </div>
 
       {canManageSeats && managing && (

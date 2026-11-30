@@ -1,13 +1,7 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import i18n from '../../i18n'
-import { LobbyScreen } from './screens'
+import { HandoffScreen, LobbyScreen } from './screens'
 
 afterEach(() => {
   cleanup()
@@ -18,20 +12,16 @@ beforeEach(async () => {
 })
 
 describe('LobbyScreen', () => {
-  it('moves a picked player to another team', () => {
+  it('moves a bench player onto a team through the shipped lobby', () => {
     render(<LobbyScreen />)
 
-    // Theo starts on Team Blue (3 players); Team Red has 2.
-    const theo = screen.getByRole('button', { name: /Theo/ })
-    fireEvent.click(theo)
+    fireEvent.click(screen.getByRole('button', { name: 'Nadia' }))
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /move Nadia here/i })[0],
+    )
 
-    // Picking a player reveals "move here" on the other team.
-    const moveHere = screen.getByRole('button', { name: /move Theo here/ })
-    fireEvent.click(moveHere)
-
-    // Theo is now on Team Red; the move affordance is gone.
     expect(
-      screen.queryByRole('button', { name: /move Theo here/ }),
+      screen.queryByRole('button', { name: /move Nadia here/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -42,12 +32,16 @@ describe('LobbyScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add a team/ }))
     expect(screen.getByText('Team Green')).toBeInTheDocument()
   })
+})
 
-  it('keeps describer entry text out of guesser-facing screens', () => {
-    // Sanity: lobby never renders the secret-entry invariant copy.
-    render(<LobbyScreen />)
+describe('HandoffScreen', () => {
+  it('renders the shipped Team switch without the secret Entry', () => {
+    render(<HandoffScreen />)
+
+    expect(screen.getByText('Now playing: Team Blue')).toBeInTheDocument()
     expect(
-      within(document.body).queryByText('Marie Curie'),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: /Start my turn/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Marie Curie')).not.toBeInTheDocument()
   })
 })

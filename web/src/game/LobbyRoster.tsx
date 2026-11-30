@@ -30,7 +30,7 @@ export default function LobbyRoster({
   const { t } = useTranslation()
 
   return (
-    <div className="mb-5 flex flex-wrap content-start items-start gap-[18px]">
+    <div className="flex flex-wrap content-start items-start gap-[18px]">
       {teams.map((team, index) => (
         <TeamColumn
           key={team.id}
@@ -57,14 +57,17 @@ export default function LobbyRoster({
         />
       ))}
       {hostControls && (
+        // Lobby layout A: a slim dashed column, so an empty slot never weighs as much as a real
+        // team. Full-width and short below lg, where the teams stack.
         <button
           type="button"
           onClick={onAddTeam}
-          className="text-ink flex min-h-[232px] min-w-[240px] flex-[1_1_240px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border-[5px] border-dashed border-[#b9b09a] bg-white/40"
-          style={{ maxWidth: 360 }}
+          className="text-ink flex w-full cursor-pointer items-center justify-center gap-2 rounded-[22px] border-4 border-dashed border-[#b9b09a] bg-white/40 px-3 py-3 hover:bg-white/60 lg:min-h-[232px] lg:w-[104px] lg:flex-none lg:flex-col lg:self-stretch"
         >
-          <span className="text-[34px] leading-none">＋</span>
-          <span className="text-[17px] font-bold">
+          <span aria-hidden className="text-[28px] leading-none">
+            ＋
+          </span>
+          <span className="text-[15px] leading-tight font-bold text-balance">
             {t('flow.lobby.addTeam')}
           </span>
         </button>

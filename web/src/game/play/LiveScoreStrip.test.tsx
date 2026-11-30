@@ -111,9 +111,7 @@ describe('LiveScoreStrip', () => {
       },
     })
 
-    const { container } = render(
-      <LiveScoreStrip view={view} variant="inTurn" isGuesser />,
-    )
+    const { container } = render(<LiveScoreStrip view={view} isGuesser />)
 
     const names = [...container.querySelectorAll('.font-semibold')]
       .map((el) => el.textContent.trim())
@@ -149,7 +147,7 @@ describe('LiveScoreStrip', () => {
       },
     })
 
-    render(<LiveScoreStrip view={view} variant="inTurn" isGuesser />)
+    render(<LiveScoreStrip view={view} isGuesser />)
 
     const maraScore = screen
       .getByText('Mara')
@@ -164,7 +162,7 @@ describe('LiveScoreStrip', () => {
       youId: 'p2',
     })
 
-    render(<LiveScoreStrip view={view} variant="inTurn" isGuesser />)
+    render(<LiveScoreStrip view={view} isGuesser />)
 
     expect(screen.getByText('Reds')).toBeInTheDocument()
     expect(screen.getByText('Blues')).toBeInTheDocument()
@@ -179,7 +177,7 @@ describe('LiveScoreStrip', () => {
     })
 
     const { container } = render(
-      <LiveScoreStrip view={view} variant="inTurn" isGuesser={false} />,
+      <LiveScoreStrip view={view} isGuesser={false} />,
     )
 
     expect(container.firstChild).toBeNull()
@@ -187,7 +185,7 @@ describe('LiveScoreStrip', () => {
     expect(screen.queryByText('Blues')).not.toBeInTheDocument()
   })
 
-  it('shows all teams in awaiting mode', () => {
+  it('shows all teams to a guesser', () => {
     const view = baseView({
       turn: {
         phase: 'awaitingStart',
@@ -197,7 +195,7 @@ describe('LiveScoreStrip', () => {
       },
     })
 
-    render(<LiveScoreStrip view={view} variant="awaiting" />)
+    render(<LiveScoreStrip view={view} isGuesser />)
 
     expect(screen.getByText('Reds')).toBeInTheDocument()
     expect(screen.getByText('Blues')).toBeInTheDocument()

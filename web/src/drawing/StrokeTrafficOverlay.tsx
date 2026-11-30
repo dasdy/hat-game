@@ -16,7 +16,7 @@ export default function StrokeTrafficOverlay({
 
   return (
     <div
-      className="pointer-events-none absolute top-2 right-2 z-10 rounded-md bg-black/55 px-2 py-1 font-mono text-[10px] leading-tight text-white tabular-nums"
+      className="pointer-events-none absolute right-2 bottom-2 z-10 rounded-md bg-black/55 px-2 py-1 font-mono text-[10px] leading-tight text-white tabular-nums"
       aria-hidden
     >
       <div>

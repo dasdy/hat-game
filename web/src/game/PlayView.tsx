@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import Centered from '../components/Centered'
 import type { CanvasView } from './connection'
 import { currentTurnDurationSec, type GameView } from './gameView'
-import HandoffSplash from './HandoffSplash'
+import HandoffPrompt from './HandoffPrompt'
+import { activeUnitColor } from './scoreUnits'
 import TurnRecapView from './TurnRecapView'
 import { playRoute } from './playPhase'
 import type { StrokeTrafficSnapshot } from '../drawing/strokeTraffic'
@@ -16,6 +17,7 @@ import GameInfoPanel from './play/GameInfoPanel'
 import GuesserPlayLayout from './play/GuesserPlayLayout'
 import HatCountPill from './play/HatCountPill'
 import IntermissionBoard from './play/IntermissionBoard'
+import TurnChangeover from './play/TurnChangeover'
 import {
   roundLabel,
   ruleHintKey,
@@ -43,15 +45,26 @@ interface PlayViewProps {
  * Extension points: Penalty → play/DescriberActions; Turn recap → TurnRecapView (early return below).
  */
 export default function PlayView(props: PlayViewProps) {
-  const skipInlineInfo = isDrawingInProgress(props.view)
+  // The drawing easel (Drawing layout A) and the Turn changeover (Team switch layout A) render
+  // their own Hat count and info button, so the global pill, the floating info button, and the
+  // inline sidebar all step aside for them.
+  const ownsChrome =
+    isDrawingInProgress(props.view) || playRoute(props.view) === 'awaitingStart'
 
   return (
     <>
-      <PlayWithInlineInfo view={props.view} skipInlineInfo={skipInlineInfo}>
+      <PlayWithInlineInfo view={props.view} skipInlineInfo={ownsChrome}>
         <PlayViewBody {...props} />
       </PlayWithInlineInfo>
-      <HatCountPill view={props.view} />
-      <GameInfoDrawer view={props.view} initialOpen={props.initialInfoOpen} />
+      {!ownsChrome && (
+        <>
+          <HatCountPill view={props.view} />
+          <GameInfoDrawer
+            view={props.view}
+            initialOpen={props.initialInfoOpen}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -141,14 +154,16 @@ function PlayViewBody({
 
     if (needsRecapHandoff) {
       return (
-        <HandoffSplash
-          playerName={describerName}
-          context={roundLabel(view, t)}
-          actionLabel={t('flow.recap.confirmHandoff')}
-          onConfirm={() => {
-            actions.activatePlayer(turn.describerId)
-          }}
-        />
+        <TurnChangeover view={view}>
+          <HandoffPrompt
+            playerName={describerName}
+            actionLabel={t('flow.recap.confirmHandoff')}
+            avatarColor={activeUnitColor(view)}
+            onConfirm={() => {
+              actions.activatePlayer(turn.describerId)
+            }}
+          />
+        </TurnChangeover>
       )
     }
 
@@ -185,14 +200,16 @@ function PlayViewBody({
 
   if (needsDescriberHandoff) {
     return (
-      <HandoffSplash
-        playerName={describerName}
-        context={roundLabel(view, t)}
-        actionLabel={t('flow.play.startTurn')}
-        onConfirm={() => {
-          actions.activatePlayer(turn.describerId)
-        }}
-      />
+      <TurnChangeover view={view}>
+        <HandoffPrompt
+          playerName={describerName}
+          actionLabel={t('flow.play.startTurn')}
+          avatarColor={activeUnitColor(view)}
+          onConfirm={() => {
+            actions.activatePlayer(turn.describerId)
+          }}
+        />
+      </TurnChangeover>
     )
   }
 
@@ -237,7 +254,7 @@ function PlayViewBody({
         describerName={describerName}
         teamName={activeTeam?.name ?? ''}
         remaining={remaining}
-        ruleKey={ruleKey}
+        actionsDisabled={connectionOffline}
         onLeave={onLeave}
       />
     )

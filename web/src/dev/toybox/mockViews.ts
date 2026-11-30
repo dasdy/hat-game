@@ -107,6 +107,19 @@ function baseView(overrides: Partial<GameView>): GameView {
   }
 }
 
+/** Configuration: the Host's view of two Teams and one Player still on the Bench. */
+export const lobbyView: GameView = baseView({
+  stage: 'configuration',
+  hatSize: 0,
+  round: 0,
+  scores: {},
+  roundScores: [],
+  players: [
+    ...players,
+    { id: 'p5', nickname: 'Nadia', teamId: '', isHost: false, connected: true },
+  ],
+})
+
 const guessedThisTurn = ['Sherlock Holmes', 'The Matrix', 'Tardigrade']
 
 /** Submission stage: three Entries in, two still owed on the roster. */
@@ -158,6 +171,20 @@ export const guesserView: GameView = baseView({
     teamId: 't1',
     describerId: 'p1',
     deadline: TURN_DEADLINE(),
+  },
+})
+
+/**
+ * Team switch on a shared device: the next Describer (Mara) is seated here but not active, so
+ * PlayView routes to the Turn changeover with the pass-the-device prompt.
+ */
+export const handoffView: GameView = baseView({
+  youId: 'p2',
+  seatedPlayerIds: ['p1', 'p2', 'p3', 'p4'],
+  turn: {
+    phase: 'awaitingStart',
+    teamId: 't1',
+    describerId: 'p1',
   },
 })
 
