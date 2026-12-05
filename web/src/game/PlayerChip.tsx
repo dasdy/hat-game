@@ -89,7 +89,7 @@ export default function PlayerChip({
           value={draftName}
           // Focus is user-initiated (they just tapped the ✎ on this chip), not an
           // on-load grab, so the a11y concern doesn't apply here.
-          // eslint-disable-next-line jsx-a11y/no-autofocus
+          // oxlint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
           maxLength={24}
           onChange={(event) => {

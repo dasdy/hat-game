@@ -129,8 +129,8 @@ make test-coverage  # same, with frontend threshold gates + Go cover summary
 make audit    # npm audit (prod tree) + govulncheck (CI gate)
 make build    # produce bin/hat
 make run      # build and start on :8080 (HAT_BE_PORT overrides)
-make fmt      # golangci-lint fmt + Prettier
-make lint     # golangci-lint, ESLint, TypeScript
+make fmt      # golangci-lint fmt + Oxfmt
+make lint     # golangci-lint, Oxlint, TypeScript
 make check    # lint + format check (CI gate)
 ```
 

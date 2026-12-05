@@ -2,7 +2,11 @@ import type { GameView } from './gameView'
 
 /** Top-level Play UI route derived from folded GameView state (issue 39). */
 export type PlayRoute =
-  'intermission' | 'recap' | 'awaitingStart' | 'inProgress' | 'loading'
+  | 'intermission'
+  | 'recap'
+  | 'awaitingStart'
+  | 'inProgress'
+  | 'loading'
 
 /** playRoute picks the PlayView branch from stable turn.phase and intermission state. */
 export function playRoute(view: GameView): PlayRoute {

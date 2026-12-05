@@ -91,7 +91,7 @@ export default function TeamColumn({
             value={draftName}
             // Focus is user-initiated (they just clicked to rename this team),
             // not an on-load focus grab, so the a11y concern doesn't apply here.
-            // eslint-disable-next-line jsx-a11y/no-autofocus
+            // oxlint-disable-next-line jsx-a11y/no-autofocus
             autoFocus
             onChange={(e) => {
               setDraftName(e.target.value)

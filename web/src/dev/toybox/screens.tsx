@@ -25,7 +25,7 @@ import { useMockLobby } from './useMockLobby'
  * *stage-level* shipped view (SplashView, LobbyView, SubmissionView, PlayView, FinishedView) and
  * picks its layout only through the GameView fixture in `./mockViews` -- the same routing the real
  * app runs. So any change to a shipped layout shows up here with no Toybox edit, and a screen can't
- * drift by composing sub-components or copying markup. `eslint.config.js` enforces the import
+ * drift by composing sub-components or copying markup. `oxlint.config.ts` enforces the import
  * allowlist for `src/dev/toybox/**`.
  *
  * Actions are noops, except the Lobby's (see `useMockLobby`), so the rail stays clickable there.

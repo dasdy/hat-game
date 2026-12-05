@@ -10,7 +10,11 @@ export function normalizePath(pathname: string): string {
 }
 
 export type DevRoute =
-  'index' | 'toybox' | 'drawing-demo' | 'drawing-layout-demo' | 'screenshots'
+  | 'index'
+  | 'toybox'
+  | 'drawing-demo'
+  | 'drawing-layout-demo'
+  | 'screenshots'
 
 export interface DevRouteLink {
   path: string

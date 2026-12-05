@@ -45,7 +45,7 @@ services:
     # Pin to a digest in production; :latest is convenient but unauditable.
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
-    command: tunnel --no-autoupdate run
+    command: tunnel --edge-ip-version 6 --no-autoupdate run
     # Share hat's network namespace so tunnel origins like http://localhost:8080
     # (Cloudflare's default install URL) reach the app. In a separate container,
     # localhost is cloudflared itself, not hat. Alternatively set the dashboard

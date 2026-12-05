@@ -89,7 +89,7 @@ export default function SubmissionEntries({
               maxLength={MAX_ENTRY_LEN}
               // User-initiated focus (they just clicked to edit this Entry), not an
               // on-load focus grab, so the a11y autofocus concern doesn't apply.
-              // eslint-disable-next-line jsx-a11y/no-autofocus
+              // oxlint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
               onChange={(event) => {
                 setEditDraft(event.target.value)

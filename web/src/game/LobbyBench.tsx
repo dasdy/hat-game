@@ -110,7 +110,7 @@ export default function LobbyBench({
               value={nickname}
               // The Player just clicked "+ Add player", so focusing the
               // freshly revealed field is the expected continuation, not a grab.
-              // eslint-disable-next-line jsx-a11y/no-autofocus
+              // oxlint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
               onChange={(event) => {
                 setNickname(event.target.value)

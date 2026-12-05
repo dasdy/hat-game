@@ -127,11 +127,11 @@ audit: deps ## Fail on npm (prod) and Go dependency vulnerabilities
 	cd $(WEB_DIR) && npm audit --omit=dev
 	govulncheck ./server/...
 
-fmt: ## golangci-lint fmt + Prettier
+fmt: ## golangci-lint fmt + Oxfmt
 	golangci-lint fmt ./server/...
 	cd $(WEB_DIR) && npm run format
 
-lint: ensure-static ## golangci-lint, ESLint, TypeScript
+lint: ensure-static ## golangci-lint, Oxlint, TypeScript
 	golangci-lint run ./server/...
 	cd $(WEB_DIR) && npm run lint && npm run typecheck
 

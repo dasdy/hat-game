@@ -20,14 +20,14 @@ repos:
 
   - repo: local
     hooks:
-      - id: prettier
-        name: prettier
-        entry: bash -c 'cd web && npx prettier --write .'
+      - id: oxfmt
+        name: oxfmt
+        entry: bash -c 'cd web && npm run format'
         language: system
         files: ^web/
         pass_filenames: false
-      - id: eslint
-        name: eslint
+      - id: oxlint
+        name: oxlint
         entry: bash -c 'cd web && npm run lint'
         language: system
         files: ^web/.*\.(ts|tsx)$

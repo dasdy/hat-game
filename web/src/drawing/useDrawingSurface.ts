@@ -130,11 +130,11 @@ export function useDrawingSurface({
       if (batchTimerRef.current != null) {
         return
       }
-      /* eslint-disable @typescript-eslint/no-unnecessary-condition -- compile-time toggle */
+      /* oxlint-disable typescript/no-unnecessary-condition -- compile-time toggle */
       if (!STROKE_COMPRESSION_ENABLED) {
         return
       }
-      /* eslint-enable @typescript-eslint/no-unnecessary-condition */
+      /* oxlint-enable typescript/no-unnecessary-condition */
       batchTimerRef.current = window.setInterval(
         flushOutboundBatch,
         STROKE_BATCH_INTERVAL_MS,
@@ -149,7 +149,7 @@ export function useDrawingSurface({
       onRawSampleRef.current?.(stroke.id, point)
 
       // STROKE_COMPRESSION_ENABLED is a compile-time toggle; one branch is dead per build.
-      /* eslint-disable @typescript-eslint/no-unnecessary-condition -- compile-time toggle */
+      /* oxlint-disable typescript/no-unnecessary-condition -- compile-time toggle */
       if (STROKE_COMPRESSION_ENABLED) {
         if (
           shouldSendPoint(point, lastSentPointRef.current, STROKE_MIN_DISTANCE)
@@ -160,7 +160,7 @@ export function useDrawingSurface({
         return
       }
       onStrokePointsRef.current?.(stroke.id, [point])
-      /* eslint-enable @typescript-eslint/no-unnecessary-condition */
+      /* oxlint-enable typescript/no-unnecessary-condition */
     }
 
     const flushPendingPoint = () => {

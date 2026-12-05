@@ -34,7 +34,7 @@ export default function InlineConfirm({
   return (
     // The group only listens for Escape and stops clicks reaching a parent picker (a lobby team
     // column); its buttons are the interactive parts.
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       role="group"
       aria-labelledby={messageId}

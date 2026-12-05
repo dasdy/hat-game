@@ -1,7 +1,0 @@
-dist
-node_modules
-
-# Playwright output. Both are gitignored, but prettier walks the working tree, so without this
-# `make check` fails for anyone who ran `make e2e` first — which is the documented order.
-playwright-report
-test-results

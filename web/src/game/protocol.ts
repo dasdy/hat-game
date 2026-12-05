@@ -120,7 +120,8 @@ export type StatValueFormat = 'durationMs' | 'count'
  * Game is over and every Entry is revealed (ADR 0002, 0012); it is never carried mid-game.
  */
 export type StatSubject =
-  { kind: 'player'; playerId: string } | { kind: 'entry'; text: string }
+  | { kind: 'player'; playerId: string }
+  | { kind: 'entry'; text: string }
 
 /**
  * One award / fun-stat callout on the Finished screen (issues 79, 80). `code` selects the icon and
